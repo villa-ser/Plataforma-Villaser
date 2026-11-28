@@ -27,8 +27,96 @@
             }
         })();
     </script>
+
+        <style>
+        /* Selector flotante anclado arriba del teclado (homologado con Presupuestos) */
+        #modalSelectorMateriales {
+            z-index: 10015 !important;
+            align-items: flex-start !important;
+            padding: 12px !important;
+        }
+
+        #cardSelectorMateriales {
+            width: 100%;
+            max-width: 500px;
+            max-height: calc(100dvh - 24px);
+            margin: 0 auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+            overflow: hidden;
+        }
+
+        .mat-picker-breadcrumb {
+            font-size: 0.75rem;
+            color: var(--ngc-neon);
+            font-weight: 600;
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .pres-picker-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 10px;
+            padding-right: 2px;
+        }
+
+        .pres-picker-item {
+            width: 100%;
+            text-align: left;
+            padding: 11px 12px;
+            border-radius: 8px;
+            background: var(--ngc-bg-input);
+            border: 1px solid var(--ngc-privacy-border);
+            color: var(--ngc-text-main);
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .pres-picker-item.active {
+            border-color: var(--ngc-neon);
+            background: rgba(35, 116, 225, 0.12);
+        }
+
+        .pres-select-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            min-height: 44px;
+        }
+
+        .pres-select-trigger span {
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .pres-select-trigger:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #step-trabajo .row-group-stretch .flex-1 {
+            min-width: 0;
+        }
+        </style>
 </head>
-    
 <body>
 
 <!-- TOAST NOTIFICACIÓN -->
@@ -216,6 +304,24 @@
         </div>
     </div>
 </div>
+
+    <!-- MODAL SELECTOR CON BUSCADOR (CASCADA DE MATERIALES) -->
+<div id="modalSelectorMateriales" class="modal-overlay oculto gpu-accel" onclick="if(event.target === this) cerrarSelectorMateriales()">
+    <div id="cardSelectorMateriales" class="corp-modal-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <h3 id="tituloSelectorMateriales" style="margin: 0; font-size: 1rem; color: var(--ngc-text-main); justify-content: flex-start;">
+                Seleccionar
+            </h3>
+            <button type="button" class="corp-btn-small danger" onclick="cerrarSelectorMateriales()">
+                <i class="fa-solid fa-xmark"></i> Cerrar
+            </button>
+        </div>
+        <div id="rutaSelectorMateriales" class="mat-picker-breadcrumb oculto"></div>
+        <input type="text" id="inputBuscadorSelectorMat" class="corp-input" placeholder="Buscar..." autocomplete="off" oninput="filtrarOpcionesSelectorMat()">
+        <div id="listaOpcionesSelectorMat" class="pres-picker-list"></div>
+    </div>
+</div>
+    
 
 <!-- MODAL: AGREGAR ÍTEM MANUAL -->
 <div id="modalItemManual" class="modal-overlay oculto gpu-accel">
@@ -445,51 +551,52 @@
                         </button>
                     </div>
 
-                    <div class="row-group">
+                                        <div class="row-group">
                         <label>1. Categoría</label>
-                        <details id="detTema" class="corp-input corp-custom-select">
-                            <summary id="sumTema">-- SELECCIONE --</summary>
-                            <div id="listTema" class="corp-select-list"></div>
-                        </details>
+                        <button type="button" id="btnSelectTema" class="corp-input pres-select-trigger" onclick="abrirSelectorMateriales('Tema')">
+                            <span id="sumTema">-- SELECCIONE --</span>
+                            <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                        </button>
                         <input type="hidden" id="selTema" value="">
                     </div>
 
                     <div class="row-group">
                         <label>2. Material</label>
-                        <details id="detConcepto" class="corp-input corp-custom-select" disabled style="opacity: 0.5; pointer-events: none;">
-                            <summary id="sumConcepto">-- SELECCIONE --</summary>
-                            <div id="listConcepto" class="corp-select-list"></div>
-                        </details>
+                        <button type="button" id="btnSelectConcepto" class="corp-input pres-select-trigger" onclick="abrirSelectorMateriales('Concepto')" disabled>
+                            <span id="sumConcepto">-- SELECCIONE --</span>
+                            <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                        </button>
                         <input type="hidden" id="selConcepto" value="">
                     </div>
 
                     <div class="row-group">
                         <label>3. Detalle</label>
-                        <details id="detNivel3" class="corp-input corp-custom-select" disabled style="opacity: 0.5; pointer-events: none;">
-                            <summary id="sumNivel3">-- SELECCIONE --</summary>
-                            <div id="listNivel3" class="corp-select-list"></div>
-                        </details>
+                        <button type="button" id="btnSelectNivel3" class="corp-input pres-select-trigger" onclick="abrirSelectorMateriales('Nivel3')" disabled>
+                            <span id="sumNivel3">-- SELECCIONE --</span>
+                            <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                        </button>
                         <input type="hidden" id="selNivel3" value="">
                     </div>
 
                     <div class="row-group-stretch">
                         <div class="flex-1">
                             <label>4. Extra I</label>
-                            <details id="detNivel4" class="corp-input corp-custom-select" disabled style="opacity: 0.5; pointer-events: none;">
-                                <summary id="sumNivel4">-- SELECCIONE --</summary>
-                                <div id="listNivel4" class="corp-select-list"></div>
-                            </details>
+                            <button type="button" id="btnSelectNivel4" class="corp-input pres-select-trigger" onclick="abrirSelectorMateriales('Nivel4')" disabled>
+                                <span id="sumNivel4">-- SELECCIONE --</span>
+                                <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                            </button>
                             <input type="hidden" id="selNivel4" value="">
                         </div>
                         <div class="flex-1">
                             <label>5. Extra II</label>
-                            <details id="detNivel5" class="corp-input corp-custom-select" disabled style="opacity: 0.5; pointer-events: none;">
-                                <summary id="sumNivel5">-- SELECCIONE --</summary>
-                                <div id="listNivel5" class="corp-select-list"></div>
-                            </details>
+                            <button type="button" id="btnSelectNivel5" class="corp-input pres-select-trigger" onclick="abrirSelectorMateriales('Nivel5')" disabled>
+                                <span id="sumNivel5">-- SELECCIONE --</span>
+                                <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                            </button>
                             <input type="hidden" id="selNivel5" value="">
                         </div>
                     </div>
+                    
 
                     <!-- VISTA PREVIA DE SELECCIÓN EN VIVO -->
                     <div id="previewSeleccionWrap" class="oculto" style="background: var(--ngc-bg-input); border: 1px dashed var(--ngc-neon); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;">
