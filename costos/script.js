@@ -28,11 +28,12 @@ let diccionarioSugerencias = [];
 // Referencias DOM
 const selTema = document.getElementById('selTema');
 const selConcepto = document.getElementById('selConcepto');
-const detTema = document.getElementById('detTema');
+const btnSelectTema = document.getElementById('btnSelectTema');
 const sumTema = document.getElementById('sumTema');
-const detConcepto = document.getElementById('detConcepto');
+const btnSelectConcepto = document.getElementById('btnSelectConcepto');
 const sumConcepto = document.getElementById('sumConcepto');
 const resCard = document.getElementById('result-card');
+
 
 // =======================================================
 // MOTOR DE BÚSQUEDA INTELIGENTE (SINÓNIMOS + FONÉTICA)
@@ -629,16 +630,151 @@ function ejecutarBusquedaRapidaInline(rawQuery) {
       }
 
 // =======================================================
-// DESPLEGABLES EN CASCADA CON BUSCADOR INTERNO
+// SELECTOR FLOTANTE EN CASCADA CON BUSCADOR
 // =======================================================
+let temasCostosDisponibles = [];
+let conceptosCostosDisponibles = [];
+let tipoSelectorCostosActual = null;
+
+function escaparHTMLCostos(txt) {
+    return String(txt ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function ajustarAlturaSelectorCostosConTeclado() {
+    const modal = document.getElementById('modalSelectorCostos');
+    const card = document.getElementById('cardSelectorCostos');
+    if (!modal || modal.classList.contains('oculto') || !card) return;
+
+    const vvHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    card.style.maxHeight = `${Math.max(220, vvHeight - 24)}px`;
+}
+
+function abrirSelectorCostos(tipo) {
+    if (tipo === 'tema' && (btnSelectTema?.disabled || temasCostosDisponibles.length === 0)) return;
+
+    if (tipo === 'concepto' && (!selTema.value || btnSelectConcepto?.disabled)) {
+        mostrarToast("Seleccioná una categoría", "Primero elegí un rubro de la lista.", true);
+        return;
+    }
+
+    tipoSelectorCostosActual = tipo;
+    const modal = document.getElementById('modalSelectorCostos');
+    const titulo = document.getElementById('tituloSelectorCostos');
+    const rutaEl = document.getElementById('rutaSelectorCostos');
+    const inputBuscador = document.getElementById('inputBuscadorSelectorCostos');
+    if (!modal || !titulo || !inputBuscador) return;
+
+    if (tipo === 'tema') {
+        titulo.innerHTML = `<i class="fa-solid fa-layer-group" style="color: var(--ngc-neon);"></i> Seleccionar Categoría`;
+        inputBuscador.placeholder = 'Filtrar rubro...';
+        if (rutaEl) rutaEl.classList.add('oculto');
+    } else {
+        titulo.innerHTML = `<i class="fa-solid fa-wrench" style="color: var(--ngc-neon);"></i> Seleccionar Concepto`;
+        inputBuscador.placeholder = 'Filtrar trabajo o código...';
+        if (rutaEl) {
+            rutaEl.innerText = selTema.value;
+            rutaEl.classList.remove('oculto');
+        }
+    }
+
+    inputBuscador.value = '';
+    renderOpcionesSelectorCostos('');
+
+    modal.classList.remove('oculto');
+    ajustarAlturaSelectorCostosConTeclado();
+
+    setTimeout(() => {
+        inputBuscador.focus();
+        ajustarAlturaSelectorCostosConTeclado();
+    }, 60);
+}
+
+function cerrarSelectorCostos() {
+    const modal = document.getElementById('modalSelectorCostos');
+    if (modal) modal.classList.add('oculto');
+    tipoSelectorCostosActual = null;
+}
+
+function filtrarOpcionesSelectorCostos() {
+    const q = document.getElementById('inputBuscadorSelectorCostos')?.value || '';
+    renderOpcionesSelectorCostos(q);
+}
+
+function renderOpcionesSelectorCostos(filtroRaw) {
+    const cont = document.getElementById('listaOpcionesSelectorCostos');
+    if (!cont || !tipoSelectorCostosActual) return;
+    cont.innerHTML = '';
+
+    const q = normalizarTexto(filtroRaw);
+
+    if (tipoSelectorCostosActual === 'tema') {
+        const filtrados = !q
+            ? temasCostosDisponibles
+            : temasCostosDisponibles.filter(t => normalizarTexto(t).includes(q));
+
+        if (filtrados.length === 0) {
+            cont.innerHTML = `<div style="padding: 18px; text-align: center; color: var(--ngc-text-faded);">Sin coincidencias...</div>`;
+            return;
+        }
+
+        filtrados.forEach(t => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `pres-picker-item${selTema.value === t ? ' active' : ''}`;
+            btn.innerHTML = `<div style="font-weight: 600; color: var(--ngc-text-main); line-height: 1.25;">${escaparHTMLCostos(t)}</div>`;
+            btn.onclick = () => {
+                selTema.value = t;
+                sumTema.innerText = t;
+                cerrarSelectorCostos();
+                updateSubtema();
+            };
+            cont.appendChild(btn);
+        });
+        return;
+    }
+
+    const filtrados = !q
+        ? conceptosCostosDisponibles
+        : conceptosCostosDisponibles.filter(item =>
+            normalizarTexto(`${item.concepto} ${item.fuente} ${item.codigo}`).includes(q)
+        );
+
+    if (filtrados.length === 0) {
+        cont.innerHTML = `<div style="padding: 18px; text-align: center; color: var(--ngc-text-faded);">Sin coincidencias...</div>`;
+        return;
+    }
+
+    filtrados.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const esActual = selConcepto.value === item.concepto && itemActual?.fuente === item.fuente;
+        btn.className = `pres-picker-item${esActual ? ' active' : ''}`;
+        btn.innerHTML = `
+            <div style="font-weight: 600; color: var(--ngc-text-main); line-height: 1.35;">${escaparHTMLCostos(item.concepto)}</div>
+            <div class="costos-option-meta">
+                <span>${escaparHTMLCostos(item.fuente)} • ${escaparHTMLCostos(item.codigo)}</span>
+                <strong style="color: var(--success-green);">${formatearMoneda(item.precio)}</strong>
+            </div>
+        `;
+        btn.onclick = () => {
+            selConcepto.value = item.concepto;
+            sumConcepto.innerText = item.concepto;
+            cerrarSelectorCostos();
+            seleccionarItemCompleto(item, false);
+        };
+        cont.appendChild(btn);
+    });
+}
+
 function updateTemas(preservarSeleccion = false) {
     const filteredByFuente = allData.filter(d => selectedFuentes.includes(d.fuente));
     const temas = [...new Set(filteredByFuente.map(d => d.tema))].filter(t => t).sort();
-
-    const optionsTema = document.getElementById('optionsTema');
-    const searchTema = document.getElementById('searchTema');
-    if (searchTema) searchTema.value = '';
-    optionsTema.innerHTML = '';
+    temasCostosDisponibles = temas;
 
     const prevTema = preservarSeleccion ? selTema.value : '';
     if (!preservarSeleccion || !temas.includes(prevTema)) {
@@ -646,69 +782,45 @@ function updateTemas(preservarSeleccion = false) {
     }
 
     if (temas.length > 0) {
-        detTema.removeAttribute('disabled');
+        if (btnSelectTema) btnSelectTema.disabled = false;
         sumTema.innerText = selTema.value || '-- Seleccionar Categoría --';
 
-        temas.forEach(t => {
-            const opt = document.createElement('div');
-            opt.className = 'corp-select-option';
-            opt.dataset.search = normalizarTexto(t);
-            opt.innerText = t;
-            opt.onclick = () => {
-                selTema.value = t;
-                sumTema.innerText = t;
-                detTema.removeAttribute('open');
-                updateSubtema();
-            };
-            optionsTema.appendChild(opt);
-        });
+        if (selTema.value) {
+            conceptosCostosDisponibles = allData.filter(
+                d => selectedFuentes.includes(d.fuente) && d.tema === selTema.value && d.concepto
+            );
+            if (btnSelectConcepto) btnSelectConcepto.disabled = conceptosCostosDisponibles.length === 0;
+        }
     } else {
-        detTema.setAttribute('disabled', 'true');
+        if (btnSelectTema) btnSelectTema.disabled = true;
         sumTema.innerText = 'Activá al menos una fuente';
+        conceptosCostosDisponibles = [];
+        if (btnSelectConcepto) btnSelectConcepto.disabled = true;
     }
 }
 
 function updateSubtema() {
     const temaSelected = selTema.value;
-    const optionsConcepto = document.getElementById('optionsConcepto');
-    const searchConcepto = document.getElementById('searchConcepto');
-
-    if (searchConcepto) searchConcepto.value = '';
-    optionsConcepto.innerHTML = '';
     selConcepto.value = '';
     resCard.classList.add('oculto');
 
     if (!temaSelected) {
-        detConcepto.setAttribute('disabled', 'true');
+        conceptosCostosDisponibles = [];
+        if (btnSelectConcepto) btnSelectConcepto.disabled = true;
         sumConcepto.innerText = 'Seleccione categoría primero...';
         return;
     }
 
-    detConcepto.removeAttribute('disabled');
-    sumConcepto.innerText = '-- Seleccionar Concepto --';
+    conceptosCostosDisponibles = allData.filter(
+        d => selectedFuentes.includes(d.fuente) && d.tema === temaSelected && d.concepto
+    );
 
-    const subtemas = allData.filter(d => selectedFuentes.includes(d.fuente) && d.tema === temaSelected && d.concepto);
+    if (btnSelectConcepto) btnSelectConcepto.disabled = conceptosCostosDisponibles.length === 0;
+    sumConcepto.innerText = conceptosCostosDisponibles.length > 0
+        ? '-- Seleccionar Concepto --'
+        : 'Sin conceptos en esta categoría';
+                                                                              }
 
-    subtemas.forEach(item => {
-        const opt = document.createElement('div');
-        opt.className = 'corp-select-option';
-        opt.dataset.search = normalizarTexto(`${item.concepto} ${item.fuente} ${item.codigo}`);
-        opt.innerHTML = `
-            <div style="line-height: 1.35;">${item.concepto}</div>
-            <div class="costos-option-meta">
-                <span>${item.fuente} • ${item.codigo}</span>
-                <strong style="color: var(--success-green);">${formatearMoneda(item.precio)}</strong>
-            </div>
-        `;
-        opt.onclick = () => {
-            selConcepto.value = item.concepto;
-            sumConcepto.innerText = item.concepto;
-            detConcepto.removeAttribute('open');
-            seleccionarItemCompleto(item, false);
-        };
-        optionsConcepto.appendChild(opt);
-    });
-}
 
 // =======================================================
 // VISUALIZACIÓN DE RESULTADO, CANTIDAD Y COMPARATIVA
@@ -959,12 +1071,11 @@ function compartirCotizacionWhatsApp() {
 function resetDropdownsCascade() {
     selTema.value = '';
     sumTema.innerText = '-- Seleccionar Categoría --';
-    detTema.removeAttribute('open');
 
     selConcepto.value = '';
     sumConcepto.innerText = 'Seleccione categoría primero...';
-    detConcepto.setAttribute('disabled', 'true');
-    detConcepto.removeAttribute('open');
+    if (btnSelectConcepto) btnSelectConcepto.disabled = true;
+    conceptosCostosDisponibles = [];
 
     itemActual = null;
     cantidadActual = 1;
@@ -1050,59 +1161,11 @@ function inicializarEventosUI() {
         });
     }
 
-    // Buscadores internos dentro de los acordeones
-    const searchTema = document.getElementById('searchTema');
-    if (searchTema) {
-        searchTema.addEventListener('click', e => e.stopPropagation());
-        searchTema.addEventListener('input', () => {
-            const q = normalizarTexto(searchTema.value);
-            document.querySelectorAll('#optionsTema .corp-select-option').forEach(opt => {
-                opt.style.display = opt.dataset.search.includes(q) ? 'block' : 'none';
-            });
-        });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', ajustarAlturaSelectorCostosConTeclado);
     }
 
-    const searchConcepto = document.getElementById('searchConcepto');
-    if (searchConcepto) {
-        searchConcepto.addEventListener('click', e => e.stopPropagation());
-        searchConcepto.addEventListener('input', () => {
-            const q = normalizarTexto(searchConcepto.value);
-            document.querySelectorAll('#optionsConcepto .corp-select-option').forEach(opt => {
-                opt.style.display = opt.dataset.search.includes(q) ? 'block' : 'none';
-            });
-        });
-    }
-
-    // Bloquear apertura cuando <details> tiene [disabled] y cerrar el otro acordeón al abrir uno
-    document.querySelectorAll('details.corp-custom-select').forEach(det => {
-        const summary = det.querySelector('summary');
-        if (summary) {
-            summary.addEventListener('click', (e) => {
-                if (det.hasAttribute('disabled')) {
-                    e.preventDefault();
-                }
-            });
-        }
-
-        det.addEventListener('toggle', () => {
-            if (det.open) {
-                document.querySelectorAll('details.corp-custom-select').forEach(other => {
-                    if (other !== det) other.removeAttribute('open');
-                });
-                const innerInput = det.querySelector('.pres-select-search');
-                if (innerInput) setTimeout(() => innerInput.focus(), 50);
-            }
-        });
-    });
-
-    // Cerrar desplegables y sugerencias al tocar afuera
     document.addEventListener('click', (event) => {
-        document.querySelectorAll('details.corp-custom-select').forEach(det => {
-            if (det.open && !det.contains(event.target)) {
-                det.removeAttribute('open');
-            }
-        });
-
         if (qInput && suggestionsList && event.target !== qInput && !suggestionsList.contains(event.target)) {
             suggestionsList.classList.add('oculto');
         }
