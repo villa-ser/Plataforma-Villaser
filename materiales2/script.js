@@ -365,85 +365,152 @@ async function fetchData() {
 }
 
 // ==========================================
-// MOTOR DE CASCADA CON BUSCADOR INTEGRADO
+// MOTOR DE CASCADA CON SELECTOR FLOTANTE
 // ==========================================
-function llenarSelectAcordeon(idSuffix, dataArray, onChangeCallback) {
+const CONFIG_NIVELES_MAT = {
+    Tema: { titulo: '1. Seleccionar Categoría', icono: 'fa-layer-group', placeholder: 'Buscar categoría...' },
+    Concepto: { titulo: '2. Seleccionar Material', icono: 'fa-box-open', placeholder: 'Buscar material...' },
+    Nivel3: { titulo: '3. Seleccionar Detalle', icono: 'fa-sliders', placeholder: 'Filtrar detalle...' },
+    Nivel4: { titulo: '4. Seleccionar Extra I', icono: 'fa-tag', placeholder: 'Filtrar opción...' },
+    Nivel5: { titulo: '5. Seleccionar Extra II', icono: 'fa-tags', placeholder: 'Filtrar opción...' }
+};
+
+const opcionesPorNivelMat = {
+    Tema: [],
+    Concepto: [],
+    Nivel3: [],
+    Nivel4: [],
+    Nivel5: []
+};
+
+const callbacksPorNivelMat = {};
+let nivelSelectorMatActual = null;
+
+function ajustarAlturaSelectorMatConTeclado() {
+    const modal = document.getElementById('modalSelectorMateriales');
+    const card = document.getElementById('cardSelectorMateriales');
+    if (!modal || modal.classList.contains('oculto') || !card) return;
+
+    const vvHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    card.style.maxHeight = `${Math.max(220, vvHeight - 24)}px`;
+}
+
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', ajustarAlturaSelectorMatConTeclado);
+}
+
+function configurarSelectorMaterial(idSuffix, dataArray, onChangeCallback) {
     const hiddenInput = document.getElementById('sel' + idSuffix);
     const summary = document.getElementById('sum' + idSuffix);
-    const list = document.getElementById('list' + idSuffix);
-    const details = document.getElementById('det' + idSuffix);
+    const btn = document.getElementById('btnSelect' + idSuffix);
 
-    if (!hiddenInput || !summary || !list || !details) return;
+    if (!hiddenInput || !summary || !btn) return;
 
-    list.innerHTML = '';
     hiddenInput.value = '';
     summary.innerText = '-- SELECCIONE --';
 
     const unicos = [...new Set(dataArray)].filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
+    opcionesPorNivelMat[idSuffix] = unicos;
+    callbacksPorNivelMat[idSuffix] = onChangeCallback || null;
 
-    if (unicos.length === 0) {
-        details.setAttribute('disabled', 'true');
-        details.style.pointerEvents = 'none';
-        details.style.opacity = '0.5';
-        details.removeAttribute('open');
-    } else {
-        details.removeAttribute('disabled');
-        details.style.pointerEvents = 'auto';
-        details.style.opacity = '1';
-
-        if (unicos.length > 6) {
-            const searchWrap = document.createElement('div');
-            searchWrap.className = 'pres-select-search-wrap';
-
-            const searchInput = document.createElement('input');
-            searchInput.type = 'search';
-            searchInput.className = 'corp-input pres-select-search';
-            searchInput.placeholder = 'Buscar opción...';
-            searchInput.onclick = (e) => e.stopPropagation();
-
-            const emptyMsg = document.createElement('div');
-            emptyMsg.className = 'pres-select-empty oculto';
-            emptyMsg.innerText = 'Sin coincidencias';
-
-            searchInput.oninput = (e) => {
-                const q = normalizarTexto(e.target.value);
-                let visibles = 0;
-                list.querySelectorAll('.corp-select-option').forEach(opt => {
-                    const match = normalizarTexto(opt.innerText).includes(q);
-                    opt.style.display = match ? '' : 'none';
-                    if (match) visibles++;
-                });
-                emptyMsg.classList.toggle('oculto', visibles > 0);
-            };
-
-            searchWrap.appendChild(searchInput);
-            list.appendChild(searchWrap);
-            list.appendChild(emptyMsg);
-
-            details.ontoggle = () => {
-                if (details.open) {
-                    setTimeout(() => searchInput.focus(), 50);
-                }
-            };
-        } else {
-            details.ontoggle = null;
-        }
-
-        unicos.forEach(val => {
-            const option = document.createElement('div');
-            option.className = 'corp-select-option';
-            option.innerText = val;
-            option.onclick = () => {
-                hiddenInput.value = val;
-                summary.innerText = val;
-                details.removeAttribute('open');
-                if (onChangeCallback) onChangeCallback();
-                actualizarPreviewSeleccion();
-            };
-            list.appendChild(option);
-        });
-    }
+    btn.disabled = unicos.length === 0;
     actualizarPreviewSeleccion();
+}
+
+function obtenerRutaPreviasNivel(idSuffix) {
+    const orden = ['Tema', 'Concepto', 'Nivel3', 'Nivel4', 'Nivel5'];
+    const idx = orden.indexOf(idSuffix);
+    if (idx <= 0) return '';
+    return orden
+        .slice(0, idx)
+        .map(niv => document.getElementById('sel' + niv)?.value)
+        .filter(Boolean)
+        .join(' › ');
+}
+
+function abrirSelectorMateriales(idSuffix) {
+    const btn = document.getElementById('btnSelect' + idSuffix);
+    const opciones = opcionesPorNivelMat[idSuffix] || [];
+    if (!btn || btn.disabled || opciones.length === 0) return;
+
+    nivelSelectorMatActual = idSuffix;
+    const modal = document.getElementById('modalSelectorMateriales');
+    const titulo = document.getElementById('tituloSelectorMateriales');
+    const rutaEl = document.getElementById('rutaSelectorMateriales');
+    const inputBuscador = document.getElementById('inputBuscadorSelectorMat');
+    if (!modal || !titulo || !inputBuscador) return;
+
+    const cfg = CONFIG_NIVELES_MAT[idSuffix] || { titulo: 'Seleccionar', icono: 'fa-list', placeholder: 'Buscar...' };
+    titulo.innerHTML = `<i class="fa-solid ${cfg.icono}" style="color: var(--ngc-neon);"></i> ${cfg.titulo}`;
+    inputBuscador.placeholder = cfg.placeholder;
+    inputBuscador.value = '';
+
+    const ruta = obtenerRutaPreviasNivel(idSuffix);
+    if (rutaEl) {
+        rutaEl.innerText = ruta;
+        rutaEl.classList.toggle('oculto', !ruta);
+    }
+
+    renderOpcionesSelectorMat(opciones);
+
+    modal.classList.remove('oculto');
+    ajustarAlturaSelectorMatConTeclado();
+
+    if (opciones.length > 5) {
+        setTimeout(() => {
+            inputBuscador.focus();
+            ajustarAlturaSelectorMatConTeclado();
+        }, 60);
+    }
+}
+
+function cerrarSelectorMateriales() {
+    const modal = document.getElementById('modalSelectorMateriales');
+    if (modal) modal.classList.add('oculto');
+    nivelSelectorMatActual = null;
+}
+
+function filtrarOpcionesSelectorMat() {
+    if (!nivelSelectorMatActual) return;
+    const q = normalizarTexto(document.getElementById('inputBuscadorSelectorMat')?.value);
+    const base = opcionesPorNivelMat[nivelSelectorMatActual] || [];
+    const filtradas = !q ? base : base.filter(op => normalizarTexto(op).includes(q));
+    renderOpcionesSelectorMat(filtradas);
+}
+
+function renderOpcionesSelectorMat(lista) {
+    const cont = document.getElementById('listaOpcionesSelectorMat');
+    if (!cont) return;
+    cont.innerHTML = '';
+
+    if (!lista || lista.length === 0) {
+        cont.innerHTML = `<div style="padding: 18px; text-align: center; color: var(--ngc-text-faded);">Sin coincidencias...</div>`;
+        return;
+    }
+
+    const idSuffix = nivelSelectorMatActual;
+    const valorActual = document.getElementById('sel' + idSuffix)?.value || '';
+
+    lista.forEach(val => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const esActual = valorActual === val;
+        btn.className = `pres-picker-item${esActual ? ' active' : ''}`;
+        btn.innerHTML = `<div style="font-weight: 600; color: var(--ngc-text-main); line-height: 1.25;">${escapeHTML(val)}</div>`;
+
+        btn.onclick = () => {
+            const hiddenInput = document.getElementById('sel' + idSuffix);
+            const summary = document.getElementById('sum' + idSuffix);
+            const cb = callbacksPorNivelMat[idSuffix];
+
+            if (hiddenInput) hiddenInput.value = val;
+            if (summary) summary.innerText = val;
+            cerrarSelectorMateriales();
+            if (cb) cb();
+            actualizarPreviewSeleccion();
+        };
+        cont.appendChild(btn);
+    });
 }
 
 function actualizarPreviewSeleccion() {
@@ -468,31 +535,31 @@ function actualizarPreviewSeleccion() {
 }
 
 function poblarTemas() {
-    llenarSelectAcordeon('Tema', dbMateriales.map(i => i.tema), cambioTema);
+    configurarSelectorMaterial('Tema', dbMateriales.map(i => i.tema), cambioTema);
 }
 
 function cambioTema() {
     const t = document.getElementById('selTema').value;
-    llenarSelectAcordeon('Concepto', dbMateriales.filter(i => i.tema === t).map(i => i.concepto), cambioConcepto);
-    llenarSelectAcordeon('Nivel3', []);
-    llenarSelectAcordeon('Nivel4', []);
-    llenarSelectAcordeon('Nivel5', []);
+    configurarSelectorMaterial('Concepto', dbMateriales.filter(i => i.tema === t).map(i => i.concepto), cambioConcepto);
+    configurarSelectorMaterial('Nivel3', []);
+    configurarSelectorMaterial('Nivel4', []);
+    configurarSelectorMaterial('Nivel5', []);
 }
 
 function cambioConcepto() {
     const t = document.getElementById('selTema').value;
     const c = document.getElementById('selConcepto').value;
-    llenarSelectAcordeon('Nivel3', dbMateriales.filter(i => i.tema === t && i.concepto === c).map(i => i.nivel3), cambioNivel3);
-    llenarSelectAcordeon('Nivel4', []);
-    llenarSelectAcordeon('Nivel5', []);
+    configurarSelectorMaterial('Nivel3', dbMateriales.filter(i => i.tema === t && i.concepto === c).map(i => i.nivel3), cambioNivel3);
+    configurarSelectorMaterial('Nivel4', []);
+    configurarSelectorMaterial('Nivel5', []);
 }
 
 function cambioNivel3() {
     const t = document.getElementById('selTema').value;
     const c = document.getElementById('selConcepto').value;
     const n3 = document.getElementById('selNivel3').value;
-    llenarSelectAcordeon('Nivel4', dbMateriales.filter(i => i.tema === t && i.concepto === c && i.nivel3 === n3).map(i => i.nivel4), cambioNivel4);
-    llenarSelectAcordeon('Nivel5', []);
+    configurarSelectorMaterial('Nivel4', dbMateriales.filter(i => i.tema === t && i.concepto === c && i.nivel3 === n3).map(i => i.nivel4), cambioNivel4);
+    configurarSelectorMaterial('Nivel5', []);
 }
 
 function cambioNivel4() {
@@ -500,17 +567,8 @@ function cambioNivel4() {
     const c = document.getElementById('selConcepto').value;
     const n3 = document.getElementById('selNivel3').value;
     const n4 = document.getElementById('selNivel4').value;
-    llenarSelectAcordeon('Nivel5', dbMateriales.filter(i => i.tema === t && i.concepto === c && i.nivel3 === n3 && i.nivel4 === n4).map(i => i.nivel5));
+    configurarSelectorMaterial('Nivel5', dbMateriales.filter(i => i.tema === t && i.concepto === c && i.nivel3 === n3 && i.nivel4 === n4).map(i => i.nivel5));
 }
-
-document.addEventListener('click', function(event) {
-    const details = document.querySelectorAll('.corp-custom-select');
-    details.forEach(det => {
-        if (!det.contains(event.target)) {
-            det.removeAttribute('open');
-        }
-    });
-});
 
 // ==========================================
 // GESTIÓN DE CLIENTE Y FLUJO DE PASOS
