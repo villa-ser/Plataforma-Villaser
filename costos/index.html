@@ -126,6 +126,90 @@
             cursor: pointer;
             text-align: left;
         }
+
+                /* Selector flotante anclado arriba del teclado (homologado con Presupuestos) */
+        #modalSelectorCostos {
+            z-index: 10015 !important;
+            align-items: flex-start !important;
+            padding: 12px !important;
+        }
+
+        #cardSelectorCostos {
+            width: 100%;
+            max-width: 500px;
+            max-height: calc(100dvh - 24px);
+            margin: 0 auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+            overflow: hidden;
+        }
+
+        .costos-picker-breadcrumb {
+            font-size: 0.75rem;
+            color: var(--ngc-neon);
+            font-weight: 600;
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .pres-picker-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 10px;
+            padding-right: 2px;
+        }
+
+        .pres-picker-item {
+            width: 100%;
+            text-align: left;
+            padding: 11px 12px;
+            border-radius: 8px;
+            background: var(--ngc-bg-input);
+            border: 1px solid var(--ngc-privacy-border);
+            color: var(--ngc-text-main);
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .pres-picker-item.active {
+            border-color: var(--ngc-neon);
+            background: rgba(35, 116, 225, 0.12);
+        }
+
+        .pres-select-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            min-height: 44px;
+        }
+
+        .pres-select-trigger span {
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .pres-select-trigger:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
     </style>
 </head>
 <body>
@@ -139,6 +223,23 @@
     </div>
 </div>
 
+    <!-- MODAL SELECTOR CON BUSCADOR (CATEGORÍA / CONCEPTO) -->
+<div id="modalSelectorCostos" class="modal-overlay oculto gpu-accel" onclick="if(event.target === this) cerrarSelectorCostos()">
+    <div id="cardSelectorCostos" class="corp-modal-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <h3 id="tituloSelectorCostos" style="margin: 0; font-size: 1rem; color: var(--ngc-text-main); justify-content: flex-start;">
+                Seleccionar
+            </h3>
+            <button type="button" class="corp-btn-small danger" onclick="cerrarSelectorCostos()">
+                <i class="fa-solid fa-xmark"></i> Cerrar
+            </button>
+        </div>
+        <div id="rutaSelectorCostos" class="costos-picker-breadcrumb oculto"></div>
+        <input type="text" id="inputBuscadorSelectorCostos" class="corp-input" placeholder="Buscar..." autocomplete="off" oninput="filtrarOpcionesSelectorCostos()">
+        <div id="listaOpcionesSelectorCostos" class="pres-picker-list"></div>
+    </div>
+</div>
+    
 <!-- SPLASH DE CARGA FLOTANTE (EVITA LAYOUT SHIFT) -->
 <div id="loading" class="modal-overlay" style="background: var(--bg-body); z-index: 9998;">
     <div class="corp-card" style="text-align: center; padding: 32px 24px; max-width: 300px; border-bottom: 4px solid var(--ngc-neon);">
@@ -245,35 +346,26 @@
                             </div>
                         </div>
                         
-                        <!-- Categoría / Rubro -->
+                                                <!-- Categoría / Rubro -->
                         <div class="row-group" style="margin-bottom: 0;">
                             <label>Categoría / Rubro</label>
-                            <details id="detTema" class="corp-custom-select" disabled>
-                                <summary id="sumTema" class="corp-input">Aguarde un momento...</summary>
-                                <div id="listTema" class="corp-select-list">
-                                    <div class="pres-select-search-wrap">
-                                        <input type="text" id="searchTema" class="corp-input pres-select-search" placeholder="Filtrar rubro..." autocomplete="off">
-                                    </div>
-                                    <div id="optionsTema"></div>
-                                </div>
-                            </details>
+                            <button type="button" id="btnSelectTema" class="corp-input pres-select-trigger" onclick="abrirSelectorCostos('tema')" disabled>
+                                <span id="sumTema">Aguarde un momento...</span>
+                                <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                            </button>
                             <input type="hidden" id="selTema" value="">
                         </div>
 
                         <!-- Concepto Específico -->
                         <div class="row-group" style="margin-bottom: 0;">
                             <label>Concepto Específico</label>
-                            <details id="detConcepto" class="corp-custom-select" disabled>
-                                <summary id="sumConcepto" class="corp-input">Seleccione categoría primero...</summary>
-                                <div id="listConcepto" class="corp-select-list">
-                                    <div class="pres-select-search-wrap">
-                                        <input type="text" id="searchConcepto" class="corp-input pres-select-search" placeholder="Filtrar trabajo..." autocomplete="off">
-                                    </div>
-                                    <div id="optionsConcepto"></div>
-                                </div>
-                            </details>
+                            <button type="button" id="btnSelectConcepto" class="corp-input pres-select-trigger" onclick="abrirSelectorCostos('concepto')" disabled>
+                                <span id="sumConcepto">Seleccione categoría primero...</span>
+                                <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; opacity: 0.7; flex-shrink: 0;"></i>
+                            </button>
                             <input type="hidden" id="selConcepto" value="">
                         </div>
+                        
                     
                     </div>
                 </details>
