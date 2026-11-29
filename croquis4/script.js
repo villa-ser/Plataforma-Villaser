@@ -1014,6 +1014,85 @@ function eliminarTramo(idx) {
     renderizarTodoCroquis();
 }
 
+function obtenerPuntosRecorridoPared(a, b) {
+    const W = estadoCroquis.ancho || 3.50;
+    const L = estadoCroquis.largo || 3.20;
+    const H = estadoCroquis.alto || 2.60;
+    const zA = a.z ?? 0;
+    const zB = b.z ?? 0;
+    const mA = a.muro || 'TECHO';
+    const mB = b.muro || 'TECHO';
+
+    if (mA === 'TECHO' && mB === 'TECHO') {
+        return [{ x: a.x, y: a.y, z: zA }, { x: b.x, y: b.y, z: zB }];
+    }
+    if (mA === 'TECHO') {
+        return [
+            { x: a.x, y: a.y, z: zA },
+            { x: b.x, y: b.y, z: H },
+            { x: b.x, y: b.y, z: zB }
+        ];
+    }
+    if (mB === 'TECHO') {
+        return [
+            { x: a.x, y: a.y, z: zA },
+            { x: a.x, y: a.y, z: H },
+            { x: b.x, y: b.y, z: zB }
+        ];
+    }
+
+    const pts = [{ x: a.x, y: a.y, z: zA }];
+
+    // Misma pared: tramo recto horizontal a cota zA y ajuste vertical a zB si difiere
+    if (mA === mB) {
+        if (Math.abs(zB - zA) > 0.01) {
+            pts.push({ x: b.x, y: b.y, z: zA });
+        }
+        pts.push({ x: b.x, y: b.y, z: zB });
+        return pts;
+    }
+
+    // Paredes opuestas: rodea por el perímetro más corto pasando por dos esquinas
+    if ((mA === 'OESTE' && mB === 'ESTE') || (mA === 'ESTE' && mB === 'OESTE')) {
+        const distNorte = a.y + W + b.y;
+        const distSur = (L - a.y) + W + (L - b.y);
+        const yEsquina = distNorte <= distSur ? 0 : L;
+        pts.push({ x: a.x, y: yEsquina, z: zA });
+        pts.push({ x: b.x, y: yEsquina, z: zA });
+        if (Math.abs(zB - zA) > 0.01) {
+            pts.push({ x: b.x, y: b.y, z: zA });
+        }
+        pts.push({ x: b.x, y: b.y, z: zB });
+        return pts;
+    }
+
+    if ((mA === 'NORTE' && mB === 'SUR') || (mA === 'SUR' && mB === 'NORTE')) {
+        const distOeste = a.x + L + b.x;
+        const distEste = (W - a.x) + L + (W - b.x);
+        const xEsquina = distOeste <= distEste ? 0 : W;
+        pts.push({ x: xEsquina, y: a.y, z: zA });
+        pts.push({ x: xEsquina, y: b.y, z: zA });
+        if (Math.abs(zB - zA) > 0.01) {
+            pts.push({ x: b.x, y: b.y, z: zA });
+        }
+        pts.push({ x: b.x, y: b.y, z: zB });
+        return pts;
+    }
+
+    // Paredes contiguas (en L): avanza hasta la esquina compartida y dobla 90°
+    const esNorte = mA === 'NORTE' || mB === 'NORTE';
+    const esOeste = mA === 'OESTE' || mB === 'OESTE';
+    const cx = esOeste ? 0 : W;
+    const cy = esNorte ? 0 : L;
+
+    pts.push({ x: cx, y: cy, z: zA });
+    if (Math.abs(zB - zA) > 0.01) {
+        pts.push({ x: b.x, y: b.y, z: zA });
+    }
+    pts.push({ x: b.x, y: b.y, z: zB });
+    return pts;
+}
+
 function calcularLongitudTramo25D(tramo) {
     const a = estadoCroquis.elementos.find(e => e.id === tramo.desde);
     const b = estadoCroquis.elementos.find(e => e.id === tramo.hasta);
@@ -1031,13 +1110,21 @@ function calcularLongitudTramo25D(tramo) {
         return zA + dx + dy + zB;
     }
     if (via === 'PARED') {
-        return dx + dy + dz;
+        const pts = obtenerPuntosRecorridoPared(a, b);
+        let total = 0;
+        for (let i = 1; i < pts.length; i++) {
+            total += Math.abs(pts[i].x - pts[i - 1].x)
+                   + Math.abs(pts[i].y - pts[i - 1].y)
+                   + Math.abs(pts[i].z - pts[i - 1].z);
+        }
+        return total;
     }
     if (a.muro === 'TECHO' || b.muro === 'TECHO') {
         return dx + dy + dz;
     }
     return Math.abs(techo - zA) + dx + dy + Math.abs(techo - zB);
 }
+
 
 function calcularComputo25D() {
     if (
