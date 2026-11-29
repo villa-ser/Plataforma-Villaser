@@ -168,23 +168,7 @@ function normalizarEstadoCroquis(raw) {
 function cargarEstadoInicial() {
     let tieneEstadoGuardado = false;
 
-    // 1. Verificar cliente global activo
-    try {
-        const cliGlobRaw = localStorage.getItem(STORAGE_KEY_CLIENTE_GLOBAL);
-        if (cliGlobRaw) {
-            const cg = JSON.parse(cliGlobRaw);
-            if (cg && cg.nombre) {
-                document.getElementById('cliNombre').value = cg.nombre || '';
-                document.getElementById('cliDireccion').value = cg.direccion || '';
-                document.getElementById('cliProyecto').value = cg.proyecto || '';
-                telefonoClienteActual = cg.telefono || '';
-                clienteDesdeAgenda = true;
-                permiteGuardarNube = true;
-            }
-        }
-    } catch (e) {}
-
-    // 2. Restaurar estado local completo del croquis (cajas, tramos, medidas, aberturas)
+    // 1. Restaurar estado local propio del croquis (si había un trabajo en curso)
     try {
         const savedRaw = localStorage.getItem(STORAGE_KEY_CROQUIS);
         if (savedRaw) {
@@ -200,7 +184,7 @@ function cargarEstadoInicial() {
                 clienteDesdeAgenda = Boolean(parsed.clienteDesdeAgenda);
                 permiteGuardarNube = parsed.permiteGuardarNube !== false;
                 nombreBorradorActual = parsed.nombreBorradorActual || null;
-                telefonoClienteActual = parsed.telefonoClienteActual || telefonoClienteActual;
+                telefonoClienteActual = parsed.telefonoClienteActual || '';
                 if (Array.isArray(parsed.materialesEditadosDesdeCatalogo) && parsed.materialesEditadosDesdeCatalogo.length > 0) {
                     materialesEditadosDesdeCatalogo = parsed.materialesEditadosDesdeCatalogo;
                 }
@@ -211,7 +195,7 @@ function cargarEstadoInicial() {
         console.warn('Error cargando estado local de croquis:', e);
     }
 
-    // 3. Verificar retorno desde Materiales con ítems editados (sobre el estado ya restaurado)
+    // 2. Verificar retorno desde Materiales con ítems editados
     if (verificarRetornoDesdeMateriales()) {
         return;
     }
