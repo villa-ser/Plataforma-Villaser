@@ -1,0 +1,402 @@
+/* ========================================================================== */
+/* ESTILOS DE ESCRITORIO Y TABLET - MÓDULO EDITOR DE PRECIOS (ADMIN-PRECIOS)  */
+/* Ubicación: /admin-precios/escritorio.css                                   */
+/* ========================================================================== */
+
+@media (min-width: 768px) {
+
+    /* ---------------------------------------------------------------------- */
+    /* 1. ESTRUCTURA MAESTRA (MASTER-DETAIL: PANEL DE CONTROL + ÁREA TRABAJO) */
+    /* ---------------------------------------------------------------------- */
+    body {
+        padding: 18px 24px 96px 24px;
+    }
+
+    /* Anula el flex-row de global.css (>=992px) y arma grilla de 2 columnas */
+    #app.ap-main-container {
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        column-gap: 20px;
+        row-gap: 16px;
+        align-items: start;
+        width: 100%;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding-bottom: 24px;
+    }
+
+    /* Barra superior ocupa todo el ancho arriba */
+    #app.ap-main-container > .ap-topbar {
+        grid-column: 1 / -1;
+        position: sticky;
+        top: 14px;
+        z-index: 90;
+        height: 60px;
+        padding: 0 18px;
+        border-radius: 14px;
+    }
+
+    .ap-topbar-title {
+        font-size: 1.12rem;
+    }
+
+    /* Columna Izquierda: Panel fijo (sticky) de Columna y Rubro */
+    #app.ap-main-container > .corp-card:first-of-type {
+        grid-column: 1;
+        position: sticky;
+        top: 88px;
+        margin-bottom: 0 !important;
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    /* Columna Derecha: Listado de conceptos */
+    #cardResultados {
+        grid-column: 2;
+        padding: 18px 20px;
+        border-radius: 14px;
+    }
+
+    /* Estado vacío elegante en columna derecha antes de elegir un rubro */
+    #app.ap-main-container:has(#cardResultados.oculto)::after {
+        content: "Seleccioná una columna y un Tema / Rubro en el panel izquierdo para comenzar a editar";
+        grid-column: 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 340px;
+        padding: 36px;
+        text-align: center;
+        color: var(--ngc-text-faded);
+        font-size: 0.95rem;
+        font-weight: 500;
+        background: var(--ngc-glass);
+        border: 1px dashed var(--ngc-privacy-border);
+        border-radius: 14px;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* 2. SELECTOR DE COLUMNAS EN GRILLA (SIN SCROLL HORIZONTAL)              */
+    /* ---------------------------------------------------------------------- */
+    /* Oculta el aviso móvil "Deslizá" */
+    #app > .corp-card:first-of-type .ap-section-label:first-of-type span:last-child {
+        display: none;
+    }
+
+    .ap-chips-scroll {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        overflow-x: visible;
+        padding: 2px 0 6px 0;
+        margin-bottom: 14px;
+    }
+
+    .ap-chip {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 8px 10px;
+        border-radius: 9px;
+        font-size: 0.78rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ap-tema-trigger {
+        min-height: 48px;
+        padding: 11px 14px;
+        font-size: 0.9rem;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* 3. TOOLBAR DE RESULTADOS Y AJUSTE MASIVO POR %                         */
+    /* ---------------------------------------------------------------------- */
+    .ap-toolbar-resultados {
+        gap: 12px;
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--ngc-privacy-border);
+    }
+
+    .ap-resultados-header .corp-card-title {
+        font-size: 1.05rem;
+    }
+
+    .ap-badge-campo {
+        font-size: 0.78rem;
+        padding: 5px 11px;
+    }
+
+    /* Ajuste masivo compacto en una sola franja horizontal */
+    .ap-bulk-box {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+    }
+
+    .ap-bulk-box > div:first-child {
+        gap: 10px;
+    }
+
+    .ap-bulk-row {
+        flex-shrink: 0;
+    }
+
+    #inputPorcentajeCustom {
+        width: 125px !important;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* 4. FILAS DE CONCEPTOS ESTILO PLANILLA (ALTA DENSIDAD Y LECTURA RÁPIDA) */
+    /* ---------------------------------------------------------------------- */
+    .concepto-edit-card {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+        border-radius: 10px;
+    }
+
+    /* Orden visual: [CÓDIGO] a la izquierda + [CONCEPTO] alineado al lado */
+    .concepto-edit-header {
+        flex: 1;
+        min-width: 0;
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .badge-codigo {
+        min-width: 74px;
+        text-align: center;
+        font-size: 0.72rem;
+        padding: 4px 8px;
+    }
+
+    .concepto-titulo {
+        font-size: 0.9rem;
+        line-height: 1.35;
+    }
+
+    /* Columna derecha fija para lectura o edición */
+    .ap-valor-lectura {
+        width: 210px;
+        flex-shrink: 0;
+        justify-content: flex-end;
+        text-align: right;
+        padding: 8px 12px;
+        font-size: 0.96rem;
+    }
+
+    .ap-edit-wrap {
+        width: 210px;
+        flex-shrink: 0;
+    }
+
+    .ap-edit-wrap .input-editable {
+        padding: 9px 12px !important;
+        font-size: 0.96rem !important;
+    }
+
+    .ap-diff-hint {
+        font-size: 0.7rem;
+        margin-top: 3px;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* 5. BARRA INFERIOR DE ACCIONES (ALINEADA Y PROPORCIONADA)               */
+    /* ---------------------------------------------------------------------- */
+    .ap-sticky-bar {
+        padding: 12px 24px;
+        backdrop-filter: blur(10px);
+    }
+
+    .ap-sticky-inner {
+        max-width: 1280px;
+        justify-content: flex-end;
+        gap: 12px;
+    }
+
+    .ap-btn-primary {
+        flex: 0 1 auto;
+        min-width: 210px;
+        padding: 0 22px;
+    }
+
+    .ap-btn-cancel,
+    .ap-btn-new-trigger {
+        padding: 0 20px;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* 6. MODALES ADAPTADOS A TABLET Y ESCRITORIO                             */
+    /* ---------------------------------------------------------------------- */
+    #modalSelectorTema .ap-sheet-shell {
+        width: 90%;
+        max-width: 680px;
+        max-height: 82vh;
+        border-radius: 16px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Lista de rubros en 2 columnas dentro del modal */
+    #contenedorListaTemasModal {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        align-content: start;
+        padding: 14px 18px 18px 18px;
+    }
+
+    #contenedorListaTemasModal .ap-tema-option {
+        margin-bottom: 0;
+        height: 100%;
+    }
+
+    #contenedorListaTemasModal > p {
+        grid-column: 1 / -1;
+    }
+
+    #modalNuevo .ap-sheet-shell {
+        width: 90%;
+        max-width: 720px;
+        max-height: 88vh;
+        border-radius: 16px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    #modalNuevo .ap-sheet-body {
+        padding: 20px 24px;
+    }
+
+    #modalNuevo .ap-sheet-footer {
+        justify-content: flex-end;
+        padding: 14px 24px;
+    }
+
+    #modalNuevo .ap-sheet-footer .ap-btn-cancel,
+    #modalNuevo .ap-sheet-footer .ap-btn-primary {
+        flex: 0 1 auto !important;
+        min-width: 170px;
+    }
+
+    /* Toast debajo de la barra superior para no tapar el botón Sincronizar */
+    .toast-corp {
+        top: 86px;
+    }
+}
+
+/* ========================================================================== */
+/* PC / MONITORES DE ESCRITORIO (1024px EN ADELANTE)                          */
+/* ========================================================================== */
+@media (min-width: 1024px) {
+    body {
+        padding: 22px 32px 96px 32px;
+    }
+
+    #app.ap-main-container {
+        grid-template-columns: 360px minmax(0, 1fr);
+        column-gap: 24px;
+        max-width: 1380px;
+    }
+
+    #app.ap-main-container > .corp-card:first-of-type {
+        padding: 20px;
+    }
+
+    .ap-chip {
+        padding: 9px 12px;
+        font-size: 0.82rem;
+    }
+
+    /* Cabecera de resultados y buscador lado a lado */
+    .ap-toolbar-resultados {
+        display: grid;
+        grid-template-columns: 1fr 300px;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .ap-bulk-box {
+        grid-column: 1 / -1;
+    }
+
+    .ap-valor-lectura,
+    .ap-edit-wrap {
+        width: 260px;
+    }
+
+    .ap-sticky-inner {
+        max-width: 1380px;
+    }
+
+    /* Barras de desplazamiento sutiles para listas largas en PC */
+    #contenedorListaTemasModal::-webkit-scrollbar,
+    #modalNuevo .ap-sheet-body::-webkit-scrollbar {
+        width: 7px;
+    }
+
+    #contenedorListaTemasModal::-webkit-scrollbar-thumb,
+    #modalNuevo .ap-sheet-body::-webkit-scrollbar-thumb {
+        background-color: var(--ngc-privacy-border);
+        border-radius: 99px;
+    }
+}
+
+/* ========================================================================== */
+/* INTERACCIONES DE MOUSE Y TECLADO (DISPOSITIVOS CON PUNTERO)                */
+/* ========================================================================== */
+@media (hover: hover) {
+    .ap-nav-btn:hover,
+    .ap-tema-trigger:hover,
+    .ap-btn-cancel:hover {
+        background: var(--ngc-btn-hover);
+        border-color: var(--ngc-neon);
+    }
+
+    .ap-chip:not(.active):hover {
+        background: var(--ngc-btn-hover);
+        color: var(--ngc-text-main);
+        border-color: var(--ngc-neon);
+    }
+
+    .concepto-edit-card:hover {
+        border-color: var(--ngc-neon);
+    }
+
+    .ap-tema-option:hover {
+        border-color: var(--ngc-neon);
+        background: rgba(35, 116, 225, 0.1);
+    }
+
+    .ap-bulk-quick:hover {
+        border-color: var(--ngc-warning);
+        color: var(--ngc-warning);
+    }
+
+    .ap-bulk-apply:hover,
+    .ap-btn-primary:hover {
+        filter: brightness(1.08);
+    }
+
+    .ap-btn-new-trigger:hover {
+        background: rgba(49, 162, 76, 0.24);
+    }
+}
+
+.ap-chip:focus-visible,
+.ap-tema-trigger:focus-visible,
+.ap-nav-btn:focus-visible,
+.ap-btn-primary:focus-visible,
+.ap-btn-cancel:focus-visible,
+.ap-btn-new-trigger:focus-visible,
+.ap-tema-option:focus-visible {
+    outline: 2px solid var(--ngc-neon);
+    outline-offset: 2px;
+      }
