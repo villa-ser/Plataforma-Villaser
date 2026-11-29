@@ -2270,9 +2270,10 @@ async function convertirSvgCroquisAImagen() {
         const imgFinal = document.createElement('img');
         imgFinal.src = pngDataUrl;
         imgFinal.alt = 'Croquis de Planta';
-        imgFinal.style.cssText = 'width: 100%; max-height: 410px; height: auto; object-fit: contain; display: block; margin: 0 auto;';
+        imgFinal.style.cssText = 'width: 418px; height: 410px; max-width: 100%; display: block; margin: 0 auto;';
         contenedor.innerHTML = '';
         contenedor.appendChild(imgFinal);
+        
 
         return () => { contenedor.innerHTML = svgOriginalHTML; };
     } catch (e) {
