@@ -169,6 +169,7 @@ function normalizarEstadoCroquis(raw) {
 function cargarEstadoInicial() {
     let tieneEstadoGuardado = false;
 
+    // 1. Restaurar estado local propio del croquis (si había un trabajo en curso)
     try {
         const savedRaw = localStorage.getItem(STORAGE_KEY_CROQUIS);
         if (savedRaw) {
@@ -195,6 +196,7 @@ function cargarEstadoInicial() {
         console.warn('Error cargando estado local de croquis:', e);
     }
 
+    // 2. Verificar retorno desde Materiales con ítems editados
     if (verificarRetornoDesdeMateriales()) {
         return;
     }
@@ -206,6 +208,7 @@ function cargarEstadoInicial() {
 
     renderizarTodoCroquis();
 }
+
 
 function guardarEstadoLocal(dispararNube = false) {
     try {
