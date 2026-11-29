@@ -1566,14 +1566,14 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     svg += `<line x1="${cotaLeftX - 4}" y1="${oy + roomH}" x2="${cotaLeftX + 4}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
     svg += `<text x="${cotaLeftX - 6}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${cotaLeftX - 6} ${oy + roomH / 2})">${L.toFixed(2).replace('.', ',')} m</text>`;
 
-    // Tramos de cañería proyectados en 3D Cubo o Planta 2D
+        // Tramos de cañería proyectados según vía real (PARED / TECHO / CONTRAPISO)
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
         const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
         if (!a || !b) return;
 
-        const pA = proyectarPunto3D(a.x, a.y, a.z ?? 0, geom);
-        const pB = proyectarPunto3D(b.x, b.y, b.z ?? 0, geom);
+        const zA = a.z ?? 0;
+        const zB = b.z ?? 0;
         const via = tr.via || inferirViaTramo(a, b);
         const L25 = calcularLongitudTramo25D(tr);
 
@@ -1587,21 +1587,86 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             dash = 'stroke-dasharray="2 2"';
         }
 
-        const zMedio = via === 'CONTRAPISO' ? 0 : (via === 'TECHO' ? H : ((a.z ?? 0) + (b.z ?? 0)) / 2);
-        const ptMid = proyectarPunto3D((a.x + b.x) / 2, (a.y + b.y) / 2, zMedio, geom);
-        const dx = pB.px - pA.px;
-        const dy = pB.py - pA.py;
-        const cx = ptMid.px - dy * 0.12;
-        const cy = ptMid.py + dx * 0.12;
+        let lx = 0;
+        let ly = 0;
 
-        svg += `<path d="M ${pA.px} ${pA.py} Q ${cx} ${cy} ${pB.px} ${pB.py}" fill="none" stroke="${strokeColor}" stroke-width="1.8" ${dash}/>`;
+        if (via === 'PARED') {
+            const pts3D = obtenerPuntosRecorridoPared(a, b);
+            const pts2D = pts3D.map(p => {
+                const pt = proyectarPunto3D(p.x, p.y, p.z, geom);
+                // Desplazamiento de 3 px hacia el interior del ambiente para no quedar tapado por el trazo del muro
+                if (p.x <= 0.001) pt.px += 3;
+                else if (p.x >= W - 0.001) pt.px -= 3;
+                if (p.y <= 0.001) pt.py += 3;
+                else if (p.y >= L - 0.001) pt.py -= 3;
+                return pt;
+            });
 
-        const lx = 0.25 * pA.px + 0.5 * cx + 0.25 * pB.px;
-        const ly = 0.25 * pA.py + 0.5 * cy + 0.25 * pB.py;
+            const dPath = pts2D.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.px.toFixed(1)} ${p.py.toFixed(1)}`).join(' ');
+            svg += `<path d="${dPath}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round" ${dash}/>`;
+
+            // Ubicar etiqueta sobre el segmento más largo desplazada hacia el interior
+            let maxSegLen = -1;
+            let bestP1 = pts2D[0];
+            let bestP2 = pts2D[pts2D.length - 1];
+            for (let i = 1; i < pts2D.length; i++) {
+                const segLen = Math.hypot(pts2D[i].px - pts2D[i - 1].px, pts2D[i].py - pts2D[i - 1].py);
+                if (segLen > maxSegLen) {
+                    maxSegLen = segLen;
+                    bestP1 = pts2D[i - 1];
+                    bestP2 = pts2D[i];
+                }
+            }
+
+            const mx = (bestP1.px + bestP2.px) / 2;
+            const my = (bestP1.py + bestP2.py) / 2;
+            const centerX = ox + roomW / 2;
+            const centerY = oy + roomH / 2;
+            if (Math.abs(bestP2.py - bestP1.py) < 2) {
+                lx = mx;
+                ly = my < centerY ? my + 10 : my - 10;
+            } else if (Math.abs(bestP2.px - bestP1.px) < 2) {
+                lx = mx < centerX ? mx + 18 : mx - 18;
+                ly = my;
+            } else {
+                const vx = centerX - mx;
+                const vy = centerY - my;
+                const vLen = Math.hypot(vx, vy) || 1;
+                lx = mx + (vx / vLen) * 14;
+                ly = my + (vy / vLen) * 14;
+            }
+        } else {
+            const zPlano = via === 'CONTRAPISO' ? 0 : H;
+            const pA = proyectarPunto3D(a.x, a.y, zA, geom);
+            const pB = proyectarPunto3D(b.x, b.y, zB, geom);
+            const pPlanoA = proyectarPunto3D(a.x, a.y, zPlano, geom);
+            const pPlanoB = proyectarPunto3D(b.x, b.y, zPlano, geom);
+
+            // Bajadas o subidas verticales por pared hasta losa o contrapiso (visibles en 3D Cubo)
+            if (Math.hypot(pPlanoA.px - pA.px, pPlanoA.py - pA.py) > 0.5) {
+                svg += `<line x1="${pA.px}" y1="${pA.py}" x2="${pPlanoA.px}" y2="${pPlanoA.py}" stroke="${strokeColor}" stroke-width="1.8" ${dash}/>`;
+            }
+            if (Math.hypot(pPlanoB.px - pB.px, pPlanoB.py - pB.py) > 0.5) {
+                svg += `<line x1="${pPlanoB.px}" y1="${pPlanoB.py}" x2="${pB.px}" y2="${pB.py}" stroke="${strokeColor}" stroke-width="1.8" ${dash}/>`;
+            }
+
+            // Cruce por losa (techo) o contrapiso (piso)
+            const ptMid = proyectarPunto3D((a.x + b.x) / 2, (a.y + b.y) / 2, zPlano, geom);
+            const dx = pPlanoB.px - pPlanoA.px;
+            const dy = pPlanoB.py - pPlanoA.py;
+            const cx = ptMid.px - dy * 0.12;
+            const cy = ptMid.py + dx * 0.12;
+
+            svg += `<path d="M ${pPlanoA.px} ${pPlanoA.py} Q ${cx} ${cy} ${pPlanoB.px} ${pPlanoB.py}" fill="none" stroke="${strokeColor}" stroke-width="1.8" ${dash}/>`;
+
+            lx = 0.25 * pPlanoA.px + 0.5 * cx + 0.25 * pPlanoB.px;
+            ly = 0.25 * pPlanoA.py + 0.5 * cy + 0.25 * pPlanoB.py;
+        }
+
         svg += `<rect x="${lx - 15}" y="${ly - 6}" width="30" height="11" rx="3" fill="#ffffff" stroke="${strokeColor}" stroke-width="0.8"/>`;
         svg += `<text x="${lx}" y="${ly + 2.5}" fill="${strokeColor}" font-size="7.5" font-weight="bold" text-anchor="middle">${L25.toFixed(1)}m</text>`;
     });
-
+    
     // Cotas dinámicas del elemento seleccionado (X, Y y caída vertical Z en 3D)
     if (mostrarSeleccion && elementoSeleccionadoId) {
         const sel = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
