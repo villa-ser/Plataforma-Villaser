@@ -20,11 +20,11 @@ const CATALOGOS_DATA = [
                 tags: 'chint chnt coresa baja tension riel din termomagnetica interruptor termomagnetico disyuntor diferencial super inmunizado selectivo seccionador descargador sobretension protector tension puente conexion peine contactor mini contactor modular vacio rele termico auxiliar guardamotor arranque suave variador velocidad frecuencia inverter caja moldeada mccb abierto aire acb fusible nh base cilindrico portafusible conmutador transferencia automatica ats piloto luminoso pulsador selectora parada emergencia botonera colgante factor potencia capacitor regulador varimetrico medidor energia multimedidor rele electronico timer temporizador estrella triangulo solar fotovoltaico inversor mc4 nxb nb1 nl1 nxl nxhb nu6 ex9 cbb nch8 nd9 nxm nxms nxa nf2 nh40 nxz rt36 nhr rt28 nxc cjx1 nxr nxj ns2 njr2 nvf nd16 np2 np8 np3 cj19 nwc6 jkf8 ddsu666 dtsu666 pd7777 pd666 njb1 njyb3 nte8 nkg3 cps'
             },
             {
-                uid: 'Electrolux-resid',
-                titulo: 'Electrolux',
-                driveId:'1XBd83wrpSEl1Lld54Ctayao8nWaqbkz1',
-                descripcion: 'Productos y Sistemas de Baja Tensión.',
-                tags: 'residencial hogar domiciliario'
+                uid: 'electroluz-cat-general',
+                titulo: 'Catálogo Técnico Integral (40 Marcas)',
+                driveId: '1XBd83wrpSEl1Lld54Ctayao8nWaqbkz1',
+                descripcion: 'Catálogo general de soluciones eléctricas: cables BT/MT, maniobra industrial, gabinetes, canalizaciones, puesta a tierra, iluminación y líneas aéreas.',
+                tags: 'electroluz electrolux catalogo general multimarca siemens jeluz sica imsa cedam cimet marlew conextube emanal zoloda hellermann tyton hoyos baw brymen scame reproel fastem ionocaptor mp pampaco morsel metal ce mastil tafopar tait vahle winters releco cpi ece elibet exultt facalu lefkas pei percan plast dixons cobrosa alta tension cables contactores guardamotores capacitores fusibles nh hh gabinetes cablecanales bornes jabalinas pararrayos descargadores'
             },
             {
                 uid: 'res-01m',
