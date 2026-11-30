@@ -48,6 +48,13 @@ const CATALOGOS_DATA = [
                 tags: 'priolo metalurgica industria argentina acometida aerea monofasica conjunto kit pilar bajada curva desarmable cano doble aislacion aprobado caja estanca ip65 6 bocas caja monofasica reset corrugado pvc 1 conector conexion inferior 2 canos sin rosca rigidos acero chapa galvanizada inmersion caliente zinc livianos pesados 3/4 7/8 1 1 1/4 1 1/2 2 pulgadas 19.05 22.20 25.40 31.75 38.10 50.80 3000mm 3m csr34l csr78l csr1l csr114l csr112l csr2l'
             },
             {
+                uid: 'richi-cat-2024',
+                titulo: 'Richi - Catálogo General (2024)',
+                driveId: '1OIwKBzI--apPgYK9-LBEnN8ooJQ-tjGd',
+                descripcion: 'Catálogo general de productos eléctricos e iluminación RICHI (2024). Incluye líneas de tapas y bastidores Quantum GEO, ERA y BIO, sistema modular Quantum (interruptores, pulsadores, dimmers, cargador USB, protector de tensión, automático de palier, sensor IR, RJ11, RJ45 y coaxial), línea exterior Quantum NET, cajas modulares y estancas IP42/IP44 Quantum BOX, Serie Conexión (fichas, tomas, prolongadores y zócalos), reflectores LED (30W a 300W) y paneles LED (6W a 24W).',
+                tags: 'richi catalogo 2024 industria argentina iram quantum geo era bio tapas bastidores acrilico piedra abs aluminio 1 2 3 6 modulos sistema modular interruptor pulsador teclon medio bipolar 216.110 216.148 216.310 216.162 216.147 216.210 216.122 216.121 zumbador dimmer variador velocidad protector sobre baja tension camara detector infrarrojo automatico palier cargador usb regulador volumen 270.312 270.115 270.400 270.100 270.420 270.430 270.120 270.110 270.210 270.111 270.150 270.205 270.190 rj11 rj45 coaxial tv rca 230.100 230.200 230.310 230.210 230.410 adaptador riel din modulo cierre 252.101 252.113 252.103 252.116 252.133 252.121 euroamericano americano 226.060 226.062 226.262 226.260 226.350 quantum net exterior superficie 279.031 279.110 279.160 279.140 279.730 279.700 279.710 279.060 279.062 279.050 279.210 279.231 279.515 279.250 279.260 279.262 279.517 279.518 279.519 quantum box cajas estancas ip42 ip44 termomagnetica diferencial serie conexion prolongadores zapatillas fichas tomacorrientes bipolares zocalos velador 138.53x 138.54x 138.55x 135.22x 125.455 125.287 127.420 125.267 103.285 103.283 102.255 103.273 140.034 140.120 140.432 115.258 reflectores floodlight led 30w 50w 100w 150w 200w 300w 6000k paneles led embutir aplicar 6w 12w 18w 24w'
+            },
+            {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
                 driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
