@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#18191A">
+    
+    <title>Catálogos | Villaser</title>
+
+    <!-- Librería de Íconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- CSS Global -->
+    <link rel="stylesheet" href="../global.css">
+
+    <!-- Detección de Tema Inmediato -->
+    <script>
+        (function() {
+            const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
+            const prefiereClaro = window.matchMedia('(prefers-color-scheme: light)').matches;
+            if (temaGuardado === 'light' || (temaGuardado === 'system' && prefiereClaro)) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+
+    <!-- SDKs de Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+
+    <!-- Puente de conexión centralizado -->
+    <script src="../firebase-config.js"></script>
+
+    <!-- Guardián de seguridad -->
+    <script>
+        firebase.auth().onAuthStateChanged(user => {
+            if (!user || !user.emailVerified) window.location.replace('../index.html');
+        });
+    </script>
+</head>
+<body>
+
+<div id="catLayoutWrapper" class="layout-wrapper cat-layout">
+    
+    <!-- COLUMNA IZQUIERDA (EN MÓVIL ES TODA LA PANTALLA) -->
+    <main class="container cat-nav-column">
+        
+        <!-- BARRA DE NAVEGACIÓN -->
+        <nav class="corp-top-nav" style="justify-content: center;">
+            <div class="corp-nav-title">
+                <i class="fa-solid fa-book-open corp-accent-color"></i> CATÁLOGOS
+            </div>
+        </nav>
+
+        <!-- BUSCADOR Y FILTRO POR RUBRO / MARCA -->
+        <section class="corp-card">
+            <div class="cat-header-tools">
+                <span class="corp-card-title" style="margin: 0; font-size: 0.92rem;">
+                    <i class="fa-solid fa-magnifying-glass corp-accent-color"></i> Buscador Técnico
+                </span>
+                <span id="catContador" class="cat-count-badge">0 archivos</span>
+            </div>
+
+            <div class="ap-search-box" style="margin-bottom: 10px;">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="catSearchInput" class="corp-input" placeholder="Buscar marca, línea, teclas, LED, caños..." autocomplete="off">
+            </div>
+
+            <div class="ap-chips-scroll" id="catChipsContainer" style="margin-bottom: 0;"></div>
+        </section>
+
+        <!-- ACCESO RÁPIDO: RECIENTES -->
+        <section id="catRecientesCard" class="corp-card oculto">
+            <div class="cat-header-tools" style="margin-bottom: 8px;">
+                <span class="corp-card-title" style="margin: 0; font-size: 0.85rem;">
+                    <i class="fa-solid fa-clock-rotate-left corp-accent-color"></i> Consultados Recientemente
+                </span>
+                <button type="button" id="btnLimpiarRecientes" class="pres-mini-act">
+                    <i class="fa-solid fa-xmark"></i> Limpiar
+                </button>
+            </div>
+            <div id="catRecientesList" class="cat-recents-strip"></div>
+        </section>
+
+        <!-- CONTENEDOR DINÁMICO DE CATÁLOGOS -->
+        <div id="catListadoContainer" class="flex-column gap-15"></div>
+
+    </main>
+
+    <!-- COLUMNA DERECHA: VISOR INTEGRADO (SOLO PC Y TABLET HORIZONTAL >= 992px) -->
+    <aside id="catViewerPanel" class="preview-panel cat-viewer-panel" aria-label="Visor de catálogo">
+        
+        <header class="cat-viewer-header">
+            <div class="cat-viewer-doc-info">
+                <div class="cat-viewer-doc-top">
+                    <span id="catViewerBadge" class="cat-viewer-cat-pill">VISOR PDF</span>
+                    <span id="catViewerTitle" class="cat-viewer-doc-title">Ningún catálogo seleccionado</span>
+                </div>
+                <div id="catViewerSubtitle" class="cat-viewer-doc-desc">
+                    Seleccioná una marca y un archivo en el navegador izquierdo para visualizarlo acá.
+                </div>
+            </div>
+
+            <div id="catViewerToolbar" class="cat-viewer-toolbar oculto">
+                <button type="button" id="btnCatExpandir" class="cat-vbtn primary" onclick="toggleExpandirVisorEscritorio()" title="Expandir o restaurar vista dividida">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+                    <span id="lblCatExpandir">Expandir</span>
+                </button>
+
+                <a id="btnCatDrive" href="#" target="_blank" rel="noopener" class="cat-vbtn" title="Abrir en pestaña externa de Google Drive">
+                    <i class="fa-solid fa-up-right-from-square"></i> Drive
+                </a>
+
+                <a id="btnCatDescargar" href="#" target="_blank" rel="noopener" class="cat-vbtn success" title="Descargar archivo PDF">
+                    <i class="fa-solid fa-download"></i> Bajar
+                </a>
+
+                <button type="button" id="btnCatCompartir" class="cat-vbtn" title="Compartir enlace">
+                    <i class="fa-solid fa-share-nodes"></i>
+                </button>
+
+                <button type="button" id="btnCatCerrar" class="cat-vbtn danger" onclick="cerrarVisorEscritorio()" title="Cerrar documento">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="cat-viewer-stage">
+            <!-- Estado inicial sin consumo de datos -->
+            <div id="catViewerEmpty" class="cat-viewer-empty">
+                <div class="cat-empty-icon">
+                    <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <h3>Visor Técnico Listo</h3>
+                <p>Elegí cualquier catálogo desde el navegador de la izquierda para consultarlo en pantalla dividida sin recargar la aplicación.</p>
+                <div id="catEmptyQuickList" class="cat-empty-quick"></div>
+            </div>
+
+            <!-- Loader + Rescate por señal lenta -->
+            <div id="catViewerLoader" class="cat-viewer-loader oculto">
+                <i class="fa-solid fa-circle-notch fa-spin fa-2x"></i>
+                <p style="margin-top: 10px; font-size: 0.88rem; font-weight: 600; color: var(--ngc-text-main);">
+                    Cargando documento...
+                </p>
+                <div id="catViewerFallback" class="cat-viewer-fallback oculto">
+                    <p>Si Google Drive demora en previsualizar este archivo, abrilo directo en una pestaña nueva:</p>
+                    <a id="btnCatFallbackNativo" href="#" target="_blank" rel="noopener" class="corp-btn primary-action" style="text-decoration: none; padding: 9px 12px; font-size: 0.82rem;">
+                        <i class="fa-solid fa-up-right-from-square"></i> Abrir en Drive / Navegador
+                    </a>
+                </div>
+            </div>
+
+            <!-- Iframe PDF -->
+            <iframe id="catDesktopFrame" src="about:blank" title="Vista previa de catálogo PDF"></iframe>
+        </div>
+
+    </aside>
+
+</div>
+
+<!-- NOTIFICACIÓN TOAST CORPORATIVA -->
+<div id="toastCorp" class="toast-corp">
+    <i id="toastIcon" class="fa-solid fa-circle-check toast-icon"></i>
+    <div>
+        <div id="toastTitle" class="toast-title">Listo</div>
+        <div id="toastMsg" class="toast-msg">Acción realizada</div>
+    </div>
+</div>
+
+<!-- MENÚ INFERIOR TIPO APP -->
+<nav class="corp-bottom-nav">
+    <div class="corp-scroll-container" id="corpFooterMenu"></div>
+</nav>
+
+<script src="script.js"></script>
+
+</body>
+  </html>
+  
