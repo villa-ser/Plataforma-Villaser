@@ -55,6 +55,13 @@ const CATALOGOS_DATA = [
                 tags: 'richi catalogo 2024 industria argentina iram quantum geo era bio tapas bastidores acrilico piedra abs aluminio 1 2 3 6 modulos sistema modular interruptor pulsador teclon medio bipolar 216.110 216.148 216.310 216.162 216.147 216.210 216.122 216.121 zumbador dimmer variador velocidad protector sobre baja tension camara detector infrarrojo automatico palier cargador usb regulador volumen 270.312 270.115 270.400 270.100 270.420 270.430 270.120 270.110 270.210 270.111 270.150 270.205 270.190 rj11 rj45 coaxial tv rca 230.100 230.200 230.310 230.210 230.410 adaptador riel din modulo cierre 252.101 252.113 252.103 252.116 252.133 252.121 euroamericano americano 226.060 226.062 226.262 226.260 226.350 quantum net exterior superficie 279.031 279.110 279.160 279.140 279.730 279.700 279.710 279.060 279.062 279.050 279.210 279.231 279.515 279.250 279.260 279.262 279.517 279.518 279.519 quantum box cajas estancas ip42 ip44 termomagnetica diferencial serie conexion prolongadores zapatillas fichas tomacorrientes bipolares zocalos velador 138.53x 138.54x 138.55x 135.22x 125.455 125.287 127.420 125.267 103.285 103.283 102.255 103.273 140.034 140.120 140.432 115.258 reflectores floodlight led 30w 50w 100w 150w 200w 300w 6000k paneles led embutir aplicar 6w 12w 18w 24w'
             },
             {
+                uid: 'rok-general',
+                titulo: 'Roker - Catálogo General',
+                driveId: '1cd7q1gEG2-FS9z21dsqv7yl8w9Ow5OPg',
+                descripcion: 'Catálogo general completo de Roker. Incluye cajas modulares DIN (Líneas 650F Premium, Europea IP55 y Recta), cajas de paso IP65 y derivación, gabinetes estancos industriales (Líneas 456 y 360), gabinetes de medición 918A, interruptores termomagnéticos y diferenciales 730R, caños de PVC curvables en frío y cablecanales.',
+                tags: 'roker cajas modulares tableros estancas ip65 ip55 ip40 gabinetes industriales 650f europea recta paso derivacion 456 360 medicion 918a edenor edesur termomagneticas diferenciales 730r canos pvc curvable frio cablecanal pisocable accesorios'
+            },
+            {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
                 driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
