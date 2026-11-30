@@ -41,6 +41,13 @@ const CATALOGOS_DATA = [
                 tags: 'mig catalogo 2024 industria argentina iram cajas de pase estancas ip65 intemperie apto uv 65x65x40 65x65x60 75x75x55 75x75x75 105x105x55 105x105x85 150x100x80 95x48 610 611 612 613 614 615 616 617 fichas enchufes bipolar toma tierra 10a 20a alto consumo blanco negro 113 119 120 121 122 140 141 142 linea superficie interruptor unipolar pulsador combinacion doble tomacorriente 6a 10a 20a e402r e403r e404r e407r e411r e412r e418r e421r linea capsulada ip43 exterior tablero tapa 5x10 soportes 16a 32a azul c800 c802 c807 c811 c818 c820 c821 ct830 ct840 t850 s802 s818 s831 s839 linea armada a presion tapa ciega mignon punto toma l700 l702 l707 l718 l731 l739 l740 l760 accesorios velador 2a 219 caja exterior cable canal ce400 protector tomacorriente pt100 pasacable mfc'
             },
             {
+                uid: 'priolo-acom-canos',
+                titulo: 'Priolo - Acometida Monofásica y Caños sin Rosca',
+                driveId: '12cg3BwAIVJvRDCT__YcU7Q4fGvqpkmXt',
+                descripcion: 'Catálogo de productos aprobados Metalúrgica Priolo. Incluye kit completo de acometida aérea monofásica (curva desarmable, caño doble aislación, caja estanca IP65 de 6 bocas, caja monofásica con reset, corrugado y conectores) y línea de caños rígidos de acero galvanizado sin rosca (livianos y pesados de 3/4" a 2" en tiras de 3 metros).',
+                tags: 'priolo metalurgica industria argentina acometida aerea monofasica conjunto kit pilar bajada curva desarmable cano doble aislacion aprobado caja estanca ip65 6 bocas caja monofasica reset corrugado pvc 1 conector conexion inferior 2 canos sin rosca rigidos acero chapa galvanizada inmersion caliente zinc livianos pesados 3/4 7/8 1 1 1/4 1 1/2 2 pulgadas 19.05 22.20 25.40 31.75 38.10 50.80 3000mm 3m csr34l csr78l csr1l csr114l csr112l csr2l'
+            },
+            {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
                 driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
