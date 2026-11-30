@@ -13,11 +13,11 @@ const CATALOGOS_DATA = [
         icono: 'fa-solid fa-house',
         items: [
             {
-                uid: 'Chint-resid',
-                titulo: 'Chint',
+                uid: 'chint-bt-solar-24',
+                titulo: 'Baja Tensión y Solar (Marzo 2024)',
                 driveId:'1RdNVJLUWcgXYtaC7BrVWhaGgx6dMg_mJ',
-                descripcion: 'Productos y Sistemas de Baja Tensión.',
-                tags: 'residencial hogar domiciliario termomagnética diferenciales'
+                descripcion: 'Catálogo y lista de precios de baja tensión y energía solar CHINT. Incluye protecciones modulares riel DIN (termomagnéticas, diferenciales, descargadores), interruptores en caja moldeada y abiertos en aire, fusibles NH, seccionadores, contactores, relés térmicos, guardamotores, arranques suaves, variadores de velocidad, comandos, corrección de factor de potencia, medición, tablas de coordinación e inversores solares.',
+                tags: 'chint chnt coresa baja tension riel din termomagnetica interruptor termomagnetico disyuntor diferencial super inmunizado selectivo seccionador descargador sobretension protector tension puente conexion peine contactor mini contactor modular vacio rele termico auxiliar guardamotor arranque suave variador velocidad frecuencia inverter caja moldeada mccb abierto aire acb fusible nh base cilindrico portafusible conmutador transferencia automatica ats piloto luminoso pulsador selectora parada emergencia botonera colgante factor potencia capacitor regulador varimetrico medidor energia multimedidor rele electronico timer temporizador estrella triangulo solar fotovoltaico inversor mc4 nxb nb1 nl1 nxl nxhb nu6 ex9 cbb nch8 nd9 nxm nxms nxa nf2 nh40 nxz rt36 nhr rt28 nxc cjx1 nxr nxj ns2 njr2 nvf nd16 np2 np8 np3 cj19 nwc6 jkf8 ddsu666 dtsu666 pd7777 pd666 njb1 njyb3 nte8 nkg3 cps'
             },
             {
                 uid: 'Electrolux-resid',
