@@ -61,6 +61,13 @@ const CATALOGOS_DATA = [
                 descripcion: 'Catálogo general completo de Roker. Incluye cajas modulares DIN (Líneas 650F Premium, Europea IP55 y Recta), cajas de paso IP65 y derivación, gabinetes estancos industriales (Líneas 456 y 360), gabinetes de medición 918A, interruptores termomagnéticos y diferenciales 730R, caños de PVC curvables en frío y cablecanales.',
                 tags: 'roker cajas modulares tableros estancas ip65 ip55 ip40 gabinetes industriales 650f europea recta paso derivacion 456 360 medicion 918a edenor edesur termomagneticas diferenciales 730r canos pvc curvable frio cablecanal pisocable accesorios'
             },
+             {
+                uid: 'sic-general',
+                titulo: 'Sica - Catálogo General',
+                driveId: '15Pcm-3P2caAE5ptFvbRZMsgFMiGkrmo_',
+                descripcion: 'Catálogo general completo de Industrias SICA. Incluye protecciones eléctricas (termomagnéticas Limit 3kA/6kA, diferenciales, caja moldeada Industrial Limit, descargadores de sobretensión y fusibles NH), contactores CRT, líneas de llaves Sica Life, Silight Brava y Pininfarina, iluminación LED completa (lámparas, paneles, tubos, proyectores y alumbrado público), canalizaciones, porteros/seguridad y herramientas de medición.',
+                tags: 'sica termomagneticas limit 3ka 6ka disyuntor diferencial caja moldeada industrial fusibles nh descargador sobretension contactores crt botoneras fichas tomas industriales llaves teclas bastidores tapas sica life silight brava pininfarina iluminacion led lamparas tubos paneles plafones reflectores proyectores alumbrado publico listones fotocontrol canos cajas ip55 ip65 sica clik porteros alarmas detectores humo gas multimetro pinza amperometrica buscapolo cintas aisladoras prolongadores'
+             },
             {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
