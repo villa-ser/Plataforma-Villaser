@@ -14,18 +14,25 @@ const CATALOGOS_DATA = [
         items: [
              {
                 uid: 'chint-bt-solar-24',
-                titulo: 'Baja Tensión y Solar (Marzo 2024)',
+                titulo: 'Chint - Baja Tensión y Solar (Marzo 2024)',
                 driveId: '1rUUJd9_JXliERHLCPR3apxwhqFlzsDT0',
                 descripcion: 'Catálogo y lista de precios de baja tensión y energía solar CHINT. Incluye protecciones modulares riel DIN (termomagnéticas, diferenciales, descargadores), interruptores en caja moldeada y abiertos en aire, fusibles NH, seccionadores, contactores, relés térmicos, guardamotores, arranques suaves, variadores de velocidad, comandos, corrección de factor de potencia, medición, tablas de coordinación e inversores solares.',
                 tags: 'chint chnt coresa baja tension riel din termomagnetica interruptor termomagnetico disyuntor diferencial super inmunizado selectivo seccionador descargador sobretension protector tension puente conexion peine contactor mini contactor modular vacio rele termico auxiliar guardamotor arranque suave variador velocidad frecuencia inverter caja moldeada mccb abierto aire acb fusible nh base cilindrico portafusible conmutador transferencia automatica ats piloto luminoso pulsador selectora parada emergencia botonera colgante factor potencia capacitor regulador varimetrico medidor energia multimedidor rele electronico timer temporizador estrella triangulo solar fotovoltaico inversor mc4 nxb nb1 fx9 nl1 nxl nxhb nu6 ex9 cbb nch8 nd9 nxm nxms nxa nf2 nh40 nxz rt36 nhr rt28 nxc nc8 cjx1 nxr nxj ns2 njr2 nvf nd16 np2 np8 np3 cj19 nwc6 jkf8 ddsu666 dtsu666 pd7777 pd666 njb1 njyb3 njs5 nte8 nkg3 cps'
             },
             {
                 uid: 'electroluz-cat-general',
-                titulo: 'Catálogo Técnico Integral (40 Marcas)',
+                titulo: 'Electrolux - Catálogo Técnico Integral (40 Marcas)',
                 driveId: '1XBd83wrpSEl1Lld54Ctayao8nWaqbkz1',
                 descripcion: 'Catálogo general de soluciones eléctricas: cables BT/MT, maniobra industrial, gabinetes, canalizaciones, puesta a tierra, iluminación y líneas aéreas.',
                 tags: 'electroluz electrolux catalogo general multimarca siemens jeluz sica imsa cedam cimet marlew conextube emanal zoloda hellermann tyton hoyos baw brymen scame reproel fastem ionocaptor mp pampaco morsel metal ce mastil tafopar tait vahle winters releco cpi ece elibet exultt facalu lefkas pei percan plast dixons cobrosa alta tension cables contactores guardamotores capacitores fusibles nh hh gabinetes cablecanales bornes jabalinas pararrayos descargadores'
             },
+             {
+                uid: 'kalop-gral-22',
+                titulo: 'Kalop - Catálogo General (2021 / May. 2022)',
+                driveId: '1EFCjvUHwSfvOAJaRWd15e7zPMY5iliLd',
+                descripcion: 'Catálogo general de productos y conductores eléctricos KALOP. Incluye sistema modular (líneas Zen, Luminic, Jónica, Civil, Donna y Sigma), interruptores, tomacorrientes, módulos electrónicos (USB, dimmers, sensores, temporizadores), cable canal y piso canal, fotocontroles, cajas para térmicas, cintas pasacables, fichas domiciliarias e industriales Bals (IP44/IP67), caños rígidos Kaloductos y cables unipolares, taller, paralelo y subterráneos.',
+                tags: 'kalop car may2022 sistema modular llaves luz teclas tomas tomacorrientes bastidores tapas modulos zen basic metals concept colors luminic block jonica civil armada donna sigma tekna interruptor unipolar combinacion teclon pulsador bipolar tarjeta hotel schuko tension estabilizada obturador catv rj11 rj45 dimmer variador velocidad ventilador temporizador sensor movimiento cargador usb inhibidor destellos lampara testigo tapon ciego adaptador riel din cajas estancas ip40 ip55 cable canal piso bandeja grampas coaxial fotocontrol fotocelula zocalo nema cajas capsuladas fichas k2 k3 kh zapatilla prolongador carrete tecla velador caja termicas cuadro distribucion cinta pasacables hobbista profesional helicoidal bals fichas industriales bloqueo mecanico ip44 ip67 kaloductos canos rigidos pvc semi pesado ultra pesado curvas uniones conectores resortes cables conductores unipolar kalobasic c4 kaloflex c5 taller tallerflex subterraneo potencia paralelo vaina chata cristal iram'
+             }
             {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
