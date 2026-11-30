@@ -3619,3 +3619,317 @@ html.modo-modal-embebido main.container {
         background: var(--corp-btn-bg, var(--ngc-btn-bg));
     }
 }
+
+/* ========================================================================== */
+/* ADAPTACIÓN TABLET Y ESCRITORIO - MÓDULO CATÁLOGOS (.cat-*)                 */
+/* ========================================================================== */
+
+/* TABLET VERTICAL (768px a 991px): Navegador amplio sin apretar el PDF */
+@media (min-width: 768px) and (max-width: 991px) {
+    .layout-wrapper.cat-layout {
+        max-width: 740px;
+    }
+
+    .cat-layout .ap-chips-scroll {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+
+    .cat-layout .cat-items-stack {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        align-items: start;
+    }
+}
+
+/* PC Y TABLET HORIZONTAL (992px en adelante): Split-Screen Master-Detail */
+@media (min-width: 992px) {
+    body:has(.cat-layout) {
+        padding: 16px 20px 86px 20px;
+        overflow: hidden;
+    }
+
+    .layout-wrapper.cat-layout {
+        max-width: 1680px;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 18px;
+        padding: 0;
+        height: calc(100dvh - 102px);
+    }
+
+    /* Columna Izquierda: Navegador técnico con scroll independiente */
+    .cat-layout .cat-nav-column {
+        flex: 0 0 390px;
+        max-width: 390px;
+        height: 100%;
+        overflow-y: auto;
+        padding-right: 6px;
+        overscroll-behavior: contain;
+        transition: all 0.2s ease;
+    }
+
+    .cat-layout .cat-nav-column::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .cat-layout .cat-nav-column::-webkit-scrollbar-thumb {
+        background-color: var(--ngc-privacy-border);
+        border-radius: 99px;
+    }
+
+    .cat-layout .ap-chips-scroll {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        gap: 6px;
+    }
+
+    .cat-layout .ap-chip {
+        padding: 6px 11px;
+        font-size: 0.76rem;
+    }
+
+    /* Estado activo del catálogo que se está leyendo a la derecha */
+    .cat-sub-acc.is-reading {
+        border-color: var(--ngc-neon) !important;
+        background: rgba(35, 116, 225, 0.1) !important;
+        box-shadow: 0 0 0 1px var(--ngc-neon);
+    }
+
+    .cat-reading-badge {
+        font-size: 0.65rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: var(--ngc-neon);
+        color: #ffffff;
+    }
+
+    /* Columna Derecha: Visor PDF permanente */
+    .preview-panel.cat-viewer-panel {
+        display: flex !important;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+        position: static;
+        height: 100%;
+        padding: 0;
+        overflow: hidden;
+        background: var(--ngc-glass);
+        border: var(--ngc-border-glass);
+        border-radius: 12px;
+        box-shadow: 0 2px 8px var(--card-shadow);
+    }
+
+    /* Modo expandido (oculta temporalmente el navegador izquierdo) */
+    .layout-wrapper.cat-layout.is-viewer-expanded .cat-nav-column {
+        display: none;
+    }
+
+    .cat-viewer-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 16px;
+        min-height: 58px;
+        background: var(--ngc-glass);
+        border-bottom: 1px solid var(--ngc-privacy-border);
+        flex-shrink: 0;
+    }
+
+    .cat-viewer-doc-info {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .cat-viewer-doc-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .cat-viewer-cat-pill {
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background: rgba(35, 116, 225, 0.15);
+        color: var(--ngc-neon);
+        flex-shrink: 0;
+    }
+
+    .cat-viewer-doc-title {
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: var(--ngc-text-main);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .cat-viewer-doc-desc {
+        font-size: 0.76rem;
+        color: var(--ngc-text-faded);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+    }
+
+    .cat-viewer-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .cat-vbtn {
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--ngc-privacy-border);
+        background: var(--ngc-bg-input);
+        color: var(--ngc-text-main);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: 0.15s ease;
+    }
+
+    .cat-vbtn.primary {
+        background: rgba(35, 116, 225, 0.14);
+        border-color: rgba(35, 116, 225, 0.4);
+        color: var(--ngc-neon);
+    }
+
+    .cat-vbtn.success {
+        background: rgba(49, 162, 76, 0.14);
+        border-color: rgba(49, 162, 76, 0.4);
+        color: var(--success-green);
+    }
+
+    .cat-vbtn.danger {
+        background: rgba(228, 30, 63, 0.12);
+        border-color: rgba(228, 30, 63, 0.4);
+        color: var(--error-red);
+    }
+
+    .cat-viewer-stage {
+        position: relative;
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        background: var(--bg-body);
+        overflow: hidden;
+    }
+
+    .cat-viewer-stage iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+        display: block;
+        position: relative;
+        z-index: 2;
+    }
+
+    .cat-viewer-empty {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 32px;
+        z-index: 3;
+        background: var(--ngc-glass);
+    }
+
+    .cat-empty-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        background: rgba(35, 116, 225, 0.12);
+        border: 1px solid rgba(35, 116, 225, 0.3);
+        color: var(--ngc-neon);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.7rem;
+        margin-bottom: 14px;
+    }
+
+    .cat-viewer-empty h3 {
+        font-size: 1.05rem;
+        color: var(--ngc-text-main);
+        margin-bottom: 6px;
+    }
+
+    .cat-viewer-empty p {
+        font-size: 0.85rem;
+        color: var(--ngc-text-faded);
+        max-width: 420px;
+        line-height: 1.45;
+    }
+
+    .cat-empty-quick {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        max-width: 540px;
+    }
+
+    .cat-viewer-loader {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        color: var(--ngc-neon);
+        width: 90%;
+        max-width: 360px;
+        z-index: 1;
+    }
+
+    .cat-viewer-fallback {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--ngc-glass);
+        border: 1px solid var(--ngc-privacy-border);
+    }
+
+    .cat-viewer-fallback p {
+        font-size: 0.78rem;
+        color: var(--ngc-text-faded);
+        margin-bottom: 10px;
+        line-height: 1.4;
+    }
+}
+
+@media (min-width: 1280px) {
+    .cat-layout .cat-nav-column {
+        flex: 0 0 430px;
+        max-width: 430px;
+    }
+}
+
+@media (hover: hover) {
+    .cat-vbtn:hover,
+    .cat-recent-pill:hover,
+    .cat-sub-acc:hover {
+        border-color: var(--ngc-neon);
+    }
+}
