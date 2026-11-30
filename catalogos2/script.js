@@ -32,7 +32,7 @@ const CATALOGOS_DATA = [
                 driveId: '1EFCjvUHwSfvOAJaRWd15e7zPMY5iliLd',
                 descripcion: 'Catálogo general de productos y conductores eléctricos KALOP. Incluye sistema modular (líneas Zen, Luminic, Jónica, Civil, Donna y Sigma), interruptores, tomacorrientes, módulos electrónicos (USB, dimmers, sensores, temporizadores), cable canal y piso canal, fotocontroles, cajas para térmicas, cintas pasacables, fichas domiciliarias e industriales Bals (IP44/IP67), caños rígidos Kaloductos y cables unipolares, taller, paralelo y subterráneos.',
                 tags: 'kalop car may2022 sistema modular llaves luz teclas tomas tomacorrientes bastidores tapas modulos zen basic metals concept colors luminic block jonica civil armada donna sigma tekna interruptor unipolar combinacion teclon pulsador bipolar tarjeta hotel schuko tension estabilizada obturador catv rj11 rj45 dimmer variador velocidad ventilador temporizador sensor movimiento cargador usb inhibidor destellos lampara testigo tapon ciego adaptador riel din cajas estancas ip40 ip55 cable canal piso bandeja grampas coaxial fotocontrol fotocelula zocalo nema cajas capsuladas fichas k2 k3 kh zapatilla prolongador carrete tecla velador caja termicas cuadro distribucion cinta pasacables hobbista profesional helicoidal bals fichas industriales bloqueo mecanico ip44 ip67 kaloductos canos rigidos pvc semi pesado ultra pesado curvas uniones conectores resortes cables conductores unipolar kalobasic c4 kaloflex c5 taller tallerflex subterraneo potencia paralelo vaina chata cristal iram'
-             }
+             },
             {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
