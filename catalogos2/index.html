@@ -151,8 +151,12 @@
                 </div>
             </div>
 
-            <!-- Iframe PDF -->
-            <iframe id="catDesktopFrame" src="about:blank" title="Vista previa de catálogo PDF"></iframe>
+                        <!-- Iframe PDF (sandbox impide que redirija la pestaña principal) -->
+            <iframe id="catDesktopFrame"
+                    src="about:blank"
+                    title="Vista previa de catálogo PDF"
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>
+            
         </div>
 
     </aside>
