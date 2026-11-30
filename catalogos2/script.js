@@ -34,6 +34,13 @@ const CATALOGOS_DATA = [
                 tags: 'kalop car may2022 sistema modular llaves luz teclas tomas tomacorrientes bastidores tapas modulos zen basic metals concept colors luminic block jonica civil armada donna sigma tekna interruptor unipolar combinacion teclon pulsador bipolar tarjeta hotel schuko tension estabilizada obturador catv rj11 rj45 dimmer variador velocidad ventilador temporizador sensor movimiento cargador usb inhibidor destellos lampara testigo tapon ciego adaptador riel din cajas estancas ip40 ip55 cable canal piso bandeja grampas coaxial fotocontrol fotocelula zocalo nema cajas capsuladas fichas k2 k3 kh zapatilla prolongador carrete tecla velador caja termicas cuadro distribucion cinta pasacables hobbista profesional helicoidal bals fichas industriales bloqueo mecanico ip44 ip67 kaloductos canos rigidos pvc semi pesado ultra pesado curvas uniones conectores resortes cables conductores unipolar kalobasic c4 kaloflex c5 taller tallerflex subterraneo potencia paralelo vaina chata cristal iram'
              },
             {
+                uid: 'mig-cat-2024',
+                titulo: 'Mig - Catálogo de Productos (2024)',
+                driveId: '1pp48O095x-ZXnoIXNPzkuBVITQetyyRN',
+                descripcion: 'Catálogo general de productos eléctricos MIG (2024). Incluye cajas de pase estancas IP65 aptas para UV, fichas y enchufes domiciliarios y de alto consumo (10A y 20A), línea de superficie (interruptores, pulsadores y tomas), línea capsulada exterior y de tablero IP43 (16A y 32A), conjuntos armados a presión, interruptores de velador, cajas para cable canal, protectores de tomacorriente y pasacables.',
+                tags: 'mig catalogo 2024 industria argentina iram cajas de pase estancas ip65 intemperie apto uv 65x65x40 65x65x60 75x75x55 75x75x75 105x105x55 105x105x85 150x100x80 95x48 610 611 612 613 614 615 616 617 fichas enchufes bipolar toma tierra 10a 20a alto consumo blanco negro 113 119 120 121 122 140 141 142 linea superficie interruptor unipolar pulsador combinacion doble tomacorriente 6a 10a 20a e402r e403r e404r e407r e411r e412r e418r e421r linea capsulada ip43 exterior tablero tapa 5x10 soportes 16a 32a azul c800 c802 c807 c811 c818 c820 c821 ct830 ct840 t850 s802 s818 s831 s839 linea armada a presion tapa ciega mignon punto toma l700 l702 l707 l718 l731 l739 l740 l760 accesorios velador 2a 219 caja exterior cable canal ce400 protector tomacorriente pt100 pasacable mfc'
+            },
+            {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
                 driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
