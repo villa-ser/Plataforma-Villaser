@@ -13,11 +13,18 @@ const CATALOGOS_DATA = [
         icono: 'fa-solid fa-house',
         items: [
             {
-                uid: 'res-01a',
-                titulo: 'Archivo 01-A',
-                driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
-                descripcion: 'Especificaciones técnicas y productos de la línea residencial.',
-                tags: 'residencial hogar domiciliario cajas tableros'
+                uid: 'Chint-resid',
+                titulo: 'Chint',
+                driveId:'1RdNVJLUWcgXYtaC7BrVWhaGgx6dMg_mJ',
+                descripcion: 'Productos y Sistemas de Baja Tensión.',
+                tags: 'residencial hogar domiciliario termomagnética diferenciales'
+            },
+            {
+                uid: 'Electrolux-resid',
+                titulo: 'Electrolux',
+                driveId:'1XBd83wrpSEl1Lld54Ctayao8nWaqbkz1',
+                descripcion: 'Productos y Sistemas de Baja Tensión.',
+                tags: 'residencial hogar domiciliario'
             },
             {
                 uid: 'res-01m',
