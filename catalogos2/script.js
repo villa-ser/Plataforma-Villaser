@@ -183,6 +183,11 @@ function esVistaEscritorioSplit() {
     return window.matchMedia('(min-width: 992px)').matches;
 }
 
+function esSistemaMovil() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 function normalizarTexto(texto) {
     return String(texto || '')
         .toLowerCase()
@@ -467,11 +472,23 @@ function renderizarCatalogos() {
         contadorEl.textContent = `${totalVisibles} ${totalVisibles === 1 ? 'archivo' : 'archivos'}`;
     }
 
-    // Solo aplica exclusividad cuando no hay búsqueda activa
+        // Solo aplica exclusividad cuando no hay búsqueda activa
     if (!hayFiltroActivo) {
         setupAccordion('.gnc-main-acc');
         setupAccordion('.gnc-sub-acc');
     }
+
+    // Abre el PDF en el panel derecho siempre que se despliega un ítem en pantalla dividida
+    document.querySelectorAll('.cat-sub-acc').forEach((acc) => {
+        acc.addEventListener('toggle', () => {
+            if (acc.open && esVistaEscritorioSplit()) {
+                const uid = acc.getAttribute('data-uid');
+                if (uid && uid !== uidCatalogoActivo) {
+                    abrirCatalogoVisor(uid);
+                }
+            }
+        });
+    });
 }
 
 // ==============================================================
@@ -539,14 +556,18 @@ function abrirCatalogoVisor(uid) {
         }
     }, 9000);
 
-    if (frameEl) {
+        if (frameEl) {
         frameEl.onload = () => {
             cargado = true;
             clearTimeout(desktopFallbackTimer);
             if (loaderEl) loaderEl.classList.add('oculto');
         };
-        frameEl.src = `https://drive.google.com/file/d/${encodeURIComponent(item.driveId)}/preview?rm=minimal`;
-    }
+
+        const idCodificado = encodeURIComponent(item.driveId);
+        frameEl.src = esSistemaMovil()
+            ? `https://docs.google.com/viewer?srcid=${idCodificado}&pid=explorer&efh=false&a=v&chrome=false&embedded=true`
+            : `https://drive.google.com/file/d/${idCodificado}/preview?rm=minimal`;
+        }
 }
 
 function cerrarVisorEscritorio() {
