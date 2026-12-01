@@ -241,11 +241,46 @@ const CATALOGOS_DATA = [
         icono: 'fa-solid fa-box',
         items: [
             {
-                uid: 'gen-01b',
-                titulo: 'Archivo 01-B',
-                driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
-                descripcion: 'Catálogo oficial de productos Genrod.',
-                tags: 'genrod gabinetes cajas estancas tableros riel din'
+                uid: 'gen-q-rack',
+                titulo: 'Q Rack - Gabinetes y Accesorios 19"',
+                driveId: '1J-FOCYTuyQGYSVUwPjui8u-EBqGQfUho',
+                descripcion: 'Gabinetes rack 19" (600 mm de ancho) para redes de datos, fibra óptica y servidores: Q Rack Server microperforado (40U y 45U), de Pie (20U a 45U), Abierto, Mural y Mural con fondo pivotante (6U a 15U). Incluye bandejas fijas y deslizables, organizadores de cables, tapas, canales de tensión (Schuko/Cambre), paneles de ventilación, soportes rackeables, puertas, ruedas y tuercas canasta.',
+                tags: 'genrod q rack gabinetes 19 pulgadas redes datos fibra optica telecomunicaciones server microperforado pie abierto bastidor mural pared fondo pivotante 6u 9u 12u 15u 20u 30u 40u 45u negro blanco vidrio templado bandejas fijas deslizables ventilada portateclado organizador cables anillas tapas ciegas caladas canal tension zapatilla tomas schuko cambre itm panel ventilacion fan soportes rackeables puertas ruedas tuercas canasta riel din'
+            },
+            {
+                uid: 'gen-s9000-pesados',
+                titulo: 'S9000 - Gabinetes Pesados para Usos Extremos',
+                driveId: '1F0bs0zzqbnAj3z7oGN1sVyS_xgzNOMes',
+                descripcion: 'Gabinetes autoportantes IP55/IP65 en chapa de acero al carbono BWG #14 para condiciones extremas e intemperie (desde 600x750x400 hasta 800x1700x500 mm). Con laberinto botaagua, burlete de poliuretano, sobretecho anticondensante, cierre con pomelas apto candado, cáncamos de izaje, bandeja galvanizada regulable y montaje con Trineo o Zócalo.',
+                tags: 'genrod s9000 sp9000 gabinetes pesados usos extremos intemperie ip55 ip65 chapa acero bwg 14 laberinto botaagua burlete poliuretano sobretecho anticondensante pomelas candado cancamos izaje beige ral 7032 bandeja galvanizada trineo zocalo 600x750x400 600x900x400 750x1200x400 750x1500x500 800x1700x500 09p6074t 09p6094t 09p71274t 09p7155t 09p8175t 09p6074z 09p6094z 09p71274z 09p7155z 09p8175z'
+            },
+            {
+                uid: 'gen-s9000',
+                titulo: 'S9000 - Gabinetes Estancos y Pupitres',
+                driveId: '1_HmSpUDeVRXWz15lg8BX5omIpWzFUY2D',
+                descripcion: 'Catálogo completo de gabinetes estancos IP55 en chapa beige RAL 7032 y acero inoxidable AISI 304 (INOX), con puerta ciega o visor de vidrio templado (VP) desde 200x200x100 hasta 900x1200x300 mm. Incluye línea Sistema DIN (6 a 120 polos), contrafrentes enterizos y parciales (ciegos y calados), rieles DIN, pupitres modulares consola/cabezal, cerraduras, bisagras y conos pasacables.',
+                tags: 'genrod s9000 gabinetes estancos ip55 intemperie chapa beige ral 7032 acero inoxidable aisi 304 inox puerta ciega visor vidrio templado vp bandeja galvanizada contrafrente abisagrado abulonado ciego calado parcial sistema din 6 10 20 30 48 72 96 120 polos riel din porta elementos tapas obturadoras pupitres modulares consola cabezal cerradura media vuelta manija llave empuñadura candado bisagras conos pasacables puesta a tierra aislador escalera etiquetas riesgo electrico'
+            },
+            {
+                uid: 'gen-s97',
+                titulo: 'S97 - Gabinetes Modulares para Tableros',
+                driveId: '1OThEispIEZPAxnHGZR3HLQxD0GXYcVJU',
+                descripcion: 'Sistema modular Serie 97 (IP42) para tableros generales de baja tensión (TGBT), CCM, potencia y comando (alturas de 600 a 2100 mm, versiones ST y SP). Incluye ductos verticales y horizontales, zócalos, kits de acople, contrafrentes ciegos y calados DIN, bandejas, correderas, sistema de cubicado, portabarras tipo peine, barras de cobre planas y flexibles, aisladores y portaplanos.',
+                tags: 'genrod s97 serie 97 gabinetes modulares componibles tableros generales baja tension tgbt ccm centros control motores potencia comando ip42 st sp puerta trasera falleba ductos verticales horizontales zocalos desmontables kit acople puertas visor laterales enterizos techo cancamos contrafrentes abisagrados abulonados calados ciegos din bandejas galvanizadas soportes correderas cubicado horizontal portabarras peine tripolar tetrapolar barras cobre planas flexibles prensa barras aisladores conicos portaplanos ventilacion'
+            },
+            {
+                uid: 'gen-pat',
+                titulo: 'Puesta a Tierra (Jabalinas y Accesorios)',
+                driveId: '1pQuqhN_nXCHsEnRbIEu-K3pSU5w5FlUO',
+                descripcion: 'Sistema integral de puesta a tierra IRAM 2309-01: jabalinas cilíndricas acero-cobre estándar y acoplables roscadas (3/8" a 3/4"), conjuntos agrafados y soldados con cable de 6 mm², tomacables de bronce, mordazas, manguitos, sufrideras, placas PAT, cable acero-cobre, cajas de inspección, gel mejorador de suelo (bentonita) y soldadura cuproaluminotérmica (moldes y cargas).',
+                tags: 'genrod puesta a tierra pat iram 2309 jabalinas acero cobre 3/8 1/2 5/8 3/4 1000 1500 2000 3000 acoplables roscadas conjuntos agrafados soldados cable verde amarillo desnudo tomacable bronce t1 t2 t22 t3 t4 mordazas bujes manguitos sufrideras placas pat cable acero cobre cajas inspeccion fundicion hierro aluminio 15x15 25x25 gel mejorador conductividad resistividad suelo bentonita soldadura cuproaluminotermica exotermica molde grafito carga c15 c25 c32 c45 c65 c90 c115 c150 c200 c250 chispero masilla'
+            },
+            {
+                uid: 'gen-ventilacion',
+                titulo: 'Sistema de Ventilación Forzada y Gestión Térmica',
+                driveId: '14xSYdtMvWo3WFbZXcazRuvwezH46A3aA',
+                descripcion: 'Soluciones de gestión térmica IP54 para tableros y gabinetes: kits de ventilación de entrada (forzador, rejilla, filtro y cubre dedos) y kits de salida en 80 mm (31 m³/h), 120 mm (80 m³/h) y 150 mm (293 m³/h) en color Beige o Gris, más el Módulo de Gestión Térmica riel DIN (220 Vca) con pantalla gráfica, registro de uso y alarmas configurables.',
+                tags: 'genrod ventilacion forzada gestion termica gabinetes tableros ip54 kit entrada salida forzador aire extractor fan filtro rejilla cubre dedos 80mm 120mm 150mm beige gris caudal 140801b 141201b 141501b 140801g 141201g 141501g 140802b 141202b 141502b 140802g 141202g 141502g modulo gestion termica 141000 riel din resistencia calefactora alarma temperatura'
             }
         ]
     },
