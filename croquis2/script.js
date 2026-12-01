@@ -73,6 +73,13 @@ let arrastrandoId = null;
 let ignorarClickLienzo = false;
 let zoomCanvas = 1;
 let escalaPreviewActual = 1;
+let panX = 0;
+let panY = 0;
+let paneandoLienzo = false;
+let panInicioX = 0;
+let panInicioY = 0;
+let panelIzquierdoColapsado = localStorage.getItem('croq_left_collapsed') === '1';
+let modoFocoPC = false;
 let materialesEditadosDesdeCatalogo = null;
 
 // ==========================================================================
