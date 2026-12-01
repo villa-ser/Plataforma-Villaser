@@ -76,6 +76,13 @@ const CATALOGOS_DATA = [
                 tags: 'sistelectric genrod canalizaciones tubos hdx hd ed sd corrugados cablecanales cajas ip65 gabinetes q energy termomagneticos diferenciales pilar medicion colectiva tablas aea'
             },
             {
+                uid: 'steck-general',
+                titulo: 'Steck - Catálogo General (Residencial, Comercial e Industrial)',
+                driveId: '1X_4lRWz1j8UP3_KXd2j14ui6AW4wPMJx',
+                descripcion: 'Portafolio completo Steck (Grupo Schneider): interruptores termomagnéticos (SDD/SDZ), diferenciales (SDR), descargadores DPS Clase II, tableros SilverBox/GoldenBox, cajas estancas LogicBox/IceBox, peines y repartidores SBI, interruptores de caja moldeada Asgard y caja abierta Cosmos, guardamotores SLS, contactores (SDM, SC, SK1, SD2) y relés térmicos SRT, botoneras Max Botton, pedaleras, colgantes y fichas/tomas industriales Newkon, ShockTite y Surelock.',
+                tags: 'steck schneider termomagneticas sdd sdz diferenciales disyuntor sdr bloqueo safe protector sobretension dps clase ii tableros silverbox goldenbox cajas estancas logicbox icebox ip65 peines barras neutro tierra bloque distribucion sbi caja moldeada asgard caja abierta cosmos guardamotor sls contactor modular sdm mini sc sk1 sd2 rele termico srt botoneras max botton pilotos pedaleras colgantes fichas tomas industriales newkon shocktite surelock interbloqueo'
+            },
+            {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
                 driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
