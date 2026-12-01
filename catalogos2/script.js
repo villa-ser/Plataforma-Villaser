@@ -588,7 +588,6 @@ function renderizarCatalogos() {
 
         const itemsHTML = itemsFiltrados.map(item => {
             const esFav = favoritos.includes(item.uid);
-            const esPendiente = item.driveId === ID_GENERICO_PENDIENTE;
             const esLeyendo = item.uid === uidCatalogoActivo;
             const urlDescarga = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(item.driveId)}`;
 
@@ -603,7 +602,6 @@ function renderizarCatalogos() {
                         </div>
                         <div class="cat-sub-right">
                             ${esLeyendo ? '<span class="cat-reading-badge">Viendo</span>' : ''}
-                            ${(!esLeyendo && esPendiente) ? '<span class="cat-tag-pending">ID base</span>' : ''}
                             <button type="button"
                                     class="cat-star-btn ${esFav ? 'active' : ''}"
                                     title="Fijar en favoritos"
