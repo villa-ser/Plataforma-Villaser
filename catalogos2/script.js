@@ -70,7 +70,7 @@ const CATALOGOS_DATA = [
              },
             {
                 uid: 'sist-general',
-                titulo: 'Catálogo General (By Genrod)',
+                titulo: 'Sistelectric - Catálogo General (By Genrod)',
                 driveId: '1vbh5qqXZX3J19Hn_KvfTLOh_1L9KPEfi',
                 descripcion: 'Línea integral de canalizaciones rígidas (HDX, HD, ED, SD), caños corrugados, cablecanales, accesorios IP54/IP65, cajas de embutir y estancas, gabinetes Q Energy, protecciones DIN, acometida de pilar, medición colectiva por distribuidora y tablas AEA 90364-7-770.',
                 tags: 'sistelectric genrod canalizaciones tubos hdx hd ed sd corrugados cablecanales cajas ip65 gabinetes q energy termomagneticos diferenciales pilar medicion colectiva tablas aea'
