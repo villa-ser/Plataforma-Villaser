@@ -69,6 +69,13 @@ const CATALOGOS_DATA = [
                 tags: 'sica termomagneticas limit 3ka 6ka disyuntor diferencial caja moldeada industrial fusibles nh descargador sobretension contactores crt botoneras fichas tomas industriales llaves teclas bastidores tapas sica life silight brava pininfarina iluminacion led lamparas tubos paneles plafones reflectores proyectores alumbrado publico listones fotocontrol canos cajas ip55 ip65 sica clik porteros alarmas detectores humo gas multimetro pinza amperometrica buscapolo cintas aisladoras prolongadores'
              },
             {
+                uid: 'sist-general',
+                titulo: 'Catálogo General (By Genrod)',
+                driveId: '1vbh5qqXZX3J19Hn_KvfTLOh_1L9KPEfi',
+                descripcion: 'Línea integral de canalizaciones rígidas (HDX, HD, ED, SD), caños corrugados, cablecanales, accesorios IP54/IP65, cajas de embutir y estancas, gabinetes Q Energy, protecciones DIN, acometida de pilar, medición colectiva por distribuidora y tablas AEA 90364-7-770.',
+                tags: 'sistelectric genrod canalizaciones tubos hdx hd ed sd corrugados cablecanales cajas ip65 gabinetes q energy termomagneticos diferenciales pilar medicion colectiva tablas aea'
+            },
+            {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
                 driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
