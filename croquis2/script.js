@@ -1263,6 +1263,8 @@ function zoomPlano(delta) {
 
 function resetZoomPlano() {
     zoomCanvas = 1;
+    panX = 0;
+    panY = 0;
     aplicarTransformZoomPlano();
 }
 
@@ -1272,7 +1274,7 @@ function aplicarTransformZoomPlano() {
 
     const svg = document.querySelector('#ui-svg-croquis svg');
     if (svg) {
-        svg.style.transform = `scale(${zoomCanvas})`;
+        svg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomCanvas})`;
         svg.style.transformOrigin = 'center center';
     }
 }
@@ -1281,45 +1283,67 @@ function inicializarZoomTactilPlano() {
     const wrap = document.getElementById('croquis-canvas-wrap');
     if (!wrap) return;
 
+    wrap.addEventListener('pointerdown', e => {
+        if (arrastrandoId) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        paneandoLienzo = true;
+        panInicioX = e.clientX - panX;
+        panInicioY = e.clientY - panY;
+        wrap.classList.add('is-panning');
+    });
+
     wrap.addEventListener('pointermove', e => {
-        if (!arrastrandoId) return;
-        const svg = wrap.querySelector('svg');
-        if (!svg) return;
+        if (arrastrandoId) {
+            const svg = wrap.querySelector('svg');
+            if (!svg) return;
 
-        const el = estadoCroquis.elementos.find(item => item.id === arrastrandoId);
-        if (!el) return;
+            const el = estadoCroquis.elementos.find(item => item.id === arrastrandoId);
+            if (!el) return;
 
-        const rect = svg.getBoundingClientRect();
-        const vbW = 500;
-        const vbH = 490;
-        const px = ((e.clientX - rect.left) / rect.width) * vbW;
-        const py = ((e.clientY - rect.top) / rect.height) * vbH;
+            const rect = svg.getBoundingClientRect();
+            const vbW = 500;
+            const vbH = 490;
+            const px = ((e.clientX - rect.left) / rect.width) * vbW;
+            const py = ((e.clientY - rect.top) / rect.height) * vbH;
 
-        const geom = calcularGeometriaPlano(vbW, vbH);
-        const fDrag = modoVista3D ? factorEscalaPerspectiva3D(el.z ?? 0) : 1;
-        const cx = geom.ox + geom.roomW / 2;
-        const cy = geom.oy + geom.roomH / 2;
-        const planoX = cx + (px - cx) / fDrag;
-        const planoY = cy + (py - cy) / fDrag;
+            const geom = calcularGeometriaPlano(vbW, vbH);
+            const fDrag = modoVista3D ? factorEscalaPerspectiva3D(el.z ?? 0) : 1;
+            const cx = geom.ox + geom.roomW / 2;
+            const cy = geom.oy + geom.roomH / 2;
+            const planoX = cx + (px - cx) / fDrag;
+            const planoY = cy + (py - cy) / fDrag;
 
-        const rx = Math.max(0, Math.min(estadoCroquis.ancho, (planoX - geom.ox) / geom.scale));
-        const ry = Math.max(0, Math.min(estadoCroquis.largo, (planoY - geom.oy) / geom.scale));
+            const rx = Math.max(0, Math.min(estadoCroquis.ancho, (planoX - geom.ox) / geom.scale));
+            const ry = Math.max(0, Math.min(estadoCroquis.largo, (planoY - geom.oy) / geom.scale));
 
-        const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
-        if (preset.pared) {
-            const snap = ajustarAParedCercana(rx, ry);
-            el.x = snap.x;
-            el.y = snap.y;
-            el.muro = snap.muro;
-            el.rot = snap.rot;
-        } else {
-            el.x = redondear05(rx);
-            el.y = redondear05(ry);
-            el.muro = 'TECHO';
-            el.rot = 0;
+            const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+            if (preset.pared) {
+                const snap = ajustarAParedCercana(rx, ry);
+                el.x = snap.x;
+                el.y = snap.y;
+                el.muro = snap.muro;
+                el.rot = snap.rot;
+            } else {
+                el.x = redondear05(rx);
+                el.y = redondear05(ry);
+                el.muro = 'TECHO';
+                el.rot = 0;
+            }
+
+            renderizarTodoCroquis();
+            return;
         }
 
-        renderizarTodoCroquis();
+        if (paneandoLienzo) {
+            const nx = e.clientX - panInicioX;
+            const ny = e.clientY - panInicioY;
+            if (Math.hypot(nx - panX, ny - panY) > 3) {
+                ignorarClickLienzo = true;
+            }
+            panX = nx;
+            panY = ny;
+            aplicarTransformZoomPlano();
+        }
     });
 
     const finalizarArrastre = () => {
@@ -1327,6 +1351,10 @@ function inicializarZoomTactilPlano() {
             ignorarClickLienzo = true;
             arrastrandoId = null;
             guardarEstadoLocal(true);
+        }
+        if (paneandoLienzo) {
+            paneandoLienzo = false;
+            wrap.classList.remove('is-panning');
         }
     };
     wrap.addEventListener('pointerup', finalizarArrastre);
