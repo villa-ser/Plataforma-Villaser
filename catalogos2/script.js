@@ -2,6 +2,7 @@
 // MÓDULO CATÁLOGOS - VILLASER GESTIÓN
 // ==============================================================
 
+const ID_GENERICO_PENDIENTE = '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx';
 const STORAGE_FAVORITOS = 'villaser_cat_favoritos_v1';
 const STORAGE_RECIENTES = 'villaser_cat_recientes_v1';
 
