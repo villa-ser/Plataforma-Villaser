@@ -3995,13 +3995,13 @@ html.modo-modal-embebido main.container {
         padding: 24px;
     }
 
-    /* Paso 2: Grid de 3 columnas a pantalla completa */
+        /* Paso 2: Grid de 3 columnas a pantalla completa */
     .croq-layout #step-trabajo:not(.oculto) {
         display: grid !important;
         grid-template-columns: 300px minmax(0, 1fr) 390px;
         grid-template-rows: minmax(0, 1fr);
         gap: 14px;
-        height: calc(100dvh - 134px);
+        height: calc(100dvh - 138px);
         padding-bottom: 0 !important;
         align-items: stretch;
     }
@@ -4012,6 +4012,7 @@ html.modo-modal-embebido main.container {
         flex-direction: column;
         gap: 12px;
         height: 100%;
+        min-height: 0;
         overflow-y: auto;
         padding-right: 4px;
         overscroll-behavior: contain;
@@ -4047,27 +4048,32 @@ html.modo-modal-embebido main.container {
         display: flex;
         flex-direction: column;
         height: 100%;
+        min-height: 0;
         min-width: 0;
+        overflow: hidden;
         padding: 12px;
     }
 
     .croq-layout #croquis-canvas-wrap {
         flex: 1;
         min-height: 0;
+        min-width: 0;
+        position: relative;
+    }
+
+    .croq-layout #ui-svg-croquis {
+        position: absolute;
+        inset: 8px;
+        width: auto !important;
+        height: auto !important;
         display: flex;
         align-items: center;
         justify-content: center;
     }
 
-    .croq-layout #ui-svg-croquis {
-        width: 100%;
-        height: 100%;
-        padding: 8px;
-    }
-
     /* Mantiene proporción exacta 500:490 para que el arrastre con mouse no tenga desfase */
     .croq-layout #ui-svg-croquis svg {
-        width: auto !important;
+        width: 1000px !important;
         height: auto !important;
         max-width: 100% !important;
         max-height: 100% !important;
