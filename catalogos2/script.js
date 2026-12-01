@@ -207,11 +207,32 @@ const CATALOGOS_DATA = [
         icono: 'fa-solid fa-industry',
         items: [
             {
-                uid: 'ind-01b',
-                titulo: 'Archivo 01-B',
-                driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
-                descripcion: 'Equipamiento y productos para el sector industrial.',
-                tags: 'industrial trifasica contactores motores potencia tableros'
+                uid: 'ind-conextube',
+                titulo: 'Conextube / PCE (Catálogo 2021/2022)',
+                driveId: '12VW_bjreyYnHRvEUbeFJsjEk8d85hw9A',
+                descripcion: 'Catálogo 2021/2022 de equipamiento eléctrico industrial (Conextube by PCE): fichas y tomas industriales IEC 309 (16A a 125A, IP44 e IP66/67, líneas Shark y Power Twist), interruptores de bloqueo mecánico, cuadros de conexión (Conextab, Conexpol, CAP), gabinetes aislantes IP65 Luxury Max, pulsadores, selectores y pilotos.',
+                tags: 'conextube pce iec 309 fichas tomas industriales 16a 32a 63a 125a ip44 ip67 ip65 shark power twist interruptores bloqueo cuadros conexion conextab conexpol cap gabinetes aislantes luxury max pulsadores selectores pilotos senalizacion cajas'
+            },
+            {
+                uid: 'ind-elibet',
+                titulo: 'Elibet Comandos Industriales',
+                driveId: '1G0jQgyu8b5DNmdCldZZp4UNGFtQ9Hy5U',
+                descripcion: 'Catálogo de interruptores rotativos a leva Serie LI (12A a 220A) y seccionadores: interruptores, conmutadores, inversores de marcha, arrancadores estrella-triángulo, dos velocidades, selectores voltimétricos, amperimétricos y de fase, para tablero, riel DIN, Ø22 mm, frente candado y en cajas IP54/IP65.',
+                tags: 'elibet comandos industriales interruptores rotativos a leva serie li 12a 16a 20a 32a 40a 63a 80a 125a 150a 180a 220a conmutadores inversores marcha estrella triangulo dos velocidades selectores voltimetricos amperimetricos fase seccionadores riel din tablero candado cajas ip65'
+            },
+            {
+                uid: 'ind-forli',
+                titulo: 'Forli (Catálogo 2022)',
+                driveId: '1TRxL5GhBBpP1ekmPmv1OJSIkbedUb_Xt',
+                descripcion: 'Catálogo general 2022 de gabinetes y cajas para instalaciones eléctricas: gabinetes estancos IP65 (líneas GE, 20.000, Forark, GED con ducto, TCI), gabinetes especiales (CCTV, acero inoxidable AISI 304, industria petrolera, pupitres), modulares autoportantes F50M, cajas plásticas, de empotrar, derivación y accesorios.',
+                tags: 'forli gabinetes estancos ip65 cajas instalaciones electricas ge 20000 forark ged ducto tci cctv acero inoxidable aisi 304 petrolera pupitres comando modulares autoportantes f50m cajas plasticas empotrar derivacion contratapas rieles din coolers rejillas cerraduras'
+            },
+            {
+                uid: 'ind-pini',
+                titulo: 'Guillermo Pini SRL (Electrónica y Conectores)',
+                driveId: '1dmVROqIXhP83QqSnT0ODCSy9TypfTXZO',
+                descripcion: 'Catálogo general de electrónica, conectores y componentes: fichas y adaptadores (Canon XLR, Speakon, BNC, UHF, RCA, 3.5/6.5 mm, DC, Amphenol), llaves tecla y palanca, pulsadores, microswitches, relays, capacitores, fusibles, instrumentos de medición, soldadores, turbinas, CCTV, telefonía, datos y audio.',
+                tags: 'pini guillermo pini electronica conectores amphenol neptune canon xlr speakon bnc uhf rf rca plug jack adaptadores llaves tecla palanca pulsadores switches metalicos microswitches relays capacitores fusibles potenciometros tester pinza amperometrica soldadores estano turbinas termocontraible cctv balun telefonia datos audio'
             }
         ]
     },
