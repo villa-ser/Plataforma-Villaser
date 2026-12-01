@@ -3973,15 +3973,60 @@ html.modo-modal-embebido main.container {
     }
 }
 
+/* Pestaña lateral oculta por defecto en móvil y tablet */
+.croq-left-tab {
+    display: none;
+}
+
 /* PC Y TABLET HORIZONTAL (992px en adelante): Workstation CAD 3 Columnas */
 @media (min-width: 992px) {
     body.croq-desktop-workstation {
-        padding: 12px 16px 82px 16px;
+        padding: 12px 16px 82px 28px;
         overflow: hidden;
+        transition: padding-left 0.2s ease;
+    }
+
+    /* Pestaña fija en el borde izquierdo para colapsar/expandir */
+    body.croq-desktop-workstation .croq-left-tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        position: fixed;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 9500;
+        width: 24px;
+        padding: 14px 0;
+        background: var(--ngc-glass);
+        border: 1px solid var(--ngc-privacy-border);
+        border-left: none;
+        border-radius: 0 10px 10px 0;
+        color: var(--ngc-neon);
+        cursor: pointer;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.25);
+        transition: background 0.18s ease, color 0.18s ease, width 0.18s ease;
+    }
+
+    body.croq-desktop-workstation .croq-left-tab:hover {
+        width: 28px;
+        background: var(--ngc-neon);
+        color: #ffffff;
+    }
+
+    .croq-left-tab-text {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        font-size: 0.66rem;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
     }
 
     .layout-wrapper.croq-layout {
-        max-width: 1760px;
+        max-width: 1840px;
         width: 100%;
         padding: 0;
         gap: 12px;
@@ -4002,7 +4047,7 @@ html.modo-modal-embebido main.container {
         padding: 24px;
     }
 
-    /* Paso 2: Grid de 3 columnas a pantalla completa sin pisar la barra inferior */
+    /* Paso 2: Grid de 3 columnas a pantalla completa */
     .croq-layout #step-trabajo:not(.oculto) {
         display: grid !important;
         grid-template-columns: 300px minmax(0, 1fr) 390px;
@@ -4011,6 +4056,25 @@ html.modo-modal-embebido main.container {
         height: calc(100dvh - 152px);
         padding-bottom: 0 !important;
         align-items: stretch;
+    }
+
+    /* Estado: Columna izquierda colapsada */
+    body.croq-desktop-workstation.croq-left-collapsed .croq-layout #step-trabajo:not(.oculto) {
+        grid-template-columns: minmax(0, 1fr) 390px;
+    }
+
+    body.croq-desktop-workstation.croq-left-collapsed .croq-left-col {
+        display: none !important;
+    }
+
+    /* Estado: Modo Foco (ambos paneles ocultos, lienzo al 100%) */
+    body.croq-desktop-workstation.croq-focus-mode .croq-layout #step-trabajo:not(.oculto) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.croq-desktop-workstation.croq-focus-mode .croq-left-col,
+    body.croq-desktop-workstation.croq-focus-mode .croq-inspector-col {
+        display: none !important;
     }
 
     /* Columna 1: Obra, Medidas, Plantillas y Paleta completa de Símbolos */
@@ -4066,6 +4130,11 @@ html.modo-modal-embebido main.container {
         min-height: 0;
         min-width: 0;
         position: relative;
+        cursor: grab;
+    }
+
+    .croq-layout #croquis-canvas-wrap.is-panning {
+        cursor: grabbing;
     }
 
     .croq-layout #ui-svg-croquis {
@@ -4079,7 +4148,7 @@ html.modo-modal-embebido main.container {
         container-type: size;
     }
 
-    /* Ajusta el SVG 500:490 al menor lado disponible (alto o ancho) sin recortes ni desfase de mouse */
+    /* Ajusta el SVG 500:490 al menor lado disponible sin recortes ni desfase de mouse */
     .croq-layout #ui-svg-croquis svg {
         width: min(100cqw, calc(100cqh * 500 / 490)) !important;
         height: min(100cqh, calc(100cqw * 490 / 500)) !important;
@@ -4087,7 +4156,7 @@ html.modo-modal-embebido main.container {
         max-height: none !important;
     }
 
-    /* Columna 3: Inspector Técnico en Vivo (Tramos 2.5D + Cómputo + Salidas) */
+    /* Columna 3: Inspector Técnico en Vivo */
     .croq-layout .croq-inspector-col {
         display: flex;
         flex-direction: column;
@@ -4139,7 +4208,15 @@ html.modo-modal-embebido main.container {
     .croq-layout #step-trabajo:not(.oculto) {
         grid-template-columns: 330px minmax(0, 1fr) 430px;
     }
-}
+
+    body.croq-desktop-workstation.croq-left-collapsed .croq-layout #step-trabajo:not(.oculto) {
+        grid-template-columns: minmax(0, 1fr) 430px;
+    }
+
+    body.croq-desktop-workstation.croq-focus-mode .croq-layout #step-trabajo:not(.oculto) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+        }
 
 /* CAJÓN FULLSCREEN DE LISTA DE MATERIALES Y CROQUIS */
 #modalListaCroquis {
