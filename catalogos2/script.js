@@ -82,6 +82,13 @@ const CATALOGOS_DATA = [
                 descripcion: 'Portafolio completo Steck (Grupo Schneider): interruptores termomagnéticos (SDD/SDZ), diferenciales (SDR), descargadores DPS Clase II, tableros SilverBox/GoldenBox, cajas estancas LogicBox/IceBox, peines y repartidores SBI, interruptores de caja moldeada Asgard y caja abierta Cosmos, guardamotores SLS, contactores (SDM, SC, SK1, SD2) y relés térmicos SRT, botoneras Max Botton, pedaleras, colgantes y fichas/tomas industriales Newkon, ShockTite y Surelock.',
                 tags: 'steck schneider termomagneticas sdd sdz diferenciales disyuntor sdr bloqueo safe protector sobretension dps clase ii tableros silverbox goldenbox cajas estancas logicbox icebox ip65 peines barras neutro tierra bloque distribucion sbi caja moldeada asgard caja abierta cosmos guardamotor sls contactor modular sdm mini sc sk1 sd2 rele termico srt botoneras max botton pilotos pedaleras colgantes fichas tomas industriales newkon shocktite surelock interbloqueo'
             },
+                        {
+                uid: 'res-taad',
+                titulo: 'TAAD - Catálogo General',
+                driveId: '1BF3AZon7rH2dLPrhmIz4nYliam-lFiXe',
+                descripcion: 'Líneas residenciales Spot, Eco, Mix y ZEO (teclas, tomas, USB, dimmers y armadas), línea exterior, cajas DIN, cajas estancas, cablecanales, fichas y luminarias Lucem.',
+                tags: 'taad residencial spot eco mix zeo llaves teclas tomas usb dimmer exterior cajas termicas estancas cablecanal fichas luminarias lucem apliques'
+            },
             {
                 uid: 'res-01m',
                 titulo: 'Archivo 01-M',
