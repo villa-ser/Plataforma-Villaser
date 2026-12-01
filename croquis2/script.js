@@ -98,8 +98,12 @@ function arrancarModuloCroquis() {
 
     generarMenuInferiorLocal();
     inicializarZoomTactilPlano();
+    inicializarControlesDesktopCroquis();
+    sincronizarLayoutDispositivo();
+    window.addEventListener('resize', sincronizarLayoutDispositivo);
     cargarEstadoInicial();
     actualizarPDFHeaders();
+    
 }
 
 if (document.readyState === 'loading') {
@@ -364,6 +368,7 @@ function avanzarPasoTrabajo(silencioso = false) {
     const dock = document.getElementById('dockCroquisFlotante');
     if (dock) dock.classList.remove('oculto');
 
+    sincronizarLayoutDispositivo();
     actualizarBadgeNube();
     renderizarTodoCroquis();
     if (!silencioso) guardarEstadoLocal(false);
@@ -376,6 +381,7 @@ function volverAEditarCliente() {
 
     document.getElementById('step-trabajo').classList.add('oculto');
     document.getElementById('step-cliente').classList.remove('oculto');
+    sincronizarLayoutDispositivo();
 
     const btnIniciar = document.getElementById('btnIniciarCroquis');
     if (btnIniciar) {
