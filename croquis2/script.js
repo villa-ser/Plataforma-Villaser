@@ -2632,11 +2632,51 @@ function escapeJs(str) {
 // ==========================================================================
 // ADAPTACIÓN ESCRITORIO / TABLET: MONTAJE EN VIVO, ALTURA Z Y ATAJOS
 // ==========================================================================
+function toggleColumnaIzquierdaCroquis() {
+    if (modoFocoPC) {
+        modoFocoPC = false;
+        panelIzquierdoColapsado = false;
+    } else {
+        panelIzquierdoColapsado = !panelIzquierdoColapsado;
+    }
+    localStorage.setItem('croq_left_collapsed', panelIzquierdoColapsado ? '1' : '0');
+    sincronizarLayoutDispositivo();
+}
+
+function toggleModoFocoCroquis() {
+    modoFocoPC = !modoFocoPC;
+    sincronizarLayoutDispositivo();
+}
+
+function actualizarControlesPanelesPC() {
+    const colapsado = panelIzquierdoColapsado || modoFocoPC;
+    const icon = document.getElementById('iconTabLeftCol');
+    const txt = document.getElementById('txtTabLeftCol');
+    const btnFoco = document.getElementById('btnToggleFocusMode');
+
+    if (icon) {
+        icon.className = colapsado ? 'fa-solid fa-chevron-right' : 'fa-solid fa-chevron-left';
+    }
+    if (txt) {
+        txt.innerText = colapsado ? 'Mostrar' : 'Ocultar';
+    }
+    if (btnFoco) {
+        btnFoco.classList.toggle('primary-action', modoFocoPC);
+        btnFoco.innerHTML = modoFocoPC
+            ? '<i class="fa-solid fa-compress"></i> Salir Foco'
+            : '<i class="fa-solid fa-expand"></i> Foco';
+    }
+}
+
 function sincronizarLayoutDispositivo() {
     const esDesktop = window.innerWidth >= 992;
     const enTrabajo = !document.getElementById('step-trabajo')?.classList.contains('oculto');
+    const activoPC = esDesktop && enTrabajo;
 
-    document.body.classList.toggle('croq-desktop-workstation', esDesktop && enTrabajo);
+    document.body.classList.toggle('croq-desktop-workstation', activoPC);
+    document.body.classList.toggle('croq-left-collapsed', activoPC && panelIzquierdoColapsado && !modoFocoPC);
+    document.body.classList.toggle('croq-focus-mode', activoPC && modoFocoPC);
+    actualizarControlesPanelesPC();
 
     const bloqueContenido = document.getElementById('croquis-computo-contenido');
     const bloqueAcciones = document.getElementById('croquis-export-acciones');
@@ -2663,7 +2703,8 @@ function sincronizarLayoutDispositivo() {
             mountDrawerFooter.appendChild(bloqueAcciones);
         }
     }
-}
+            }
+
 
 function abrirCajonCroquis(irAExportar = false) {
     renderizarTodoCroquis();
