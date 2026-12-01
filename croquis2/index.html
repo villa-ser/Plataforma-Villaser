@@ -117,6 +117,13 @@
                 <!-- PASO 2: MESA DE REPLANTEO INTERACTIVA -->
         <section id="step-trabajo" class="oculto flex-column gap-15 has-floating-dock">
 
+            <!-- PESTAÑA LATERAL COLAPSABLE (SOLO PC >= 992px) -->
+            <button type="button" id="btnTabLeftCol" class="croq-left-tab" onclick="toggleColumnaIzquierdaCroquis()" title="Ocultar / Mostrar panel de herramientas (Atajo: tecla [)">
+                <i id="iconTabLeftCol" class="fa-solid fa-chevron-left"></i>
+                <span id="txtTabLeftCol" class="croq-left-tab-text">Panel</span>
+            </button>
+                        
+
             <!-- COLUMNA IZQUIERDA (PC) / BLOQUE SUPERIOR (MÓVIL-TABLET) -->
             <div class="croq-left-col flex-column gap-15">
                 <div class="croq-top-cards-grid flex-column gap-15">
@@ -230,6 +237,9 @@
                         <button type="button" id="btnToggleVista3D" class="corp-btn-small primary-action" onclick="alternarModoVista3D()" title="Alternar Perspectiva Cubo 3D / Planta 2D (Atajo: tecla V)">
                             <i class="fa-solid fa-cube"></i> 3D Cubo
                         </button>
+                        <button type="button" id="btnToggleFocusMode" class="corp-btn-small" onclick="toggleModoFocoCroquis()" title="Expandir plano al máximo (Atajo: tecla F)">
+                            <i class="fa-solid fa-expand"></i> Foco
+                        </button>     
                     </div>
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <button type="button" class="corp-btn-small" onclick="zoomPlano(-0.2)" title="Alejar"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
