@@ -404,25 +404,6 @@ function actualizarBadgeNube() {
 // ==========================================================================
 // CAJÓN FULLSCREEN (TRAMOS 2.5D, CÓMPUTO Y EXPORTACIÓN)
 // ==========================================================================
-function abrirCajonCroquis(irAExportar = false) {
-    renderizarTodoCroquis();
-    const modal = document.getElementById('modalListaCroquis');
-    if (!modal) return;
-    modal.classList.remove('oculto');
-    document.body.style.overflow = 'hidden';
-
-    const body = document.getElementById('drawerCroquisBody');
-    if (body) {
-        requestAnimationFrame(() => {
-            if (irAExportar) {
-                body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
-            } else {
-                body.scrollTop = 0;
-            }
-        });
-    }
-}
-
 function cerrarCajonCroquis() {
     const modal = document.getElementById('modalListaCroquis');
     if (modal) modal.classList.add('oculto');
@@ -2613,3 +2594,155 @@ function escapeJs(str) {
     return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           }
 
+// ==========================================================================
+// ADAPTACIÓN ESCRITORIO / TABLET: MONTAJE EN VIVO, ALTURA Z Y ATAJOS
+// ==========================================================================
+function sincronizarLayoutDispositivo() {
+    const esDesktop = window.innerWidth >= 992;
+    const enTrabajo = !document.getElementById('step-trabajo')?.classList.contains('oculto');
+
+    document.body.classList.toggle('croq-desktop-workstation', esDesktop && enTrabajo);
+
+    const bloqueContenido = document.getElementById('croquis-computo-contenido');
+    const bloqueAcciones = document.getElementById('croquis-export-acciones');
+    const mountDesktopBody = document.getElementById('desktopInspectorMount');
+    const mountDesktopFooter = document.getElementById('desktopInspectorFooterMount');
+    const mountDrawerBody = document.getElementById('drawerCroquisBody');
+    const mountDrawerFooter = document.getElementById('drawerCroquisFooterMount');
+
+    if (!bloqueContenido || !bloqueAcciones || !mountDesktopBody || !mountDrawerBody) return;
+
+    if (esDesktop) {
+        cerrarCajonCroquis();
+        if (bloqueContenido.parentElement !== mountDesktopBody) {
+            mountDesktopBody.appendChild(bloqueContenido);
+        }
+        if (bloqueAcciones.parentElement !== mountDesktopFooter) {
+            mountDesktopFooter.appendChild(bloqueAcciones);
+        }
+    } else {
+        if (bloqueContenido.parentElement !== mountDrawerBody) {
+            mountDrawerBody.appendChild(bloqueContenido);
+        }
+        if (bloqueAcciones.parentElement !== mountDrawerFooter) {
+            mountDrawerFooter.appendChild(bloqueAcciones);
+        }
+    }
+}
+
+function abrirCajonCroquis(irAExportar = false) {
+    renderizarTodoCroquis();
+
+    // En PC (>= 992px) el inspector ya está abierto a la derecha
+    if (window.innerWidth >= 992) {
+        const bodyDesktop = document.getElementById('desktopInspectorMount');
+        if (bodyDesktop) {
+            bodyDesktop.scrollTo({ top: irAExportar ? bodyDesktop.scrollHeight : 0, behavior: 'smooth' });
+        }
+        return;
+    }
+
+    const modal = document.getElementById('modalListaCroquis');
+    if (!modal) return;
+    modal.classList.remove('oculto');
+    document.body.style.overflow = 'hidden';
+
+    const body = document.getElementById('drawerCroquisBody');
+    if (body) {
+        requestAnimationFrame(() => {
+            if (irAExportar) {
+                body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+            } else {
+                body.scrollTop = 0;
+            }
+        });
+    }
+}
+
+function ajustarAlturaSeleccionado(deltaZ) {
+    const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
+    if (!el) return;
+    const altoMax = estadoCroquis.alto || 2.60;
+    const nuevoZ = Math.max(0, Math.min(altoMax, redondear05((el.z ?? 0) + deltaZ)));
+    el.z = nuevoZ;
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function moverSeleccionadoConTeclado(dx, dy) {
+    const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
+    if (!el) return;
+
+    const nx = Math.max(0, Math.min(estadoCroquis.ancho, redondear05(el.x + dx)));
+    const ny = Math.max(0, Math.min(estadoCroquis.largo, redondear05(el.y + dy)));
+    const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+
+    if (preset.pared) {
+        const snap = ajustarAParedCercana(nx, ny);
+        el.x = snap.x;
+        el.y = snap.y;
+        el.muro = snap.muro;
+        el.rot = snap.rot;
+    } else {
+        el.x = nx;
+        el.y = ny;
+    }
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function inicializarControlesDesktopCroquis() {
+    const wrap = document.getElementById('croquis-canvas-wrap');
+    if (wrap && !wrap.dataset.wheelReady) {
+        wrap.dataset.wheelReady = '1';
+        wrap.addEventListener('wheel', e => {
+            e.preventDefault();
+            zoomPlano(e.deltaY < 0 ? 0.12 : -0.12);
+        }, { passive: false });
+    }
+
+    if (window._croqKeysReady) return;
+    window._croqKeysReady = true;
+
+    document.addEventListener('keydown', e => {
+        const stepTrabajo = document.getElementById('step-trabajo');
+        if (!stepTrabajo || stepTrabajo.classList.contains('oculto')) return;
+
+        // Ignorar si está escribiendo en un input/textarea/select o hay modal abierto
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        const hayModalAbierto = Array.from(document.querySelectorAll('.modal-overlay'))
+            .some(m => m.id !== 'modalListaCroquis' && !m.classList.contains('oculto'));
+        if (hayModalAbierto) return;
+
+        const paso = e.shiftKey ? 0.25 : 0.05;
+
+        if (e.key === 'Escape') {
+            elementoSeleccionadoId = null;
+            origenConexionId = null;
+            renderizarTodoCroquis();
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && elementoSeleccionadoId) {
+            e.preventDefault();
+            eliminarElementoSeleccionado();
+        } else if (e.key === 'ArrowLeft' && elementoSeleccionadoId) {
+            e.preventDefault();
+            moverSeleccionadoConTeclado(-paso, 0);
+        } else if (e.key === 'ArrowRight' && elementoSeleccionadoId) {
+            e.preventDefault();
+            moverSeleccionadoConTeclado(paso, 0);
+        } else if (e.key === 'ArrowUp' && elementoSeleccionadoId) {
+            e.preventDefault();
+            moverSeleccionadoConTeclado(0, -paso);
+        } else if (e.key === 'ArrowDown' && elementoSeleccionadoId) {
+            e.preventDefault();
+            moverSeleccionadoConTeclado(0, paso);
+        } else if (e.key === 'm' || e.key === 'M') {
+            cambiarModoInteraccion('mover');
+        } else if (e.key === 'c' || e.key === 'C') {
+            cambiarModoInteraccion('conectar');
+        } else if (e.key === 'v' || e.key === 'V') {
+            alternarModoVista3D();
+        }
+    });
+}
