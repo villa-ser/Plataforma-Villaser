@@ -90,11 +90,32 @@ const CATALOGOS_DATA = [
                 tags: 'taad residencial spot eco mix zeo llaves teclas tomas usb dimmer exterior cajas termicas estancas cablecanal fichas luminarias lucem apliques'
             },
             {
-                uid: 'res-01m',
-                titulo: 'Archivo 01-M',
-                driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
-                descripcion: 'Detalles y medidas de componentes residenciales.',
-                tags: 'residencial medidas dimensiones cotas planos'
+                uid: 'res-tacsa',
+                titulo: 'TACSA - Cintas, Precintos y Fijaciones',
+                driveId: '1tPkMtqNCTGuns1HZGyFK-TeUL13LHDZc',
+                descripcion: 'Cintas aisladoras de PVC, autosoldables y especiales, tubos termocontraíbles, precintos y grampas fijacables, selladores, espumas de poliuretano, adhesivos y limpiacontactos.',
+                tags: 'tacsa cintas aisladoras pvc autosoldable termocontraibles precintos grampas fijaciones selladores silicona espuma poliuretano limpiacontactos'
+            },
+            {
+                uid: 'res-tbcin',
+                titulo: 'TBCin - Catálogo General',
+                driveId: '1_xi9sWYgzTXOR9A1Xqu0h1ZZafRJWRtg',
+                descripcion: 'Protecciones modulares DIN (termomagnéticas, diferenciales, protectores de tensión y DPS), contactores, temporizadores, instrumentos de medición, cajas estancas, herramientas y LED.',
+                tags: 'tbcin termomagneticas diferenciales protector tension dps contactores temporizadores medicion cajas estancas herramientas fichas led'
+            },
+            {
+                uid: 'res-teclastar',
+                titulo: 'Teclastar - Llaves, Tapas y Módulos',
+                driveId: '1VTNomNsoVBe81rb6DP4OXYSXbCPQXd3t',
+                descripcion: 'Líneas residenciales de tapas y bastidores Minimal (termoplástico, vidrio, piedra, aluminio y madera), Quadra y Piano, junto con módulos interruptores, luminosos y tomacorrientes.',
+                tags: 'teclastar minimal quadra piano llaves teclas tapas bastidores modulos interruptores luminosos tomas vidrio aluminio madera'
+            },
+            {
+                uid: 'res-tubelectric',
+                titulo: 'Tubelectric - Cañerías y Cajas Aislantes',
+                driveId: '1X5qEXs1KuI5U2ff1oo9xO64qeXLQ6Udd',
+                descripcion: 'Caños rígidos (libres de halógenos, extrapesados y semipesados), caños corrugados, accesorios de unión, cajas de embutir (losa y seco), cajas estancas IP65 y cajas DIN Q Energy.',
+                tags: 'tubelectric canos rigidos corrugado libre halogenos extrapesado semipesado cajas embutir octogonal rectangular seco cajas estancas ip65 din q energy'
             }
         ]
     },
