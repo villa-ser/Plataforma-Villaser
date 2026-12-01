@@ -3987,6 +3987,13 @@ html.modo-modal-embebido main.container {
         gap: 12px;
     }
 
+    /* Anula flex: 0 0 450px global para ocupar el 100% del ancho de pantalla */
+    .croq-layout .container {
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+    }
+
     /* Paso 1 (Cliente) centrado con proporción elegante en escritorio */
     .croq-layout #step-cliente {
         max-width: 560px;
@@ -3995,13 +4002,13 @@ html.modo-modal-embebido main.container {
         padding: 24px;
     }
 
-        /* Paso 2: Grid de 3 columnas a pantalla completa */
+    /* Paso 2: Grid de 3 columnas a pantalla completa sin pisar la barra inferior */
     .croq-layout #step-trabajo:not(.oculto) {
         display: grid !important;
         grid-template-columns: 300px minmax(0, 1fr) 390px;
         grid-template-rows: minmax(0, 1fr);
         gap: 14px;
-        height: calc(100dvh - 138px);
+        height: calc(100dvh - 152px);
         padding-bottom: 0 !important;
         align-items: stretch;
     }
@@ -4069,15 +4076,15 @@ html.modo-modal-embebido main.container {
         display: flex;
         align-items: center;
         justify-content: center;
+        container-type: size;
     }
 
-    /* Mantiene proporción exacta 500:490 para que el arrastre con mouse no tenga desfase */
+    /* Ajusta el SVG 500:490 al menor lado disponible (alto o ancho) sin recortes ni desfase de mouse */
     .croq-layout #ui-svg-croquis svg {
-        width: 1000px !important;
-        height: auto !important;
-        max-width: 100% !important;
-        max-height: 100% !important;
-        aspect-ratio: 500 / 490;
+        width: min(100cqw, calc(100cqh * 500 / 490)) !important;
+        height: min(100cqh, calc(100cqw * 490 / 500)) !important;
+        max-width: none !important;
+        max-height: none !important;
     }
 
     /* Columna 3: Inspector Técnico en Vivo (Tramos 2.5D + Cómputo + Salidas) */
@@ -4122,9 +4129,15 @@ html.modo-modal-embebido main.container {
         flex-shrink: 0;
     }
 
-    /* Ocultar dock móvil en escritorio (dentro del @media min-width: 992px existente) */
+    /* Ocultar dock móvil en escritorio */
     #dockCroquisFlotante {
         display: none !important;
+    }
+}
+
+@media (min-width: 1360px) {
+    .croq-layout #step-trabajo:not(.oculto) {
+        grid-template-columns: 330px minmax(0, 1fr) 430px;
     }
 }
 
