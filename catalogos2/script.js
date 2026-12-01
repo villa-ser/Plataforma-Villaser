@@ -124,11 +124,39 @@ const CATALOGOS_DATA = [
         icono: 'fa-regular fa-lightbulb',
         items: [
             {
-                uid: 'ilu-01b',
-                titulo: 'Archivo 01-B',
-                driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
-                descripcion: 'Portfolio de artículos de iluminación y luminarias.',
-                tags: 'iluminacion lamparas apliques artefactos luz'
+                uid: 'ilu-2g',
+                titulo: '2G Iluminación (Catálogo 2024)',
+                driveId: '1L42wtevukRSiAIvGc5skPmKIfcDzfbX1',
+                descripcion: 'Catálogo 2024 de lámparas LED de diseño arquitectónico (Grupo DT). Modelos colgantes en chapa plegada y aluminio: Venezia, Roma, Pisa, Trentino, Génova y diseños a medida.',
+                tags: '2g iluminacion grupo dt lamparas diseno colgantes aros led venezia roma pisa trentino genova chapa aluminio medida'
+            },
+            {
+                uid: 'ilu-interelec',
+                titulo: 'Interelec',
+                driveId: '1EsBHXvPStTBfJhz4-9m6UjJofquuSWrr',
+                descripcion: 'Catálogo completo de lámparas LED (A60, filamento, Antique, AR111, dicroicas, G9, PAR38, alta potencia), paneles, plafones, proyectores IP65, tortugas, tubos T8, rieles, luces de emergencia, fotocontroles y accesorios.',
+                tags: 'interelec lamparas led filamento antique ar111 dicroicas g9 par38 alta potencia paneles plafones embutir aplicar proyectores reflectores tortugas tubos t8 rieles spots emergencia fotocontroles sensores veladores'
+            },
+            {
+                uid: 'ilu-king',
+                titulo: 'King (Catálogo 2021)',
+                driveId: '1KTejQA3eVRjOV6JlKC7jBQ_EfJbdR2hj',
+                descripcion: 'Fichas técnicas de bulbos LED E27 (7W a 15W), bulbones de alta potencia (20W a 60W), dicroicas LED GU10 (5W), tubos LED de vidrio T8 120 cm (18W) y reflectores LED IP65 (10W a 70W).',
+                tags: 'king iluminacion led bulbos bulbones alta potencia e27 dicroicas gu10 tubos vidrio t8 g13 reflectores proyectores ip65'
+            },
+            {
+                uid: 'ilu-sanjusto',
+                titulo: 'San Justo Iluminación (Catálogo 2022)',
+                driveId: '1PdD4rFwp1597lM7naliGXqgjD0HzmSUW',
+                descripcion: 'Catálogo general (Línea Premium y Clásica): colgantes, apliques, plafones, veladores, lámparas de pie, spots de embutir/aplicar (GU10 y AR111), tortugas, bidireccionales, faroles, farolas de exterior y accesorios.',
+                tags: 'san justo iluminacion colgantes apliques plafones veladores lamparas pie aranas spots embutir dicro ar111 tortugas bidireccionales faroles farolas columnas exterior listones portalamparas regletas florones'
+            },
+            {
+                uid: 'ilu-yarlux',
+                titulo: 'Yarlux',
+                driveId: '1IiuW4iunqtRSZ8J8dJKuWXIMZL82lObz',
+                descripcion: 'Catálogo LEDvolution: lámparas LED opales, Retro Decó filamento/Milky, alta potencia, campanas UFO, paneles embutibles/aplicar (Color Select), dicroicas GU10, AR111, G9, R7s, tubos T8 (sensor, UV-C, Plant Grow, Fresh), proyectores IP65, guirnaldas y estacas.',
+                tags: 'yarlux ledvolution lamparas led opales retro deco filamento milky alta potencia ufo campanas paneles embutir aplicar color select dicroicas mr16 ar111 g9 r7s tubos t8 germicida uvc plant grow fresh proyectores reflectores guirnaldas estacas'
             }
         ]
     },
