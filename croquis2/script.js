@@ -2819,6 +2819,10 @@ function inicializarControlesDesktopCroquis() {
             cambiarModoInteraccion('conectar');
         } else if (e.key === 'v' || e.key === 'V') {
             alternarModoVista3D();
+        } else if (e.key === '[' || e.key === 'b' || e.key === 'B') {
+            toggleColumnaIzquierdaCroquis();
+        } else if (e.key === 'f' || e.key === 'F') {
+            toggleModoFocoCroquis();
         }
     });
 }
