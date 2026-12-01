@@ -164,13 +164,42 @@ const CATALOGOS_DATA = [
         categoria: 'CABLES',
         icono: 'fa-solid fa-plug',
         items: [
-            {
-                uid: 'cab-01b',
-                titulo: 'Archivo 01-B',
-                driveId: '1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx',
-                descripcion: 'Catálogo general de conductores eléctricos.',
-                tags: 'cables conductores unipolar subterraneo sintenax taller seccion'
-            }
+  {
+    titulo: "ARGENPLAS - Catálogo y Lista de Precios (AR-28)",
+    descripcion: "Catálogo y lista de precios de conductores eléctricos y comunicaciones: unipolares flexibles y alambre Clase 1 (IRAM NM 247-3), unipolares libres de halógenos LSOH (IRAM 62267), tipo taller redondo (IRAM NM 247-5), subterráneos de potencia PVC y LSOH 1,1 kV (IRAM 2178 / 62266), cable plano para bomba sumergible (IRAM 63007), coaxiles TV/radio (RG59, RG6, RG11, RG58, RG213), telefonía (interior, fachada, portero, subterráneo con gel, autosuspendido) y redes UTP/FTP.",
+    driveId: "1XPNcI1dBbawNuboRgbFs6ghqhpRO1r0R",
+    tags: "argenplas cables lista precios unipolar flexible alambre lsoh libre halogenos tipo taller subterraneo potencia bomba sumergible plano coaxil rg59 rg6 rg11 rg58 rg213 telefonia portero electrico utp ftp cableado estructurado iram 247-3 247-5 2178 62266 62267 63007"
+  },
+  {
+    titulo: "IMSA - Catálogo de Cables Eléctricos (Ed. 2020)",
+    descripcion: "Catálogo técnico de cables eléctricos para instalaciones fijas, móviles, potencia y redes aéreas: líneas Plastix (CF, HF libre de halógenos, X perfil 8, R tipo taller, CH chato), Comander (R, CF y de instrumentación IN 0,3 kV), Payton W (soldadura), Payton PVC/XLPE/HF Superflex 1 kV, media y alta tensión (Payton XLPE 13,2 kV, 33 kV y 66 kV), Payton Solar fotovoltaico, preensamblados Etix (BT, Acometida, Concéntrico y MT), desnudos CCDD, Imalal e Imalum (ACSR), más tablas de corrientes admisibles.",
+    driveId: "1XRvIsRrVJoygA2lqF8WRwcSbVD79d21C",
+    tags: "imsa cables 2020 plastix cf hf x r ch comander payton superflex xlpe pvc lsoh solar fotovoltaico soldadura media tension alta tension 13.2kv 33kv 66kv etix preensamblado acometida concentrico imalal imalum acsr ccdd desnudo iram 247-3 247-5 2178 62266 62267 2263"
+  },
+  {
+    titulo: "IMSA - Catálogo General (Cables y Alambres de Bobinaje)",
+    descripcion: "Catálogo general de productos IMSA dividido en dos divisiones: 1) Alambres esmaltados para bobinaje (Edflex 200, Acorflex, Idasol, Bondflex), alambrón, planchuelas de cobre/aluminio (desnudas, esmaltadas, forradas en papel Domflex, mica y Nomex), conductor transpuesto continuo (CTC) y barnices; 2) Línea completa de cables eléctricos (Plastix, Comander, Portaelectrodo, Payton BT/MT/AT, Etix, Imalal, Imalum y CCDD) con capítulo técnico de dimensionamiento.",
+    driveId: "1XQSl9qoEbuTFkSbfiAkjbl3mgh7p_718",
+    tags: "imsa catalogo general alambres esmaltados bobinaje edflex acorflex idasol bondflex planchuelas cobre aluminio nomex domflex mica ctc barnices cables plastix payton comander portaelectrodo etix imalal imalum ccdd baja media alta tension"
+  },
+  {
+    titulo: "IMSA - Manual de Especificaciones Técnicas (Franca)",
+    descripcion: "Manual técnico con tablas dimensionales, constructivas y eléctricas detalladas por sección (diámetros, masas, resistencias, reactancias, corrientes admisibles en aire y enterradas, factores de corrección y cortocircuito) para toda la gama IMSA: Plastix (CF, X, R, CH), Payton PVC y XLPE 1,1 kV, Comander (CF, CH), Payton XLPE 13,2 / 33 / 66 kV, Etix (BT, Acometida, Concéntrico, MT), Imalal XLPE y conductores desnudos CCDD, Imalal e Imalum.",
+    driveId: "1XUYNC3hnff0Z6bcxVzap8DvhAdSrmDHx",
+    tags: "imsa especificaciones manual franca tablas tecnicas dimensionamiento corrientes admisibles caida tension plastix payton comander etix imalal imalum ccdd subterraneo preensamblado media tension alta tension"
+  },
+  {
+    titulo: "Industrias MH - Catálogo General de Conductores (Ed. 2015)",
+    descripcion: "Catálogo técnico certificado IRAM de conductores de cobre y aluminio: preensamblados de aluminio y cobre XLPE 1,1 kV (IRAM 2263 / 2164), desnudos de cobre duro, aluminio y aleación de aluminio (IRAM 2004 / 63003 / 2212), potencia en cobre y aluminio (PVC/PVC, XLPE/PVC, XLPE/LSOH y LSOH/LSOH 1 kV, IRAM 2178-1 / 62266), unipolares flexibles y rígidos (PVC y LSOH, IRAM NM 247-3 / 62267), comando (IRAM 2268), soldadura, tipo taller, vaina plana y paralelo, con tablas AEA.",
+    driveId: "10Uof01u1PQbBBmb_-S8yqZqM_p1lLI8d",
+    tags: "mh industrias mh conductores cobre aluminio preensamblado desnudo aleacion potencia pvc xlpe lsoh libre halogenos unipolar flexible rigido comando soldadura tipo taller vaina plana paralelo tablas aea iram 247-3 247-5 2178 62266 62267 2263 2164 2004 2212 2268"
+  },
+  {
+    titulo: "PRYSMIAN - Catálogo General de Baja Tensión",
+    descripcion: "Catálogo general y manual de ingeniería en baja tensión: líneas Superastic Flex (IRAM NM 247-3), Afumex 750 y Afumex 1000 (libres de halógenos LSOH, IRAM 62267 / 62266), TPR Ecoplus, PVN Ecoplus y VN 202 (IRAM NM 247-5), Sintenax Valio y Sintenax Comando (PVC 0,6/1,1 kV, IRAM 2178 / 2268), Retenax Valio, Retenax Valio Antillama y Retenax BT Utilities (XLPE 0,6/1,1 kV). Incluye guía técnica sobre fuego, corrientes admisibles AEA, cortocircuito, armónicas, tracción y radios de curvatura.",
+    driveId: "1XFy8r75PrzLl9MGeK7PG2c8QCUR2l-S5",
+    tags: "prysmian baja tension superastic flex afumex 750 1000 tpr ecoplus pvn vn202 sintenax valio comando retenax antillama utilities subterraneo unipolar lsoh libre halogenos armonicas cortocircuito tablas aea iram 247-3 247-5 2178 2268 62266 62267"
+  }
         ]
     },
     {
