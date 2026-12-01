@@ -4122,15 +4122,38 @@ html.modo-modal-embebido main.container {
         flex-shrink: 0;
     }
 
-    /* Ocultar dock móvil y modal fullscreen en escritorio (ya están montados a la derecha) */
-    #dockCroquisFlotante,
-    #modalListaCroquis {
+    /* Ocultar dock móvil en escritorio (dentro del @media min-width: 992px existente) */
+    #dockCroquisFlotante {
         display: none !important;
     }
 }
 
-@media (min-width: 1360px) {
-    .croq-layout #step-trabajo:not(.oculto) {
-        grid-template-columns: 330px minmax(0, 1fr) 430px;
+/* CAJÓN FULLSCREEN DE LISTA DE MATERIALES Y CROQUIS */
+#modalListaCroquis {
+    z-index: 10005;
+}
+
+#modalGuardarBorrador,
+#modalConfirmarEliminar,
+#modalAgendarCliente,
+#modalConfirmarSinAgenda {
+    z-index: 10010 !important;
+}
+
+@media (max-width: 991px) {
+    #modalListaCroquis {
+        padding: 0 !important;
+        align-items: stretch !important;
+        justify-content: stretch !important;
+    }
+
+    #modalListaCroquis .ap-sheet-shell {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        border: none !important;
+        margin: 0 !important;
     }
 }
