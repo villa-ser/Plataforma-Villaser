@@ -1,7 +1,8 @@
 /* ==========================================================================
    VILLASER GESTIÓN - MOTOR CAD INTEGRAL DE VIVIENDA (ETAPA 1: ARQUITECTURA)
    Escala base: 1.00 m = 65 px a Zoom 100%
-   Soporta: Drag-to-move, 8 tiradores de redimensionado y trazo Clic+Arrastre
+   Soporta: Arrastre de muros y ambientes, acople magnético, 8 tiradores y
+   trazo Clic+Arrastre / 2-Clics
    ========================================================================== */
 
 const BASE_PX_PER_M = 65;
@@ -14,7 +15,7 @@ let estadoPlano = {
     alturaLosaDefault: 2.60,
     ambientes: [],   // { id, nombre, tipo, x, y, ancho, largo, alto, muroIds: [] }
     muros: [],       // { id, x1, y1, x2, y2, espesor }
-    aberturas: [],   // { id, muroId, tipo: 'PUERTA'|'VENTANA', offset, ancho, invertirHinge }
+    aberturas: [],   // { id, muroId, tipo: 'PUERTA'|'VENTANA', offset, ancho, invertirHinge, invertirLado }
     cotas: [],       // { id, x1, y1, x2, y2, offset }
     circuitos: [
         { id: 'C1', nombre: 'C1 - IUG General', color: '#2563eb' },
@@ -46,7 +47,8 @@ const cadUI = {
     },
     seleccion: null,      // { tipo: 'AMBIENTE'|'MURO'|'ABERTURA'|'COTA', id }
     dibujoActivo: null,   // { tipo: 'AMBIENTE'|'MURO'|'COTA', inicio: {x,y}, arrastreDetectado: bool }
-    interaccion: null,    // { tipo: 'MOVER_AMBIENTE'|'RESIZE_AMBIENTE'|'MOVER_MURO_NODO'|'MOVER_ABERTURA', ... }
+    interaccion: null,    // { tipo: 'MOVER_AMBIENTE'|'RESIZE_AMBIENTE'|'MOVER_MURO'|'MOVER_MURO_NODO'|'MOVER_ABERTURA', ... }
+    guiasAcople: [],      // Líneas/puntos verdes de acople magnético activo durante arrastre
     mouseMundo: { x: 0, y: 0 },
     snapActual: null,
     paneando: false,
@@ -88,6 +90,7 @@ function guardarSnapshotUndo() {
 function deshacerAccion() {
     if (cadUI.dibujoActivo) {
         cadUI.dibujoActivo = null;
+        cadUI.guiasAcople = [];
         renderizarPreview();
         return;
     }
@@ -101,6 +104,7 @@ function deshacerAccion() {
     estadoPlano.aberturas = anterior.aberturas || [];
     estadoPlano.cotas = anterior.cotas || [];
     cadUI.seleccion = null;
+    cadUI.guiasAcople = [];
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
 }
@@ -121,9 +125,9 @@ function redondearPaso(val, paso) {
 }
 
 // ==========================================================================
-// 3. MOTOR DE SNAPPING INTELIGENTE
+// 3. MOTOR DE SNAPPING Y ACOPLAMIENTO MAGNÉTICO
 // ==========================================================================
-function obtenerPuntoSnap(rawX, rawY, puntoReferencia = null, forzarGrid = false) {
+function obtenerPuntoSnap(rawX, rawY, puntoReferencia = null, forzarGrid = false, excluirMuroId = null) {
     let x = rawX;
     let y = rawY;
     let tipoSnap = 'LIBRE';
@@ -138,11 +142,12 @@ function obtenerPuntoSnap(rawX, rawY, puntoReferencia = null, forzarGrid = false
 
     if (cadUI.snapActivo) {
         if (!forzarGrid) {
-            const umbralMetros = 0.22 / cadUI.viewport.zoom;
+            const umbralMetros = 0.24 / Math.min(1.4, Math.max(0.7, cadUI.viewport.zoom));
             let mejorDist = umbralMetros;
             let puntoMagnetico = null;
 
             estadoPlano.muros.forEach(m => {
+                if (excluirMuroId && m.id === excluirMuroId) return;
                 const candidatos = [
                     { x: m.x1, y: m.y1 },
                     { x: m.x2, y: m.y2 },
@@ -177,6 +182,42 @@ function obtenerPuntoSnap(rawX, rawY, puntoReferencia = null, forzarGrid = false
         y: Number(y.toFixed(3)),
         tipo: tipoSnap
     };
+}
+
+function obtenerLineasReferenciaAcople(excluirAmbId = null) {
+    const xs = new Set();
+    const ys = new Set();
+    const murosExcluidos = new Set();
+
+    if (excluirAmbId) {
+        const ambEx = estadoPlano.ambientes.find(a => a.id === excluirAmbId);
+        if (ambEx && Array.isArray(ambEx.muroIds)) {
+            ambEx.muroIds.forEach(id => {
+                const compartido = estadoPlano.ambientes.some(o => o.id !== excluirAmbId && Array.isArray(o.muroIds) && o.muroIds.includes(id));
+                if (!compartido) murosExcluidos.add(id);
+            });
+        }
+    }
+
+    estadoPlano.ambientes.forEach(a => {
+        if (a.id === excluirAmbId) return;
+        xs.add(Number(a.x.toFixed(3)));
+        xs.add(Number((a.x + a.ancho).toFixed(3)));
+        ys.add(Number(a.y.toFixed(3)));
+        ys.add(Number((a.y + a.largo).toFixed(3)));
+    });
+
+    estadoPlano.muros.forEach(m => {
+        if (murosExcluidos.has(m.id)) return;
+        if (Math.abs(m.x1 - m.x2) < 0.02) xs.add(Number(m.x1.toFixed(3)));
+        if (Math.abs(m.y1 - m.y2) < 0.02) ys.add(Number(m.y1.toFixed(3)));
+        xs.add(Number(m.x1.toFixed(3)));
+        xs.add(Number(m.x2.toFixed(3)));
+        ys.add(Number(m.y1.toFixed(3)));
+        ys.add(Number(m.y2.toFixed(3)));
+    });
+
+    return { xs: Array.from(xs), ys: Array.from(ys) };
 }
 
 function buscarMuroCercano(wx, wy, anchoAbertura) {
@@ -218,7 +259,6 @@ function buscarMuroCercano(wx, wy, anchoAbertura) {
 function inicializarEventosLienzo() {
     const wrap = document.getElementById('cadCanvasWrapper');
 
-    // Zoom centrado en el cursor
     wrap.addEventListener('wheel', (e) => {
         e.preventDefault();
         const rect = wrap.getBoundingClientRect();
@@ -248,6 +288,7 @@ function inicializarEventosLienzo() {
             if (cadUI.dibujoActivo || cadUI.interaccion) {
                 cadUI.dibujoActivo = null;
                 cadUI.interaccion = null;
+                cadUI.guiasAcople = [];
                 renderizarTodoPlano();
             } else {
                 seleccionarHerramienta('SELECCIONAR');
@@ -260,7 +301,7 @@ function inicializarEventosLienzo() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // MODO SELECCIONAR: Detectar tiradores (handles) o elementos para mover
+        // MODO SELECCIONAR: Tiradores (handles) o arrastre de Ambiente / Muro / Abertura
         if (h === 'SELECCIONAR') {
             const handleEl = e.target.closest('[data-handle]');
             if (handleEl && cadUI.seleccion) {
@@ -269,12 +310,13 @@ function inicializarEventosLienzo() {
                     const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
                     if (amb) {
                         guardarSnapshotUndo();
+                        const wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
                         cadUI.interaccion = {
                             tipo: 'RESIZE_AMBIENTE',
                             ambId: amb.id,
                             handle,
                             origAmb: { ...amb },
-                            origWalls: clonarMurosPropiosAmbiente(amb)
+                            wallIds
                         };
                         return;
                     }
@@ -285,7 +327,7 @@ function inicializarEventosLienzo() {
                         cadUI.interaccion = {
                             tipo: 'MOVER_MURO_NODO',
                             muroId: m.id,
-                            nodo: handle // 'p1' o 'p2'
+                            nodo: handle
                         };
                         return;
                     }
@@ -308,7 +350,22 @@ function inicializarEventosLienzo() {
                             startMundoY: mundoRaw.y,
                             origX: amb.x,
                             origY: amb.y,
-                            origWalls: clonarMurosPropiosAmbiente(amb),
+                            wallIds: null,
+                            movido: false
+                        };
+                    }
+                } else if (tipo === 'MURO') {
+                    const m = estadoPlano.muros.find(w => w.id === id);
+                    if (m) {
+                        cadUI.interaccion = {
+                            tipo: 'MOVER_MURO',
+                            muroId: m.id,
+                            startMundoX: mundoRaw.x,
+                            startMundoY: mundoRaw.y,
+                            origX1: m.x1,
+                            origY1: m.y1,
+                            origX2: m.x2,
+                            origY2: m.y2,
                             movido: false
                         };
                     }
@@ -333,7 +390,7 @@ function inicializarEventosLienzo() {
         // MODO AMBIENTE / MURO / COTA (Soporta Clic+Arrastre Y 2 Clics)
         if (h === 'AMBIENTE' || h === 'MURO' || h === 'COTA') {
             const ref = cadUI.dibujoActivo ? cadUI.dibujoActivo.inicio : null;
-            const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, h === 'AMBIENTE');
+            const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
 
             if (!cadUI.dibujoActivo) {
                 cadUI.dibujoActivo = {
@@ -343,7 +400,6 @@ function inicializarEventosLienzo() {
                 };
                 renderizarPreview();
             } else {
-                // Segundo clic del modo 2-clics
                 finalizarTrazoActual(snap);
             }
             return;
@@ -363,7 +419,8 @@ function inicializarEventosLienzo() {
                 tipo: h,
                 offset: ajuste.offset,
                 ancho: ajuste.ancho,
-                invertirHinge: false
+                invertirHinge: false,
+                invertirLado: false
             };
             estadoPlano.aberturas.push(nuevaAb);
             cadUI.seleccion = { tipo: 'ABERTURA', id: nuevaAb.id };
@@ -377,7 +434,6 @@ function inicializarEventosLienzo() {
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
 
-        // 1. Paneo
         if (cadUI.paneando) {
             const dx = e.clientX - cadUI.ultimoMousePantalla.x;
             const dy = e.clientY - cadUI.ultimoMousePantalla.y;
@@ -391,16 +447,13 @@ function inicializarEventosLienzo() {
         const mundoRaw = pantallaAMundo(sx, sy);
         cadUI.mouseMundo = mundoRaw;
 
-        // 2. Interacción de arrastre sobre elemento seleccionado
         if (cadUI.interaccion) {
             procesarArrastreInteraccion(mundoRaw);
             return;
         }
 
-        // 3. Preview de dibujo
         const ref = cadUI.dibujoActivo ? cadUI.dibujoActivo.inicio : null;
-        const forzarGrid = cadUI.herramienta === 'AMBIENTE';
-        const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, forzarGrid);
+        const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
         cadUI.snapActual = snap;
 
         if (cadUI.dibujoActivo) {
@@ -426,14 +479,13 @@ function inicializarEventosLienzo() {
             wrap.classList.remove('cursor-panning');
         }
 
-        // Finalizar movimiento o redimensionado
         if (cadUI.interaccion) {
             cadUI.interaccion = null;
+            cadUI.guiasAcople = [];
             guardarEstadoLocalPlano();
             renderizarTodoPlano();
         }
 
-        // Si estaba trazando por Clic+Arrastre y soltó el mouse lejos del inicio -> cerrar figura
         if (cadUI.dibujoActivo && cadUI.dibujoActivo.arrastreDetectado && cadUI.snapActual) {
             finalizarTrazoActual(cadUI.snapActual);
         }
@@ -472,10 +524,10 @@ function finalizarTrazoActual(snap) {
         const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
         if (dist >= 0.15) {
             guardarSnapshotUndo();
-            agregarMuroSiNoExiste(p1.x, p1.y, p2.x, p2.y, cadUI.espesorMuroActivo);
+            const muro = agregarMuroSiNoExiste(p1.x, p1.y, p2.x, p2.y, cadUI.espesorMuroActivo);
+            cadUI.seleccion = { tipo: 'MURO', id: muro.id };
             guardarEstadoLocalPlano();
             renderizarTodoPlano();
-            // Si fue clic+arrastre termina ahí; si fue 2 clics encadena
             if (cadUI.dibujoActivo.arrastreDetectado) {
                 cadUI.dibujoActivo = null;
                 renderizarPreview();
@@ -508,32 +560,54 @@ function finalizarTrazoActual(snap) {
 }
 
 // ==========================================================================
-// 5. LÓGICA DE MOVIMIENTO Y REDIMENSIONADO EN VIVO (8 TIRADORES)
+// 5. MOVIMIENTO, REDIMENSIONADO Y ACOPLAMIENTO MAGNÉTICO
 // ==========================================================================
-function clonarMurosPropiosAmbiente(amb) {
-    if (!Array.isArray(amb.muroIds) || amb.muroIds.length !== 4) return null;
-    // Verificar que esos muros existan y no sean compartidos con otro ambiente
-    const propios = amb.muroIds.map(id => {
-        const compartido = estadoPlano.ambientes.some(otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(id));
-        if (compartido) return null;
-        const m = estadoPlano.muros.find(w => w.id === id);
-        return m ? { ...m } : null;
-    });
-    return propios;
-}
-
-function sincronizarMurosConAmbiente(amb, origWalls) {
-    if (!origWalls) return;
-    // Orden: 0=Top (Norte), 1=Right (Este), 2=Bottom (Sur), 3=Left (Oeste)
+function asegurarCuatroMurosPropiosAmbiente(amb) {
+    // Garantiza que el ambiente tenga 4 muros propios exclusivos antes de moverlo o estirarlo,
+    // sin robarle ni romperle paredes a ambientes vecinos con los que estaba acoplado.
     const coords = [
         { x1: amb.x, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y },
         { x1: amb.x + amb.ancho, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y + amb.largo },
         { x1: amb.x + amb.ancho, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y + amb.largo },
         { x1: amb.x, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y }
     ];
-    origWalls.forEach((ow, idx) => {
-        if (!ow) return;
-        const m = estadoPlano.muros.find(w => w.id === ow.id);
+
+    const actuales = Array.isArray(amb.muroIds) ? amb.muroIds : [];
+    const nuevosIds = coords.map((c, idx) => {
+        const mId = actuales[idx];
+        const mExistente = mId ? estadoPlano.muros.find(w => w.id === mId) : null;
+        const compartido = mId && estadoPlano.ambientes.some(otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId));
+
+        if (mExistente && !compartido) {
+            return mExistente.id;
+        }
+        // Si no existía o estaba compartido con otro cuarto, crear muro propio para cerrar este ambiente
+        const nuevo = {
+            id: 'm_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 9999),
+            x1: Number(c.x1.toFixed(3)),
+            y1: Number(c.y1.toFixed(3)),
+            x2: Number(c.x2.toFixed(3)),
+            y2: Number(c.y2.toFixed(3)),
+            espesor: mExistente ? mExistente.espesor : cadUI.espesorMuroActivo
+        };
+        estadoPlano.muros.push(nuevo);
+        return nuevo.id;
+    });
+
+    amb.muroIds = nuevosIds;
+    return nuevosIds;
+}
+
+function sincronizarMurosConAmbiente(amb, wallIds) {
+    if (!Array.isArray(wallIds) || wallIds.length !== 4) return;
+    const coords = [
+        { x1: amb.x, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y },
+        { x1: amb.x + amb.ancho, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y + amb.largo },
+        { x1: amb.x + amb.ancho, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y + amb.largo },
+        { x1: amb.x, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y }
+    ];
+    wallIds.forEach((id, idx) => {
+        const m = estadoPlano.muros.find(w => w.id === id);
         if (m) {
             m.x1 = Number(coords[idx].x1.toFixed(3));
             m.y1 = Number(coords[idx].y1.toFixed(3));
@@ -547,8 +621,9 @@ function procesarArrastreInteraccion(mundoRaw) {
     const it = cadUI.interaccion;
     if (!it) return;
     const paso = cadUI.snapActivo ? cadUI.pasoGrilla : 0.01;
+    cadUI.guiasAcople = [];
 
-    // 1. MOVER AMBIENTE COMPLETO
+    // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO A OTROS AMBIENTES/MUROS
     if (it.tipo === 'MOVER_AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
@@ -558,18 +633,57 @@ function procesarArrastreInteraccion(mundoRaw) {
 
         if (!it.movido && Math.hypot(rawDx, rawDy) > 0.04) {
             guardarSnapshotUndo();
+            it.wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
             it.movido = true;
         }
         if (!it.movido) return;
 
-        amb.x = Number(redondearPaso(it.origX + rawDx, paso).toFixed(3));
-        amb.y = Number(redondearPaso(it.origY + rawDy, paso).toFixed(3));
-        sincronizarMurosConAmbiente(amb, it.origWalls);
+        let nx = redondearPaso(it.origX + rawDx, paso);
+        let ny = redondearPaso(it.origY + rawDy, paso);
+
+        if (cadUI.snapActivo) {
+            const refs = obtenerLineasReferenciaAcople(amb.id);
+            const tolAcople = 0.24;
+
+            // Acoplar borde izquierdo (nx) o derecho (nx + ancho)
+            let mejorDiffX = tolAcople;
+            let snapXVal = null;
+            refs.xs.forEach(rx => {
+                const dIzq = Math.abs(nx - rx);
+                if (dIzq < mejorDiffX) { mejorDiffX = dIzq; snapXVal = rx; }
+                const dDer = Math.abs((nx + amb.ancho) - rx);
+                if (dDer < mejorDiffX) { mejorDiffX = dDer; snapXVal = rx; }
+            });
+            if (snapXVal !== null) {
+                if (Math.abs(nx - snapXVal) <= Math.abs((nx + amb.ancho) - snapXVal)) nx = snapXVal;
+                else nx = snapXVal - amb.ancho;
+                cadUI.guiasAcople.push({ tipo: 'V', pos: snapXVal });
+            }
+
+            // Acoplar borde superior (ny) o inferior (ny + largo)
+            let mejorDiffY = tolAcople;
+            let snapYVal = null;
+            refs.ys.forEach(ry => {
+                const dSup = Math.abs(ny - ry);
+                if (dSup < mejorDiffY) { mejorDiffY = dSup; snapYVal = ry; }
+                const dInf = Math.abs((ny + amb.largo) - ry);
+                if (dInf < mejorDiffY) { mejorDiffY = dInf; snapYVal = ry; }
+            });
+            if (snapYVal !== null) {
+                if (Math.abs(ny - snapYVal) <= Math.abs((ny + amb.largo) - snapYVal)) ny = snapYVal;
+                else ny = snapYVal - amb.largo;
+                cadUI.guiasAcople.push({ tipo: 'H', pos: snapYVal });
+            }
+        }
+
+        amb.x = Number(nx.toFixed(3));
+        amb.y = Number(ny.toFixed(3));
+        sincronizarMurosConAmbiente(amb, it.wallIds);
         renderizarTodoPlano();
         return;
-    }
+           }
 
-    // 2. REDIMENSIONAR AMBIENTE CON CUALQUIERA DE LOS 8 TIRADORES
+// 2. REDIMENSIONAR AMBIENTE CON CUALQUIERA DE LOS 8 TIRADORES + ACOPLE MAGNÉTICO
     if (it.tipo === 'RESIZE_AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
@@ -581,9 +695,28 @@ function procesarArrastreInteraccion(mundoRaw) {
         let right = o.x + o.ancho;
         let bottom = o.y + o.largo;
 
-        const snapX = redondearPaso(mundoRaw.x, paso);
-        const snapY = redondearPaso(mundoRaw.y, paso);
+        let snapX = redondearPaso(mundoRaw.x, paso);
+        let snapY = redondearPaso(mundoRaw.y, paso);
         const h = it.handle;
+
+        if (cadUI.snapActivo) {
+            const refs = obtenerLineasReferenciaAcople(amb.id);
+            const tolAcople = 0.22;
+            if (h.includes('W') || h.includes('E')) {
+                let bestX = tolAcople;
+                refs.xs.forEach(rx => {
+                    if (Math.abs(snapX - rx) < bestX) { bestX = Math.abs(snapX - rx); snapX = rx; }
+                });
+                if (bestX < tolAcople) cadUI.guiasAcople.push({ tipo: 'V', pos: snapX });
+            }
+            if (h.includes('N') || h.includes('S')) {
+                let bestY = tolAcople;
+                refs.ys.forEach(ry => {
+                    if (Math.abs(snapY - ry) < bestY) { bestY = Math.abs(snapY - ry); snapY = ry; }
+                });
+                if (bestY < tolAcople) cadUI.guiasAcople.push({ tipo: 'H', pos: snapY });
+            }
+        }
 
         if (h.includes('W')) left = Math.min(right - minSize, snapX);
         if (h.includes('E')) right = Math.max(left + minSize, snapX);
@@ -595,17 +728,69 @@ function procesarArrastreInteraccion(mundoRaw) {
         amb.ancho = Number((right - left).toFixed(2));
         amb.largo = Number((bottom - top).toFixed(2));
 
-        sincronizarMurosConAmbiente(amb, it.origWalls);
+        sincronizarMurosConAmbiente(amb, it.wallIds);
         renderizarTodoPlano();
         return;
     }
 
-    // 3. MOVER EXTREMO DE UN MURO
+    // 3. MOVER MURO COMPLETO ARRASTRANDO SU CUERPO (CON IMÁN DE EXTREMOS A AMBIENTES)
+    if (it.tipo === 'MOVER_MURO') {
+        const m = estadoPlano.muros.find(w => w.id === it.muroId);
+        if (!m) return;
+
+        const rawDx = mundoRaw.x - it.startMundoX;
+        const rawDy = mundoRaw.y - it.startMundoY;
+
+        if (!it.movido && Math.hypot(rawDx, rawDy) > 0.04) {
+            guardarSnapshotUndo();
+            it.movido = true;
+        }
+        if (!it.movido) return;
+
+        let dx = redondearPaso(rawDx, paso);
+        let dy = redondearPaso(rawDy, paso);
+
+        let nx1 = it.origX1 + dx;
+        let ny1 = it.origY1 + dy;
+        let nx2 = it.origX2 + dx;
+        let ny2 = it.origY2 + dy;
+
+        // Si cualquiera de los 2 extremos del muro pasa cerca de una esquina o muro existente, acoplar
+        if (cadUI.snapActivo) {
+            const snapP1 = obtenerPuntoSnap(nx1, ny1, null, false, m.id);
+            const snapP2 = obtenerPuntoSnap(nx2, ny2, null, false, m.id);
+            if (snapP1.tipo === 'ENDPOINT' || snapP1.tipo === 'MIDPOINT') {
+                const corrX = snapP1.x - nx1;
+                const corrY = snapP1.y - ny1;
+                nx1 += corrX; ny1 += corrY;
+                nx2 += corrX; ny2 += corrY;
+                cadUI.guiasAcople.push({ tipo: 'PT', x: snapP1.x, y: snapP1.y });
+            } else if (snapP2.tipo === 'ENDPOINT' || snapP2.tipo === 'MIDPOINT') {
+                const corrX = snapP2.x - nx2;
+                const corrY = snapP2.y - ny2;
+                nx1 += corrX; ny1 += corrY;
+                nx2 += corrX; ny2 += corrY;
+                cadUI.guiasAcople.push({ tipo: 'PT', x: snapP2.x, y: snapP2.y });
+            }
+        }
+
+        m.x1 = Number(nx1.toFixed(3));
+        m.y1 = Number(ny1.toFixed(3));
+        m.x2 = Number(nx2.toFixed(3));
+        m.y2 = Number(ny2.toFixed(3));
+        renderizarTodoPlano();
+        return;
+    }
+
+    // 4. MOVER EXTREMO DE UN MURO (ESTIRAR / ROTAR)
     if (it.tipo === 'MOVER_MURO_NODO') {
         const m = estadoPlano.muros.find(w => w.id === it.muroId);
         if (!m) return;
         const ref = it.nodo === 'p1' ? { x: m.x2, y: m.y2 } : { x: m.x1, y: m.y1 };
-        const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
+        const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false, m.id);
+        if (snap.tipo === 'ENDPOINT' || snap.tipo === 'MIDPOINT') {
+            cadUI.guiasAcople.push({ tipo: 'PT', x: snap.x, y: snap.y });
+        }
         if (it.nodo === 'p1') {
             m.x1 = snap.x;
             m.y1 = snap.y;
@@ -617,7 +802,7 @@ function procesarArrastreInteraccion(mundoRaw) {
         return;
     }
 
-    // 4. DESLIZAR PUERTA O VENTANA SOBRE SU MURO
+    // 5. DESLIZAR PUERTA O VENTANA SOBRE SU MURO
     if (it.tipo === 'MOVER_ABERTURA') {
         const ab = estadoPlano.aberturas.find(a => a.id === it.abId);
         if (!ab) return;
@@ -686,7 +871,7 @@ function crearAmbienteRectangular(x, y, ancho, largo, nombreCustom = null) {
 }
 
 // ==========================================================================
-// 7. RENDERIZADO VECTORIAL SVG + REGLAS + 8 TIRADORES DE EDICIÓN
+// 7. RENDERIZADO VECTORIAL SVG + REGLAS + 8 TIRADORES + PUERTAS CORREGIDAS
 // ==========================================================================
 function actualizarTransformacionViewport() {
     const g = document.getElementById('viewportTransformGroup');
@@ -735,7 +920,7 @@ function renderizarReglasMetricas() {
         svgLeft += `<text x="10" y="${py - 3}" fill="#334155" font-size="9.5" font-family="monospace" transform="rotate(-90 10 ${py - 3})">${m}m</text>`;
     }
     rLeft.innerHTML = svgLeft;
-       }
+}
 
 function renderizarGrillaInfinita() {
     const g = document.getElementById('layerGrilla');
@@ -798,13 +983,13 @@ function renderizarTodoPlano() {
         gAmb.innerHTML = '';
     }
 
-    // 2. MUROS
+    // 2. MUROS (Con cursor move al seleccionarlo para arrastrar)
     const gMuros = document.getElementById('layerMuros');
     gMuros.innerHTML = estadoPlano.muros.map(m => {
         const sel = cadUI.seleccion?.tipo === 'MURO' && cadUI.seleccion?.id === m.id;
         const fillColor = sel ? '#2374E1' : (m.espesor >= 0.25 ? '#1e293b' : '#334155');
         return `
-            <g data-cad-tipo="MURO" data-cad-id="${m.id}" style="cursor: pointer;">
+            <g data-cad-tipo="MURO" data-cad-id="${m.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
                 <line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}"
                       stroke="${fillColor}" stroke-width="${m.espesor}" stroke-linecap="square"/>
                 ${sel ? `<line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}" stroke="#93c5fd" stroke-width="0.03"/>` : ''}
@@ -812,7 +997,7 @@ function renderizarTodoPlano() {
         `;
     }).join('');
 
-    // 3. ABERTURAS
+    // 3. ABERTURAS (Puertas con arco convexo real de apertura y doble inversión)
     const gAb = document.getElementById('layerAberturas');
     if (cadUI.capas.aberturas) {
         gAb.innerHTML = estadoPlano.aberturas.map(ab => {
@@ -841,12 +1026,18 @@ function renderizarTodoPlano() {
                 `;
             } else {
                 const yHoja = dir * w;
-                const sweep = dir > 0 ? 1 : 0;
+                const xBisagra = ab.invertirLado ? w : 0;
+                const xCierre = ab.invertirLado ? 0 : w;
+                // Arco convexo hacia afuera desde la punta de la hoja abierta hasta el marco de cierre
+                const sweep = (!ab.invertirLado)
+                    ? (dir > 0 ? 0 : 1)
+                    : (dir > 0 ? 1 : 0);
+
                 return `
                     <g data-cad-tipo="ABERTURA" data-cad-id="${ab.id}" transform="translate(${startX}, ${startY}) rotate(${angDeg})" style="cursor: move;">
                         <rect x="0" y="${-esp / 2}" width="${w}" height="${esp}" fill="#ffffff" stroke="none"/>
-                        <line x1="0" y1="0" x2="0" y2="${yHoja}" stroke="${sel ? '#2374E1' : '#0f172a'}" stroke-width="0.03"/>
-                        <path d="M 0 ${yHoja} A ${w} ${w} 0 0 ${sweep} ${w} 0" fill="none" stroke="${sel ? '#2374E1' : '#64748b'}" stroke-width="0.018" stroke-dasharray="0.06,0.04"/>
+                        <line x1="${xBisagra}" y1="0" x2="${xBisagra}" y2="${yHoja}" stroke="${sel ? '#2374E1' : '#0f172a'}" stroke-width="0.032"/>
+                        <path d="M ${xBisagra} ${yHoja} A ${w} ${w} 0 0 ${sweep} ${xCierre} 0" fill="none" stroke="${sel ? '#2374E1' : '#64748b'}" stroke-width="0.018" stroke-dasharray="0.06,0.04"/>
                     </g>
                 `;
             }
@@ -915,7 +1106,6 @@ function renderizarTiradoresSeleccion() {
     const half = sz / 2;
     const sw = 0.025 / cadUI.viewport.zoom;
 
-    // 8 Tiradores para redimensionar AMBIENTE
     if (cadUI.seleccion.tipo === 'AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
         if (!amb) { gHandles.innerHTML = ''; return; }
@@ -938,14 +1128,13 @@ function renderizarTiradoresSeleccion() {
         return;
     }
 
-    // 2 Tiradores en extremos de MURO
     if (cadUI.seleccion.tipo === 'MURO') {
         const m = estadoPlano.muros.find(w => w.id === cadUI.seleccion.id);
         if (!m) { gHandles.innerHTML = ''; return; }
 
         gHandles.innerHTML = `
-            <circle data-handle="p1" cx="${m.x1}" cy="${m.y1}" r="${half * 1.1}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
-            <circle data-handle="p2" cx="${m.x2}" cy="${m.y2}" r="${half * 1.1}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
+            <circle data-handle="p1" cx="${m.x1}" cy="${m.y1}" r="${half * 1.15}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
+            <circle data-handle="p2" cx="${m.x2}" cy="${m.y2}" r="${half * 1.15}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
         `;
         return;
     }
@@ -958,6 +1147,20 @@ function renderizarPreview() {
     if (!gPrev) return;
     let s = '';
     const snap = cadUI.snapActual;
+
+    // Guías verdes de acople magnético durante arrastre de Ambiente o Muro
+    if (Array.isArray(cadUI.guiasAcople) && cadUI.guiasAcople.length > 0) {
+        const swG = 0.022 / cadUI.viewport.zoom;
+        cadUI.guiasAcople.forEach(g => {
+            if (g.tipo === 'V') {
+                s += `<line x1="${g.pos}" y1="-30" x2="${g.pos}" y2="30" stroke="#10b981" stroke-width="${swG}" stroke-dasharray="0.12,0.08"/>`;
+            } else if (g.tipo === 'H') {
+                s += `<line x1="-30" y1="${g.pos}" x2="30" y2="${g.pos}" stroke="#10b981" stroke-width="${swG}" stroke-dasharray="0.12,0.08"/>`;
+            } else if (g.tipo === 'PT') {
+                s += `<circle cx="${g.x}" cy="${g.y}" r="${0.12 / cadUI.viewport.zoom}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="${swG * 1.4}"/>`;
+            }
+        });
+    }
 
     if (snap && cadUI.herramienta !== 'SELECCIONAR' && cadUI.herramienta !== 'PAN') {
         const r = 0.09 / cadUI.viewport.zoom;
@@ -1080,8 +1283,8 @@ function actualizarInspectorDerecho() {
                            onchange="estadoPlano.alturaLosaDefault = parseFloat(this.value) || 2.60; guardarEstadoLocalPlano();">
                 </div>
                 <div style="font-size: 0.73rem; color: var(--ngc-text-faded); line-height: 1.4;">
-                    • Hacé clic en un <strong>Ambiente</strong> para moverlo arrastrando o estirarlo desde sus 8 tiradores.<br>
-                    • Usá <strong>Ambiente (R)</strong> y arrastrá de esquina a esquina para crear un cuarto nuevo.
+                    • Seleccioná y <strong>arrastrá cualquier Ambiente o Muro</strong> para moverlo y acoplarlo con imán verde.<br>
+                    • Usá los <strong>8 tiradores</strong> de un ambiente para cambiar su tamaño.
                 </div>
             </div>
         `;
@@ -1147,6 +1350,9 @@ function actualizarInspectorDerecho() {
         box.innerHTML = `
             <div class="cad-prop-card">
                 <div style="font-size: 0.8rem; font-weight: 700;">Longitud: ${len.toFixed(2)} m</div>
+                <div style="font-size: 0.72rem; color: var(--ngc-text-faded);">
+                    Arrastrá el cuerpo del muro para trasladarlo o mové sus 2 extremos circulares para estirarlo.
+                </div>
                 <div>
                     <label class="cad-prop-label">Espesor Constructivo (m)</label>
                     <select class="cad-input-mini" onchange="editarPropiedadMuro('${m.id}', 'espesor', parseFloat(this.value))">
@@ -1182,8 +1388,11 @@ function actualizarInspectorDerecho() {
                     </div>
                 </div>
                 ${ab.tipo === 'PUERTA' ? `
-                <button type="button" class="corp-btn-small" style="width: 100%;" onclick="invertirAperturaPuerta('${ab.id}')">
-                    <i class="fa-solid fa-arrows-left-right"></i> Invertir Sentido de Hoja
+                <button type="button" class="corp-btn-small" style="width: 100%;" onclick="invertirAperturaPuerta('${ab.id}', 'invertirHinge')">
+                    <i class="fa-solid fa-up-down"></i> Abrir Adentro / Afuera
+                </button>
+                <button type="button" class="corp-btn-small" style="width: 100%;" onclick="invertirAperturaPuerta('${ab.id}', 'invertirLado')">
+                    <i class="fa-solid fa-left-right"></i> Cambiar Mano Bisagra (Izq/Der)
                 </button>` : ''}
                 <button type="button" class="corp-btn-small danger" style="width: 100%; margin-top: 4px;" onclick="eliminarElementoSeleccionado()">
                     <i class="fa-solid fa-trash-can"></i> Eliminar Abertura
@@ -1219,10 +1428,10 @@ function editarPropiedadAmbiente(id, prop, val) {
         if (isNaN(val)) return;
         if ((prop === 'ancho' || prop === 'largo') && val < 0.60) return;
     }
-    const origWalls = clonarMurosPropiosAmbiente(amb);
+    const wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
     amb[prop] = val;
     if (prop === 'x' || prop === 'y' || prop === 'ancho' || prop === 'largo') {
-        sincronizarMurosConAmbiente(amb, origWalls);
+        sincronizarMurosConAmbiente(amb, wallIds);
     }
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
@@ -1246,11 +1455,11 @@ function editarPropiedadAbertura(id, prop, val) {
     renderizarTodoPlano();
 }
 
-function invertirAperturaPuerta(id) {
+function invertirAperturaPuerta(id, campo = 'invertirHinge') {
     const ab = estadoPlano.aberturas.find(a => a.id === id);
     if (!ab) return;
     guardarSnapshotUndo();
-    ab.invertirHinge = !ab.invertirHinge;
+    ab[campo] = !ab[campo];
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
 }
@@ -1263,7 +1472,6 @@ function eliminarElementoSeleccionado() {
     if (sel.tipo === 'AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === sel.id);
         if (amb && Array.isArray(amb.muroIds)) {
-            // Eliminar también muros exclusivos de ese ambiente que no estén compartidos
             amb.muroIds.forEach(mId => {
                 const compartido = estadoPlano.ambientes.some(otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId));
                 if (!compartido) {
@@ -1285,7 +1493,7 @@ function eliminarElementoSeleccionado() {
     cadUI.seleccion = null;
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
-}
+           }
 
 // ==========================================================================
 // 9. HERRAMIENTAS, ZOOM, ENCUADRE Y ATAJOS DE TECLADO
@@ -1294,6 +1502,7 @@ function seleccionarHerramienta(nombre) {
     cadUI.herramienta = nombre;
     cadUI.dibujoActivo = null;
     cadUI.interaccion = null;
+    cadUI.guiasAcople = [];
 
     document.querySelectorAll('.cad-tool-btn').forEach(b => b.classList.remove('active'));
     const btn = document.getElementById(`tool-${nombre}`);
@@ -1305,7 +1514,7 @@ function seleccionarHerramienta(nombre) {
     else if (nombre === 'PAN') wrap.classList.add('cursor-pan');
 
     const textosAyuda = {
-        SELECCIONAR: 'Clic para seleccionar • Arrastrá un cuarto para moverlo o sus 8 puntos para redimensionar',
+        SELECCIONAR: 'Clic para seleccionar • Arrastrá cualquier Ambiente o Muro para moverlo y acoplarlo',
         PAN: 'Arrastrá el lienzo para desplazarte libremente',
         AMBIENTE: 'Hacé clic y arrastrá en diagonal de esquina a esquina para crear el ambiente',
         MURO: 'Clic y arrastrá (o 2 clics) para trazar muro • Clic derecho o Esc para soltar',
@@ -1419,22 +1628,38 @@ function inicializarAtajosTeclado() {
             return;
         }
 
-        // Mover ambiente seleccionado con flechas del teclado (0.10 m)
-        if (cadUI.seleccion?.tipo === 'AMBIENTE' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
-            e.preventDefault();
-            const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
-            if (amb) {
-                const paso = e.shiftKey ? 0.50 : 0.10;
-                const origWalls = clonarMurosPropiosAmbiente(amb);
-                if (e.key === 'ArrowLeft') amb.x = Number((amb.x - paso).toFixed(2));
-                if (e.key === 'ArrowRight') amb.x = Number((amb.x + paso).toFixed(2));
-                if (e.key === 'ArrowUp') amb.y = Number((amb.y - paso).toFixed(2));
-                if (e.key === 'ArrowDown') amb.y = Number((amb.y + paso).toFixed(2));
-                sincronizarMurosConAmbiente(amb, origWalls);
-                guardarEstadoLocalPlano();
-                renderizarTodoPlano();
+        // Mover ambiente o muro seleccionado con flechas del teclado (0.10 m)
+        if (cadUI.seleccion && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+            const paso = e.shiftKey ? 0.50 : 0.10;
+            const dx = e.key === 'ArrowLeft' ? -paso : (e.key === 'ArrowRight' ? paso : 0);
+            const dy = e.key === 'ArrowUp' ? -paso : (e.key === 'ArrowDown' ? paso : 0);
+
+            if (cadUI.seleccion.tipo === 'AMBIENTE') {
+                e.preventDefault();
+                const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
+                if (amb) {
+                    const wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
+                    amb.x = Number((amb.x + dx).toFixed(2));
+                    amb.y = Number((amb.y + dy).toFixed(2));
+                    sincronizarMurosConAmbiente(amb, wallIds);
+                    guardarEstadoLocalPlano();
+                    renderizarTodoPlano();
+                }
+                return;
             }
-            return;
+            if (cadUI.seleccion.tipo === 'MURO') {
+                e.preventDefault();
+                const m = estadoPlano.muros.find(w => w.id === cadUI.seleccion.id);
+                if (m) {
+                    m.x1 = Number((m.x1 + dx).toFixed(2));
+                    m.x2 = Number((m.x2 + dx).toFixed(2));
+                    m.y1 = Number((m.y1 + dy).toFixed(2));
+                    m.y2 = Number((m.y2 + dy).toFixed(2));
+                    guardarEstadoLocalPlano();
+                    renderizarTodoPlano();
+                }
+                return;
+            }
         }
 
         const k = e.key.toLowerCase();
@@ -1462,7 +1687,7 @@ function inicializarAtajosTeclado() {
         }
         if (e.key === 'Shift') cadUI.shiftPresionado = false;
     });
-}
+       }
 
 // ==========================================================================
 // 10. MODALES, VIVIENDA DEMO Y PERSISTENCIA
@@ -1503,22 +1728,22 @@ function cargarViviendaEjemplo() {
     );
 
     const mPorton = buscarMuroPorCoords(0, 5.50, 3.20, 5.50);
-    if (mPorton) estadoPlano.aberturas.push({ id: 'ab_demo1', muroId: mPorton.id, tipo: 'VENTANA', offset: 0.40, ancho: 2.40, invertirHinge: false });
+    if (mPorton) estadoPlano.aberturas.push({ id: 'ab_demo1', muroId: mPorton.id, tipo: 'VENTANA', offset: 0.40, ancho: 2.40, invertirHinge: false, invertirLado: false });
 
     const mEntrada = buscarMuroPorCoords(3.20, 5.50, 7.70, 5.50);
     if (mEntrada) {
-        estadoPlano.aberturas.push({ id: 'ab_demo2', muroId: mEntrada.id, tipo: 'PUERTA', offset: 0.45, ancho: 0.90, invertirHinge: true });
-        estadoPlano.aberturas.push({ id: 'ab_demo3', muroId: mEntrada.id, tipo: 'VENTANA', offset: 2.10, ancho: 1.80, invertirHinge: false });
+        estadoPlano.aberturas.push({ id: 'ab_demo2', muroId: mEntrada.id, tipo: 'PUERTA', offset: 0.45, ancho: 0.90, invertirHinge: true, invertirLado: false });
+        estadoPlano.aberturas.push({ id: 'ab_demo3', muroId: mEntrada.id, tipo: 'VENTANA', offset: 2.10, ancho: 1.80, invertirHinge: false, invertirLado: false });
     }
 
     const mCocina = buscarMuroPorCoords(7.70, 0, 7.70, 3.50);
-    if (mCocina) estadoPlano.aberturas.push({ id: 'ab_demo4', muroId: mCocina.id, tipo: 'PUERTA', offset: 2.40, ancho: 0.80, invertirHinge: false });
+    if (mCocina) estadoPlano.aberturas.push({ id: 'ab_demo4', muroId: mCocina.id, tipo: 'PUERTA', offset: 2.40, ancho: 0.80, invertirHinge: false, invertirLado: false });
 
     const mBano = buscarMuroPorCoords(9.10, 3.50, 9.10, 5.50);
-    if (mBano) estadoPlano.aberturas.push({ id: 'ab_demo5', muroId: mBano.id, tipo: 'PUERTA', offset: 0.60, ancho: 0.70, invertirHinge: false });
+    if (mBano) estadoPlano.aberturas.push({ id: 'ab_demo5', muroId: mBano.id, tipo: 'PUERTA', offset: 0.60, ancho: 0.70, invertirHinge: false, invertirLado: false });
 
     const mDorm = buscarMuroPorCoords(7.70, 5.50, 10.70, 5.50);
-    if (mDorm) estadoPlano.aberturas.push({ id: 'ab_demo6', muroId: mDorm.id, tipo: 'PUERTA', offset: 0.30, ancho: 0.80, invertirHinge: false });
+    if (mDorm) estadoPlano.aberturas.push({ id: 'ab_demo6', muroId: mDorm.id, tipo: 'PUERTA', offset: 0.30, ancho: 0.80, invertirHinge: false, invertirLado: false });
 
     estadoPlano.cotas.push(
         { id: 'ct_demo1', x1: 0, y1: 0, x2: 10.70, y2: 0, offset: -0.55 },
@@ -1530,7 +1755,7 @@ function cargarViviendaEjemplo() {
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
     encuadrarPlano();
-                              }
+}
 
 function actualizarMetadatosProyecto() {
     estadoPlano.nombre = document.getElementById('inputNombreProyecto').value.trim() || 'Plano Sin Título';
@@ -1679,5 +1904,4 @@ function escapeXmlPlano(str) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
-           }
-
+       }
