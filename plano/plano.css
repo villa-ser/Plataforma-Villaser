@@ -1,0 +1,581 @@
+/* ==========================================================================
+   VILLASER GESTIÓN - ESTACIÓN DE TRABAJO CAD INTEGRAL (PC / TABLET HORIZONTAL)
+   ========================================================================== */
+
+body.plano-cad-body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-body);
+    color: var(--ngc-text-main);
+    user-select: none;
+}
+
+/* Aviso en pantallas pequeñas */
+.plano-mobile-warning {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .plano-mobile-warning {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(8px);
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+}
+
+/* ==========================================================================
+   1. RIBBON SUPERIOR DE HERRAMIENTAS
+   ========================================================================== */
+.cad-ribbon {
+    height: 54px;
+    flex-shrink: 0;
+    background: var(--ngc-glass);
+    border-bottom: 1px solid var(--ngc-privacy-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    gap: 10px;
+    z-index: 30;
+}
+
+.cad-ribbon-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.cad-btn-nav {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+}
+
+.cad-btn-nav:hover {
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+}
+
+.cad-project-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cad-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cad-badge-stage {
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(35, 116, 225, 0.16);
+    color: var(--ngc-neon);
+    border: 1px solid rgba(35, 116, 225, 0.35);
+    white-space: nowrap;
+}
+
+.cad-project-input {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--ngc-text-main);
+    font-weight: 700;
+    font-size: 0.88rem;
+    padding: 2px 6px;
+    border-radius: 5px;
+    width: 230px;
+    outline: none;
+}
+
+.cad-project-input:hover,
+.cad-project-input:focus {
+    background: var(--ngc-bg-input);
+    border-color: var(--ngc-privacy-border);
+}
+
+.cad-subtitle-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: var(--ngc-text-faded);
+    padding-left: 4px;
+}
+
+.cad-saved-ok {
+    color: var(--success-green);
+    font-weight: 600;
+}
+
+/* Botones de Herramientas CAD */
+.cad-tools-bar {
+    background: var(--ngc-bg-input);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--ngc-privacy-border);
+}
+
+.cad-tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ngc-text-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+}
+
+.cad-tool-btn:hover {
+    background: rgba(128, 128, 128, 0.12);
+}
+
+.cad-tool-btn.active {
+    background: var(--ngc-neon);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(35, 116, 225, 0.35);
+}
+
+.cad-mod-btn {
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: transparent;
+    color: var(--ngc-text-faded);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.cad-mod-btn.active {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: var(--success-green);
+    color: var(--success-green);
+}
+
+.cad-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--ngc-privacy-border);
+    margin: 0 2px;
+}
+
+/* ==========================================================================
+   2. WORKSPACE CENTRAL DE 3 COLUMNAS
+   ========================================================================== */
+.cad-workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+}
+
+/* Sidebar Izquierda */
+.cad-sidebar-left {
+    width: 270px;
+    flex-shrink: 0;
+    background: var(--ngc-glass);
+    border-right: 1px solid var(--ngc-privacy-border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    z-index: 20;
+}
+
+.cad-sidebar-left.colapsada {
+    display: none;
+}
+
+.cad-expand-tab {
+    position: absolute;
+    left: 26px;
+    top: 32px;
+    z-index: 25;
+    width: 30px;
+    height: 36px;
+    border-radius: 0 8px 8px 0;
+    border: 1px solid var(--ngc-privacy-border);
+    border-left: none;
+    background: var(--ngc-glass);
+    color: var(--ngc-neon);
+    cursor: pointer;
+    box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Sidebar Derecha */
+.cad-sidebar-right {
+    width: 310px;
+    flex-shrink: 0;
+    background: var(--ngc-glass);
+    border-left: 1px solid var(--ngc-privacy-border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    z-index: 20;
+}
+
+.cad-panel-header {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cad-icon-mini {
+    background: transparent;
+    border: 1px solid var(--ngc-privacy-border);
+    color: var(--ngc-text-faded);
+    border-radius: 5px;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+}
+
+.cad-panel-section {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--ngc-privacy-border);
+}
+
+.cad-section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ngc-text-faded);
+    margin-bottom: 8px;
+}
+
+.cad-form-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+}
+
+.cad-select-mini,
+.cad-input-mini {
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    color: var(--ngc-text-main);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    outline: none;
+}
+
+.cad-input-mini {
+    width: 100%;
+    padding: 6px 8px;
+    box-sizing: border-box;
+}
+
+.cad-layer-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    margin-bottom: 6px;
+    cursor: pointer;
+}
+
+.cad-rooms-list-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-bottom: none;
+}
+
+.cad-tree-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+}
+
+.cad-room-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.15s;
+}
+
+.cad-room-item:hover,
+.cad-room-item.selected {
+    border-color: var(--ngc-neon);
+    background: rgba(35, 116, 225, 0.1);
+}
+
+.cad-room-item-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.cad-room-item-sub {
+    font-size: 0.7rem;
+    color: var(--ngc-text-faded);
+}
+
+.cad-link-btn {
+    background: transparent;
+    border: none;
+    color: var(--ngc-neon);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cad-sidebar-footer {
+    padding: 10px 12px;
+    background: var(--ngc-bg-input);
+    border-top: 1px solid var(--ngc-privacy-border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cad-kpi-mini {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+}
+
+/* ==========================================================================
+   3. LIENZO CENTRAL INFINITO + REGLAS MÉTRICAS
+   ========================================================================== */
+.cad-viewport-container {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    grid-template-rows: 24px 1fr;
+    background: #f8fafc;
+    position: relative;
+}
+
+.cad-ruler-corner {
+    background: #e2e8f0;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.cad-ruler-top {
+    width: 100%;
+    height: 24px;
+    background: #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+    display: block;
+}
+
+.cad-ruler-left {
+    width: 24px;
+    height: 100%;
+    background: #f1f5f9;
+    border-right: 1px solid #cbd5e1;
+    display: block;
+}
+
+.cad-canvas-wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+    cursor: crosshair;
+}
+
+.cad-canvas-wrapper.cursor-select {
+    cursor: default;
+}
+
+.cad-canvas-wrapper.cursor-pan {
+    cursor: grab;
+}
+
+.cad-canvas-wrapper.cursor-panning {
+    cursor: grabbing;
+}
+
+.cad-svg-main {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Barra flotante inferior de estado y zoom */
+.cad-status-hud {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    border-radius: 10px;
+    padding: 6px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.74rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    pointer-events: auto;
+}
+
+.cad-hud-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.cad-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.73rem;
+}
+
+.cad-zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+
+.cad-zoom-controls button {
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 4px;
+}
+
+.cad-zoom-controls button:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+/* ==========================================================================
+   4. INSPECTOR DERECHO Y TARJETA ETAPA 2
+   ========================================================================== */
+.cad-sel-badge {
+    font-size: 0.68rem;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    color: var(--ngc-text-faded);
+}
+
+.cad-inspector-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cad-prop-card {
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cad-prop-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.cad-prop-label {
+    font-size: 0.7rem;
+    color: var(--ngc-text-faded);
+    display: block;
+    margin-bottom: 3px;
+}
+
+.cad-stage2-card {
+    margin: 10px;
+    padding: 10px;
+    border-radius: 9px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px dashed rgba(245, 158, 11, 0.45);
+}
+
+.cad-shortcuts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    font-size: 0.68rem;
+    color: var(--ngc-text-faded);
+}
+
+.cad-shortcuts-grid kbd {
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--ngc-text-main);
+  }
+  
