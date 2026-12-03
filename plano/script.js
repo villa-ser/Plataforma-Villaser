@@ -1668,7 +1668,10 @@ function eliminarElementoSeleccionado() {
         const amb = estadoPlano.ambientes.find(a => a.id === sel.id);
         if (amb && Array.isArray(amb.muroIds)) {
             amb.muroIds.forEach(mId => {
-                const compartido = estadoPlano.ambientes.some(otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId));
+                if (!mId) return;
+                const compartido = estadoPlano.ambientes.some(
+                    otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId)
+                );
                 if (!compartido) {
                     estadoPlano.muros = estadoPlano.muros.filter(m => m.id !== mId);
                     estadoPlano.aberturas = estadoPlano.aberturas.filter(a => a.muroId !== mId);
@@ -1677,6 +1680,12 @@ function eliminarElementoSeleccionado() {
         }
         estadoPlano.ambientes = estadoPlano.ambientes.filter(a => a.id !== sel.id);
     } else if (sel.tipo === 'MURO') {
+        // Marcar como null en los ambientes que lo contenían para que nunca vuelva a regenerarse
+        estadoPlano.ambientes.forEach(amb => {
+            if (Array.isArray(amb.muroIds)) {
+                amb.muroIds = amb.muroIds.map(mId => (mId === sel.id ? null : mId));
+            }
+        });
         estadoPlano.muros = estadoPlano.muros.filter(m => m.id !== sel.id);
         estadoPlano.aberturas = estadoPlano.aberturas.filter(a => a.muroId !== sel.id);
     } else if (sel.tipo === 'ABERTURA') {
@@ -1688,7 +1697,7 @@ function eliminarElementoSeleccionado() {
     cadUI.seleccion = null;
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
-           }
+}
 
 // ==========================================================================
 // 9. HERRAMIENTAS, ZOOM, ENCUADRE Y ATAJOS DE TECLADO
