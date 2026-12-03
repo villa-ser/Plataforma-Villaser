@@ -301,7 +301,7 @@ function inicializarEventosLienzo() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // MODO SELECCIONAR: Tiradores (handles) o arrastre de Ambiente / Muro / Abertura / Cota
+                // MODO SELECCIONAR: Tiradores (handles) o arrastre de Ambiente / Muro / Abertura / Cota
         if (h === 'SELECCIONAR') {
             const handleEl = e.target.closest('[data-handle]');
             if (handleEl && cadUI.seleccion) {
@@ -310,7 +310,7 @@ function inicializarEventosLienzo() {
                     const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
                     if (amb) {
                         guardarSnapshotUndo();
-                        const wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
+                        const wallIds = prepararMurosAmbienteParaMover(amb);
                         cadUI.interaccion = {
                             tipo: 'RESIZE_AMBIENTE',
                             ambId: amb.id,
@@ -361,6 +361,8 @@ function inicializarEventosLienzo() {
                             startMundoY: mundoRaw.y,
                             origX: amb.x,
                             origY: amb.y,
+                            prevX: amb.x,
+                            prevY: amb.y,
                             wallIds: null,
                             movido: false
                         };
@@ -412,6 +414,7 @@ function inicializarEventosLienzo() {
             }
             return;
         }
+       
 
         // MODO AMBIENTE / MURO / COTA (Soporta Clic+Arrastre Y 2 Clics)
         // Importante: en AMBIENTE ref debe ser null para que ORTO no aplaste el rectángulo a 1 eje
