@@ -136,11 +136,14 @@ function actualizarEstadoNubeUI(conectado) {
 
 function guardarSnapshotUndo() {
     const copia = JSON.stringify({
-        ambientes: estadoPlano.ambientes,
-        muros: estadoPlano.muros,
-        aberturas: estadoPlano.aberturas,
-        cotas: estadoPlano.cotas
-    });
+    ambientes: estadoPlano.ambientes,
+    muros: estadoPlano.muros,
+    aberturas: estadoPlano.aberturas,
+    cotas: estadoPlano.cotas,
+    circuitos: estadoPlano.circuitos,
+    elementosElectricos: estadoPlano.elementosElectricos,
+    tramosElectricos: estadoPlano.tramosElectricos
+});
     cadUI.historialUndo.push(copia);
     if (cadUI.historialUndo.length > 30) cadUI.historialUndo.shift();
 }
