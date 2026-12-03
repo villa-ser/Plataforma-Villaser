@@ -1838,19 +1838,20 @@ function inicializarAtajosTeclado() {
             const dx = e.key === 'ArrowLeft' ? -paso : (e.key === 'ArrowRight' ? paso : 0);
             const dy = e.key === 'ArrowUp' ? -paso : (e.key === 'ArrowDown' ? paso : 0);
 
-            if (cadUI.seleccion.tipo === 'AMBIENTE') {
+                        if (cadUI.seleccion.tipo === 'AMBIENTE') {
                 e.preventDefault();
                 const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
                 if (amb) {
-                    const wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
+                    const wallIds = prepararMurosAmbienteParaMover(amb);
                     amb.x = Number((amb.x + dx).toFixed(2));
                     amb.y = Number((amb.y + dy).toFixed(2));
-                    sincronizarMurosConAmbiente(amb, wallIds);
+                    trasladarMurosDeAmbiente(wallIds, dx, dy);
                     guardarEstadoLocalPlano();
                     renderizarTodoPlano();
                 }
                 return;
-            }
+                        }
+           
             if (cadUI.seleccion.tipo === 'MURO') {
                 e.preventDefault();
                 const m = estadoPlano.muros.find(w => w.id === cadUI.seleccion.id);
