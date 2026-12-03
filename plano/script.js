@@ -593,60 +593,88 @@ function finalizarTrazoActual(snap) {
 // ==========================================================================
 // 5. MOVIMIENTO, REDIMENSIONADO Y ACOPLAMIENTO MAGNÉTICO
 // ==========================================================================
-function asegurarCuatroMurosPropiosAmbiente(amb) {
-    // Garantiza que el ambiente tenga 4 muros propios exclusivos antes de moverlo o estirarlo,
-    // sin robarle ni romperle paredes a ambientes vecinos con los que estaba acoplado.
-    const coords = [
-        { x1: amb.x, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y },
-        { x1: amb.x + amb.ancho, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y + amb.largo },
-        { x1: amb.x + amb.ancho, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y + amb.largo },
-        { x1: amb.x, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y }
-    ];
+function prepararMurosAmbienteParaMover(amb) {
+    // Respeta los muros eliminados (null) y conserva las medidas/posiciones editadas de cada muro.
+    // Solo clona si un muro existente estaba compartido con otro ambiente vecino.
+    if (!Array.isArray(amb.muroIds)) {
+        amb.muroIds = [null, null, null, null];
+        return amb.muroIds;
+    }
 
-    const actuales = Array.isArray(amb.muroIds) ? amb.muroIds : [];
-    const nuevosIds = coords.map((c, idx) => {
-        const mId = actuales[idx];
-        const mExistente = mId ? estadoPlano.muros.find(w => w.id === mId) : null;
-        const compartido = mId && estadoPlano.ambientes.some(otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId));
+    amb.muroIds = amb.muroIds.map((mId, idx) => {
+        if (!mId) return null;
+        const mExistente = estadoPlano.muros.find(w => w.id === mId);
+        if (!mExistente) return null; // Fue eliminado: mantener en null para que no reaparezca
 
-        if (mExistente && !compartido) {
-            return mExistente.id;
-        }
-        // Si no existía o estaba compartido con otro cuarto, crear muro propio para cerrar este ambiente
-        const nuevo = {
-            id: 'm_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 9999),
-            x1: Number(c.x1.toFixed(3)),
-            y1: Number(c.y1.toFixed(3)),
-            x2: Number(c.x2.toFixed(3)),
-            y2: Number(c.y2.toFixed(3)),
-            espesor: mExistente ? mExistente.espesor : cadUI.espesorMuroActivo
+        const compartido = estadoPlano.ambientes.some(
+            otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId)
+        );
+        if (!compartido) return mExistente.id;
+
+        const clon = {
+            ...mExistente,
+            id: 'm_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 9999)
         };
-        estadoPlano.muros.push(nuevo);
-        return nuevo.id;
+        estadoPlano.muros.push(clon);
+        return clon.id;
     });
 
-    amb.muroIds = nuevosIds;
-    return nuevosIds;
+    return amb.muroIds;
 }
 
-function sincronizarMurosConAmbiente(amb, wallIds) {
-    if (!Array.isArray(wallIds) || wallIds.length !== 4) return;
-    const coords = [
-        { x1: amb.x, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y },
-        { x1: amb.x + amb.ancho, y1: amb.y, x2: amb.x + amb.ancho, y2: amb.y + amb.largo },
-        { x1: amb.x + amb.ancho, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y + amb.largo },
-        { x1: amb.x, y1: amb.y + amb.largo, x2: amb.x, y2: amb.y }
-    ];
-    wallIds.forEach((id, idx) => {
+function trasladarMurosDeAmbiente(wallIds, dx, dy) {
+    if (!Array.isArray(wallIds) || (Math.abs(dx) < 0.0001 && Math.abs(dy) < 0.0001)) return;
+    wallIds.forEach(id => {
+        if (!id) return;
         const m = estadoPlano.muros.find(w => w.id === id);
         if (m) {
-            m.x1 = Number(coords[idx].x1.toFixed(3));
-            m.y1 = Number(coords[idx].y1.toFixed(3));
-            m.x2 = Number(coords[idx].x2.toFixed(3));
-            m.y2 = Number(coords[idx].y2.toFixed(3));
+            m.x1 = Number((m.x1 + dx).toFixed(3));
+            m.y1 = Number((m.y1 + dy).toFixed(3));
+            m.x2 = Number((m.x2 + dx).toFixed(3));
+            m.y2 = Number((m.y2 + dy).toFixed(3));
         }
     });
 }
+
+function redimensionarMurosDeAmbiente(amb, oldBox) {
+    // Solo ajusta los muros que siguen existiendo (no null) sin resucitar los borrados
+    const wallIds = Array.isArray(amb.muroIds) ? amb.muroIds : [];
+    const oldLeft = oldBox.x;
+    const oldTop = oldBox.y;
+    const oldRight = oldBox.x + oldBox.ancho;
+    const oldBottom = oldBox.y + oldBox.largo;
+
+    const newLeft = amb.x;
+    const newTop = amb.y;
+    const newRight = amb.x + amb.ancho;
+    const newBottom = amb.y + amb.largo;
+
+    const mapX = (val) => {
+        if (Math.abs(val - oldLeft) < 0.05) return newLeft;
+        if (Math.abs(val - oldRight) < 0.05) return newRight;
+        const ratio = (val - oldLeft) / (oldBox.ancho || 1);
+        return newLeft + ratio * amb.ancho;
+    };
+
+    const mapY = (val) => {
+        if (Math.abs(val - oldTop) < 0.05) return newTop;
+        if (Math.abs(val - oldBottom) < 0.05) return newBottom;
+        const ratio = (val - oldTop) / (oldBox.largo || 1);
+        return newTop + ratio * amb.largo;
+    };
+
+    wallIds.forEach(id => {
+        if (!id) return;
+        const m = estadoPlano.muros.find(w => w.id === id);
+        if (m) {
+            m.x1 = Number(mapX(m.x1).toFixed(3));
+            m.y1 = Number(mapY(m.y1).toFixed(3));
+            m.x2 = Number(mapX(m.x2).toFixed(3));
+            m.y2 = Number(mapY(m.y2).toFixed(3));
+        }
+    });
+}
+
 
 function procesarArrastreInteraccion(mundoRaw) {
     const it = cadUI.interaccion;
@@ -654,7 +682,7 @@ function procesarArrastreInteraccion(mundoRaw) {
     const paso = cadUI.snapActivo ? cadUI.pasoGrilla : 0.01;
     cadUI.guiasAcople = [];
 
-    // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO
+        // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO (CONSERVANDO EDICIONES DE MUROS)
     if (it.tipo === 'MOVER_AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
@@ -664,7 +692,7 @@ function procesarArrastreInteraccion(mundoRaw) {
 
         if (!it.movido && Math.hypot(rawDx, rawDy) > 0.04) {
             guardarSnapshotUndo();
-            it.wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
+            it.wallIds = prepararMurosAmbienteParaMover(amb);
             it.movido = true;
         }
         if (!it.movido) return;
@@ -705,9 +733,17 @@ function procesarArrastreInteraccion(mundoRaw) {
             }
         }
 
-        amb.x = Number(nx.toFixed(3));
-        amb.y = Number(ny.toFixed(3));
-        sincronizarMurosConAmbiente(amb, it.wallIds);
+        const nuevoX = Number(nx.toFixed(3));
+        const nuevoY = Number(ny.toFixed(3));
+        const stepDx = nuevoX - it.prevX;
+        const stepDy = nuevoY - it.prevY;
+
+        amb.x = nuevoX;
+        amb.y = nuevoY;
+        it.prevX = nuevoX;
+        it.prevY = nuevoY;
+
+        trasladarMurosDeAmbiente(it.wallIds, stepDx, stepDy);
         renderizarTodoPlano();
         return;
     }
@@ -717,6 +753,7 @@ function procesarArrastreInteraccion(mundoRaw) {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
 
+        const prevBox = { x: amb.x, y: amb.y, ancho: amb.ancho, largo: amb.largo };
         const o = it.origAmb;
         const minSize = 0.60;
         let left = o.x;
@@ -757,7 +794,7 @@ function procesarArrastreInteraccion(mundoRaw) {
         amb.ancho = Number((right - left).toFixed(2));
         amb.largo = Number((bottom - top).toFixed(2));
 
-        sincronizarMurosConAmbiente(amb, it.wallIds);
+        redimensionarMurosDeAmbiente(amb, prevBox);
         renderizarTodoPlano();
         return;
     }
