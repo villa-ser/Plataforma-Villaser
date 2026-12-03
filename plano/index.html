@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Plano Integral CAD • Villaser Gestión</title>
+
+    <!-- Estilos Globales PWA + Estilos Workstation CAD -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../global.css">
+    <link rel="stylesheet" href="plano.css?v=1">
+</head>
+<body class="plano-cad-body">
+
+    <!-- AVISO PARA PANTALLAS MUY PEQUEÑAS (< 768px) -->
+    <div id="avisoMobilePlano" class="plano-mobile-warning">
+        <div class="corp-modal-card" style="max-width: 400px; text-align: center;">
+            <i class="fa-solid fa-desktop corp-modal-icon" style="color: var(--ngc-neon);"></i>
+            <h3>Estación CAD de Escritorio</h3>
+            <p style="font-size: 0.88rem; margin-bottom: 16px;">
+                El módulo de <strong>Planos Integrales de Vivienda</strong> está optimizado para PC o Tablet en horizontal. Para replanteos rápidos por ambiente desde el celular, utilizá el módulo <strong>Croquis 3D</strong>.
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button type="button" class="corp-btn primary-action" onclick="window.location.href='../croquis/index.html'">
+                    <i class="fa-solid fa-cube"></i> Ir a Croquis 3D (Celular)
+                </button>
+                <button type="button" class="corp-btn" onclick="document.getElementById('avisoMobilePlano').style.display='none'">
+                    Continuar de todos modos
+                </button>
+                <button type="button" class="corp-btn danger-btn" onclick="window.location.href='../index.html'">
+                    <i class="fa-solid fa-arrow-left"></i> Volver al Menú Principal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- BARRA SUPERIOR DE HERRAMIENTAS (RIBBON CAD - 52px)                  -->
+    <!-- =================================================================== -->
+    <header class="cad-ribbon">
+        <!-- Bloque Izquierdo: Navegación y Proyecto -->
+        <div class="cad-ribbon-group">
+            <button type="button" class="cad-btn-nav" onclick="window.location.href='../index.html'" title="Volver al Menú Principal">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <div class="cad-project-meta">
+                <div class="cad-title-row">
+                    <span class="cad-badge-stage">CAD 2D • ETAPA 1</span>
+                    <input type="text" id="inputNombreProyecto" class="cad-project-input" value="Vivienda Unifamiliar - Planta Baja" oninput="actualizarMetadatosProyecto()" title="Nombre del proyecto">
+                </div>
+                <div class="cad-subtitle-row">
+                    <span id="lblClienteActivo"><i class="fa-solid fa-user-tag"></i> Sin cliente vinculado</span>
+                    <span>•</span>
+                    <span id="lblEstadoGuardado" class="cad-saved-ok"><i class="fa-solid fa-check"></i> Guardado local</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bloque Central: Herramientas de Arquitectura -->
+        <div class="cad-ribbon-group cad-tools-bar">
+            <button type="button" id="tool-SELECCIONAR" class="cad-tool-btn active" onclick="seleccionarHerramienta('SELECCIONAR')" title="Seleccionar y Editar (Tecla V / Esc)">
+                <i class="fa-solid fa-arrow-pointer"></i>
+                <span>Seleccionar</span>
+            </button>
+            <button type="button" id="tool-PAN" class="cad-tool-btn" onclick="seleccionarHerramienta('PAN')" title="Desplazar Lienzo (Tecla H o Espacio + Arrastrar)">
+                <i class="fa-solid fa-hand"></i>
+                <span>Mover</span>
+            </button>
+
+            <div class="cad-divider"></div>
+
+            <button type="button" id="tool-AMBIENTE" class="cad-tool-btn" onclick="seleccionarHerramienta('AMBIENTE')" title="Trazar Ambiente Rectangular completo (Tecla R)">
+                <i class="fa-regular fa-square"></i>
+                <span>Ambiente</span>
+            </button>
+            <button type="button" id="tool-MURO" class="cad-tool-btn" onclick="seleccionarHerramienta('MURO')" title="Dibujar Muro tramo a tramo (Tecla M)">
+                <i class="fa-solid fa-pen-ruler"></i>
+                <span>Muro</span>
+            </button>
+            <button type="button" id="tool-PUERTA" class="cad-tool-btn" onclick="seleccionarHerramienta('PUERTA')" title="Insertar Puerta sobre muro (Tecla P)">
+                <i class="fa-solid fa-door-open"></i>
+                <span>Puerta</span>
+            </button>
+            <button type="button" id="tool-VENTANA" class="cad-tool-btn" onclick="seleccionarHerramienta('VENTANA')" title="Insertar Ventana sobre muro (Tecla N)">
+                <i class="fa-solid fa-window-maximize"></i>
+                <span>Ventana</span>
+            </button>
+            <button type="button" id="tool-COTA" class="cad-tool-btn" onclick="seleccionarHerramienta('COTA')" title="Acotar distancia entre puntos (Tecla C)">
+                <i class="fa-solid fa-ruler-combined"></i>
+                <span>Cota</span>
+            </button>
+
+            <div class="cad-divider"></div>
+
+            <!-- Modificadores de Precisión -->
+            <button type="button" id="btnToggleOrto" class="cad-mod-btn active" onclick="toggleOrtogonal()" title="Bloqueo Ortogonal 0°/90° (Tecla O o mantener Shift)">
+                <i class="fa-solid fa-crop-simple"></i> ORTO
+            </button>
+            <button type="button" id="btnToggleSnap" class="cad-mod-btn active" onclick="toggleSnap()" title="Imán a esquinas y grilla (Tecla S)">
+                <i class="fa-solid fa-magnet"></i> SNAP
+            </button>
+            <button type="button" id="btnDeshacer" class="cad-mod-btn" onclick="deshacerAccion()" title="Deshacer última acción (Ctrl + Z)">
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+        </div>
+
+        <!-- Bloque Derecho: Archivo, Demo y Encuadre -->
+        <div class="cad-ribbon-group">
+            <button type="button" class="corp-btn-small" onclick="cargarViviendaEjemplo()" title="Cargar planta de vivienda completa de muestra">
+                <i class="fa-solid fa-house-chimney"></i> Demo Casa
+            </button>
+            <button type="button" class="corp-btn-small" onclick="abrirModalAgendaPlano()" title="Vincular cliente de Agenda">
+                <i class="fa-solid fa-address-book"></i> Cliente
+            </button>
+            <button type="button" class="corp-btn-small primary-action" onclick="guardarPlanoNube()" title="Guardar proyecto en Firebase">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Guardar
+            </button>
+            <button type="button" class="corp-btn-small danger" onclick="confirmarLimpiarPlano()" title="Nuevo plano en blanco">
+                <i class="fa-solid fa-file-circle-plus"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- ÁREA DE TRABAJO PRINCIPAL (3 COLUMNAS WORKSTATION)                  -->
+    <!-- =================================================================== -->
+    <main class="cad-workspace">
+
+        <!-- COLUMNA IZQUIERDA: ÁRBOL DE AMBIENTES Y CAPAS (270px) -->
+        <aside id="cadLeftSidebar" class="cad-sidebar-left">
+            <div class="cad-panel-header">
+                <span><i class="fa-solid fa-layer-group corp-accent-color"></i> Estructura y Capas</span>
+                <button type="button" class="cad-icon-mini" onclick="toggleSidebarIzquierda()" title="Colapsar panel izquierdo">
+                    <i class="fa-solid fa-angles-left"></i>
+                </button>
+            </div>
+
+            <!-- Parámetros rápidos de dibujo activo -->
+            <div class="cad-panel-section">
+                <div class="cad-section-title">Parámetros de Trazo Activo</div>
+                <div class="cad-form-row">
+                    <label>Espesor Muro</label>
+                    <select id="selEspesorMuroActivo" class="cad-select-mini" onchange="cambiarParametroActivo()">
+                        <option value="0.15" selected>0,15 m (Tabique)</option>
+                        <option value="0.20">0,20 m (Ladrillo hueco)</option>
+                        <option value="0.30">0,30 m (Portante / Ext.)</option>
+                    </select>
+                </div>
+                <div class="cad-form-row">
+                    <label>Ancho Abertura</label>
+                    <select id="selAnchoAberturaActivo" class="cad-select-mini" onchange="cambiarParametroActivo()">
+                        <option value="0.70">0,70 m (Baño)</option>
+                        <option value="0.80" selected>0,80 m (Puerta estándar)</option>
+                        <option value="0.90">0,90 m (Entrada)</option>
+                        <option value="1.20">1,20 m (Ventana)</option>
+                        <option value="1.50">1,50 m (Ventana amplia)</option>
+                        <option value="2.40">2,40 m (Portón / Ventanal)</option>
+                    </select>
+                </div>
+                <div class="cad-form-row">
+                    <label>Grilla Snap</label>
+                    <select id="selPasoGrilla" class="cad-select-mini" onchange="cambiarPasoGrilla(this.value)">
+                        <option value="0.05">0,05 m (5 cm)</option>
+                        <option value="0.10" selected>0,10 m (10 cm)</option>
+                        <option value="0.25">0,25 m (25 cm)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Control de Capas Visibles -->
+            <div class="cad-panel-section">
+                <div class="cad-section-title">Capas del Plano (Layers)</div>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="layer-grilla" checked onchange="toggleCapa('grilla', this.checked)">
+                    <span><i class="fa-solid fa-border-all"></i> Grilla métrica</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="layer-ambientes" checked onchange="toggleCapa('ambientes', this.checked)">
+                    <span><i class="fa-solid fa-vector-square"></i> Áreas y etiquetas de ambientes</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="layer-aberturas" checked onchange="toggleCapa('aberturas', this.checked)">
+                    <span><i class="fa-solid fa-door-open"></i> Puertas y ventanas</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="layer-cotas" checked onchange="toggleCapa('cotas', this.checked)">
+                    <span><i class="fa-solid fa-ruler"></i> Cotas y medidas</span>
+                </label>
+            </div>
+
+            <!-- Lista Jerárquica de Ambientes de la Vivienda -->
+            <div class="cad-panel-section cad-rooms-list-wrap">
+                <div class="cad-section-title" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Ambientes (<span id="countAmbientes">0</span>)</span>
+                    <button type="button" class="cad-link-btn" onclick="seleccionarHerramienta('AMBIENTE')">+ Nuevo</button>
+                </div>
+                <div id="listaAmbientesSidebar" class="cad-tree-list">
+                    <!-- Se renderiza dinámicamente -->
+                </div>
+            </div>
+
+            <!-- Resumen Superficie Total -->
+            <div class="cad-sidebar-footer">
+                <div class="cad-kpi-mini">
+                    <span>Superficie Cubierta:</span>
+                    <strong id="kpiSuperficieTotal">0,00 m²</strong>
+                </div>
+                <div class="cad-kpi-mini">
+                    <span>Muros / Aberturas:</span>
+                    <strong id="kpiMurosAberturas">0 / 0</strong>
+                </div>
+            </div>
+        </aside>
+
+        <!-- BOTÓN FLOTANTE SI SE COLAPSA LA BARRA IZQUIERDA -->
+        <button type="button" id="btnExpandLeftSidebar" class="cad-expand-tab oculto" onclick="toggleSidebarIzquierda()" title="Mostrar panel de ambientes y capas">
+            <i class="fa-solid fa-angles-right"></i>
+        </button>
+
+        <!-- COLUMNA CENTRAL: LIENZO INFINITO CON REGLAS MÉTRICAS -->
+        <section class="cad-viewport-container">
+            <!-- Esquina superior izquierda de reglas -->
+            <div class="cad-ruler-corner" onclick="encuadrarPlano()" title="Encuadrar toda la vivienda (Tecla F)">0,0</div>
+            <!-- Regla Horizontal Superior -->
+            <svg id="cadRulerTop" class="cad-ruler-top"></svg>
+            <!-- Regla Vertical Izquierda -->
+            <svg id="cadRulerLeft" class="cad-ruler-left"></svg>
+
+            <!-- Lienzo SVG Infinito -->
+            <div id="cadCanvasWrapper" class="cad-canvas-wrapper">
+                <svg id="cadSvgMain" class="cad-svg-main" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <!-- Patrón de rayado arquitectónico para muros de 0.30m -->
+                        <pattern id="hatchMuroPortante" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                            <line x1="0" y1="0" x2="0" y2="8" stroke="#64748b" stroke-width="1.5" />
+                        </pattern>
+                    </defs>
+                    <g id="viewportTransformGroup">
+                        <g id="layerGrilla"></g>
+                        <g id="layerAmbientes"></g>
+                        <g id="layerMuros"></g>
+                        <g id="layerAberturas"></g>
+                        <g id="layerCotas"></g>
+                        <g id="layerPreview"></g>
+                    </g>
+                </svg>
+
+                <!-- Barra flotante inferior de estado y zoom -->
+                <div class="cad-status-hud">
+                    <span id="hudAyudaHerramienta"><i class="fa-solid fa-circle-info"></i> Clic para seleccionar • Rueda para zoom • Espacio + Arrastrar para mover</span>
+                    <div class="cad-hud-right">
+                        <span id="hudCoords" class="cad-mono">X: 0,00 m | Y: 0,00 m</span>
+                        <div class="cad-zoom-controls">
+                            <button type="button" onclick="cambiarZoomCentro(-0.15)" title="Alejar (-)"><i class="fa-solid fa-minus"></i></button>
+                            <span id="hudZoomPct" class="cad-mono">100%</span>
+                            <button type="button" onclick="cambiarZoomCentro(0.15)" title="Acercar (+)"><i class="fa-solid fa-plus"></i></button>
+                            <button type="button" onclick="encuadrarPlano()" title="Encuadrar vivienda en pantalla (Tecla F)"><i class="fa-solid fa-expand"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: INSPECTOR DE PROPIEDADES Y PREPARACIÓN ETAPA 2 (310px) -->
+        <aside class="cad-sidebar-right">
+            <div class="cad-panel-header">
+                <span><i class="fa-solid fa-sliders corp-accent-color"></i> Inspector Técnico</span>
+                <span id="badgeTipoSeleccion" class="cad-sel-badge">Planta General</span>
+            </div>
+
+            <div id="inspectorContenido" class="cad-inspector-body">
+                <!-- Se actualiza dinámicamente según el objeto seleccionado -->
+            </div>
+
+            <!-- Banner Puente a Etapa 2 (Instalación Eléctrica) -->
+            <div class="cad-stage2-card">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                    <i class="fa-solid fa-bolt" style="color: var(--ngc-warning);"></i>
+                    <strong style="font-size: 0.8rem;">Siguiente Etapa: Trazado Eléctrico</strong>
+                </div>
+                <p style="font-size: 0.74rem; color: var(--ngc-text-faded); margin: 0 0 8px 0; line-height: 1.35;">
+                    Una vez definidos los ambientes, muros y aberturas de la vivienda, en la Etapa 2 insertarás bocas IRAM en ambas caras de los tabiques y cañerías multi-ambiente.
+                </p>
+                <div class="cad-shortcuts-grid">
+                    <span><kbd>M</kbd> Muro</span>
+                    <span><kbd>R</kbd> Ambiente</span>
+                    <span><kbd>P</kbd> Puerta</span>
+                    <span><kbd>V</kbd> Ventana</span>
+                    <span><kbd>C</kbd> Cota</span>
+                    <span><kbd>O</kbd> Ortogonal</span>
+                    <span><kbd>F</kbd> Encuadrar</span>
+                    <span><kbd>Supr</kbd> Borrar</span>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- MODALES ESTANDARIZADOS DE LA PWA                                    -->
+    <!-- =================================================================== -->
+    <div id="modalAgenda" class="modal-overlay oculto gpu-accel">
+        <div class="corp-modal-card" style="max-height: 82vh; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0;"><i class="fa-solid fa-address-book corp-accent-color"></i> Vincular Cliente</h3>
+                <button type="button" class="corp-btn-icon" onclick="cerrarModalAgendaPlano()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="text" id="buscadorAgenda" class="corp-input" placeholder="Buscar cliente o dirección..." oninput="filtrarAgendaPlano()" style="margin-bottom: 10px;">
+            <div id="listaAgenda" class="modal-list-container"></div>
+        </div>
+    </div>
+
+    <div id="modalAlertaCorp" class="modal-overlay oculto gpu-accel">
+        <div class="corp-modal-card">
+            <i class="fa-solid fa-circle-exclamation corp-modal-icon" style="color: var(--ngc-warning);"></i>
+            <h3 id="modalAlertaTitulo">Atención</h3>
+            <p id="modalAlertaMensaje">Mensaje informativo.</p>
+            <div class="corp-modal-actions">
+                <button type="button" class="corp-btn primary-action" onclick="cerrarModalAlertaCorp()">Aceptar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs y Scripts Globales -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="../firebase-config.js"></script>
+    <script src="../global.js"></script>
+    <script src="script.js?v=1"></script>
+</body>
+              </html>
+  
