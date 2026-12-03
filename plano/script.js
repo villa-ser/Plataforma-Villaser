@@ -1425,6 +1425,9 @@ function renderizarPreview() {
                   </g>`;
         }
     }
+   if (typeof renderizarPreviewElectrica === 'function') {
+    s += renderizarPreviewElectrica();
+   }
 
     gPrev.innerHTML = s;
 }
