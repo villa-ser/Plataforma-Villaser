@@ -1590,10 +1590,17 @@ function editarPropiedadAmbiente(id, prop, val) {
         if (isNaN(val)) return;
         if ((prop === 'ancho' || prop === 'largo') && val < 0.60) return;
     }
-    const wallIds = asegurarCuatroMurosPropiosAmbiente(amb);
+    guardarSnapshotUndo();
+    const prevBox = { x: amb.x, y: amb.y, ancho: amb.ancho, largo: amb.largo };
+    const wallIds = prepararMurosAmbienteParaMover(amb);
     amb[prop] = val;
-    if (prop === 'x' || prop === 'y' || prop === 'ancho' || prop === 'largo') {
-        sincronizarMurosConAmbiente(amb, wallIds);
+
+    if (prop === 'x') {
+        trasladarMurosDeAmbiente(wallIds, amb.x - prevBox.x, 0);
+    } else if (prop === 'y') {
+        trasladarMurosDeAmbiente(wallIds, 0, amb.y - prevBox.y);
+    } else if (prop === 'ancho' || prop === 'largo') {
+        redimensionarMurosDeAmbiente(amb, prevBox);
     }
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
