@@ -1131,7 +1131,7 @@ function renderizarTodoPlano() {
         gAb.innerHTML = '';
     }
 
-    // 4. COTAS
+        // 4. COTAS
     const gCotas = document.getElementById('layerCotas');
     if (cadUI.capas.cotas) {
         gCotas.innerHTML = estadoPlano.cotas.map(ct => {
@@ -1155,7 +1155,8 @@ function renderizarTodoPlano() {
 
             const color = sel ? '#2374E1' : '#475569';
             return `
-                <g data-cad-tipo="COTA" data-cad-id="${ct.id}" style="cursor: pointer;">
+                <g data-cad-tipo="COTA" data-cad-id="${ct.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
+                    <line x1="${ax1}" y1="${ay1}" x2="${ax2}" y2="${ay2}" stroke="transparent" stroke-width="0.28"/>
                     <line x1="${ct.x1}" y1="${ct.y1}" x2="${ax1}" y2="${ay1}" stroke="${color}" stroke-width="0.012" stroke-dasharray="0.04,0.03"/>
                     <line x1="${ct.x2}" y1="${ct.y2}" x2="${ax2}" y2="${ay2}" stroke="${color}" stroke-width="0.012" stroke-dasharray="0.04,0.03"/>
                     <line x1="${ax1}" y1="${ay1}" x2="${ax2}" y2="${ay2}" stroke="${color}" stroke-width="0.018"/>
