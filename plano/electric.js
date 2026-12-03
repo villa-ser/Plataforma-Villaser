@@ -870,6 +870,229 @@ function dibujarSimboloIRAM(el, sel) {
     }
 }
 
+function obtenerRutaPared2D(elA, elB) {
+    const sep = 0.06; // Separación visual (6 cm) respecto a la cara del muro
+    const radA = ((elA.rotacion || 0) * Math.PI) / 180;
+    const radB = ((elB.rotacion || 0) * Math.PI) / 180;
+    const nA = { x: Math.cos(radA), y: Math.sin(radA) };
+    const nB = { x: Math.cos(radB), y: Math.sin(radB) };
+
+    const pIni = { x: elA.x, y: elA.y };
+    const pFin = { x: elB.x, y: elB.y };
+    const pIniOff = { x: elA.x + nA.x * sep, y: elA.y + nA.y * sep };
+    const pFinOff = { x: elB.x + nB.x * sep, y: elB.y + nB.y * sep };
+
+    // Caso 1: Ambas cajas están sobre el mismo muro
+    if (elA.muroId && elA.muroId === elB.muroId) {
+        if ((elA.lado || 1) === (elB.lado || 1)) {
+            return [pIni, pIniOff, pFinOff, pFin];
+        }
+        return [pIni, pFin];
+    }
+
+    // Caso 2: Cajas en muros distintos -> Grafo de muros y esquinas del plano
+    const muros = estadoPlano.muros || [];
+    const mA = muros.find(m => m.id === elA.muroId);
+    const mB = muros.find(m => m.id === elB.muroId);
+    if (!mA || !mB) {
+        return [pIni, pFin];
+    }
+
+    const projA = {
+        x: mA.x1 + (mA.x2 - mA.x1) * (elA.t ?? 0.5),
+        y: mA.y1 + (mA.y2 - mA.y1) * (elA.t ?? 0.5)
+    };
+    const projB = {
+        x: mB.x1 + (mB.x2 - mB.x1) * (elB.t ?? 0.5),
+        y: mB.y1 + (mB.y2 - mB.y1) * (elB.t ?? 0.5)
+    };
+
+    const puntosPorMuro = new Map();
+    muros.forEach(m => {
+        puntosPorMuro.set(m.id, [
+            { x: m.x1, y: m.y1, t: 0 },
+            { x: m.x2, y: m.y2, t: 1 }
+        ]);
+    });
+
+    const agregarPuntoEnMuro = (m, px, py) => {
+        const dx = m.x2 - m.x1;
+        const dy = m.y2 - m.y1;
+        const len2 = dx * dx + dy * dy;
+        if (len2 < 1e-4) return;
+        const t = ((px - m.x1) * dx + (py - m.y1) * dy) / len2;
+        if (t < -0.02 || t > 1.02) return;
+        const tClamped = Math.max(0, Math.min(1, t));
+        const qx = m.x1 + dx * tClamped;
+        const qy = m.y1 + dy * tClamped;
+        if (Math.hypot(px - qx, py - qy) <= 0.05) {
+            puntosPorMuro.get(m.id).push({ x: qx, y: qy, t: tClamped });
+        }
+    };
+
+    // Detectar encuentros en T entre muros y proyectar origen/destino
+    muros.forEach(m1 => {
+        muros.forEach(m2 => {
+            if (m1.id === m2.id) return;
+            agregarPuntoEnMuro(m1, m2.x1, m2.y1);
+            agregarPuntoEnMuro(m1, m2.x2, m2.y2);
+        });
+    });
+    agregarPuntoEnMuro(mA, projA.x, projA.y);
+    agregarPuntoEnMuro(mB, projB.x, projB.y);
+
+    // Construir nodos únicos y aristas del grafo de muros
+    const nodos = [];
+    const aristas = [];
+    const obtenerNodo = (x, y) => {
+        const ex = nodos.find(n => Math.hypot(n.x - x, n.y - y) < 0.045);
+        if (ex) return ex.id;
+        const id = nodos.length;
+        nodos.push({ id, x, y });
+        aristas.push([]);
+        return id;
+    };
+
+    const zProm = ((elA.z ?? 1.10) + (elB.z ?? 1.10)) / 2;
+
+    muros.forEach(m => {
+        const len = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+        const lista = puntosPorMuro.get(m.id).sort((a, b) => a.t - b.t);
+        for (let i = 1; i < lista.length; i++) {
+            const p1 = lista[i - 1];
+            const p2 = lista[i];
+            const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            if (segLen < 0.01) continue;
+
+            const u = obtenerNodo(p1.x, p1.y);
+            const v = obtenerNodo(p2.x, p2.y);
+            if (u === v) continue;
+
+            // Priorizar paredes libres si existe una puerta o ventana bloqueando el tramo
+            const obs = detectarObstruccionAberturaEnMuro(m.id, p1.t * len, p2.t * len, zProm);
+            const costo = segLen + (obs.bloqueado ? 50 : 0);
+
+            aristas[u].push({ to: v, costo, muroId: m.id });
+            aristas[v].push({ to: u, costo, muroId: m.id });
+        }
+    });
+
+    const idStart = obtenerNodo(projA.x, projA.y);
+    const idEnd = obtenerNodo(projB.x, projB.y);
+
+    const dist = new Array(nodos.length).fill(Infinity);
+    const prev = new Array(nodos.length).fill(-1);
+    const prevMuro = new Array(nodos.length).fill(null);
+    const visitado = new Array(nodos.length).fill(false);
+    dist[idStart] = 0;
+
+    for (let step = 0; step < nodos.length; step++) {
+        let u = -1;
+        for (let i = 0; i < nodos.length; i++) {
+            if (!visitado[i] && (u === -1 || dist[i] < dist[u])) u = i;
+        }
+        if (u === -1 || u === idEnd || dist[u] === Infinity) break;
+        visitado[u] = true;
+
+        for (const edge of aristas[u]) {
+            if (dist[u] + edge.costo < dist[edge.to]) {
+                dist[edge.to] = dist[u] + edge.costo;
+                prev[edge.to] = u;
+                prevMuro[edge.to] = edge.muroId;
+            }
+        }
+    }
+
+    if (dist[idEnd] === Infinity) {
+        return [pIni, pFin];
+    }
+
+    // Reconstruir polilínea sobre ejes de muros y fusionar segmentos colineales
+    const rawChain = [];
+    for (let curr = idEnd; curr !== -1; curr = prev[curr]) {
+        rawChain.unshift({ x: nodos[curr].x, y: nodos[curr].y, muroId: prevMuro[curr] });
+    }
+
+    const chain = [rawChain[0]];
+    for (let i = 1; i < rawChain.length; i++) {
+        const p = rawChain[i];
+        if (chain.length >= 2) {
+            const a = chain[chain.length - 2];
+            const b = chain[chain.length - 1];
+            const cross = Math.abs((b.x - a.x) * (p.y - b.y) - (b.y - a.y) * (p.x - b.x));
+            const len1 = Math.hypot(b.x - a.x, b.y - a.y);
+            const len2 = Math.hypot(p.x - b.x, p.y - b.y);
+            if (cross < 0.01 * Math.max(len1, len2, 0.1)) {
+                chain[chain.length - 1] = p;
+                continue;
+            }
+        }
+        chain.push(p);
+    }
+
+    if (chain.length < 2) {
+        return [pIni, pFin];
+    }
+
+    // Desplazar cada segmento paralelo a la cara del muro
+    const segs = [];
+    let ladoSigno = 1;
+
+    for (let i = 0; i < chain.length - 1; i++) {
+        const c1 = chain[i];
+        const c2 = chain[i + 1];
+        const dx = c2.x - c1.x;
+        const dy = c2.y - c1.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const nIzq = { x: -uy, y: ux };
+
+        if (i === 0) {
+            ladoSigno = (nIzq.x * nA.x + nIzq.y * nA.y) >= 0 ? 1 : -1;
+        }
+
+        const mSeg = muros.find(m => m.id === c2.muroId) || (i === 0 ? mA : mB);
+        const offDist = ((mSeg?.espesor || 0.15) / 2) + sep;
+        const nx = nIzq.x * ladoSigno;
+        const ny = nIzq.y * ladoSigno;
+
+        segs.push({
+            ux,
+            uy,
+            p1: { x: c1.x + nx * offDist, y: c1.y + ny * offDist },
+            p2: { x: c2.x + nx * offDist, y: c2.y + ny * offDist }
+        });
+    }
+
+    // Intersecciones limpias en cada esquina interior/exterior
+    const ruta = [pIni, pIniOff];
+    for (let i = 0; i < segs.length - 1; i++) {
+        const s1 = segs[i];
+        const s2 = segs[i + 1];
+        const denom = s1.ux * s2.uy - s1.uy * s2.ux;
+        if (Math.abs(denom) > 0.05) {
+            const tInt = ((s2.p1.x - s1.p1.x) * s2.uy - (s2.p1.y - s1.p1.y) * s2.ux) / denom;
+            ruta.push({
+                x: s1.p1.x + tInt * s1.ux,
+                y: s1.p1.y + tInt * s1.uy
+            });
+        } else {
+            ruta.push(s1.p2);
+        }
+    }
+
+    const ultSeg = segs[segs.length - 1];
+    const nUlt = { x: -ultSeg.uy * ladoSigno, y: ultSeg.ux * ladoSigno };
+    if ((nUlt.x * nB.x + nUlt.y * nB.y) < 0) {
+        const cUltimo = chain[chain.length - 1];
+        ruta.push({ x: cUltimo.x, y: cUltimo.y });
+    }
+    ruta.push(pFinOff, pFin);
+
+    return ruta;
+}
+   
 function renderizarCapaElectrica() {
     const gTramos = document.getElementById('layerTramosElectricos');
     const gElems = document.getElementById('layerElementosElectricos');
@@ -894,13 +1117,24 @@ function renderizarCapaElectrica() {
         const color = tr.obstruido ? '#ef4444' : (sel ? '#f59e0b' : circ.color);
         const dash = tr.recorrido === 'PARED' ? '0.10,0.06' : (tr.recorrido === 'CONTRAPISO' ? '0.16,0.06,0.03,0.06' : 'none');
 
-        let dPath = '';
-        if (tr.recorrido === 'PARED' && elA.muroId && elA.muroId === elB.muroId) {
-            // Trazado paralelo pegado a la cara del muro
-            const rad = ((elA.rotacion || 0) * Math.PI) / 180;
-            const offX = Math.cos(rad) * 0.08;
-            const offY = Math.sin(rad) * 0.08;
-            dPath = `M ${elA.x + offX} ${elA.y + offY} L ${elB.x + offX} ${elB.y + offY}`;
+                let dPath = '';
+        let lx = (elA.x + elB.x) / 2;
+        let ly = (elA.y + elB.y) / 2;
+
+        if (tr.recorrido === 'PARED') {
+            const pts = obtenerRutaPared2D(elA, elB);
+            dPath = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ');
+
+            // Ubicar la etiqueta de medida sobre el tramo recto más largo pegado al muro
+            let maxSegLen = -1;
+            for (let i = 1; i < pts.length; i++) {
+                const segLen = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+                if (segLen > maxSegLen) {
+                    maxSegLen = segLen;
+                    lx = (pts[i - 1].x + pts[i].x) / 2;
+                    ly = (pts[i - 1].y + pts[i].y) / 2;
+                }
+            }
         } else {
             // Arco suave para techo o contrapiso evitando superposición visual
             const mx = (elA.x + elB.x) / 2;
@@ -914,8 +1148,6 @@ function renderizarCapaElectrica() {
         }
 
         const long25 = calcularLongitudTramo25D(tr);
-        const lx = (elA.x + elB.x) / 2;
-        const ly = (elA.y + elB.y) / 2;
 
         return `
             <g data-cad-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:pointer;">
