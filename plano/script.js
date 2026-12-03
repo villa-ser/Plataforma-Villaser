@@ -651,7 +651,7 @@ function procesarArrastreInteraccion(mundoRaw) {
     const paso = cadUI.snapActivo ? cadUI.pasoGrilla : 0.01;
     cadUI.guiasAcople = [];
 
-    // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO A OTROS AMBIENTES/MUROS
+    // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO
     if (it.tipo === 'MOVER_AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
@@ -673,7 +673,6 @@ function procesarArrastreInteraccion(mundoRaw) {
             const refs = obtenerLineasReferenciaAcople(amb.id);
             const tolAcople = 0.24;
 
-            // Acoplar borde izquierdo (nx) o derecho (nx + ancho)
             let mejorDiffX = tolAcople;
             let snapXVal = null;
             refs.xs.forEach(rx => {
@@ -688,7 +687,6 @@ function procesarArrastreInteraccion(mundoRaw) {
                 cadUI.guiasAcople.push({ tipo: 'V', pos: snapXVal });
             }
 
-            // Acoplar borde superior (ny) o inferior (ny + largo)
             let mejorDiffY = tolAcople;
             let snapYVal = null;
             refs.ys.forEach(ry => {
@@ -709,9 +707,9 @@ function procesarArrastreInteraccion(mundoRaw) {
         sincronizarMurosConAmbiente(amb, it.wallIds);
         renderizarTodoPlano();
         return;
-           }
+    }
 
-// 2. REDIMENSIONAR AMBIENTE CON CUALQUIERA DE LOS 8 TIRADORES + ACOPLE MAGNÉTICO
+    // 2. REDIMENSIONAR AMBIENTE CON CUALQUIERA DE LOS 8 TIRADORES
     if (it.tipo === 'RESIZE_AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
@@ -761,7 +759,7 @@ function procesarArrastreInteraccion(mundoRaw) {
         return;
     }
 
-    // 3. MOVER MURO COMPLETO ARRASTRANDO SU CUERPO (CON IMÁN DE EXTREMOS A AMBIENTES)
+    // 3. MOVER MURO COMPLETO ARRASTRANDO SU CUERPO
     if (it.tipo === 'MOVER_MURO') {
         const m = estadoPlano.muros.find(w => w.id === it.muroId);
         if (!m) return;
@@ -783,7 +781,6 @@ function procesarArrastreInteraccion(mundoRaw) {
         let nx2 = it.origX2 + dx;
         let ny2 = it.origY2 + dy;
 
-        // Si cualquiera de los 2 extremos del muro pasa cerca de una esquina o muro existente, acoplar
         if (cadUI.snapActivo) {
             const snapP1 = obtenerPuntoSnap(nx1, ny1, null, false, m.id);
             const snapP2 = obtenerPuntoSnap(nx2, ny2, null, false, m.id);
@@ -810,7 +807,7 @@ function procesarArrastreInteraccion(mundoRaw) {
         return;
     }
 
-    // 4. MOVER EXTREMO DE UN MURO (ESTIRAR / ROTAR)
+    // 4. MOVER EXTREMO DE UN MURO
     if (it.tipo === 'MOVER_MURO_NODO') {
         const m = estadoPlano.muros.find(w => w.id === it.muroId);
         if (!m) return;
@@ -848,8 +845,68 @@ function procesarArrastreInteraccion(mundoRaw) {
         const centro = Math.max(ab.ancho / 2 + 0.05, Math.min(len - ab.ancho / 2 - 0.05, t * len));
         ab.offset = Number(redondearPaso(centro - ab.ancho / 2, 0.05).toFixed(2));
         renderizarTodoPlano();
+        return;
     }
-}
+
+    // 6. MOVER COTA COMPLETA
+    if (it.tipo === 'MOVER_COTA') {
+        const ct = estadoPlano.cotas.find(c => c.id === it.cotaId);
+        if (!ct) return;
+
+        const rawDx = mundoRaw.x - it.startMundoX;
+        const rawDy = mundoRaw.y - it.startMundoY;
+
+        if (!it.movido && Math.hypot(rawDx, rawDy) > 0.04) {
+            guardarSnapshotUndo();
+            it.movido = true;
+        }
+        if (!it.movido) return;
+
+        const dx = redondearPaso(rawDx, paso);
+        const dy = redondearPaso(rawDy, paso);
+        ct.x1 = Number((it.origX1 + dx).toFixed(3));
+        ct.y1 = Number((it.origY1 + dy).toFixed(3));
+        ct.x2 = Number((it.origX2 + dx).toFixed(3));
+        ct.y2 = Number((it.origY2 + dy).toFixed(3));
+        renderizarTodoPlano();
+        return;
+    }
+
+    // 7. MOVER EXTREMO DE UNA COTA (p1 o p2)
+    if (it.tipo === 'MOVER_COTA_NODO') {
+        const ct = estadoPlano.cotas.find(c => c.id === it.cotaId);
+        if (!ct) return;
+        const ref = it.nodo === 'p1' ? { x: ct.x2, y: ct.y2 } : { x: ct.x1, y: ct.y1 };
+        const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
+        if (snap.tipo === 'ENDPOINT' || snap.tipo === 'MIDPOINT') {
+            cadUI.guiasAcople.push({ tipo: 'PT', x: snap.x, y: snap.y });
+        }
+        if (it.nodo === 'p1') {
+            ct.x1 = snap.x;
+            ct.y1 = snap.y;
+        } else {
+            ct.x2 = snap.x;
+            ct.y2 = snap.y;
+        }
+        renderizarTodoPlano();
+        return;
+    }
+
+    // 8. DESPLAZAR SEPARACIÓN PERPENDICULAR (OFFSET) DE LA COTA
+    if (it.tipo === 'MOVER_COTA_OFFSET') {
+        const ct = estadoPlano.cotas.find(c => c.id === it.cotaId);
+        if (!ct) return;
+        const dx = ct.x2 - ct.x1;
+        const dy = ct.y2 - ct.y1;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const rawOff = (mundoRaw.x - ct.x1) * nx + (mundoRaw.y - ct.y1) * ny;
+        ct.offset = Number(redondearPaso(rawOff, 0.05).toFixed(2));
+        renderizarTodoPlano();
+    }
+    }
+               
 
 // ==========================================================================
 // 6. CREACIÓN DE MUROS Y AMBIENTES SIN DUPLICADOS
