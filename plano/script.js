@@ -1278,10 +1278,13 @@ function renderizarTodoPlano() {
         gCotas.innerHTML = '';
     }
 
+   if (typeof renderizarCapaElectrica === 'function') renderizarCapaElectrica();
+   
     renderizarTiradoresSeleccion();
     renderizarPreview();
     actualizarSidebarAmbientes();
     actualizarInspectorDerecho();
+   
 }
 
 function renderizarTiradoresSeleccion() {
