@@ -301,7 +301,7 @@ function inicializarEventosLienzo() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // MODO SELECCIONAR: Tiradores (handles) o arrastre de Ambiente / Muro / Abertura
+        // MODO SELECCIONAR: Tiradores (handles) o arrastre de Ambiente / Muro / Abertura / Cota
         if (h === 'SELECCIONAR') {
             const handleEl = e.target.closest('[data-handle]');
             if (handleEl && cadUI.seleccion) {
@@ -327,6 +327,17 @@ function inicializarEventosLienzo() {
                         cadUI.interaccion = {
                             tipo: 'MOVER_MURO_NODO',
                             muroId: m.id,
+                            nodo: handle
+                        };
+                        return;
+                    }
+                } else if (cadUI.seleccion.tipo === 'COTA') {
+                    const ct = estadoPlano.cotas.find(c => c.id === cadUI.seleccion.id);
+                    if (ct) {
+                        guardarSnapshotUndo();
+                        cadUI.interaccion = {
+                            tipo: handle === 'offset' ? 'MOVER_COTA_OFFSET' : 'MOVER_COTA_NODO',
+                            cotaId: ct.id,
                             nodo: handle
                         };
                         return;
@@ -378,6 +389,21 @@ function inicializarEventosLienzo() {
                             movido: false
                         };
                     }
+                } else if (tipo === 'COTA') {
+                    const ct = estadoPlano.cotas.find(c => c.id === id);
+                    if (ct) {
+                        cadUI.interaccion = {
+                            tipo: 'MOVER_COTA',
+                            cotaId: ct.id,
+                            startMundoX: mundoRaw.x,
+                            startMundoY: mundoRaw.y,
+                            origX1: ct.x1,
+                            origY1: ct.y1,
+                            origX2: ct.x2,
+                            origY2: ct.y2,
+                            movido: false
+                        };
+                    }
                 }
                 renderizarTodoPlano();
             } else {
@@ -388,8 +414,9 @@ function inicializarEventosLienzo() {
         }
 
         // MODO AMBIENTE / MURO / COTA (Soporta Clic+Arrastre Y 2 Clics)
+        // Importante: en AMBIENTE ref debe ser null para que ORTO no aplaste el rectángulo a 1 eje
         if (h === 'AMBIENTE' || h === 'MURO' || h === 'COTA') {
-            const ref = cadUI.dibujoActivo ? cadUI.dibujoActivo.inicio : null;
+            const ref = (cadUI.dibujoActivo && h !== 'AMBIENTE') ? cadUI.dibujoActivo.inicio : null;
             const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
 
             if (!cadUI.dibujoActivo) {
@@ -452,7 +479,7 @@ function inicializarEventosLienzo() {
             return;
         }
 
-        const ref = cadUI.dibujoActivo ? cadUI.dibujoActivo.inicio : null;
+        const ref = (cadUI.dibujoActivo && cadUI.dibujoActivo.tipo !== 'AMBIENTE') ? cadUI.dibujoActivo.inicio : null;
         const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
         cadUI.snapActual = snap;
 
@@ -493,6 +520,7 @@ function inicializarEventosLienzo() {
 
     wrap.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+
 
 function finalizarTrazoActual(snap) {
     if (!cadUI.dibujoActivo) return;
