@@ -1510,23 +1510,37 @@ function actualizarInspectorDerecho() {
         return;
     }
 
-    if (sel.tipo === 'COTA') {
+        if (sel.tipo === 'COTA') {
         const ct = estadoPlano.cotas.find(c => c.id === sel.id);
         if (!ct) return;
+        const distActual = Math.hypot(ct.x2 - ct.x1, ct.y2 - ct.y1).toFixed(2);
         badge.textContent = 'Cota Métrica';
         box.innerHTML = `
             <div class="cad-prop-card">
-                <div>
-                    <label class="cad-prop-label">Desplazamiento Línea Cota (m)</label>
-                    <input type="number" step="0.10" class="cad-input-mini" value="${ct.offset ?? 0.35}"
-                           onchange="ct.offset = parseFloat(this.value) || 0.35; guardarEstadoLocalPlano(); renderizarTodoPlano();">
+                <div class="cad-prop-grid-2">
+                    <div>
+                        <label class="cad-prop-label">Medida / Longitud (m)</label>
+                        <input type="number" step="0.05" min="0.10" class="cad-input-mini" value="${distActual}"
+                               onchange="redimensionarLongitudCota('${ct.id}', parseFloat(this.value))">
+                    </div>
+                    <div>
+                        <label class="cad-prop-label">Separación (m)</label>
+                        <input type="number" step="0.10" class="cad-input-mini" value="${ct.offset ?? 0.35}"
+                               onchange="editarPropiedadCota('${ct.id}', 'offset', parseFloat(this.value))">
+                    </div>
                 </div>
-                <button type="button" class="corp-btn-small danger" style="width: 100%;" onclick="eliminarElementoSeleccionado()">
+                <button type="button" class="corp-btn-small" style="width: 100%;" onclick="editarPropiedadCota('${ct.id}', 'offset', -(${ct.offset ?? 0.35}))">
+                    <i class="fa-solid fa-arrows-up-down"></i> Invertir Lado de Cota
+                </button>
+                <div style="font-size: 0.71rem; color: var(--ngc-text-faded);">
+                    Arrastrá el cuerpo de la cota para moverla, los círculos para reanclar puntos o el cuadro azul para variar la separación.
+                </div>
+                <button type="button" class="corp-btn-small danger" style="width: 100%; margin-top: 4px;" onclick="eliminarElementoSeleccionado()">
                     <i class="fa-solid fa-trash-can"></i> Eliminar Cota
                 </button>
             </div>
         `;
-    }
+        }
 }
 
 function editarPropiedadAmbiente(id, prop, val) {
@@ -1568,6 +1582,32 @@ function invertirAperturaPuerta(id, campo = 'invertirHinge') {
     if (!ab) return;
     guardarSnapshotUndo();
     ab[campo] = !ab[campo];
+    guardarEstadoLocalPlano();
+    renderizarTodoPlano();
+}
+
+function editarPropiedadCota(id, prop, val) {
+    const ct = estadoPlano.cotas.find(c => c.id === id);
+    if (!ct || isNaN(val)) return;
+    guardarSnapshotUndo();
+    ct[prop] = Number(val.toFixed(2));
+    guardarEstadoLocalPlano();
+    renderizarTodoPlano();
+}
+
+function redimensionarLongitudCota(id, nuevaLong) {
+    const ct = estadoPlano.cotas.find(c => c.id === id);
+    if (!ct || isNaN(nuevaLong) || nuevaLong < 0.10) return;
+    const dx = ct.x2 - ct.x1;
+    const dy = ct.y2 - ct.y1;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.01) return;
+
+    guardarSnapshotUndo();
+    const ux = dx / dist;
+    const uy = dy / dist;
+    ct.x2 = Number((ct.x1 + ux * nuevaLong).toFixed(3));
+    ct.y2 = Number((ct.y1 + uy * nuevaLong).toFixed(3));
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
 }
