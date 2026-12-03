@@ -1224,6 +1224,28 @@ function renderizarTiradoresSeleccion() {
         return;
     }
 
+    if (cadUI.seleccion.tipo === 'COTA') {
+        const ct = estadoPlano.cotas.find(c => c.id === cadUI.seleccion.id);
+        if (!ct) { gHandles.innerHTML = ''; return; }
+
+        const dx = ct.x2 - ct.x1;
+        const dy = ct.y2 - ct.y1;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const off = ct.offset ?? 0.35;
+        const mx = (ct.x1 + ct.x2) / 2 + nx * off;
+        const my = (ct.y1 + ct.y2) / 2 + ny * off;
+
+        gHandles.innerHTML = `
+            <circle data-handle="p1" cx="${ct.x1}" cy="${ct.y1}" r="${half * 1.15}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
+            <circle data-handle="p2" cx="${ct.x2}" cy="${ct.y2}" r="${half * 1.15}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
+            <rect data-handle="offset" x="${mx - half}" y="${my - half - 0.16}" width="${sz}" height="${sz}"
+                  fill="#2374E1" stroke="#ffffff" stroke-width="${sw}" style="cursor: grab;" title="Arrastrar separación de cota"/>
+        `;
+        return;
+    }
+
     gHandles.innerHTML = '';
 }
 
