@@ -1475,10 +1475,16 @@ function calcularLongitudTramo25D(tr) {
     const hLosa = estadoPlano.alturaLosaDefault || 2.60;
     const distPlanta = Math.hypot(elB.x - elA.x, elB.y - elA.y);
 
-    if (tr.recorrido === 'PARED') {
+        if (tr.recorrido === 'PARED') {
+        const pts = obtenerRutaPared2D(elA, elB);
+        let distPared = 0;
+        for (let i = 1; i < pts.length; i++) {
+            distPared += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        }
         const dz = Math.abs((elB.z ?? 1.10) - (elA.z ?? 1.10));
-        return Number((distPlanta + dz).toFixed(2));
-    }
+        return Number((distPared + dz).toFixed(2));
+        }
+   
     if (tr.recorrido === 'CONTRAPISO') {
         const zA = elA.z ?? 0.30;
         const zB = elB.z ?? 0.30;
