@@ -1489,7 +1489,8 @@ function actualizarInspectorDerecho() {
     const box = document.getElementById('inspectorContenido');
     const badge = document.getElementById('badgeTipoSeleccion');
     if (!box || !badge) return;
-
+   if (typeof actualizarInspectorElectrico === 'function' && actualizarInspectorElectrico(box, badge)) return;
+   
     const sel = cadUI.seleccion;
     if (!sel) {
         badge.textContent = 'Planta General';
@@ -1734,6 +1735,8 @@ function eliminarElementoSeleccionado() {
     const sel = cadUI.seleccion;
     if (!sel) return;
     guardarSnapshotUndo();
+   if (typeof eliminarSeleccionElectrica === 'function' && eliminarSeleccionElectrica()) return;
+   
 
     if (sel.tipo === 'AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === sel.id);
