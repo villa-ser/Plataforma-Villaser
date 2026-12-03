@@ -164,6 +164,10 @@ function deshacerAccion() {
     estadoPlano.muros = anterior.muros || [];
     estadoPlano.aberturas = anterior.aberturas || [];
     estadoPlano.cotas = anterior.cotas || [];
+    estadoPlano.circuitos = anterior.circuitos || estadoPlano.circuitos;
+    estadoPlano.elementosElectricos = anterior.elementosElectricos || [];
+    estadoPlano.tramosElectricos = anterior.tramosElectricos || [];
+   
     cadUI.seleccion = null;
     cadUI.guiasAcople = [];
     guardarEstadoLocalPlano();
