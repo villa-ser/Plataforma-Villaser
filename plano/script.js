@@ -59,11 +59,14 @@ const cadUI = {
 };
 
 let listaAgendaCache = [];
+let db = null;
+let uidSeguro = null;
 
 // ==========================================================================
-// 1. INICIALIZACIÓN Y HISTORIAL UNDO
+// 1. INICIALIZACIÓN, FIREBASE Y HISTORIAL UNDO
 // ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
+    inicializarFirebasePlano();
     cargarEstadoLocalPlano();
     inicializarEventosLienzo();
     inicializarAtajosTeclado();
@@ -75,6 +78,61 @@ document.addEventListener('DOMContentLoaded', () => {
         renderizarTodoPlano();
     }
 });
+
+function inicializarFirebasePlano() {
+    try {
+        if (typeof firebase === 'undefined') return;
+        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+            firebase.initializeApp(firebaseConfig);
+        }
+        if (firebase.apps.length > 0) {
+            db = firebase.firestore();
+            if (typeof firebase.auth === 'function') {
+                const userActual = firebase.auth().currentUser;
+                if (userActual) {
+                    uidSeguro = userActual.uid;
+                    actualizarEstadoNubeUI(true);
+                }
+                firebase.auth().onAuthStateChanged(user => {
+                    if (user) {
+                        uidSeguro = user.uid;
+                        actualizarEstadoNubeUI(true);
+                        const modalAg = document.getElementById('modalAgenda');
+                        if (modalAg && !modalAg.classList.contains('oculto')) {
+                            abrirModalAgendaPlano();
+                        }
+                    } else {
+                        uidSeguro = null;
+                        actualizarEstadoNubeUI(false);
+                    }
+                });
+            }
+        }
+    } catch (e) {
+        console.warn('Error inicializando Firebase en Plano:', e);
+    }
+}
+
+function obtenerUidPlano() {
+    if (uidSeguro) return uidSeguro;
+    if (typeof obtenerUid === 'function' && obtenerUid()) return obtenerUid();
+    if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        uidSeguro = firebase.auth().currentUser.uid;
+        return uidSeguro;
+    }
+    return null;
+}
+
+function actualizarEstadoNubeUI(conectado) {
+    const lbl = document.getElementById('lblEstadoGuardado');
+    if (!lbl) return;
+    if (conectado) {
+        lbl.innerHTML = `<i class="fa-solid fa-cloud" style="color: var(--success-green);"></i> Nube lista`;
+    } else {
+        lbl.innerHTML = `<i class="fa-solid fa-hard-drive"></i> Local`;
+    }
+}
+
 
 function guardarSnapshotUndo() {
     const copia = JSON.stringify({
@@ -1978,11 +2036,26 @@ function guardarEstadoLocalPlano() {
 function cargarEstadoLocalPlano() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY_PLANO);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        estadoPlano = { ...estadoPlano, ...parsed };
-        const inp = document.getElementById('inputNombreProyecto');
-        if (inp) inp.value = estadoPlano.nombre || 'Vivienda Unifamiliar';
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            estadoPlano = { ...estadoPlano, ...parsed };
+            const inp = document.getElementById('inputNombreProyecto');
+            if (inp) inp.value = estadoPlano.nombre || 'Vivienda Unifamiliar';
+        }
+        if (!estadoPlano.cliente) {
+            const rawCli = localStorage.getItem('villaser_cliente_global');
+            if (rawCli) {
+                const cli = JSON.parse(rawCli);
+                if (cli && cli.nombre) {
+                    estadoPlano.cliente = {
+                        id: cli.id || 'global',
+                        nombre: cli.nombre,
+                        direccion: cli.direccion || '',
+                        telefono: cli.telefono || ''
+                    };
+                }
+            }
+        }
         actualizarBadgeCliente();
     } catch (e) {}
 }
@@ -2004,24 +2077,30 @@ function confirmarLimpiarPlano() {
 }
 
 async function guardarPlanoNube() {
-    const uid = typeof obtenerUid === 'function' ? obtenerUid() : (firebase?.auth()?.currentUser?.uid || null);
-    if (!uid || typeof db === 'undefined') {
+    if (!db) inicializarFirebasePlano();
+    const uid = obtenerUidPlano();
+    if (!uid || !db) {
         notificarCad('Guardado Local', 'Iniciá sesión para respaldar en la nube.');
         return;
     }
 
+    const lbl = document.getElementById('lblEstadoGuardado');
+    if (lbl) lbl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Guardando...`;
+
     try {
         const docId = estadoPlano.id || ('plano_' + Date.now());
         estadoPlano.id = docId;
+        const payload = JSON.parse(JSON.stringify(estadoPlano));
         await db.collection('perfiles').doc(uid).collection('borradores_planos').doc(docId).set({
-            ...estadoPlano,
+            ...payload,
             actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()
         });
         guardarEstadoLocalPlano();
-        const lbl = document.getElementById('lblEstadoGuardado');
-        if (lbl) lbl.innerHTML = `<i class="fa-solid fa-cloud-check"></i> Nube OK`;
+        if (lbl) lbl.innerHTML = `<i class="fa-solid fa-cloud-check" style="color: var(--success-green);"></i> Nube OK`;
         notificarCad('Plano Guardado', 'Proyecto respaldado en Firebase.');
     } catch (e) {
+        console.error('Error guardando plano en Firebase:', e);
+        if (lbl) lbl.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color: var(--error-red);"></i> Error Nube`;
         notificarCad('Error', 'No se pudo conectar con Firebase.');
     }
 }
@@ -2031,20 +2110,28 @@ async function abrirModalAgendaPlano() {
     const lista = document.getElementById('listaAgenda');
     lista.innerHTML = '<p style="text-align:center; padding: 15px;">Cargando clientes...</p>';
 
-    const uid = typeof obtenerUid === 'function' ? obtenerUid() : (firebase?.auth()?.currentUser?.uid || null);
-    if (!uid || typeof db === 'undefined') {
-        lista.innerHTML = '<p style="text-align:center; padding: 15px;">Sin conexión con Agenda.</p>';
+    if (!db) inicializarFirebasePlano();
+    const uid = obtenerUidPlano();
+    if (!uid || !db) {
+        lista.innerHTML = '<p style="text-align:center; padding: 15px;">Sin conexión con Agenda. Verificá tu sesión.</p>';
         return;
     }
 
     try {
-        const snap = await db.collection('perfiles').doc(uid).collection('clientes').get();
-        listaAgendaCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        let snap = await db.collection('perfiles').doc(uid).collection('clientes').get();
+        if (snap.empty) {
+            snap = await db.collection('perfiles').doc(uid).collection('contactos').get();
+        }
+        listaAgendaCache = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
         renderizarListaAgendaPlano(listaAgendaCache);
     } catch (e) {
+        console.error('Error leyendo Agenda en Plano:', e);
         lista.innerHTML = '<p style="text-align:center; padding: 15px;">Error al leer la Agenda.</p>';
     }
 }
+
 
 function filtrarAgendaPlano() {
     const q = (document.getElementById('buscadorAgenda').value || '').toLowerCase();
