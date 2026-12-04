@@ -1951,7 +1951,22 @@ function encuadrarPlano() {
         maxX = Math.max(maxX, a.x + a.ancho);
         maxY = Math.max(maxY, a.y + a.largo);
     });
-   
+
+    const spanX = Math.max(2, maxX - minX);
+    const spanY = Math.max(2, maxY - minY);
+    const margenPx = 110;
+    const zoomX = (w - margenPx) / (spanX * BASE_PX_PER_M);
+    const zoomY = (h - margenPx) / (spanY * BASE_PX_PER_M);
+    const zoomOptimo = Math.max(0.30, Math.min(2.2, Math.min(zoomX, zoomY)));
+
+    cadUI.viewport.zoom = zoomOptimo;
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    cadUI.viewport.panX = (w / 2) - cx * BASE_PX_PER_M * zoomOptimo;
+    cadUI.viewport.panY = (h / 2) - cy * BASE_PX_PER_M * zoomOptimo;
+
+    actualizarTransformacionViewport();
+}
 
 function inicializarAtajosTeclado() {
     window.addEventListener('keydown', (e) => {
