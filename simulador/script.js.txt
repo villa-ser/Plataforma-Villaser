@@ -1,0 +1,1663 @@
+/* ========================================================================== */
+/* VILLASER GESTIÓN - MOTOR CAD Y SIMULADOR ELÉCTRICO EN VIVO (ETAPA 2 PRO)   */
+/* ========================================================================== */
+
+const GRID = 20;
+const STORAGE_KEY_SIM = 'villaser_simulador_estado_v2';
+
+const COLORES_CABLE_MANUAL = {
+    AUTO: null,
+    L1:   '#ef4444',
+    L2:   '#f59e0b',
+    L3:   '#8b5cf6',
+    N:    '#3b82f6',
+    PE:   '#22c55e',
+    CTRL: '#f97316'
+};
+
+const estadoSim = {
+    nombreProyecto: 'Arranque Directo 3F + Relé Térmico',
+    simulating: false,
+    tool: 'SELECT', // 'SELECT' | 'WIRE' | 'PLACE'
+    placingType: null,
+    selected: null, // { kind: 'COMP' | 'WIRE', id }
+    components: [],
+    wires: [],
+    undoStack: [],
+
+    // Cámara, zoom y gestos táctiles
+    camera: { x: 40, y: 20, zoom: 1 },
+    panning: false,
+    panStart: { x: 0, y: 0 },
+    activePointers: new Map(),
+    lastPinchDist: null,
+    lastPinchMid: null,
+
+    // Arrastre de componentes con cables elásticos
+    draggingComp: null,
+    dragOffset: { x: 0, y: 0 },
+    attachedWireEndpoints: [],
+
+    // Edición y arrastre de cables
+    draggingWire: null,
+    wireDraft: null,
+    mouseGrid: { x: 0, y: 0 },
+    momentaryPressedId: null,
+
+    // Estado eléctrico calculado en tiempo real
+    live: {
+        netPotentials: new Map(),
+        shortCircuit: false,
+        shortMessage: '',
+        energizedTags: new Set(),
+        breakerClosedTags: new Set(),
+        thermalTrippedTags: new Set(),
+        litComponents: new Set(),
+        motorStates: {},
+        timers: {},
+        timerProgress: {}
+    }
+};
+
+let canvas, ctx;
+let lastTickTime = performance.now();
+
+// ==========================================================================
+// 1. INICIALIZACIÓN Y MENÚ INFERIOR PWA
+// ==========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    canvas = document.getElementById('simCanvas');
+    ctx = canvas ? canvas.getContext('2d') : null;
+
+    inicializarFooterModulos();
+    ajustarTamanoCanvas();
+
+    const stage = document.getElementById('canvasStage');
+    if (typeof ResizeObserver !== 'undefined' && stage) {
+        new ResizeObserver(() => ajustarTamanoCanvas()).observe(stage);
+    }
+    window.addEventListener('resize', ajustarTamanoCanvas);
+
+    if (typeof IEC_CATALOGO === 'undefined' || typeof PLANTILLAS_CIRCUITOS === 'undefined') {
+        console.error('Error crítico: No se cargó libreria-iec.js. Verificá que el archivo exista con ese nombre exacto.');
+        mostrarToastSim('Error de Librería', 'No se encontró libreria-iec.js. Verificá el nombre del archivo.');
+        inicializarEventosCanvas();
+        requestAnimationFrame(buclePrincipal);
+        return;
+    }
+
+    renderizarPaletaSimbolos();
+
+    if (!restaurarEstadoLocalSim()) {
+        cargarPlantilla('ARRANQUE_DIRECTO', true);
+    }
+
+    inicializarEventosCanvas();
+    requestAnimationFrame(buclePrincipal);
+});
+
+function inicializarFooterModulos() {
+    const footer = document.getElementById('corpFooterMenu');
+    if (!footer) return;
+    footer.innerHTML = '';
+    const modulos = [
+        { nombre: 'Inicio', icon: 'fa-house', url: '../index.html' },
+        { nombre: 'Simulador', icon: 'fa-microchip', url: '#', active: true },
+        { nombre: 'Presupuestos', icon: 'fa-file-invoice-dollar', url: '../presupuesto/index.html' },
+        { nombre: 'Materiales', icon: 'fa-boxes-stacked', url: '../materiales/index.html' },
+        { nombre: 'Informes', icon: 'fa-clipboard-check', url: '../informes/index.html' },
+        { nombre: 'Potencia', icon: 'fa-bolt', url: '../potencia/index.html' },
+        { nombre: 'Unifilar', icon: 'fa-diagram-project', url: '../unifilar/index.html' },
+        { nombre: 'Topográfico', icon: 'fa-table-cells', url: '../topografico/index.html' },
+        { nombre: 'Croquis', icon: 'fa-compass-drafting', url: '../croquis/index.html' },
+        { nombre: 'Agenda', icon: 'fa-address-book', url: '../agenda/index.html' },
+        { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html' },
+        { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html' },
+        { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html' },
+        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html' }
+    ];
+    modulos.forEach(mod => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `corp-nav-item ${mod.active ? 'active' : ''}`;
+        btn.innerHTML = `<i class="fa-solid ${mod.icon}"></i><span>${mod.nombre}</span>`;
+        btn.onclick = () => { if (!mod.active) window.location.replace(mod.url); };
+        footer.appendChild(btn);
+    });
+}
+
+function ajustarTamanoCanvas() {
+    const stage = document.getElementById('canvasStage');
+    if (!stage || !canvas || !ctx) return;
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (w === 0 || h === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function guardarEstadoLocalSim() {
+    try {
+        localStorage.setItem(STORAGE_KEY_SIM, JSON.stringify({
+            nombreProyecto: estadoSim.nombreProyecto,
+            components: estadoSim.components,
+            wires: estadoSim.wires
+        }));
+    } catch (e) {}
+}
+
+function restaurarEstadoLocalSim() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_SIM);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data.components)) return false;
+        estadoSim.nombreProyecto = data.nombreProyecto || 'Esquema Guardado';
+        estadoSim.components = data.components;
+        estadoSim.wires = data.wires || [];
+        normalizarEmpalmesCables();
+        const titleEl = document.getElementById('uiProyectoNombre');
+        if (titleEl) titleEl.textContent = estadoSim.nombreProyecto;
+        actualizarInspector();
+        setTimeout(centrarCamara, 50);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// ==========================================================================
+// 2. PALETA DE SÍMBOLOS IEC Y CONTROLES HÍBRIDOS PC / MÓVIL
+// ==========================================================================
+function renderizarPaletaSimbolos(filtro = '') {
+    const cont = document.getElementById('contenedorPaletaIEC');
+    if (!cont || typeof IEC_CATALOGO === 'undefined') return;
+    cont.innerHTML = '';
+
+    const q = filtro.trim().toLowerCase();
+    const porCat = {};
+
+    Object.entries(IEC_CATALOGO).forEach(([type, def]) => {
+        if (q && !def.nombre.toLowerCase().includes(q) && !def.categoria.toLowerCase().includes(q)) return;
+        if (!porCat[def.categoria]) porCat[def.categoria] = [];
+        porCat[def.categoria].push({ type, def });
+    });
+
+    Object.entries(porCat).forEach(([cat, items]) => {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="sim-cat-title">${cat}</div>`;
+        const grid = document.createElement('div');
+        grid.className = 'sim-cat-grid';
+
+        items.forEach(({ type, def }) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = `sim-sym-card ${estadoSim.tool === 'PLACE' && estadoSim.placingType === type ? 'active' : ''}`;
+            card.innerHTML = `<canvas width="64" height="64"></canvas><span>${def.nombre}</span>`;
+            card.onclick = () => {
+                if (estadoSim.simulating) toggleSimulacion();
+                estadoSim.tool = 'PLACE';
+                estadoSim.placingType = type;
+                actualizarBotonesHerramienta();
+                renderizarPaletaSimbolos(document.getElementById('buscadorSimbolos')?.value || '');
+                if (window.innerWidth < 900) {
+                    document.body.classList.remove('mobile-edit-open');
+                    mostrarToastSim('Insertar Símbolo', `Tocá en el plano para ubicar: ${def.nombre}`);
+                }
+                actualizarHudAyuda(`Tocá en el lienzo para insertar: ${def.nombre}`);
+            };
+
+            const mini = card.querySelector('canvas').getContext('2d');
+            mini.translate(32, 32);
+            mini.scale(0.50, 0.50);
+            mini.lineWidth = 2.4;
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            def.draw(mini, { tag: def.defaultTag, closed: def.defaultClosed ?? true, color: def.defaultColor }, {
+                stroke: isLight ? '#0f172a' : '#e4e6eb',
+                text: isLight ? '#0f172a' : '#e4e6eb'
+            }, null);
+
+            grid.appendChild(card);
+        });
+
+        sec.appendChild(grid);
+        cont.appendChild(sec);
+    });
+}
+
+function filtrarPaletaSimbolos(val) {
+    renderizarPaletaSimbolos(val);
+}
+
+function togglePanelIzquierdo() {
+    document.getElementById('simWorkspace')?.classList.toggle('left-collapsed');
+}
+
+function toggleModoEdicionMovil() {
+    document.body.classList.toggle('mobile-edit-open');
+}
+
+function actualizarBotonesHerramienta() {
+    document.getElementById('btnToolSelect')?.classList.toggle('active', estadoSim.tool === 'SELECT');
+    document.getElementById('btnToolWire')?.classList.toggle('active', estadoSim.tool === 'WIRE');
+    document.getElementById('btnMobSelect')?.classList.toggle('active', estadoSim.tool === 'SELECT');
+    document.getElementById('btnMobWire')?.classList.toggle('active', estadoSim.tool === 'WIRE');
+    document.getElementById('btnMobFlipCorner')?.classList.toggle('oculto', estadoSim.tool !== 'WIRE');
+}
+
+function invertirEsquinaCable() {
+    if (estadoSim.wireDraft) {
+        estadoSim.wireDraft.invertCorner = !estadoSim.wireDraft.invertCorner;
+    } else {
+        mostrarToastSim('Cableado', 'Marcá primero el borne de inicio en el plano.');
+    }
+}
+
+function setHerramienta(tool) {
+    if (estadoSim.simulating && tool !== 'SELECT') toggleSimulacion();
+    estadoSim.tool = tool;
+    if (tool !== 'PLACE') estadoSim.placingType = null;
+    estadoSim.wireDraft = null;
+    actualizarBotonesHerramienta();
+    renderizarPaletaSimbolos(document.getElementById('buscadorSimbolos')?.value || '');
+
+    if (tool === 'WIRE') {
+        actualizarHudAyuda('Tocá borne de inicio y luego destino (Tab invierte esquina)');
+    } else if (tool === 'SELECT') {
+        actualizarHudAyuda('Seleccioná un símbolo o cable para editarlo, arrastrá tramos o usá Cablear (W)');
+    }
+}
+
+function actualizarHudAyuda(txt) {
+    const el = document.getElementById('hudAyuda');
+    if (el) el.textContent = txt;
+}
+
+// ==========================================================================
+// 3. COORDENADAS, ROTACIÓN DE PINES Y NORMALIZACIÓN DE EMPALMES
+// ==========================================================================
+function snapGrid(v) {
+    return Math.round(v / GRID) * GRID;
+}
+
+function screenToWorld(sx, sy) {
+    return {
+        x: (sx - estadoSim.camera.x) / estadoSim.camera.zoom,
+        y: (sy - estadoSim.camera.y) / estadoSim.camera.zoom
+    };
+}
+
+function getWorldPins(comp) {
+    if (typeof IEC_CATALOGO === 'undefined') return [];
+    const def = IEC_CATALOGO[comp.type];
+    if (!def) return [];
+    const rot = ((comp.rot || 0) % 360 + 360) % 360;
+    return def.pins.map(p => {
+        let rx = p.dx, ry = p.dy;
+        if (rot === 90)  { rx = -p.dy; ry = p.dx; }
+        if (rot === 180) { rx = -p.dx; ry = -p.dy; }
+        if (rot === 270) { rx = p.dy;  ry = -p.dx; }
+        return {
+            ...p,
+            wx: snapGrid(comp.x + rx),
+            wy: snapGrid(comp.y + ry)
+        };
+    });
+}
+
+function guardarSnapshotUndo() {
+    estadoSim.undoStack.push(JSON.stringify({
+        components: estadoSim.components,
+        wires: estadoSim.wires
+    }));
+    if (estadoSim.undoStack.length > 40) estadoSim.undoStack.shift();
+}
+
+function deshacerAccion() {
+    if (estadoSim.simulating || estadoSim.undoStack.length === 0) return;
+    const prev = JSON.parse(estadoSim.undoStack.pop());
+    estadoSim.components = prev.components;
+    estadoSim.wires = prev.wires;
+    estadoSim.selected = null;
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function agregarCableOrtogonal(x1, y1, x2, y2, invertCorner = false) {
+    x1 = snapGrid(x1); y1 = snapGrid(y1);
+    x2 = snapGrid(x2); y2 = snapGrid(y2);
+    if (x1 === x2 && y1 === y2) return;
+
+    if (x1 === x2 || y1 === y2) {
+        estadoSim.wires.push({ id: 'w_' + Date.now() + Math.random(), x1, y1, x2, y2, wireType: 'AUTO', section: '1.5' });
+    } else if (!invertCorner) {
+        estadoSim.wires.push({ id: 'w_' + Date.now() + '_1', x1, y1, x2, y2: y1, wireType: 'AUTO', section: '1.5' });
+        estadoSim.wires.push({ id: 'w_' + Date.now() + '_2', x1: x2, y1, x2, y2, wireType: 'AUTO', section: '1.5' });
+    } else {
+        estadoSim.wires.push({ id: 'w_' + Date.now() + '_1', x1, y1, x1, y2, wireType: 'AUTO', section: '1.5' });
+        estadoSim.wires.push({ id: 'w_' + Date.now() + '_2', x1, y1: y2, x2, y2, wireType: 'AUTO', section: '1.5' });
+    }
+    normalizarEmpalmesCables();
+}
+
+function normalizarEmpalmesCables() {
+    let wires = estadoSim.wires
+        .map(w => ({
+            id: w.id || ('w_' + Math.random()),
+            x1: snapGrid(w.x1),
+            y1: snapGrid(w.y1),
+            x2: snapGrid(w.x2),
+            y2: snapGrid(w.y2),
+            wireType: w.wireType || 'AUTO',
+            section: w.section || '1.5'
+        }))
+        .filter(w => !(w.x1 === w.x2 && w.y1 === w.y2));
+
+    const splitPoints = [];
+    wires.forEach(w => {
+        splitPoints.push({ x: w.x1, y: w.y1 });
+        splitPoints.push({ x: w.x2, y: w.y2 });
+    });
+    estadoSim.components.forEach(c => {
+        getWorldPins(c).forEach(p => splitPoints.push({ x: p.wx, y: p.wy }));
+    });
+
+    splitPoints.forEach(pt => {
+        const next = [];
+        wires.forEach(w => {
+            if (puntoSobreInteriorSegmento(pt.x, pt.y, w)) {
+                next.push({ ...w, id: 'w_' + Math.random(), x2: pt.x, y2: pt.y });
+                next.push({ ...w, id: 'w_' + Math.random(), x1: pt.x, y1: pt.y });
+            } else {
+                next.push(w);
+            }
+        });
+        wires = next;
+    });
+
+    const seen = new Set();
+    estadoSim.wires = wires.filter(w => {
+        const kA = `${w.x1},${w.y1}-${w.x2},${w.y2}`;
+        const kB = `${w.x2},${w.y2}-${w.x1},${w.y1}`;
+        if (seen.has(kA) || seen.has(kB)) return false;
+        seen.add(kA);
+        return true;
+    });
+}
+
+function puntoSobreInteriorSegmento(px, py, w) {
+    if (w.x1 === w.x2 && px === w.x1) {
+        const minY = Math.min(w.y1, w.y2), maxY = Math.max(w.y1, w.y2);
+        return py > minY && py < maxY;
+    }
+    if (w.y1 === w.y2 && py === w.y1) {
+        const minX = Math.min(w.x1, w.x2), maxX = Math.max(w.x1, w.x2);
+        return px > minX && px < maxX;
+    }
+    return false;
+}
+
+// ==========================================================================
+// 4. EVENTOS DE MOUSE, TECLADO Y GESTOS MULTI-TOUCH (PINCH-TO-ZOOM + PAN)
+// ==========================================================================
+function inicializarEventosCanvas() {
+    if (!canvas) return;
+
+    canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+
+        estadoSim.activePointers.set(e.pointerId, { x: sx, y: sy });
+
+        if (estadoSim.activePointers.size === 2) {
+            estadoSim.draggingComp = null;
+            estadoSim.draggingWire = null;
+            estadoSim.panning = false;
+            const pts = [...estadoSim.activePointers.values()];
+            estadoSim.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            estadoSim.lastPinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+            return;
+        }
+
+        const wPos = screenToWorld(sx, sy);
+        const gx = snapGrid(wPos.x);
+        const gy = snapGrid(wPos.y);
+
+        if (e.button === 1 || e.altKey) {
+            estadoSim.panning = true;
+            estadoSim.panStart = { x: sx - estadoSim.camera.x, y: sy - estadoSim.camera.y };
+            return;
+        }
+
+        // MODO SIMULACIÓN EN VIVO
+        if (estadoSim.simulating && typeof IEC_CATALOGO !== 'undefined') {
+            const hit = detectarComponenteEnPunto(wPos.x, wPos.y);
+            if (hit) {
+                const def = IEC_CATALOGO[hit.type];
+                if (def.interactive === 'TOGGLE' || def.interactive === 'LATCH_NC' || def.interactive === 'TRIP_TOGGLE') {
+                    hit.closed = !hit.closed;
+                    actualizarControlesRapidosMovil();
+                } else if (def.interactive === 'MOMENTARY_NA') {
+                    hit.closed = true;
+                    estadoSim.momentaryPressedId = hit.id;
+                } else if (def.interactive === 'MOMENTARY_NC') {
+                    hit.closed = false;
+                    estadoSim.momentaryPressedId = hit.id;
+                }
+            } else {
+                estadoSim.panning = true;
+                estadoSim.panStart = { x: sx - estadoSim.camera.x, y: sy - estadoSim.camera.y };
+            }
+            return;
+        }
+
+        // MODO EDICIÓN: Insertar símbolo nuevo
+        if (estadoSim.tool === 'PLACE' && estadoSim.placingType && typeof IEC_CATALOGO !== 'undefined') {
+            guardarSnapshotUndo();
+            const def = IEC_CATALOGO[estadoSim.placingType];
+            const count = estadoSim.components.filter(c => def.prefijo && c.tag.startsWith(def.prefijo)).length + 1;
+            const nuevo = {
+                id: 'comp_' + Date.now(),
+                type: estadoSim.placingType,
+                tag: def.prefijo === 'X' ? def.defaultTag : `${def.prefijo}${count}`,
+                x: gx,
+                y: gy,
+                rot: 0,
+                closed: def.defaultClosed ?? true,
+                delayMs: def.defaultDelayMs || 3000,
+                color: def.defaultColor || '#22c55e'
+            };
+            estadoSim.components.push(nuevo);
+            normalizarEmpalmesCables();
+            estadoSim.selected = { kind: 'COMP', id: nuevo.id };
+            setHerramienta('SELECT');
+            guardarEstadoLocalSim();
+            actualizarInspector();
+            return;
+        }
+
+        // MODO EDICIÓN: Trazado de cables
+        if (estadoSim.tool === 'WIRE') {
+            if (!estadoSim.wireDraft) {
+                estadoSim.wireDraft = { x1: gx, y1: gy, x2: gx, y2: gy, invertCorner: false };
+            } else {
+                guardarSnapshotUndo();
+                agregarCableOrtogonal(
+                    estadoSim.wireDraft.x1,
+                    estadoSim.wireDraft.y1,
+                    gx,
+                    gy,
+                    estadoSim.wireDraft.invertCorner
+                );
+                estadoSim.wireDraft = null;
+                guardarEstadoLocalSim();
+            }
+            return;
+        }
+
+        // MODO EDICIÓN: Arrastrar extremos de cable seleccionado
+        if (estadoSim.selected?.kind === 'WIRE') {
+            const selWire = estadoSim.wires.find(w => w.id === estadoSim.selected.id);
+            if (selWire) {
+                const tolEnd = 14 / estadoSim.camera.zoom;
+                if (Math.hypot(wPos.x - selWire.x1, wPos.y - selWire.y1) <= tolEnd) {
+                    guardarSnapshotUndo();
+                    estadoSim.draggingWire = { wireId: selWire.id, mode: 'P1', origWire: { ...selWire } };
+                    return;
+                }
+                if (Math.hypot(wPos.x - selWire.x2, wPos.y - selWire.y2) <= tolEnd) {
+                    guardarSnapshotUndo();
+                    estadoSim.draggingWire = { wireId: selWire.id, mode: 'P2', origWire: { ...selWire } };
+                    return;
+                }
+            }
+        }
+
+        // MODO EDICIÓN: Seleccionar y arrastrar componente
+        const hitComp = detectarComponenteEnPunto(wPos.x, wPos.y);
+        if (hitComp) {
+            estadoSim.selected = { kind: 'COMP', id: hitComp.id };
+            estadoSim.draggingComp = hitComp;
+            estadoSim.dragOffset = { x: gx - hitComp.x, y: gy - hitComp.y };
+
+            const pins = getWorldPins(hitComp);
+            const attached = [];
+            estadoSim.wires.forEach(w => {
+                pins.forEach(p => {
+                    if (w.x1 === p.wx && w.y1 === p.wy) attached.push({ wireId: w.id, end: 'P1', pinId: p.id });
+                    if (w.x2 === p.wx && w.y2 === p.wy) attached.push({ wireId: w.id, end: 'P2', pinId: p.id });
+                });
+            });
+            estadoSim.attachedWireEndpoints = attached;
+
+            guardarSnapshotUndo();
+            actualizarInspector();
+            return;
+        }
+
+        // MODO EDICIÓN: Seleccionar y arrastrar cable
+        const hitWire = detectarCableEnPunto(wPos.x, wPos.y);
+        if (hitWire) {
+            estadoSim.selected = { kind: 'WIRE', id: hitWire.id };
+            guardarSnapshotUndo();
+            const mode = hitWire.y1 === hitWire.y2 ? 'BODY_H' : (hitWire.x1 === hitWire.x2 ? 'BODY_V' : 'FREE');
+            estadoSim.draggingWire = {
+                wireId: hitWire.id,
+                mode,
+                startGrid: { x: gx, y: gy },
+                origWire: { ...hitWire }
+            };
+            actualizarInspector();
+            return;
+        }
+
+        estadoSim.selected = null;
+        actualizarInspector();
+        estadoSim.panning = true;
+        estadoSim.panStart = { x: sx - estadoSim.camera.x, y: sy - estadoSim.camera.y };
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+
+        if (estadoSim.activePointers.has(e.pointerId)) {
+            estadoSim.activePointers.set(e.pointerId, { x: sx, y: sy });
+        }
+
+        if (estadoSim.activePointers.size === 2 && estadoSim.lastPinchDist) {
+            const pts = [...estadoSim.activePointers.values()];
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+
+            const factor = dist / estadoSim.lastPinchDist;
+            const oldZoom = estadoSim.camera.zoom;
+            const newZoom = Math.min(3.0, Math.max(0.3, oldZoom * factor));
+
+            estadoSim.camera.x = mid.x - (estadoSim.lastPinchMid.x - estadoSim.camera.x) * (newZoom / oldZoom);
+            estadoSim.camera.y = mid.y - (estadoSim.lastPinchMid.y - estadoSim.camera.y) * (newZoom / oldZoom);
+            estadoSim.camera.zoom = newZoom;
+
+            estadoSim.lastPinchDist = dist;
+            estadoSim.lastPinchMid = mid;
+            const lbl = document.getElementById('hudZoomPct');
+            if (lbl) lbl.textContent = `${Math.round(newZoom * 100)}%`;
+            return;
+        }
+
+        const wPos = screenToWorld(sx, sy);
+        const gx = snapGrid(wPos.x);
+        const gy = snapGrid(wPos.y);
+        estadoSim.mouseGrid = { x: gx, y: gy };
+
+        const hudCoord = document.getElementById('hudCoordenadas');
+        if (hudCoord) hudCoord.textContent = `X: ${gx} | Y: ${gy}`;
+
+        if (estadoSim.panning) {
+            estadoSim.camera.x = sx - estadoSim.panStart.x;
+            estadoSim.camera.y = sy - estadoSim.panStart.y;
+            return;
+        }
+
+        if (estadoSim.draggingComp && !estadoSim.simulating) {
+            estadoSim.draggingComp.x = snapGrid(gx - estadoSim.dragOffset.x);
+            estadoSim.draggingComp.y = snapGrid(gy - estadoSim.dragOffset.y);
+            const newPins = getWorldPins(estadoSim.draggingComp);
+            estadoSim.attachedWireEndpoints.forEach(att => {
+                const w = estadoSim.wires.find(wire => wire.id === att.wireId);
+                const p = newPins.find(pin => pin.id === att.pinId);
+                if (w && p) {
+                    if (att.end === 'P1') { w.x1 = p.wx; w.y1 = p.wy; }
+                    else { w.x2 = p.wx; w.y2 = p.wy; }
+                }
+            });
+            return;
+        }
+
+        if (estadoSim.draggingWire && !estadoSim.simulating) {
+            const dw = estadoSim.draggingWire;
+            const w = estadoSim.wires.find(wire => wire.id === dw.wireId);
+            if (w) {
+                if (dw.mode === 'P1') {
+                    w.x1 = gx; w.y1 = gy;
+                } else if (dw.mode === 'P2') {
+                    w.x2 = gx; w.y2 = gy;
+                } else if (dw.mode === 'BODY_H') {
+                    const dy = gy - dw.startGrid.y;
+                    w.y1 = dw.origWire.y1 + dy;
+                    w.y2 = dw.origWire.y2 + dy;
+                } else if (dw.mode === 'BODY_V') {
+                    const dx = gx - dw.startGrid.x;
+                    w.x1 = dw.origWire.x1 + dx;
+                    w.x2 = dw.origWire.x2 + dx;
+                }
+            }
+            return;
+        }
+
+        if (estadoSim.wireDraft) {
+            estadoSim.wireDraft.x2 = gx;
+            estadoSim.wireDraft.y2 = gy;
+        }
+    });
+
+    const soltarPuntero = (e) => {
+        estadoSim.activePointers.delete(e.pointerId);
+        if (estadoSim.activePointers.size < 2) {
+            estadoSim.lastPinchDist = null;
+            estadoSim.lastPinchMid = null;
+        }
+
+        if (estadoSim.draggingComp || estadoSim.draggingWire) {
+            normalizarEmpalmesCables();
+            guardarEstadoLocalSim();
+            actualizarInspector();
+        }
+
+        estadoSim.panning = false;
+        estadoSim.draggingComp = null;
+        estadoSim.attachedWireEndpoints = [];
+        estadoSim.draggingWire = null;
+
+        if (estadoSim.momentaryPressedId && typeof IEC_CATALOGO !== 'undefined') {
+            const comp = estadoSim.components.find(c => c.id === estadoSim.momentaryPressedId);
+            if (comp) {
+                const def = IEC_CATALOGO[comp.type];
+                comp.closed = def.interactive === 'MOMENTARY_NC';
+            }
+            estadoSim.momentaryPressedId = null;
+        }
+    };
+
+    canvas.addEventListener('pointerup', soltarPuntero);
+    canvas.addEventListener('pointercancel', soltarPuntero);
+
+    canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.14 : -0.14;
+        ajustarZoom(delta, e.offsetX, e.offsetY);
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+        if (e.key === 'F5') { e.preventDefault(); toggleSimulacion(); }
+        if (e.key === 'Escape') { estadoSim.wireDraft = null; setHerramienta('SELECT'); }
+        if (e.key.toLowerCase() === 'w' && !estadoSim.simulating) setHerramienta('WIRE');
+        if (e.key.toLowerCase() === 'r' && !estadoSim.simulating) rotarSeleccion();
+        if (e.key === 'Tab' && estadoSim.wireDraft) {
+            e.preventDefault();
+            estadoSim.wireDraft.invertCorner = !estadoSim.wireDraft.invertCorner;
+        }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && !estadoSim.simulating) {
+            eliminarSeleccion();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            deshacerAccion();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && !estadoSim.simulating) {
+            e.preventDefault();
+            duplicarSeleccion();
+        }
+    });
+}
+
+function detectarComponenteEnPunto(wx, wy) {
+    for (let i = estadoSim.components.length - 1; i >= 0; i--) {
+        const c = estadoSim.components[i];
+        if (Math.abs(wx - c.x) <= 32 && Math.abs(wy - c.y) <= 36) return c;
+    }
+    return null;
+}
+
+function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    if (len2 === 0) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function detectarCableEnPunto(wx, wy) {
+    const tol = 10 / estadoSim.camera.zoom;
+    let best = null;
+    let bestDist = tol;
+    for (const w of estadoSim.wires) {
+        const d = distanciaPuntoASegmento(wx, wy, w.x1, w.y1, w.x2, w.y2);
+        if (d <= bestDist) {
+            bestDist = d;
+            best = w;
+        }
+    }
+    return best;
+}
+
+function duplicarSeleccion() {
+    if (!estadoSim.selected || estadoSim.selected.kind !== 'COMP') return;
+    const orig = estadoSim.components.find(c => c.id === estadoSim.selected.id);
+    if (!orig) return;
+    guardarSnapshotUndo();
+    const copia = {
+        ...JSON.parse(JSON.stringify(orig)),
+        id: 'comp_' + Date.now(),
+        x: orig.x + 60,
+        y: orig.y + 40
+    };
+    estadoSim.components.push(copia);
+    estadoSim.selected = { kind: 'COMP', id: copia.id };
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function rotarSeleccion() {
+    if (!estadoSim.selected || estadoSim.selected.kind !== 'COMP') return;
+    const comp = estadoSim.components.find(c => c.id === estadoSim.selected.id);
+    if (!comp) return;
+    guardarSnapshotUndo();
+    comp.rot = ((comp.rot || 0) + 90) % 360;
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+}
+
+function dividirCableSeleccionado() {
+    if (!estadoSim.selected || estadoSim.selected.kind !== 'WIRE') return;
+    const idx = estadoSim.wires.findIndex(w => w.id === estadoSim.selected.id);
+    if (idx === -1) return;
+    const w = estadoSim.wires[idx];
+    const mx = snapGrid((w.x1 + w.x2) / 2);
+    const my = snapGrid((w.y1 + w.y2) / 2);
+    if ((mx === w.x1 && my === w.y1) || (mx === w.x2 && my === w.y2)) return;
+
+    guardarSnapshotUndo();
+    const w1 = { ...w, id: 'w_' + Date.now() + '_a', x2: mx, y2: my };
+    const w2 = { ...w, id: 'w_' + Date.now() + '_b', x1: mx, y1: my };
+    estadoSim.wires.splice(idx, 1, w1, w2);
+    estadoSim.selected = { kind: 'WIRE', id: w1.id };
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function eliminarSeleccion() {
+    if (!estadoSim.selected) return;
+    guardarSnapshotUndo();
+    if (estadoSim.selected.kind === 'COMP') {
+        estadoSim.components = estadoSim.components.filter(c => c.id !== estadoSim.selected.id);
+    } else if (estadoSim.selected.kind === 'WIRE') {
+        estadoSim.wires = estadoSim.wires.filter(w => w.id !== estadoSim.selected.id);
+    }
+    estadoSim.selected = null;
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function ajustarZoom(delta, cx = null, cy = null) {
+    const stage = document.getElementById('canvasStage');
+    const centerX = cx !== null ? cx : (stage ? stage.clientWidth / 2 : 200);
+    const centerY = cy !== null ? cy : (stage ? stage.clientHeight / 2 : 200);
+
+    const oldZoom = estadoSim.camera.zoom;
+    const newZoom = Math.min(3.0, Math.max(0.3, Number((oldZoom + delta).toFixed(2))));
+    estadoSim.camera.x = centerX - (centerX - estadoSim.camera.x) * (newZoom / oldZoom);
+    estadoSim.camera.y = centerY - (centerY - estadoSim.camera.y) * (newZoom / oldZoom);
+    estadoSim.camera.zoom = newZoom;
+
+    const lbl = document.getElementById('hudZoomPct');
+    if (lbl) lbl.textContent = `${Math.round(newZoom * 100)}%`;
+}
+
+function centrarCamara() {
+    if (estadoSim.components.length === 0) {
+        estadoSim.camera = { x: 40, y: 20, zoom: 1 };
+        return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    estadoSim.components.forEach(c => {
+        minX = Math.min(minX, c.x - 50);
+        minY = Math.min(minY, c.y - 50);
+        maxX = Math.max(maxX, c.x + 65);
+        maxY = Math.max(maxY, c.y + 65);
+    });
+    const stage = document.getElementById('canvasStage');
+    const w = stage ? stage.clientWidth : 360;
+    const h = (stage ? stage.clientHeight : 600) - (window.innerWidth < 900 ? 110 : 50);
+    const zoom = Math.min(1.3, Math.max(0.4, Math.min(w / (maxX - minX), h / (maxY - minY))));
+    estadoSim.camera.zoom = zoom;
+    estadoSim.camera.x = (w - (maxX - minX) * zoom) / 2 - minX * zoom;
+    estadoSim.camera.y = (h - (maxY - minY) * zoom) / 2 - minY * zoom + 16;
+    const lbl = document.getElementById('hudZoomPct');
+    if (lbl) lbl.textContent = `${Math.round(zoom * 100)}%`;
+}
+
+// ==========================================================================
+// 5. MOTOR DE SIMULACIÓN ELÉCTRICA (NETLIST + BFS + TIMERS + MOTORES 3F/6B)
+// ==========================================================================
+function toggleSimulacion() {
+    if (typeof IEC_CATALOGO === 'undefined') {
+        mostrarToastSim('Error de Librería', 'Falta cargar libreria-iec.js.');
+        return;
+    }
+
+    estadoSim.simulating = !estadoSim.simulating;
+    estadoSim.wireDraft = null;
+    estadoSim.selected = null;
+
+    const btn = document.getElementById('btnSimPlay');
+    const sub = document.getElementById('uiEstadoSistema');
+    const mobEdit = document.getElementById('mobileEditToolsRow');
+    const mobLive = document.getElementById('mobileLiveControlsWrap');
+
+    if (estadoSim.simulating) {
+        normalizarEmpalmesCables();
+        document.body.classList.remove('mobile-edit-open');
+        resetearFallasSim();
+        btn.classList.add('running');
+        btn.innerHTML = '<i class="fa-solid fa-stop"></i> <span>DETENER</span>';
+        if (sub) sub.textContent = 'SIMULACIÓN EN VIVO • Tocá pulsadores y protecciones';
+        mobEdit?.classList.add('oculto');
+        mobLive?.classList.remove('oculto');
+        actualizarControlesRapidosMovil();
+    } else {
+        btn.classList.remove('running');
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> <span>SIMULAR</span>';
+        if (sub) sub.textContent = 'Modo Edición • Grilla 20px';
+        mobEdit?.classList.remove('oculto');
+        mobLive?.classList.add('oculto');
+        estadoSim.live.netPotentials.clear();
+        estadoSim.live.energizedTags.clear();
+        estadoSim.live.breakerClosedTags.clear();
+        estadoSim.live.thermalTrippedTags.clear();
+        estadoSim.live.litComponents.clear();
+        estadoSim.live.motorStates = {};
+        estadoSim.live.timers = {};
+        estadoSim.live.timerProgress = {};
+        document.getElementById('bannerFallaSim')?.classList.add('oculto');
+        const quickCont = document.getElementById('mobilePulsadoresRapidos');
+        if (quickCont) quickCont.innerHTML = '';
+    }
+    actualizarInspector();
+}
+
+function resetearFallasSim() {
+    estadoSim.live.shortCircuit = false;
+    estadoSim.live.shortMessage = '';
+    document.getElementById('bannerFallaSim')?.classList.add('oculto');
+}
+
+function actualizarControlesRapidosMovil() {
+    const cont = document.getElementById('mobilePulsadoresRapidos');
+    if (!cont || typeof IEC_CATALOGO === 'undefined') return;
+    cont.innerHTML = '';
+    if (!estadoSim.simulating) return;
+
+    estadoSim.components.forEach(comp => {
+        const def = IEC_CATALOGO[comp.type];
+        if (!def || !def.interactive) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+
+        if (def.interactive === 'TRIP_TOGGLE') {
+            const tripped = comp.closed === false;
+            btn.className = `sim-touch-btn ${tripped ? 'is-nc' : 'is-on'}`;
+            btn.textContent = `${comp.tag} (${tripped ? 'DISPARADO' : 'OK'})`;
+            btn.onclick = () => {
+                comp.closed = !comp.closed;
+                actualizarControlesRapidosMovil();
+            };
+        } else if (def.interactive === 'TOGGLE' || def.interactive === 'LATCH_NC') {
+            btn.className = `sim-touch-btn ${comp.closed ? 'is-on' : ''} ${def.interactive.includes('NC') ? 'is-nc' : ''}`;
+            btn.textContent = `${comp.tag} (${comp.closed ? 'ON' : 'OFF'})`;
+            btn.onclick = () => {
+                comp.closed = !comp.closed;
+                actualizarControlesRapidosMovil();
+            };
+        } else if (def.interactive === 'MOMENTARY_NA') {
+            btn.className = `sim-touch-btn ${comp.closed ? 'is-on' : ''}`;
+            btn.textContent = `${comp.tag} (Pulsar)`;
+            btn.onpointerdown = () => { comp.closed = true; btn.classList.add('is-on'); };
+            btn.onpointerup = btn.onpointerleave = () => { comp.closed = false; btn.classList.remove('is-on'); };
+        } else if (def.interactive === 'MOMENTARY_NC') {
+            btn.className = `sim-touch-btn is-nc`;
+            btn.textContent = `${comp.tag} (Paro)`;
+            btn.onpointerdown = () => { comp.closed = false; };
+            btn.onpointerup = btn.onpointerleave = () => { comp.closed = true; };
+        }
+        cont.appendChild(btn);
+    });
+}
+
+function ejecutarPasoSimulacion(dtMs) {
+    if (!estadoSim.simulating || typeof IEC_CATALOGO === 'undefined') return;
+
+    const breakerClosedTags = new Set();
+    const thermalTrippedTags = new Set();
+    estadoSim.components.forEach(c => {
+        if ((c.type.startsWith('TERMICA_') || c.type.startsWith('GUARDAMOTOR_') || c.type.startsWith('DIFERENCIAL_')) && c.closed) {
+            breakerClosedTags.add(c.tag);
+        }
+        if (c.type === 'RELE_TERMICO_3P' && c.closed === false) {
+            thermalTrippedTags.add(c.tag);
+        }
+    });
+    estadoSim.live.breakerClosedTags = breakerClosedTags;
+    estadoSim.live.thermalTrippedTags = thermalTrippedTags;
+
+    const adj = new Map();
+    const addEdge = (k1, k2) => {
+        if (!adj.has(k1)) adj.set(k1, []);
+        if (!adj.has(k2)) adj.set(k2, []);
+        adj.get(k1).push(k2);
+        adj.get(k2).push(k1);
+    };
+
+    estadoSim.wires.forEach(w => {
+        addEdge(`${w.x1},${w.y1}`, `${w.x2},${w.y2}`);
+    });
+
+    const sourceSeeds = [];
+
+    estadoSim.components.forEach(comp => {
+        const def = IEC_CATALOGO[comp.type];
+        if (!def) return;
+        const wPins = getWorldPins(comp);
+        const pinMap = {};
+        wPins.forEach(p => {
+            const k = `${p.wx},${p.wy}`;
+            pinMap[p.id] = k;
+            if (!adj.has(k)) adj.set(k, []);
+            if (p.source) sourceSeeds.push({ key: k, potential: p.source });
+        });
+
+        if (typeof def.links === 'function') {
+            const pairs = def.links(comp, estadoSim.live);
+            pairs.forEach(([pA, pB]) => {
+                if (pinMap[pA] && pinMap[pB]) addEdge(pinMap[pA], pinMap[pB]);
+            });
+        }
+    });
+
+    const netPotentials = new Map();
+    sourceSeeds.forEach(({ key, potential }) => {
+        const visited = new Set([key]);
+        const queue = [key];
+        while (queue.length > 0) {
+            const curr = queue.shift();
+            if (!netPotentials.has(curr)) netPotentials.set(curr, new Set());
+            netPotentials.get(curr).add(potential);
+
+            const neighbors = adj.get(curr) || [];
+            for (const nxt of neighbors) {
+                if (!visited.has(nxt)) {
+                    visited.add(nxt);
+                    queue.push(nxt);
+                }
+            }
+        }
+    });
+    estadoSim.live.netPotentials = netPotentials;
+
+    let cortoDetectado = null;
+    netPotentials.forEach((pots) => {
+        const activas = [...pots].filter(p => ['L1', 'L2', 'L3', 'N'].includes(p));
+        if (activas.length > 1) {
+            cortoDetectado = `¡CORTOCIRCUITO DETECTADO entre ${activas.join(' y ')}!`;
+        }
+    });
+
+    if (cortoDetectado) {
+        estadoSim.live.shortCircuit = true;
+        estadoSim.live.shortMessage = cortoDetectado;
+        const banner = document.getElementById('bannerFallaSim');
+        const txt = document.getElementById('textoFallaSim');
+        if (banner && txt) {
+            txt.textContent = cortoDetectado;
+            banner.classList.remove('oculto');
+        }
+        estadoSim.components.forEach(c => {
+            if (c.type.startsWith('TERMICA_') || c.type.startsWith('GUARDAMOTOR_')) c.closed = false;
+        });
+        actualizarControlesRapidosMovil();
+        return;
+    }
+
+    const nextEnergizedTags = new Set();
+    const nextLit = new Set();
+    const nextMotors = {};
+
+    const tieneDiferenciaPotencial = (setA, setB) => {
+        if (!setA || !setB) return false;
+        const vivas = ['L1', 'L2', 'L3', 'N'];
+        for (const a of setA) {
+            if (!vivas.includes(a)) continue;
+            for (const b of setB) {
+                if (vivas.includes(b) && a !== b) return true;
+            }
+        }
+        return false;
+    };
+
+    estadoSim.components.forEach(comp => {
+        const def = IEC_CATALOGO[comp.type];
+        if (!def) return;
+        const wPins = getWorldPins(comp);
+        const pots = {};
+        const keys = {};
+        wPins.forEach(p => {
+            const k = `${p.wx},${p.wy}`;
+            keys[p.id] = k;
+            pots[p.id] = netPotentials.get(k) || new Set();
+        });
+
+        if (def.isCoil) {
+            const powered = tieneDiferenciaPotencial(pots.A1, pots.A2);
+            const delay = comp.delayMs || 3000;
+            if (!estadoSim.live.timers[comp.id]) {
+                estadoSim.live.timers[comp.id] = { elapsedMs: 0, offRemainingMs: 0 };
+            }
+            const tState = estadoSim.live.timers[comp.id];
+
+            if (def.isCoil === 'NORMAL') {
+                if (powered) nextEnergizedTags.add(comp.tag);
+            } else if (def.isCoil === 'TON') {
+                if (powered) {
+                    tState.elapsedMs = Math.min(delay, tState.elapsedMs + dtMs);
+                    estadoSim.live.timerProgress[comp.id] = tState.elapsedMs / delay;
+                    if (tState.elapsedMs >= delay) nextEnergizedTags.add(comp.tag);
+                } else {
+                    tState.elapsedMs = 0;
+                    estadoSim.live.timerProgress[comp.id] = 0;
+                }
+            } else if (def.isCoil === 'TOF') {
+                if (powered) {
+                    tState.offRemainingMs = delay;
+                    estadoSim.live.timerProgress[comp.id] = 1;
+                    nextEnergizedTags.add(comp.tag);
+                } else if (tState.offRemainingMs > 0) {
+                    tState.offRemainingMs = Math.max(0, tState.offRemainingMs - dtMs);
+                    estadoSim.live.timerProgress[comp.id] = tState.offRemainingMs / delay;
+                    nextEnergizedTags.add(comp.tag);
+                }
+            }
+        }
+
+        if (def.isPilot && tieneDiferenciaPotencial(pots.X1, pots.X2)) {
+            nextLit.add(comp.id);
+        }
+
+        if (def.isMotor1F) {
+            const run1F = tieneDiferenciaPotencial(pots.U1, pots.U2);
+            nextMotors[comp.id] = { running: run1F, dir: 1, fault: null };
+        }
+
+        if (def.isMotor3F) {
+            const pU = [...pots.U1].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pV = [...pots.V1].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pW = [...pots.W1].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const unicas = new Set([pU, pV, pW].filter(Boolean));
+
+            if (unicas.size === 3) {
+                const horarias = ['L1-L2-L3', 'L2-L3-L1', 'L3-L1-L2'];
+                const dir = horarias.includes(`${pU}-${pV}-${pW}`) ? 1 : -1;
+                nextMotors[comp.id] = { running: true, dir, fault: null };
+            } else if (unicas.size > 0) {
+                nextMotors[comp.id] = { running: false, dir: 0, fault: 'FALTA DE FASE' };
+            } else {
+                nextMotors[comp.id] = { running: false, dir: 0, fault: null };
+            }
+        }
+
+        if (def.isMotor3F6B) {
+            const pU1 = [...pots.U1].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pV1 = [...pots.V1].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pW1 = [...pots.W1].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const topSet = new Set([pU1, pV1, pW1].filter(Boolean));
+
+            if (topSet.size === 3) {
+                const horarias = ['L1-L2-L3', 'L2-L3-L1', 'L3-L1-L2'];
+                const dir = horarias.includes(`${pU1}-${pV1}-${pW1}`) ? 1 : -1;
+
+                const areConnected = (kStart, kTarget) => {
+                    const vis = new Set([kStart]);
+                    const q = [kStart];
+                    while (q.length) {
+                        const cur = q.shift();
+                        if (cur === kTarget) return true;
+                        for (const n of (adj.get(cur) || [])) {
+                            if (!vis.has(n)) { vis.add(n); q.push(n); }
+                        }
+                    }
+                    return false;
+                };
+
+                const isStar = areConnected(keys.W2, keys.U2) && areConnected(keys.U2, keys.V2);
+                const pW2 = [...pots.W2].find(x => ['L1', 'L2', 'L3'].includes(x));
+                const pU2 = [...pots.U2].find(x => ['L1', 'L2', 'L3'].includes(x));
+                const pV2 = [...pots.V2].find(x => ['L1', 'L2', 'L3'].includes(x));
+                const isDelta = !isStar && pW2 && pU2 && pV2 && pW2 !== pU1 && pU2 !== pV1 && pV2 !== pW1;
+
+                if (isStar) nextMotors[comp.id] = { running: true, dir, mode: 'Y', fault: null };
+                else if (isDelta) nextMotors[comp.id] = { running: true, dir, mode: 'Δ', fault: null };
+                else nextMotors[comp.id] = { running: false, dir: 0, fault: 'DEVANADOS ABIERTOS' };
+            } else if (topSet.size > 0) {
+                nextMotors[comp.id] = { running: false, dir: 0, fault: 'FALTA DE FASE' };
+            } else {
+                nextMotors[comp.id] = { running: false, dir: 0, fault: null };
+            }
+        }
+    });
+
+    estadoSim.live.energizedTags = nextEnergizedTags;
+    estadoSim.live.litComponents = nextLit;
+    estadoSim.live.motorStates = nextMotors;
+
+    actualizarMonitorTiempoReal();
+}
+
+// ==========================================================================
+// 6. RENDERIZADO CANVAS 2D
+// ==========================================================================
+function buclePrincipal(now) {
+    const dt = Math.min(100, now - lastTickTime);
+    lastTickTime = now;
+
+    if (estadoSim.simulating) ejecutarPasoSimulacion(dt);
+    dibujarEscenaCanvas();
+    requestAnimationFrame(buclePrincipal);
+}
+
+function dibujarEscenaCanvas() {
+    if (!ctx || !canvas) return;
+    const stage = document.getElementById('canvasStage');
+    if (!stage) return;
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (w === 0 || h === 0) return;
+
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(estadoSim.camera.x, estadoSim.camera.y);
+    ctx.scale(estadoSim.camera.zoom, estadoSim.camera.zoom);
+
+    // 1. Grilla de puntos
+    const step = GRID;
+    const startX = Math.floor(-estadoSim.camera.x / estadoSim.camera.zoom / step) * step;
+    const startY = Math.floor(-estadoSim.camera.y / estadoSim.camera.zoom / step) * step;
+    const endX = startX + w / estadoSim.camera.zoom + step * 2;
+    const endY = startY + h / estadoSim.camera.zoom + step * 2;
+
+    ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.14)';
+    for (let gx = startX; gx < endX; gx += step) {
+        for (let gy = startY; gy < endY; gy += step) {
+            ctx.fillRect(gx - 0.9, gy - 0.9, 1.8, 1.8);
+        }
+    }
+
+    // 2. Cables y nodos de empalme
+    const nodeCounts = new Map();
+    estadoSim.wires.forEach(wire => {
+        const k1 = `${wire.x1},${wire.y1}`;
+        const k2 = `${wire.x2},${wire.y2}`;
+        nodeCounts.set(k1, (nodeCounts.get(k1) || 0) + 1);
+        nodeCounts.set(k2, (nodeCounts.get(k2) || 0) + 1);
+
+        const isSelected = estadoSim.selected?.kind === 'WIRE' && estadoSim.selected?.id === wire.id;
+        let strokeColor = COLORES_CABLE_MANUAL[wire.wireType] || (isLight ? '#334155' : '#94a3b8');
+
+        if (estadoSim.simulating) {
+            const pots = estadoSim.live.netPotentials.get(k1);
+            if (pots && pots.size > 0) {
+                if (pots.size > 1 && [...pots].filter(p => p !== 'PE').length > 1) strokeColor = '#ef4444';
+                else if (pots.has('L1')) strokeColor = '#ef4444';
+                else if (pots.has('L2')) strokeColor = '#f59e0b';
+                else if (pots.has('L3')) strokeColor = '#8b5cf6';
+                else if (pots.has('N'))  strokeColor = '#3b82f6';
+                else if (pots.has('PE')) strokeColor = '#22c55e';
+            }
+        }
+        if (isSelected) strokeColor = '#2374E1';
+
+        const secNum = parseFloat(wire.section || '1.5');
+        const baseWidth = secNum >= 4 ? 3.2 : (secNum >= 2.5 ? 2.7 : 2.2);
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = isSelected ? baseWidth + 1.5 : baseWidth;
+        ctx.beginPath();
+        ctx.moveTo(wire.x1, wire.y1);
+        ctx.lineTo(wire.x2, wire.y2);
+        ctx.stroke();
+
+        if (isSelected && !estadoSim.simulating) {
+            [{ x: wire.x1, y: wire.y1 }, { x: wire.x2, y: wire.y2 }].forEach(pt => {
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#2374E1';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+        }
+    });
+
+    nodeCounts.forEach((count, key) => {
+        if (count >= 3) {
+            const [nx, ny] = key.split(',').map(Number);
+            ctx.fillStyle = isLight ? '#0f172a' : '#e4e6eb';
+            ctx.beginPath();
+            ctx.arc(nx, ny, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+
+    // 3. Cable en borrador
+    if (estadoSim.wireDraft) {
+        const d = estadoSim.wireDraft;
+        ctx.save();
+        ctx.strokeStyle = '#2374E1';
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(d.x1, d.y1);
+        if (!d.invertCorner) {
+            ctx.lineTo(d.x2, d.y1);
+            ctx.lineTo(d.x2, d.y2);
+        } else {
+            ctx.lineTo(d.x1, d.y2);
+            ctx.lineTo(d.x2, d.y2);
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 4. Componentes IEC
+    if (typeof IEC_CATALOGO !== 'undefined') {
+        const themeColors = {
+            stroke: isLight ? '#0f172a' : '#e4e6eb',
+            text: isLight ? '#0f172a' : '#e4e6eb'
+        };
+
+        estadoSim.components.forEach(comp => {
+            const def = IEC_CATALOGO[comp.type];
+            if (!def) return;
+            const isSel = estadoSim.selected?.kind === 'COMP' && estadoSim.selected?.id === comp.id;
+
+            ctx.save();
+            ctx.translate(comp.x, comp.y);
+            ctx.rotate(((comp.rot || 0) * Math.PI) / 180);
+            ctx.lineWidth = 2.1;
+
+            if (isSel) {
+                ctx.strokeStyle = 'rgba(35, 116, 225, 0.85)';
+                ctx.setLineDash([4, 3]);
+                ctx.strokeRect(-32, -38, 64, 76);
+                ctx.setLineDash([]);
+            }
+
+            def.draw(ctx, comp, themeColors, estadoSim.simulating ? estadoSim.live : null);
+            ctx.restore();
+
+            ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(comp.tag || '', comp.x + 25, comp.y + 4);
+
+            if (!estadoSim.simulating) {
+                getWorldPins(comp).forEach(p => {
+                    ctx.fillStyle = '#2374E1';
+                    ctx.beginPath();
+                    ctx.arc(p.wx, p.wy, 2.8, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        });
+    }
+
+    if (!estadoSim.simulating && (estadoSim.tool === 'WIRE' || estadoSim.tool === 'PLACE')) {
+        ctx.strokeStyle = '#2374E1';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(estadoSim.mouseGrid.x, estadoSim.mouseGrid.y, 5, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+// ==========================================================================
+// 7. INSPECTOR DE PROPIEDADES (PC + MODAL MÓVIL) Y MONITOR EN TIEMPO REAL
+// ==========================================================================
+function actualizarInspector() {
+    const html = generarHtmlInspector();
+    const box = document.getElementById('inspectorContenido');
+    const mobBox = document.getElementById('inspectorMovilContenido');
+    if (box) box.innerHTML = html;
+    if (mobBox) mobBox.innerHTML = html;
+
+    const hasSel = Boolean(estadoSim.selected) && !estadoSim.simulating;
+    const isComp = estadoSim.selected?.kind === 'COMP';
+    document.getElementById('btnMobProps')?.classList.toggle('oculto', !hasSel);
+    document.getElementById('btnMobDelete')?.classList.toggle('oculto', !hasSel);
+    document.getElementById('btnMobRotate')?.classList.toggle('oculto', !isComp);
+}
+
+function abrirModalInspectorMovil() {
+    if (!estadoSim.selected) return;
+    actualizarInspector();
+    document.getElementById('modalInspectorMovil')?.classList.remove('oculto');
+}
+
+function generarHtmlInspector() {
+    if (!estadoSim.selected) {
+        return `<p class="sim-empty-hint">Seleccioná un componente o cable en el esquema para editar su etiqueta, color, sección o tiempo.</p>`;
+    }
+
+    if (estadoSim.selected.kind === 'WIRE') {
+        const w = estadoSim.wires.find(wire => wire.id === estadoSim.selected.id);
+        if (!w) return '';
+        return `
+            <div class="sim-prop-grid">
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">Conductor / Cable Seleccionado</strong>
+                <small style="color: var(--ngc-text-faded);">Podés arrastrar el tramo o sus extremos azules directamente en el plano.</small>
+                <div>
+                    <label>Color / Función del Conductor</label>
+                    <select class="corp-input" onchange="editarPropWire('${w.id}', 'wireType', this.value)">
+                        <option value="AUTO" ${(w.wireType || 'AUTO') === 'AUTO' ? 'selected' : ''}>Automático (según tensión)</option>
+                        <option value="L1"   ${w.wireType === 'L1' ? 'selected' : ''}>Fase L1 (Rojo/Marrón)</option>
+                        <option value="L2"   ${w.wireType === 'L2' ? 'selected' : ''}>Fase L2 (Ámbar/Negro)</option>
+                        <option value="L3"   ${w.wireType === 'L3' ? 'selected' : ''}>Fase L3 (Violeta)</option>
+                        <option value="N"    ${w.wireType === 'N' ? 'selected' : ''}>Neutro N (Azul)</option>
+                        <option value="PE"   ${w.wireType === 'PE' ? 'selected' : ''}>Tierra PE (Verde)</option>
+                        <option value="CTRL" ${w.wireType === 'CTRL' ? 'selected' : ''}>Mando / Retorno (Naranja)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Sección Nominal (mm²)</label>
+                    <select class="corp-input" onchange="editarPropWire('${w.id}', 'section', this.value)">
+                        <option value="1.5" ${(w.section || '1.5') === '1.5' ? 'selected' : ''}>1,5 mm² (Mando / IUG)</option>
+                        <option value="2.5" ${w.section === '2.5' ? 'selected' : ''}>2,5 mm² (Fuerza / TUG)</option>
+                        <option value="4"   ${w.section === '4' ? 'selected' : ''}>4 mm² (Potencia)</option>
+                        <option value="6"   ${w.section === '6' ? 'selected' : ''}>6 mm² (Acometida / Motor)</option>
+                        <option value="10"  ${w.section === '10' ? 'selected' : ''}>10 mm² (Principal)</option>
+                    </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px;">
+                    <button type="button" class="corp-btn" style="padding: 8px; font-size: 0.76rem;" onclick="dividirCableSeleccionado()">
+                        <i class="fa-solid fa-scissors"></i> Dividir Tramo
+                    </button>
+                    <button type="button" class="corp-btn danger-btn" style="padding: 8px; font-size: 0.76rem;" onclick="eliminarSeleccion(); cerrarModal('modalInspectorMovil');">
+                        <i class="fa-solid fa-trash-can"></i> Borrar
+                    </button>
+                </div>
+            </div>`;
+    }
+
+    if (typeof IEC_CATALOGO === 'undefined') return '';
+    const comp = estadoSim.components.find(c => c.id === estadoSim.selected.id);
+    if (!comp) return '';
+    const def = IEC_CATALOGO[comp.type];
+
+    return `
+        <div class="sim-prop-grid">
+            <strong style="color: var(--ngc-neon); font-size: 0.82rem;">${def.nombre}</strong>
+            <div>
+                <label>Etiqueta / Vinculación (ej. KM1, F1, KT1, Q1)</label>
+                <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
+            </div>
+            ${(comp.type === 'BOBINA_TON' || comp.type === 'BOBINA_TOF') ? `
+            <div>
+                <label>Tiempo de Retardo (segundos)</label>
+                <input type="number" step="0.5" min="0.5" max="60" class="corp-input" value="${(comp.delayMs || 3000) / 1000}"
+                       onchange="editarPropComp('${comp.id}', 'delayMs', Math.max(500, parseFloat(this.value) * 1000))">
+            </div>` : ''}
+            ${comp.type === 'PILOTO' ? `
+            <div>
+                <label>Color del Piloto</label>
+                <select class="corp-input" onchange="editarPropComp('${comp.id}', 'color', this.value)">
+                    <option value="#22c55e" ${comp.color === '#22c55e' ? 'selected' : ''}>Verde (Marcha)</option>
+                    <option value="#ef4444" ${comp.color === '#ef4444' ? 'selected' : ''}>Rojo (Falla / Paro)</option>
+                    <option value="#f59e0b" ${comp.color === '#f59e0b' ? 'selected' : ''}>Ámbar (Alerta)</option>
+                    <option value="#3b82f6" ${comp.color === '#3b82f6' ? 'selected' : ''}>Azul (Tensión)</option>
+                </select>
+            </div>` : ''}
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px;">
+                <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
+                    <i class="fa-solid fa-rotate-right"></i> Rotar
+                </button>
+                <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="duplicarSeleccion()">
+                    <i class="fa-solid fa-clone"></i> Duplicar
+                </button>
+                <button type="button" class="corp-btn danger-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="eliminarSeleccion(); cerrarModal('modalInspectorMovil');">
+                    <i class="fa-solid fa-trash-can"></i> Borrar
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function editarPropComp(id, prop, val) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (comp) {
+        comp[prop] = val;
+        guardarEstadoLocalSim();
+    }
+}
+
+function editarPropWire(id, prop, val) {
+    const w = estadoSim.wires.find(wire => wire.id === id);
+    if (w) {
+        w[prop] = val;
+        guardarEstadoLocalSim();
+    }
+}
+
+function actualizarMonitorTiempoReal() {
+    const mon = document.getElementById('monitorTiempoReal');
+    if (!mon) return;
+
+    const filas = [];
+    estadoSim.live.energizedTags.forEach(tag => {
+        filas.push(`<div class="sim-diag-pill active"><span>Bobina / Relé <b>${tag}</b></span><span>ENERGIZADO</span></div>`);
+    });
+
+    Object.entries(estadoSim.live.motorStates).forEach(([id, st]) => {
+        const comp = estadoSim.components.find(c => c.id === id);
+        if (!comp) return;
+        if (st.fault) {
+            filas.push(`<div class="sim-diag-pill" style="border-color:var(--error-red); color:var(--error-red);"><span>Motor <b>${comp.tag}</b></span><span>${st.fault}</span></div>`);
+        } else if (st.running) {
+            const giro = st.dir > 0 ? 'HORARIO (CW)' : 'ANTIHORARIO (CCW)';
+            const mod = st.mode ? ` [${st.mode}]` : '';
+            filas.push(`<div class="sim-diag-pill active"><span>Motor <b>${comp.tag}</b>${mod}</span><span>${giro}</span></div>`);
+        }
+    });
+
+    mon.innerHTML = filas.length > 0
+        ? filas.join('')
+        : `<small style="color: var(--ngc-text-faded);">Circuito en reposo. Accioná térmicas o pulsadores para probar.</small>`;
+}
+
+// ==========================================================================
+// 8. PUENTE DIRECTO CON MÓDULO MATERIALES (BOM AUTOMÁTICO)
+// ==========================================================================
+function exportarBOMAMateriales() {
+    if (estadoSim.components.length === 0 || typeof IEC_CATALOGO === 'undefined') {
+        mostrarToastSim('Tablero Vacío', 'Agregá componentes al circuito antes de exportar.');
+        return;
+    }
+
+    const conteo = {};
+    estadoSim.components.forEach(c => {
+        if (c.type.startsWith('ALIM_')) return;
+        const def = IEC_CATALOGO[c.type];
+        if (!def) return;
+        conteo[def.nombre] = (conteo[def.nombre] || 0) + 1;
+    });
+
+    const items = Object.entries(conteo).map(([nombre, cantidad], idx) => ({
+        id: Date.now() + idx,
+        material: nombre,
+        cantidad,
+        unidad: 'UNID',
+        nota: `Tablero: ${estadoSim.nombreProyecto}`
+    }));
+
+    if (items.length === 0) {
+        mostrarToastSim('Sin Materiales', 'No hay dispositivos para computar.');
+        return;
+    }
+
+    localStorage.setItem('villaser_import_materiales_desde_croquis', JSON.stringify({
+        origen: 'simulador',
+        proyecto: estadoSim.nombreProyecto,
+        items,
+        fecha: Date.now()
+    }));
+
+    mostrarToastSim('Exportando...', 'Abriendo módulo Materiales con el listado del tablero.');
+    setTimeout(() => {
+        window.location.href = '../materiales/index.html?import=croquis';
+    }, 400);
+}
+
+// ==========================================================================
+// 9. PLANTILLAS Y PERSISTENCIA EN FIREBASE FIRESTORE
+// ==========================================================================
+function abrirModalPlantillas() {
+    document.getElementById('modalPlantillas')?.classList.remove('oculto');
+}
+
+function cerrarModal(id) {
+    document.getElementById(id)?.classList.add('oculto');
+}
+
+function cargarPlantilla(clave, silencioso = false) {
+    if (typeof PLANTILLAS_CIRCUITOS === 'undefined') {
+        mostrarToastSim('Error de Librería', 'No se cargó libreria-iec.js.');
+        return;
+    }
+    const tpl = PLANTILLAS_CIRCUITOS[clave];
+    if (!tpl) return;
+    if (estadoSim.simulating) toggleSimulacion();
+
+    estadoSim.nombreProyecto = tpl.nombre;
+    estadoSim.components = JSON.parse(JSON.stringify(tpl.components));
+    estadoSim.wires = JSON.parse(JSON.stringify(tpl.wires));
+    normalizarEmpalmesCables();
+
+    estadoSim.selected = null;
+    estadoSim.undoStack = [];
+
+    const titleEl = document.getElementById('uiProyectoNombre');
+    if (titleEl) titleEl.textContent = tpl.nombre;
+    cerrarModal('modalPlantillas');
+    guardarEstadoLocalSim();
+    actualizarInspector();
+    setTimeout(centrarCamara, 50);
+
+    if (!silencioso) mostrarToastSim('Esquema Cargado', tpl.nombre);
+}
+
+function obtenerUidSim() {
+    return (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser)
+        ? firebase.auth().currentUser.uid
+        : null;
+}
+
+function abrirModalGuardarSim() {
+    document.getElementById('inputNombreProyectoSim').value = estadoSim.nombreProyecto || '';
+    document.getElementById('modalGuardarSim')?.classList.remove('oculto');
+}
+
+async function guardarProyectoEnNube() {
+    const uid = obtenerUidSim();
+    if (!uid || typeof db === 'undefined') {
+        mostrarToastSim('Sin Sesión', 'Iniciá sesión en el menú principal para guardar en la nube.');
+        return;
+    }
+    const nombre = document.getElementById('inputNombreProyectoSim').value.trim() || 'Esquema Sin Título';
+    estadoSim.nombreProyecto = nombre;
+    document.getElementById('uiProyectoNombre').textContent = nombre;
+    guardarEstadoLocalSim();
+
+    try {
+        await db.collection('perfiles').doc(uid).collection('borradores_simulador').doc(nombre.replace(/[^\w\-]+/g, '_')).set({
+            nombre,
+            components: estadoSim.components,
+            wires: estadoSim.wires,
+            actualizado: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        cerrarModal('modalGuardarSim');
+        mostrarToastSim('Guardado en Nube', `"${nombre}" sincronizado correctamente.`);
+    } catch (err) {
+        mostrarToastSim('Error', 'No se pudo guardar en Firestore.');
+    }
+}
+
+async function abrirModalBorradoresSim() {
+    const uid = obtenerUidSim();
+    const modal = document.getElementById('modalBorradores');
+    const lista = document.getElementById('listaBorradoresSim');
+    if (!modal || !lista) return;
+
+    modal.classList.remove('oculto');
+    if (!uid || typeof db === 'undefined') {
+        lista.innerHTML = `<p style="text-align:center; color:var(--ngc-text-faded);">Iniciá sesión para ver tus esquemas guardados.</p>`;
+        return;
+    }
+
+    lista.innerHTML = `<p style="text-align:center; color:var(--ngc-text-faded);">Cargando esquemas...</p>`;
+    try {
+        const snap = await db.collection('perfiles').doc(uid).collection('borradores_simulador').get();
+        if (snap.empty) {
+            lista.innerHTML = `<p style="text-align:center; color:var(--ngc-text-faded);">Aún no guardaste esquemas en la nube.</p>`;
+            return;
+        }
+        lista.innerHTML = '';
+        snap.forEach(doc => {
+            const d = doc.data();
+            const item = document.createElement('div');
+            item.className = 'modal-list-item';
+            item.innerHTML = `
+                <div>
+                    <h4>${d.nombre || doc.id}</h4>
+                    <small>${(d.components || []).length} símbolos • ${(d.wires || []).length} tramos</small>
+                </div>
+                <button type="button" class="corp-btn-small">Abrir</button>
+            `;
+            item.querySelector('button').onclick = () => {
+                if (estadoSim.simulating) toggleSimulacion();
+                estadoSim.nombreProyecto = d.nombre || doc.id;
+                estadoSim.components = d.components || [];
+                estadoSim.wires = d.wires || [];
+                normalizarEmpalmesCables();
+                document.getElementById('uiProyectoNombre').textContent = estadoSim.nombreProyecto;
+                cerrarModal('modalBorradores');
+                guardarEstadoLocalSim();
+                setTimeout(centrarCamara, 50);
+                mostrarToastSim('Esquema Abierto', estadoSim.nombreProyecto);
+            };
+            lista.appendChild(item);
+        });
+    } catch (e) {
+        lista.innerHTML = `<p style="text-align:center; color:var(--error-red);">Error al leer borradores.</p>`;
+    }
+}
+
+function mostrarToastSim(titulo, msg) {
+    const t = document.getElementById('toastSim');
+    if (!t) return;
+    document.getElementById('toastSimTitle').textContent = titulo;
+    document.getElementById('toastSimMsg').textContent = msg;
+    t.classList.add('mostrar');
+    setTimeout(() => t.classList.remove('mostrar'), 2800);
+}
