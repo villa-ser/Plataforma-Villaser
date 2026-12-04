@@ -909,10 +909,17 @@ function inicializarEventosCanvas() {
 function detectarComponenteEnPunto(wx, wy) {
     for (let i = estadoSim.components.length - 1; i >= 0; i--) {
         const c = estadoSim.components[i];
-        if (Math.abs(wx - c.x) <= 32 && Math.abs(wy - c.y) <= 36) return c;
+        if (c.type === 'ALIM_1F_PE') {
+            if (Math.abs(wx - c.x) <= 28 && wy >= c.y - 34 && wy <= c.y + 8) return c;
+        } else if (c.type === 'ALIM_3F_PE') {
+            if (Math.abs(wx - c.x) <= 48 && wy >= c.y - 34 && wy <= c.y + 8) return c;
+        } else {
+            if (Math.abs(wx - c.x) <= 26 && Math.abs(wy - c.y) <= 28) return c;
+        }
     }
     return null;
 }
+
 
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
