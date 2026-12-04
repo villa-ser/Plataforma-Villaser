@@ -1094,16 +1094,6 @@ function actualizarTransformacionViewport() {
     renderizarTiradoresSeleccion();
 }
 
-
-
-function renderizarGrillaInfinita() {
-    const g = document.getElementById('layerGrilla');
-    if (!g) return;
-    if (!cadUI.capas.grilla) {
-        g.innerHTML = '';
-        return;
-    }
-
 function esTemaClaroPlano() {
     return document.documentElement.getAttribute('data-theme') === 'light';
 }
@@ -1160,7 +1150,7 @@ function renderizarGrillaInfinita() {
 
     const wrap = document.getElementById('cadCanvasWrapper');
     const topLeft = pantallaAMundo(0, 0);
-    const botRight = pantallaAMundo(wrap.clientWidth || 1200, wrap.clientHeight || 800);
+    const botRight = pantallaAMundo(wrap?.clientWidth || 1200, wrap?.clientHeight || 800);
 
     const x0 = Math.floor(topLeft.x);
     const x1 = Math.ceil(botRight.x);
@@ -1188,141 +1178,163 @@ function renderizarGrillaInfinita() {
 
 function renderizarTodoPlano() {
     actualizarTransformacionViewport();
+    const claro = esTemaClaroPlano();
 
     // 1. AMBIENTES
     const gAmb = document.getElementById('layerAmbientes');
-    if (cadUI.capas.ambientes) {
-        gAmb.innerHTML = estadoPlano.ambientes.map(amb => {
-            const sel = cadUI.seleccion?.tipo === 'AMBIENTE' && cadUI.seleccion?.id === amb.id;
-            const sup = (amb.ancho * amb.largo).toFixed(2);
-            const cx = amb.x + amb.ancho / 2;
-            const cy = amb.y + amb.largo / 2;
+    if (gAmb) {
+        if (cadUI.capas.ambientes) {
+            gAmb.innerHTML = estadoPlano.ambientes.map(amb => {
+                const sel = cadUI.seleccion?.tipo === 'AMBIENTE' && cadUI.seleccion?.id === amb.id;
+                const sup = (amb.ancho * amb.largo).toFixed(2);
+                const cx = amb.x + amb.ancho / 2;
+                const cy = amb.y + amb.largo / 2;
+                const fillAmb = sel
+                    ? 'rgba(35,116,225,0.16)'
+                    : (claro ? 'rgba(241,245,249,0.55)' : 'rgba(30,41,59,0.32)');
+                const titleColor = sel ? '#2563eb' : (claro ? '#334155' : '#e2e8f0');
+                const subColor = claro ? '#64748b' : '#94a3b8';
+
+                return `
+                    <g data-cad-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
+                        <rect x="${amb.x}" y="${amb.y}" width="${amb.ancho}" height="${amb.largo}"
+                              fill="${fillAmb}"
+                              stroke="${sel ? '#2374E1' : 'none'}" stroke-width="0.035" stroke-dasharray="0.08,0.05"/>
+                        <text x="${cx}" y="${cy - 0.06}" font-size="0.22" font-weight="bold" fill="${titleColor}" text-anchor="middle">${escapeXmlPlano(amb.nombre.toUpperCase())}</text>
+                        <text x="${cx}" y="${cy + 0.16}" font-size="0.16" fill="${subColor}" text-anchor="middle">${amb.ancho.toFixed(2)}×${amb.largo.toFixed(2)} m (${sup} m²)</text>
+                    </g>
+                `;
+            }).join('');
+        } else {
+            gAmb.innerHTML = '';
+        }
+    }
+
+    // 2. MUROS
+    const gMuros = document.getElementById('layerMuros');
+    if (gMuros) {
+        gMuros.innerHTML = estadoPlano.muros.map(m => {
+            const sel = cadUI.seleccion?.tipo === 'MURO' && cadUI.seleccion?.id === m.id;
+            const fillColor = sel
+                ? '#2374E1'
+                : (claro
+                    ? (m.espesor >= 0.25 ? '#1e293b' : '#334155')
+                    : (m.espesor >= 0.25 ? '#cbd5e1' : '#94a3b8'));
             return `
-                <g data-cad-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
-                    <rect x="${amb.x}" y="${amb.y}" width="${amb.ancho}" height="${amb.largo}"
-                          fill="${sel ? 'rgba(35,116,225,0.16)' : 'rgba(241,245,249,0.55)'}"
-                          stroke="${sel ? '#2374E1' : 'none'}" stroke-width="0.035" stroke-dasharray="0.08,0.05"/>
-                    <text x="${cx}" y="${cy - 0.06}" font-size="0.22" font-weight="bold" fill="${sel ? '#1d4ed8' : '#334155'}" text-anchor="middle">${escapeXmlPlano(amb.nombre.toUpperCase())}</text>
-                    <text x="${cx}" y="${cy + 0.16}" font-size="0.16" fill="#64748b" text-anchor="middle">${amb.ancho.toFixed(2)}×${amb.largo.toFixed(2)} m (${sup} m²)</text>
+                <g data-cad-tipo="MURO" data-cad-id="${m.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
+                    <line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}"
+                          stroke="${fillColor}" stroke-width="${m.espesor}" stroke-linecap="square"/>
+                    ${sel ? `<line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}" stroke="#93c5fd" stroke-width="0.03"/>` : ''}
                 </g>
             `;
         }).join('');
-    } else {
-        gAmb.innerHTML = '';
     }
-
-    // 2. MUROS (Con cursor move al seleccionarlo para arrastrar)
-    const gMuros = document.getElementById('layerMuros');
-    gMuros.innerHTML = estadoPlano.muros.map(m => {
-        const sel = cadUI.seleccion?.tipo === 'MURO' && cadUI.seleccion?.id === m.id;
-        const fillColor = sel ? '#2374E1' : (m.espesor >= 0.25 ? '#1e293b' : '#334155');
-        return `
-            <g data-cad-tipo="MURO" data-cad-id="${m.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
-                <line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}"
-                      stroke="${fillColor}" stroke-width="${m.espesor}" stroke-linecap="square"/>
-                ${sel ? `<line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}" stroke="#93c5fd" stroke-width="0.03"/>` : ''}
-            </g>
-        `;
-    }).join('');
 
     // 3. ABERTURAS (Puertas con arco convexo real de apertura y doble inversión)
     const gAb = document.getElementById('layerAberturas');
-    if (cadUI.capas.aberturas) {
-        gAb.innerHTML = estadoPlano.aberturas.map(ab => {
-            const m = estadoPlano.muros.find(w => w.id === ab.muroId);
-            if (!m) return '';
-            const sel = cadUI.seleccion?.tipo === 'ABERTURA' && cadUI.seleccion?.id === ab.id;
-            const dx = m.x2 - m.x1;
-            const dy = m.y2 - m.y1;
-            const len = Math.hypot(dx, dy) || 1;
-            const ux = dx / len;
-            const uy = dy / len;
-            const angDeg = Math.atan2(dy, dx) * (180 / Math.PI);
+    if (gAb) {
+        if (cadUI.capas.aberturas) {
+            const bgCutout = claro ? '#ffffff' : '#181a1f';
+            const hojaStroke = claro ? '#0f172a' : '#f8fafc';
 
-            const startX = m.x1 + ux * ab.offset;
-            const startY = m.y1 + uy * ab.offset;
-            const esp = m.espesor + 0.02;
-            const w = ab.ancho;
-            const dir = ab.invertirHinge ? -1 : 1;
+            gAb.innerHTML = estadoPlano.aberturas.map(ab => {
+                const m = estadoPlano.muros.find(w => w.id === ab.muroId);
+                if (!m) return '';
+                const sel = cadUI.seleccion?.tipo === 'ABERTURA' && cadUI.seleccion?.id === ab.id;
+                const dx = m.x2 - m.x1;
+                const dy = m.y2 - m.y1;
+                const len = Math.hypot(dx, dy) || 1;
+                const ux = dx / len;
+                const uy = dy / len;
+                const angDeg = Math.atan2(dy, dx) * (180 / Math.PI);
 
-            if (ab.tipo === 'VENTANA') {
-                return `
-                    <g data-cad-tipo="ABERTURA" data-cad-id="${ab.id}" transform="translate(${startX}, ${startY}) rotate(${angDeg})" style="cursor: move;">
-                        <rect x="0" y="${-esp / 2}" width="${w}" height="${esp}" fill="#ffffff" stroke="${sel ? '#2374E1' : '#0284c7'}" stroke-width="0.025"/>
-                        <line x1="0" y1="0" x2="${w}" y2="0" stroke="#0284c7" stroke-width="0.02"/>
-                    </g>
-                `;
-            } else {
-                const yHoja = dir * w;
-                const xBisagra = ab.invertirLado ? w : 0;
-                const xCierre = ab.invertirLado ? 0 : w;
-                // Arco convexo hacia afuera desde la punta de la hoja abierta hasta el marco de cierre
-                const sweep = (!ab.invertirLado)
-                    ? (dir > 0 ? 0 : 1)
-                    : (dir > 0 ? 1 : 0);
+                const startX = m.x1 + ux * ab.offset;
+                const startY = m.y1 + uy * ab.offset;
+                const esp = m.espesor + 0.02;
+                const w = ab.ancho;
+                const dir = ab.invertirHinge ? -1 : 1;
 
-                return `
-                    <g data-cad-tipo="ABERTURA" data-cad-id="${ab.id}" transform="translate(${startX}, ${startY}) rotate(${angDeg})" style="cursor: move;">
-                        <rect x="0" y="${-esp / 2}" width="${w}" height="${esp}" fill="#ffffff" stroke="none"/>
-                        <line x1="${xBisagra}" y1="0" x2="${xBisagra}" y2="${yHoja}" stroke="${sel ? '#2374E1' : '#0f172a'}" stroke-width="0.032"/>
-                        <path d="M ${xBisagra} ${yHoja} A ${w} ${w} 0 0 ${sweep} ${xCierre} 0" fill="none" stroke="${sel ? '#2374E1' : '#64748b'}" stroke-width="0.018" stroke-dasharray="0.06,0.04"/>
-                    </g>
-                `;
-            }
-        }).join('');
-    } else {
-        gAb.innerHTML = '';
+                if (ab.tipo === 'VENTANA') {
+                    return `
+                        <g data-cad-tipo="ABERTURA" data-cad-id="${ab.id}" transform="translate(${startX}, ${startY}) rotate(${angDeg})" style="cursor: move;">
+                            <rect x="0" y="${-esp / 2}" width="${w}" height="${esp}" fill="${bgCutout}" stroke="${sel ? '#2374E1' : '#0284c7'}" stroke-width="0.025"/>
+                            <line x1="0" y1="0" x2="${w}" y2="0" stroke="#0284c7" stroke-width="0.02"/>
+                        </g>
+                    `;
+                } else {
+                    const yHoja = dir * w;
+                    const xBisagra = ab.invertirLado ? w : 0;
+                    const xCierre = ab.invertirLado ? 0 : w;
+                    const sweep = (!ab.invertirLado)
+                        ? (dir > 0 ? 0 : 1)
+                        : (dir > 0 ? 1 : 0);
+
+                    return `
+                        <g data-cad-tipo="ABERTURA" data-cad-id="${ab.id}" transform="translate(${startX}, ${startY}) rotate(${angDeg})" style="cursor: move;">
+                            <rect x="0" y="${-esp / 2}" width="${w}" height="${esp}" fill="${bgCutout}" stroke="none"/>
+                            <line x1="${xBisagra}" y1="0" x2="${xBisagra}" y2="${yHoja}" stroke="${sel ? '#2374E1' : hojaStroke}" stroke-width="0.032"/>
+                            <path d="M ${xBisagra} ${yHoja} A ${w} ${w} 0 0 ${sweep} ${xCierre} 0" fill="none" stroke="${sel ? '#2374E1' : '#64748b'}" stroke-width="0.018" stroke-dasharray="0.06,0.04"/>
+                        </g>
+                    `;
+                }
+            }).join('');
+        } else {
+            gAb.innerHTML = '';
+        }
     }
 
-        // 4. COTAS
+    // 4. COTAS
     const gCotas = document.getElementById('layerCotas');
-    if (cadUI.capas.cotas) {
-        gCotas.innerHTML = estadoPlano.cotas.map(ct => {
-            const sel = cadUI.seleccion?.tipo === 'COTA' && cadUI.seleccion?.id === ct.id;
-            const dx = ct.x2 - ct.x1;
-            const dy = ct.y2 - ct.y1;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 0.05) return '';
-            const nx = -dy / dist;
-            const ny = dx / dist;
-            const off = ct.offset ?? 0.35;
+    if (gCotas) {
+        if (cadUI.capas.cotas) {
+            gCotas.innerHTML = estadoPlano.cotas.map(ct => {
+                const sel = cadUI.seleccion?.tipo === 'COTA' && cadUI.seleccion?.id === ct.id;
+                const dx = ct.x2 - ct.x1;
+                const dy = ct.y2 - ct.y1;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 0.05) return '';
+                const nx = -dy / dist;
+                const ny = dx / dist;
+                const off = ct.offset ?? 0.35;
 
-            const ax1 = ct.x1 + nx * off;
-            const ay1 = ct.y1 + ny * off;
-            const ax2 = ct.x2 + nx * off;
-            const ay2 = ct.y2 + ny * off;
-            const mx = (ax1 + ax2) / 2;
-            const my = (ay1 + ay2) / 2;
-            let ang = Math.atan2(dy, dx) * (180 / Math.PI);
-            if (ang > 90 || ang < -90) ang += 180;
+                const ax1 = ct.x1 + nx * off;
+                const ay1 = ct.y1 + ny * off;
+                const ax2 = ct.x2 + nx * off;
+                const ay2 = ct.y2 + ny * off;
+                const mx = (ax1 + ax2) / 2;
+                const my = (ay1 + ay2) / 2;
+                let ang = Math.atan2(dy, dx) * (180 / Math.PI);
+                if (ang > 90 || ang < -90) ang += 180;
 
-            const color = sel ? '#2374E1' : '#475569';
-            return `
-                <g data-cad-tipo="COTA" data-cad-id="${ct.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
-                    <line x1="${ax1}" y1="${ay1}" x2="${ax2}" y2="${ay2}" stroke="transparent" stroke-width="0.28"/>
-                    <line x1="${ct.x1}" y1="${ct.y1}" x2="${ax1}" y2="${ay1}" stroke="${color}" stroke-width="0.012" stroke-dasharray="0.04,0.03"/>
-                    <line x1="${ct.x2}" y1="${ct.y2}" x2="${ax2}" y2="${ay2}" stroke="${color}" stroke-width="0.012" stroke-dasharray="0.04,0.03"/>
-                    <line x1="${ax1}" y1="${ay1}" x2="${ax2}" y2="${ay2}" stroke="${color}" stroke-width="0.018"/>
-                    <circle cx="${ax1}" cy="${ay1}" r="0.035" fill="${color}"/>
-                    <circle cx="${ax2}" cy="${ay2}" r="0.035" fill="${color}"/>
-                    <g transform="translate(${mx}, ${my}) rotate(${ang})">
-                        <rect x="-0.32" y="-0.11" width="0.64" height="0.20" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
-                        <text x="0" y="0.04" font-size="0.14" font-weight="bold" fill="${color}" text-anchor="middle">${dist.toFixed(2)} m</text>
+                const color = sel ? '#2374E1' : (claro ? '#475569' : '#94a3b8');
+                return `
+                    <g data-cad-tipo="COTA" data-cad-id="${ct.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
+                        <line x1="${ax1}" y1="${ay1}" x2="${ax2}" y2="${ay2}" stroke="transparent" stroke-width="0.28"/>
+                        <line x1="${ct.x1}" y1="${ct.y1}" x2="${ax1}" y2="${ay1}" stroke="${color}" stroke-width="0.012" stroke-dasharray="0.04,0.03"/>
+                        <line x1="${ct.x2}" y1="${ct.y2}" x2="${ax2}" y2="${ay2}" stroke="${color}" stroke-width="0.012" stroke-dasharray="0.04,0.03"/>
+                        <line x1="${ax1}" y1="${ay1}" x2="${ax2}" y2="${ay2}" stroke="${color}" stroke-width="0.018"/>
+                        <circle cx="${ax1}" cy="${ay1}" r="0.035" fill="${color}"/>
+                        <circle cx="${ax2}" cy="${ay2}" r="0.035" fill="${color}"/>
+                        <g transform="translate(${mx}, ${my}) rotate(${ang})">
+                            <rect x="-0.32" y="-0.11" width="0.64" height="0.20" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
+                            <text x="0" y="0.04" font-size="0.14" font-weight="bold" fill="${sel ? '#2374E1' : '#334155'}" text-anchor="middle">${dist.toFixed(2)} m</text>
+                        </g>
                     </g>
-                </g>
-            `;
-        }).join('');
-    } else {
-        gCotas.innerHTML = '';
+                `;
+            }).join('');
+        } else {
+            gCotas.innerHTML = '';
+        }
     }
 
-   if (typeof renderizarCapaElectrica === 'function') renderizarCapaElectrica();
-   
+      // 5. CAPA ELÉCTRICA (Etapa 2)
+    if (typeof inyectarCapasSvgElectricas === 'function') inyectarCapasSvgElectricas();
+    if (typeof renderizarCapaElectrica === 'function') renderizarCapaElectrica();
+
     renderizarTiradoresSeleccion();
     renderizarPreview();
     actualizarSidebarAmbientes();
     actualizarInspectorDerecho();
-   
 }
 
 function renderizarTiradoresSeleccion() {
