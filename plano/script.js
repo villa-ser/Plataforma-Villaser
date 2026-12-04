@@ -1570,8 +1570,9 @@ function actualizarInspectorDerecho() {
                 <div>
                     <label class="cad-prop-label">Nombre del Ambiente</label>
                     <input type="text" class="cad-input-mini" value="${escapeXmlPlano(amb.nombre)}"
-                           oninput="editarPropiedadAmbiente('${amb.id}', 'nombre', this.value)">
+                           onchange="editarPropiedadAmbiente('${amb.id}', 'nombre', this.value)">
                 </div>
+                
                 <div class="cad-prop-grid-2">
                     <div>
                         <label class="cad-prop-label">Posición X (m)</label>
