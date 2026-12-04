@@ -416,8 +416,26 @@ body.plano-cad-body {
 }
 
 /* ==========================================================================
-   3. LIENZO CENTRAL INFINITO + REGLAS MÉTRICAS
+   3. LIENZO CENTRAL INFINITO + REGLAS MÉTRICAS (ADAPTATIVO DÍA / NOCHE)
    ========================================================================== */
+:root {
+    --cad-viewport-bg: #121314;
+    --cad-canvas-bg: #16181a;
+    --cad-ruler-bg: #1e2022;
+    --cad-ruler-corner-bg: #27292c;
+    --cad-ruler-border: #36393d;
+    --cad-ruler-text: #94a3b8;
+}
+
+[data-theme="light"] {
+    --cad-viewport-bg: #f8fafc;
+    --cad-canvas-bg: #ffffff;
+    --cad-ruler-bg: #f1f5f9;
+    --cad-ruler-corner-bg: #e2e8f0;
+    --cad-ruler-border: #cbd5e1;
+    --cad-ruler-text: #475569;
+}
+
 .cad-viewport-container {
     flex: 1;
     min-width: 0;
@@ -425,17 +443,17 @@ body.plano-cad-body {
     display: grid;
     grid-template-columns: 24px 1fr;
     grid-template-rows: 24px 1fr;
-    background: #f8fafc;
+    background: var(--cad-viewport-bg);
     position: relative;
 }
 
 .cad-ruler-corner {
-    background: #e2e8f0;
-    border-right: 1px solid #cbd5e1;
-    border-bottom: 1px solid #cbd5e1;
+    background: var(--cad-ruler-corner-bg);
+    border-right: 1px solid var(--cad-ruler-border);
+    border-bottom: 1px solid var(--cad-ruler-border);
     font-size: 0.62rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--cad-ruler-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -445,16 +463,16 @@ body.plano-cad-body {
 .cad-ruler-top {
     width: 100%;
     height: 24px;
-    background: #f1f5f9;
-    border-bottom: 1px solid #cbd5e1;
+    background: var(--cad-ruler-bg);
+    border-bottom: 1px solid var(--cad-ruler-border);
     display: block;
 }
 
 .cad-ruler-left {
     width: 24px;
     height: 100%;
-    background: #f1f5f9;
-    border-right: 1px solid #cbd5e1;
+    background: var(--cad-ruler-bg);
+    border-right: 1px solid var(--cad-ruler-border);
     display: block;
 }
 
@@ -463,9 +481,11 @@ body.plano-cad-body {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #ffffff;
+    background: var(--cad-canvas-bg);
     cursor: crosshair;
+    transition: background-color 0.2s ease;
 }
+
 
 .cad-canvas-wrapper.cursor-select {
     cursor: default;
