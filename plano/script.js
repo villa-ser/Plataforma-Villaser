@@ -79,6 +79,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+function sincronizarTemaPlano() {
+    const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
+    const prefiereClaro = window.matchMedia('(prefers-color-scheme: light)').matches;
+    if (temaGuardado === 'light' || (temaGuardado === 'system' && prefiereClaro)) {
+        document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+    }
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', sincronizarTemaPlano);
+window.addEventListener('storage', (e) => {
+    if (e.key === 'temaVillaser') sincronizarTemaPlano();
+});
+
 function inicializarFirebasePlano() {
     try {
         if (typeof firebase === 'undefined') return;
