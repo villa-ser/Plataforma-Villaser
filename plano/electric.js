@@ -134,13 +134,13 @@ function inyectarBarraYModalesElectricos() {
     // 1. Selector de Etapa 1 (Arquitectura) vs Etapa 2 (Electricidad)
     const switcher = document.createElement('div');
     switcher.id = 'elecStageSwitcher';
-    switcher.style.cssText = 'display:inline-flex; align-items:center; gap:4px; background:rgba(15,23,42,0.55); padding:3px; border-radius:8px; border:1px solid var(--ngc-privacy-border); margin-right:6px; flex-shrink:0;';
+    switcher.style.cssText = 'display:inline-flex; align-items:center; gap:4px; background:var(--ngc-bg-input); padding:3px; border-radius:8px; border:1px solid var(--ngc-privacy-border); margin-right:4px; flex-shrink:0;';
     switcher.innerHTML = `
-        <button type="button" id="btnEtapaArq" class="corp-btn-small primary-action" style="padding:4px 9px; font-size:0.74rem;" onclick="cambiarEtapaPlano('ARQUITECTURA')" title="Etapa 1: Muros, ambientes y aberturas">
+        <button type="button" id="btnEtapaArq" class="corp-btn-small primary-action" style="padding:4px 8px; font-size:0.73rem;" onclick="cambiarEtapaPlano('ARQUITECTURA')" title="Etapa 1: Muros, ambientes y aberturas">
             <i class="fa-solid fa-vector-square"></i> 1. Arquitectura
         </button>
-        <button type="button" id="btnEtapaElec" class="corp-btn-small" style="padding:4px 9px; font-size:0.74rem;" onclick="cambiarEtapaPlano('ELECTRICIDAD')" title="Etapa 2: Bocas, tomas, llaves y cañerías (Atajo: Tab o 2)">
-            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> 2. Electricidad (Tab)
+        <button type="button" id="btnEtapaElec" class="corp-btn-small" style="padding:4px 8px; font-size:0.73rem;" onclick="cambiarEtapaPlano('ELECTRICIDAD')" title="Etapa 2: Bocas, tomas, llaves y cañerías (Atajo: Tab o 2)">
+            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> 2. Electricidad
         </button>
     `;
 
@@ -148,7 +148,7 @@ function inyectarBarraYModalesElectricos() {
     const ribbon = document.createElement('div');
     ribbon.id = 'elecRibbonToolbar';
     ribbon.className = 'oculto';
-    ribbon.style.cssText = 'display:none; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 10px; background:var(--ngc-card-bg); border-bottom:1px solid var(--ngc-privacy-border); z-index:25; width:100%; box-sizing:border-box;';
+    ribbon.style.cssText = 'display:none; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 10px; background:var(--ngc-glass); border-bottom:1px solid var(--ngc-privacy-border); z-index:25; width:100%; box-sizing:border-box;';
     ribbon.innerHTML = `
         <button type="button" id="tool-ELEC_SELECCIONAR" class="cad-tool-btn elec-tool-btn active" onclick="seleccionarHerramientaElectrica('SELECCIONAR')" title="Seleccionar o mover cajas (Esc / V)">
             <i class="fa-solid fa-arrow-pointer"></i><span>Sel. (V)</span>
@@ -214,7 +214,7 @@ function inyectarBarraYModalesElectricos() {
         const wrap = document.getElementById('cadCanvasWrapper');
         if (wrap && wrap.parentNode) {
             const fallbackBar = document.createElement('div');
-            fallbackBar.style.cssText = 'display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--ngc-card-bg); border-bottom:1px solid var(--ngc-privacy-border);';
+            fallbackBar.style.cssText = 'display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--ngc-glass); border-bottom:1px solid var(--ngc-privacy-border);';
             fallbackBar.appendChild(switcher);
             wrap.parentNode.insertBefore(fallbackBar, wrap);
             wrap.parentNode.insertBefore(ribbon, wrap);
@@ -223,15 +223,15 @@ function inyectarBarraYModalesElectricos() {
 
     actualizarSelectCircuitosUI();
 
-    // 3. Modales de Gestión de Circuitos y Cómputo 2.5D <-> Materiales
+    // 3. Modales de Gestión de Circuitos y Cómputo 2.5D <-> Materiales (con clases oficiales PWA)
     if (!document.getElementById('modalCircuitosPlano')) {
         const modalesDiv = document.createElement('div');
         modalesDiv.innerHTML = `
-            <div id="modalCircuitosPlano" class="modal-overlay oculto" style="z-index:1200;" onclick="if(event.target === this) cerrarModalCircuitosPlano()">
-                <div class="modal-box" style="max-width:520px; width:94%;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div id="modalCircuitosPlano" class="modal-overlay oculto gpu-accel" style="z-index:10000;" onclick="if(event.target === this) cerrarModalCircuitosPlano()">
+                <div class="corp-modal-card" style="max-width:520px; width:94%;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                         <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Circuitos Eléctricos del Plano</h3>
-                        <button type="button" class="corp-btn-small" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="corp-btn-icon" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                     <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
                         <button type="button" class="corp-btn-small primary-action" onclick="agregarNuevoCircuitoPlano()">
@@ -245,13 +245,13 @@ function inyectarBarraYModalesElectricos() {
                 </div>
             </div>
 
-            <div id="modalComputoElectrico" class="modal-overlay oculto" style="z-index:1200;" onclick="if(event.target === this) cerrarModalComputoElectrico()">
-                <div class="modal-box" style="max-width:720px; width:95%;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div id="modalComputoElectrico" class="modal-overlay oculto gpu-accel" style="z-index:10000;" onclick="if(event.target === this) cerrarModalComputoElectrico()">
+                <div class="corp-modal-card" style="max-width:720px; width:95%;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                         <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-calculator corp-accent-color"></i> Cómputo 2.5D de Cañerías, Cables y Materiales</h3>
-                        <button type="button" class="corp-btn-small" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="corp-btn-icon" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
                     </div>
-                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding:8px; background:rgba(15,23,42,0.35); border-radius:8px;">
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding:8px 10px; background:var(--ngc-bg-input); border:1px solid var(--ngc-privacy-border); border-radius:8px;">
                         <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem;">
                             <span>Desperdicio obra:</span>
                             <select id="selDesperdicioElec" class="cad-input-mini" style="width:auto;" onchange="elecUI.desperdicioPct = parseInt(this.value,10) || 10; renderizarTablaComputoElectrico();">
