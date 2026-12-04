@@ -700,6 +700,7 @@ function inicializarEventosCanvas() {
         estadoSim.activePointers.set(e.pointerId, { x: sx, y: sy });
 
         if (estadoSim.activePointers.size === 2) {
+            estadoSim.pendingDrag = null;
             estadoSim.draggingComp = null;
             estadoSim.draggingWire = null;
             estadoSim.panning = false;
@@ -785,7 +786,7 @@ function inicializarEventosCanvas() {
             return;
         }
 
-        // MODO EDICIÓN: Arrastrar extremos de cable seleccionado
+        // 1. Arrastrar extremos azules de cable ya seleccionado
         if (estadoSim.selected?.kind === 'WIRE') {
             const selWire = estadoSim.wires.find(w => w.id === estadoSim.selected.id);
             if (selWire) {
@@ -803,39 +804,37 @@ function inicializarEventosCanvas() {
             }
         }
 
-        // MODO EDICIÓN: Seleccionar y arrastrar componente
-        const hitComp = detectarComponenteEnPunto(wPos.x, wPos.y);
-        if (hitComp) {
-            estadoSim.selected = { kind: 'COMP', id: hitComp.id };
-            estadoSim.draggingComp = hitComp;
-            estadoSim.dragOffset = { x: gx - hitComp.x, y: gy - hitComp.y };
-
-            const pins = getWorldPins(hitComp);
-            const attached = [];
-            estadoSim.wires.forEach(w => {
-                pins.forEach(p => {
-                    if (w.x1 === p.wx && w.y1 === p.wy) attached.push({ wireId: w.id, end: 'P1', pinId: p.id });
-                    if (w.x2 === p.wx && w.y2 === p.wy) attached.push({ wireId: w.id, end: 'P2', pinId: p.id });
-                });
-            });
-            estadoSim.attachedWireEndpoints = attached;
-
-            guardarSnapshotUndo();
+        // 2. Seleccionar cruce / empalme de cables
+        const hitCross = detectarInterseccionEnPunto(wPos.x, wPos.y);
+        if (hitCross) {
+            estadoSim.selected = { kind: 'CROSSING', x: hitCross.x, y: hitCross.y, spliced: hitCross.spliced };
             actualizarInspector();
             return;
         }
 
-        // MODO EDICIÓN: Seleccionar y arrastrar cable
+        // 3. Seleccionar tramo de cable (prioridad sobre cuerpo de símbolos para alcanzar cables cercanos)
         const hitWire = detectarCableEnPunto(wPos.x, wPos.y);
         if (hitWire) {
             estadoSim.selected = { kind: 'WIRE', id: hitWire.id };
-            guardarSnapshotUndo();
-            const mode = hitWire.y1 === hitWire.y2 ? 'BODY_H' : (hitWire.x1 === hitWire.x2 ? 'BODY_V' : 'FREE');
-            estadoSim.draggingWire = {
-                wireId: hitWire.id,
-                mode,
-                startGrid: { x: gx, y: gy },
-                origWire: { ...hitWire }
+            estadoSim.pendingDrag = {
+                kind: 'WIRE',
+                wire: hitWire,
+                startScreen: { x: sx, y: sy },
+                startGrid: { x: gx, y: gy }
+            };
+            actualizarInspector();
+            return;
+        }
+
+        // 4. Seleccionar componente
+        const hitComp = detectarComponenteEnPunto(wPos.x, wPos.y);
+        if (hitComp) {
+            estadoSim.selected = { kind: 'COMP', id: hitComp.id };
+            estadoSim.pendingDrag = {
+                kind: 'COMP',
+                comp: hitComp,
+                startScreen: { x: sx, y: sy },
+                offset: { x: gx - hitComp.x, y: gy - hitComp.y }
             };
             actualizarInspector();
             return;
@@ -888,6 +887,39 @@ function inicializarEventosCanvas() {
             estadoSim.camera.x = sx - estadoSim.panStart.x;
             estadoSim.camera.y = sy - estadoSim.panStart.y;
             return;
+        }
+
+        // Activar arrastre solo tras superar umbral táctil de 8px
+        if (estadoSim.pendingDrag && !estadoSim.simulating) {
+            const distPx = Math.hypot(sx - estadoSim.pendingDrag.startScreen.x, sy - estadoSim.pendingDrag.startScreen.y);
+            if (distPx >= 8) {
+                const pd = estadoSim.pendingDrag;
+                estadoSim.pendingDrag = null;
+                guardarSnapshotUndo();
+
+                if (pd.kind === 'COMP') {
+                    estadoSim.draggingComp = pd.comp;
+                    estadoSim.dragOffset = pd.offset;
+                    const pins = getWorldPins(pd.comp);
+                    const attached = [];
+                    estadoSim.wires.forEach(w => {
+                        pins.forEach(p => {
+                            if (w.x1 === p.wx && w.y1 === p.wy) attached.push({ wireId: w.id, end: 'P1', pinId: p.id });
+                            if (w.x2 === p.wx && w.y2 === p.wy) attached.push({ wireId: w.id, end: 'P2', pinId: p.id });
+                        });
+                    });
+                    estadoSim.attachedWireEndpoints = attached;
+                } else if (pd.kind === 'WIRE') {
+                    const hw = pd.wire;
+                    const mode = hw.y1 === hw.y2 ? 'BODY_H' : (hw.x1 === hw.x2 ? 'BODY_V' : 'FREE');
+                    estadoSim.draggingWire = {
+                        wireId: hw.id,
+                        mode,
+                        startGrid: pd.startGrid,
+                        origWire: { ...hw }
+                    };
+                }
+            }
         }
 
         if (estadoSim.draggingComp && !estadoSim.simulating) {
@@ -946,6 +978,7 @@ function inicializarEventosCanvas() {
         }
 
         estadoSim.panning = false;
+        estadoSim.pendingDrag = null;
         estadoSim.draggingComp = null;
         estadoSim.attachedWireEndpoints = [];
         estadoSim.draggingWire = null;
@@ -1006,7 +1039,8 @@ function detectarComponenteEnPunto(wx, wy) {
         }
     }
     return null;
-}
+                }
+                
 
 
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
