@@ -196,6 +196,9 @@
                     <input type="checkbox" id="layer-aberturas" checked onchange="toggleCapa('aberturas', this.checked)">
                     <span><i class="fa-solid fa-door-open"></i> Puertas y ventanas</span>
                 </label>
+                <label class="cad-layer-row">
+                    <input type="checkbox" id="layer-electricidad" checked onchange="toggleCapa('electricidad', this.checked)"> Instalación Eléctrica
+                </label>
                 <label class="cad-layer-check">
                     <input type="checkbox" id="layer-cotas" checked onchange="toggleCapa('cotas', this.checked)">
                     <span><i class="fa-solid fa-ruler"></i> Cotas y medidas</span>
@@ -361,9 +364,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="../firebase-config.js"></script>
     <script src="../global.js"></script>
-        <script src="script.js?v=3"></script>
-    <script src="electric.js?v=1"></script>
-</body>
-    
+        <script src="script.js?v=4"></script>
+    <script src="electric.js?v=2"></script>
 </body>
 </html>
