@@ -103,11 +103,12 @@ function inyectarCapasSvgElectricas() {
 function inyectarBarraYModalesElectricos() {
     if (document.getElementById('elecStageSwitcher')) return;
 
-    // Detección flexible de la barra superior para garantizar que siempre se inyecte
+    // Detección segura de la barra superior completa (evitando subgrupos internos)
     const btnSelRef = document.getElementById('tool-SELECCIONAR') || document.querySelector('.cad-tool-btn');
     const toolbar = document.getElementById('cadTopToolbar')
         || document.querySelector('.cad-toolbar')
-        || (btnSelRef ? (btnSelRef.closest('header, nav, .cad-topbar, .cad-header') || btnSelRef.parentElement) : null);
+        || document.querySelector('.cad-topbar')
+        || (btnSelRef ? (btnSelRef.closest('header, nav, .cad-topbar, .cad-header, .cad-toolbar') || btnSelRef.parentElement) : null);
 
     // 1. Selector de Etapa 1 (Arquitectura) vs Etapa 2 (Electricidad)
     const switcher = document.createElement('div');
@@ -122,11 +123,11 @@ function inyectarBarraYModalesElectricos() {
         </button>
     `;
 
-    // 2. Cinta de herramientas eléctricas (Etapa 2) con etiquetas de atajos visibles
+    // 2. Cinta de herramientas eléctricas (Etapa 2) con catálogo IRAM completo
     const ribbon = document.createElement('div');
     ribbon.id = 'elecRibbonToolbar';
     ribbon.className = 'oculto';
-    ribbon.style.cssText = 'display:none; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 10px; background:var(--ngc-card-bg); border-bottom:1px solid var(--ngc-privacy-border); z-index:25;';
+    ribbon.style.cssText = 'display:none; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 10px; background:var(--ngc-card-bg); border-bottom:1px solid var(--ngc-privacy-border); z-index:25; width:100%; box-sizing:border-box;';
     ribbon.innerHTML = `
         <button type="button" id="tool-ELEC_SELECCIONAR" class="cad-tool-btn elec-tool-btn active" onclick="seleccionarHerramientaElectrica('SELECCIONAR')" title="Seleccionar o mover cajas (Esc / V)">
             <i class="fa-solid fa-arrow-pointer"></i><span>Sel. (V)</span>
@@ -152,6 +153,9 @@ function inyectarBarraYModalesElectricos() {
         </button>
         <button type="button" id="tool-ELEC_LLAVE_2P" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_2P')" title="Llave 2 Puntos">
             <i class="fa-solid fa-sliders"></i><span>2P</span>
+        </button>
+        <button type="button" id="tool-ELEC_LLAVE_3P" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_3P')" title="Llave 3 Puntos">
+            <i class="fa-solid fa-bars-staggered"></i><span>3P</span>
         </button>
         <button type="button" id="tool-ELEC_LLAVE_COMB" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_COMB')" title="Llave Combinación">
             <i class="fa-solid fa-code-branch"></i><span>Comb.</span>
@@ -198,57 +202,59 @@ function inyectarBarraYModalesElectricos() {
 
     actualizarSelectCircuitosUI();
 
-    // 3. Modales de Gestión de Circuitos (con Importar de Potencia) y Cómputo 2.5D -> Materiales
-    const modalesDiv = document.createElement('div');
-    modalesDiv.innerHTML = `
-        <div id="modalCircuitosPlano" class="modal-overlay oculto" style="z-index:1200;">
-            <div class="modal-box" style="max-width:520px; width:94%;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Circuitos Eléctricos del Plano</h3>
-                    <button type="button" class="corp-btn-small" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-                    <button type="button" class="corp-btn-small primary-action" onclick="agregarNuevoCircuitoPlano()">
-                        <i class="fa-solid fa-plus"></i> Nuevo Circuito
-                    </button>
-                    <button type="button" class="corp-btn-small" onclick="importarCircuitosDesdePotencia()">
-                        <i class="fa-solid fa-file-import" style="color:#f59e0b;"></i> Importar de Potencia
-                    </button>
-                </div>
-                <div id="listaCircuitosModalPlano" style="max-height:290px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
-            </div>
-        </div>
-
-        <div id="modalComputoElectrico" class="modal-overlay oculto" style="z-index:1200;">
-            <div class="modal-box" style="max-width:680px; width:95%;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-calculator corp-accent-color"></i> Cómputo 2.5D de Cañerías, Cables y Materiales</h3>
-                    <button type="button" class="corp-btn-small" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding:8px; background:rgba(15,23,42,0.35); border-radius:8px;">
-                    <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem;">
-                        <span>Desperdicio obra:</span>
-                        <select id="selDesperdicioElec" class="cad-input-mini" style="width:auto;" onchange="elecUI.desperdicioPct = parseInt(this.value,10); renderizarTablaComputoElectrico();">
-                            <option value="5">+5%</option>
-                            <option value="10" selected>+10%</option>
-                            <option value="15">+15%</option>
-                        </select>
+    // 3. Modales de Gestión de Circuitos y Cómputo 2.5D -> Materiales
+    if (!document.getElementById('modalCircuitosPlano')) {
+        const modalesDiv = document.createElement('div');
+        modalesDiv.innerHTML = `
+            <div id="modalCircuitosPlano" class="modal-overlay oculto" style="z-index:1200;" onclick="if(event.target === this) cerrarModalCircuitosPlano()">
+                <div class="modal-box" style="max-width:520px; width:94%;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Circuitos Eléctricos del Plano</h3>
+                        <button type="button" class="corp-btn-small" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
                     </div>
-                    <div id="kpiResumenComputoElec" style="font-size:0.78rem; font-weight:700; color:var(--ngc-neon);"></div>
-                </div>
-                <div id="contenedorTablaComputoElec" style="max-height:330px; overflow-y:auto; border:1px solid var(--ngc-privacy-border); border-radius:8px; padding:6px;"></div>
-                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; flex-wrap:wrap;">
-                    <button type="button" class="corp-btn-small" onclick="copiarComputoWhatsApp()">
-                        <i class="fa-brands fa-whatsapp" style="color:#22c55e;"></i> Copiar Lista
-                    </button>
-                    <button type="button" class="corp-btn-small primary-action" onclick="enviarComputoPlanoAMateriales()">
-                        <i class="fa-solid fa-boxes-stacked"></i> Enviar a Materiales
-                    </button>
+                    <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                        <button type="button" class="corp-btn-small primary-action" onclick="agregarNuevoCircuitoPlano()">
+                            <i class="fa-solid fa-plus"></i> Nuevo Circuito
+                        </button>
+                        <button type="button" class="corp-btn-small" onclick="importarCircuitosDesdePotencia()">
+                            <i class="fa-solid fa-file-import" style="color:#f59e0b;"></i> Importar de Potencia
+                        </button>
+                    </div>
+                    <div id="listaCircuitosModalPlano" style="max-height:290px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
                 </div>
             </div>
-        </div>
-    `;
-    document.body.appendChild(modalesDiv);
+
+            <div id="modalComputoElectrico" class="modal-overlay oculto" style="z-index:1200;" onclick="if(event.target === this) cerrarModalComputoElectrico()">
+                <div class="modal-box" style="max-width:680px; width:95%;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-calculator corp-accent-color"></i> Cómputo 2.5D de Cañerías, Cables y Materiales</h3>
+                        <button type="button" class="corp-btn-small" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding:8px; background:rgba(15,23,42,0.35); border-radius:8px;">
+                        <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem;">
+                            <span>Desperdicio obra:</span>
+                            <select id="selDesperdicioElec" class="cad-input-mini" style="width:auto;" onchange="elecUI.desperdicioPct = parseInt(this.value,10) || 10; renderizarTablaComputoElectrico();">
+                                <option value="5" ${elecUI.desperdicioPct === 5 ? 'selected' : ''}>+5%</option>
+                                <option value="10" ${elecUI.desperdicioPct === 10 ? 'selected' : ''}>+10%</option>
+                                <option value="15" ${elecUI.desperdicioPct === 15 ? 'selected' : ''}>+15%</option>
+                            </select>
+                        </div>
+                        <div id="kpiResumenComputoElec" style="font-size:0.78rem; font-weight:700; color:var(--ngc-neon);"></div>
+                    </div>
+                    <div id="contenedorTablaComputoElec" style="max-height:330px; overflow-y:auto; border:1px solid var(--ngc-privacy-border); border-radius:8px; padding:6px;"></div>
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; flex-wrap:wrap;">
+                        <button type="button" class="corp-btn-small" onclick="copiarComputoWhatsApp()">
+                            <i class="fa-brands fa-whatsapp" style="color:#22c55e;"></i> Copiar Lista
+                        </button>
+                        <button type="button" class="corp-btn-small primary-action" onclick="enviarComputoPlanoAMateriales()">
+                            <i class="fa-solid fa-boxes-stacked"></i> Enviar a Materiales
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalesDiv);
+    }
 }
 
 // ==========================================================================
