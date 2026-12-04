@@ -81,13 +81,14 @@ function cerrarDrawerLista() {
 }
 
 // ==========================================
-// INTEGRACIÓN BIDIRECCIONAL CON CROQUIS 3D
+// INTEGRACIÓN BIDIRECCIONAL CON CROQUIS 3D Y PLANO CAD
 // ==========================================
 function verificarEntradaDesdeCroquis() {
     const params = new URLSearchParams(window.location.search);
+    const fromParam = params.get('from');
     const paqueteRaw = localStorage.getItem('villaser_computo_croquis');
 
-    if (!paqueteRaw && params.get('from') !== 'croquis') return false;
+    if (!paqueteRaw && fromParam !== 'croquis' && fromParam !== 'plano') return false;
 
     try {
         if (paqueteRaw) {
@@ -103,13 +104,18 @@ function verificarEntradaDesdeCroquis() {
                 document.getElementById('cliProyecto').value = datos.cliProyecto;
             }
 
-            // Respetar estado real de Agenda y permisos de Nube enviados desde Croquis
+            // Respetar estado real de Agenda y permisos de Nube enviados desde origen
             clienteDesdeAgenda = Boolean(datos.clienteDesdeAgenda);
             permiteGuardarNube = datos.permiteGuardarNube !== undefined
                 ? Boolean(datos.permiteGuardarNube)
                 : clienteDesdeAgenda;
 
+            const origenDetectado = datos.origen || (fromParam === 'plano' ? 'plano' : 'croquis');
             croquisMetaOrigen = {
+                origen: origenDetectado,
+                retornoUrl: datos.retornoUrl || (origenDetectado === 'plano'
+                    ? '../plano/index.html?from=materiales'
+                    : '../croquis/index.html?from=materiales'),
                 ambienteNombre: datos.ambienteNombre || '',
                 desperdicio: datos.desperdicio !== undefined ? datos.desperdicio : 10,
                 telefonoClienteActual: datos.telefonoClienteActual || ''
@@ -118,7 +124,7 @@ function verificarEntradaDesdeCroquis() {
             if (Array.isArray(datos.items) && datos.items.length > 0) {
                 listaItems = datos.items.map((it, idx) => ({
                     id: it.id || (Date.now() + idx),
-                    rubro: it.rubro || 'Croquis',
+                    rubro: it.rubro || (origenDetectado === 'plano' ? 'Plano CAD' : 'Croquis'),
                     material: it.material || '',
                     cantidad: Number(it.cantidad || 1),
                     unidad: it.unidad || 'UNID',
@@ -133,7 +139,7 @@ function verificarEntradaDesdeCroquis() {
             actualizarInterfazModoCroquis();
         }
     } catch (err) {
-        console.error('Error al importar cómputo desde Croquis:', err);
+        console.error('Error al importar cómputo:', err);
         localStorage.removeItem('villaser_computo_croquis');
     } finally {
         if (params.has('from')) {
@@ -147,8 +153,11 @@ function verificarEntradaDesdeCroquis() {
 
 function guardarYVolverACroquis() {
     const meta = croquisMetaOrigen || {};
+    const esPlano = meta.origen === 'plano';
+
     const retorno = {
-        destino: 'croquis',
+        origen: meta.origen || 'croquis',
+        destino: esPlano ? 'plano' : 'croquis',
         timestamp: Date.now(),
         cliNombre: (document.getElementById('cliNombre')?.value || '').trim(),
         cliDireccion: (document.getElementById('cliDireccion')?.value || '').trim(),
@@ -160,6 +169,7 @@ function guardarYVolverACroquis() {
         telefonoClienteActual: meta.telefonoClienteActual || '',
         items: listaItems.map((it, idx) => ({
             id: it.id || (Date.now() + idx),
+            rubro: it.rubro || (esPlano ? 'Plano CAD' : 'Croquis'),
             material: it.material || '',
             cantidad: Number(it.cantidad || 1),
             unidad: it.unidad || 'UNID',
@@ -168,18 +178,45 @@ function guardarYVolverACroquis() {
     };
 
     localStorage.setItem('villaser_computo_croquis_return', JSON.stringify(retorno));
-    window.location.href = '../croquis/index.html?from=materiales';
+    const urlDestino = meta.retornoUrl || (esPlano
+        ? '../plano/index.html?from=materiales'
+        : '../croquis/index.html?from=materiales');
+    window.location.href = urlDestino;
+}
+
+function adaptarEtiquetasOrigen(el, esPlano) {
+    if (!el) return;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+        if (!node.nodeValue || !node.nodeValue.trim()) continue;
+        if (node._textoOriginalCroquis === undefined) {
+            node._textoOriginalCroquis = node.nodeValue;
+        }
+        if (esPlano) {
+            node.nodeValue = node._textoOriginalCroquis
+                .replace(/Croquis\s*3D/gi, 'Plano CAD')
+                .replace(/al\s+Croquis/gi, 'al Plano CAD')
+                .replace(/Croquis/gi, 'Plano CAD');
+        } else {
+            node.nodeValue = node._textoOriginalCroquis;
+        }
+    }
 }
 
 function actualizarInterfazModoCroquis() {
     const bannerDrawer = document.getElementById('bannerCroquisDrawer');
     const rowVolver = document.getElementById('rowVolverCroquisDrawer');
     const dockVolver = document.getElementById('dockVolverCroquisWrap');
+    const esPlano = croquisMetaOrigen?.origen === 'plano';
 
-    if (bannerDrawer) bannerDrawer.classList.toggle('oculto', !modoOrigenCroquis);
-    if (rowVolver) rowVolver.classList.toggle('oculto', !modoOrigenCroquis);
-    if (dockVolver) dockVolver.classList.toggle('oculto', !modoOrigenCroquis);
+    [bannerDrawer, rowVolver, dockVolver].forEach(el => {
+        if (!el) return;
+        el.classList.toggle('oculto', !modoOrigenCroquis);
+        adaptarEtiquetasOrigen(el, esPlano);
+    });
 }
+
 
 function iniciarReemplazoItem(id) {
     const item = listaItems.find(i => i.id === id);
@@ -293,11 +330,13 @@ function mostrarInterfazLista() {
     if (!interfazInicializada) {
         interfazInicializada = true;
         if (modoOrigenCroquis) {
-            avanzarPasoTrabajo();
-            abrirDrawerLista(false);
-            mostrarToast("Desde Croquis 3D", `${listaItems.length} ítems listos para editar o reemplazar.`);
-            return;
-        }
+         avanzarPasoTrabajo();
+         abrirDrawerLista(false);
+         const origenLabel = croquisMetaOrigen?.origen === 'plano' ? 'Plano CAD' : 'Croquis 3D';
+         mostrarToast(`Desde ${origenLabel}`, `${listaItems.length} ítems listos para editar o reemplazar.`);
+          return;
+          }
+        
         if (listaItems.length > 0) {
             avanzarPasoTrabajo();
         }
@@ -1660,12 +1699,13 @@ document.addEventListener("DOMContentLoaded", () => {
         btn.innerHTML = `<i class="fa-solid ${mod.icon}"></i><span>${mod.nombre}</span>`;
         btn.onclick = () => {
             if (mod.active) return;
-            if (modoOrigenCroquis && mod.nombre === 'Croquis') {
+            if (modoOrigenCroquis && croquisMetaOrigen?.origen !== 'plano' && mod.nombre === 'Croquis') {
                 guardarYVolverACroquis();
                 return;
             }
             window.location.replace(mod.url);
         };
+        
         
         footer.appendChild(btn);
     });
