@@ -1932,7 +1932,7 @@ function encuadrarPlano() {
     const w = wrap.clientWidth || 900;
     const h = wrap.clientHeight || 650;
 
-    if (estadoPlano.muros.length === 0) {
+    if (estadoPlano.muros.length === 0 && estadoPlano.ambientes.length === 0) {
         cadUI.viewport = { panX: 120, panY: 100, zoom: 1.0 };
         actualizarTransformacionViewport();
         return;
@@ -1945,22 +1945,13 @@ function encuadrarPlano() {
         maxX = Math.max(maxX, m.x1, m.x2);
         maxY = Math.max(maxY, m.y1, m.y2);
     });
-
-    const spanX = Math.max(2, maxX - minX);
-    const spanY = Math.max(2, maxY - minY);
-    const margenPx = 110;
-    const zoomX = (w - margenPx) / (spanX * BASE_PX_PER_M);
-    const zoomY = (h - margenPx) / (spanY * BASE_PX_PER_M);
-    const zoomOptimo = Math.max(0.30, Math.min(2.2, Math.min(zoomX, zoomY)));
-
-    cadUI.viewport.zoom = zoomOptimo;
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    cadUI.viewport.panX = (w / 2) - cx * BASE_PX_PER_M * zoomOptimo;
-    cadUI.viewport.panY = (h / 2) - cy * BASE_PX_PER_M * zoomOptimo;
-
-    actualizarTransformacionViewport();
-}
+    estadoPlano.ambientes.forEach(a => {
+        minX = Math.min(minX, a.x);
+        minY = Math.min(minY, a.y);
+        maxX = Math.max(maxX, a.x + a.ancho);
+        maxY = Math.max(maxY, a.y + a.largo);
+    });
+   
 
 function inicializarAtajosTeclado() {
     window.addEventListener('keydown', (e) => {
