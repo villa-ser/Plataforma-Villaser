@@ -2031,7 +2031,10 @@ function inicializarAtajosTeclado() {
         else if (k === 's') toggleSnap();
         else if (k === 'f') encuadrarPlano();
         else if (e.key === '?' || e.key === 'F1') { e.preventDefault(); abrirModalGuiaCad(); }
-        else if (e.key === 'Delete' || e.key === 'Backspace') eliminarElementoSeleccionado();
+         else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            eliminarElementoSeleccionado();
+                }
     });
 
     window.addEventListener('keyup', (e) => {
