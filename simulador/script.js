@@ -1529,14 +1529,9 @@ function dibujarEscenaCanvas() {
         }
     }
 
-    // 2. Cables y nodos de empalme
-    const nodeCounts = new Map();
+    // 2. Cables
     estadoSim.wires.forEach(wire => {
         const k1 = `${wire.x1},${wire.y1}`;
-        const k2 = `${wire.x2},${wire.y2}`;
-        nodeCounts.set(k1, (nodeCounts.get(k1) || 0) + 1);
-        nodeCounts.set(k2, (nodeCounts.get(k2) || 0) + 1);
-
         const isSelected = estadoSim.selected?.kind === 'WIRE' && estadoSim.selected?.id === wire.id;
         let strokeColor = COLORES_CABLE_MANUAL[wire.wireType] || (isLight ? '#334155' : '#94a3b8');
 
@@ -1576,17 +1571,49 @@ function dibujarEscenaCanvas() {
         }
     });
 
-    nodeCounts.forEach((count, key) => {
-        if (count >= 3) {
-            const [nx, ny] = key.split(',').map(Number);
-            ctx.fillStyle = isLight ? '#0f172a' : '#e4e6eb';
+    // 3. Puentes en cruces sin empalme y puntos de empalme
+    obtenerInterseccionesCables().forEach(pt => {
+        const isSelCross = estadoSim.selected?.kind === 'CROSSING' && estadoSim.selected.x === pt.x && estadoSim.selected.y === pt.y;
+        if (pt.spliced) {
+            ctx.fillStyle = isSelCross ? '#2374E1' : (isLight ? '#0f172a' : '#e4e6eb');
             ctx.beginPath();
-            ctx.arc(nx, ny, 3.6, 0, Math.PI * 2);
+            ctx.arc(pt.x, pt.y, isSelCross ? 5.2 : 3.6, 0, Math.PI * 2);
             ctx.fill();
+        } else {
+            ctx.save();
+            ctx.strokeStyle = isSelCross ? '#2374E1' : (isLight ? '#334155' : '#94a3b8');
+            ctx.lineWidth = isSelCross ? 2.8 : 2.1;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 5.5, Math.PI, 0, false);
+            ctx.stroke();
+            ctx.restore();
+        }
+        if (isSelCross) {
+            ctx.strokeStyle = '#2374E1';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+            ctx.stroke();
         }
     });
 
-    // 3. Cable en borrador
+    // 4. Etiquetas / referencias escritas en cada tramo de cable
+    estadoSim.wires.forEach(wire => {
+        if (!wire.label) return;
+        const mx = (wire.x1 + wire.x2) / 2;
+        const my = (wire.y1 + wire.y2) / 2;
+        ctx.save();
+        ctx.font = 'bold 9.5px sans-serif';
+        const tw = ctx.measureText(wire.label).width + 8;
+        ctx.fillStyle = isLight ? 'rgba(240,242,245,0.92)' : 'rgba(24,25,26,0.92)';
+        ctx.fillRect(mx - tw / 2, my - 13, tw, 13);
+        ctx.fillStyle = COLORES_CABLE_MANUAL[wire.wireType] || '#2374E1';
+        ctx.textAlign = 'center';
+        ctx.fillText(wire.label, mx, my - 3);
+        ctx.restore();
+    });
+
+    // 5. Cable en borrador
     if (estadoSim.wireDraft) {
         const d = estadoSim.wireDraft;
         ctx.save();
@@ -1606,7 +1633,7 @@ function dibujarEscenaCanvas() {
         ctx.restore();
     }
 
-    // 4. Componentes IEC
+    // 6. Componentes IEC
     if (typeof IEC_CATALOGO !== 'undefined') {
         const themeColors = {
             stroke: isLight ? '#0f172a' : '#e4e6eb',
@@ -1636,7 +1663,8 @@ function dibujarEscenaCanvas() {
             ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
             ctx.font = 'bold 11px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(comp.tag || '', comp.x + 25, comp.y + 4);
+            const tagOffsetX = comp.type === 'ALIM_3F_PE' ? 50 : (comp.type === 'ALIM_1F_PE' ? 30 : 25);
+            ctx.fillText(comp.tag || '', comp.x + tagOffsetX, comp.y + 4);
 
             if (!estadoSim.simulating) {
                 getWorldPins(comp).forEach(p => {
@@ -1658,7 +1686,8 @@ function dibujarEscenaCanvas() {
     }
 
     ctx.restore();
-}
+                                                                  }
+            
 
 // ==========================================================================
 // 7. INSPECTOR DE PROPIEDADES (PC + MODAL MÓVIL) Y MONITOR EN TIEMPO REAL
@@ -1670,11 +1699,23 @@ function actualizarInspector() {
     if (box) box.innerHTML = html;
     if (mobBox) mobBox.innerHTML = html;
 
+    const kind = estadoSim.selected?.kind;
     const hasSel = Boolean(estadoSim.selected) && !estadoSim.simulating;
-    const isComp = estadoSim.selected?.kind === 'COMP';
-    document.getElementById('btnMobProps')?.classList.toggle('oculto', !hasSel);
-    document.getElementById('btnMobDelete')?.classList.toggle('oculto', !hasSel);
+    const isComp = kind === 'COMP';
+    const isCross = kind === 'CROSSING';
+
+    document.getElementById('btnMobProps')?.classList.toggle('oculto', !hasSel || isCross);
+    document.getElementById('btnMobDelete')?.classList.toggle('oculto', !hasSel || isCross);
     document.getElementById('btnMobRotate')?.classList.toggle('oculto', !isComp);
+
+    const btnJunc = document.getElementById('btnMobToggleJunction');
+    const lblJunc = document.getElementById('lblMobJunction');
+    if (btnJunc && lblJunc) {
+        btnJunc.classList.toggle('oculto', !isCross || estadoSim.simulating);
+        if (isCross) {
+            lblJunc.textContent = estadoSim.selected.spliced ? 'Separar Cruce' : 'Empalmar';
+        }
+    }
 }
 
 function abrirModalInspectorMovil() {
@@ -1685,27 +1726,51 @@ function abrirModalInspectorMovil() {
 
 function generarHtmlInspector() {
     if (!estadoSim.selected) {
-        return `<p class="sim-empty-hint">Seleccioná un componente o cable en el esquema para editar su etiqueta, color, sección o tiempo.</p>`;
+        return `<p class="sim-empty-hint">Seleccioná un componente, cable o cruce en el esquema para editar su etiqueta, color, sección o tipo de empalme.</p>`;
+    }
+
+    if (estadoSim.selected.kind === 'CROSSING') {
+        const isSpl = estadoSim.selected.spliced;
+        return `
+            <div class="sim-prop-grid">
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">Intersección de Conductores</strong>
+                <p class="sim-empty-hint">
+                    Estado actual: <b>${isSpl ? 'EMPALME (Conectados)' : 'CRUCE SIN TOCARSE (Aislados)'}</b>
+                </p>
+                <button type="button" class="corp-btn primary-action" style="padding: 9px; font-size: 0.78rem;" onclick="alternarEmpalmeSeleccionado()">
+                    <i class="fa-solid fa-circle-nodes"></i> ${isSpl ? 'Convertir en Cruce sin tocarse' : 'Convertir en Empalme'}
+                </button>
+            </div>`;
     }
 
     if (estadoSim.selected.kind === 'WIRE') {
         const w = estadoSim.wires.find(wire => wire.id === estadoSim.selected.id);
         if (!w) return '';
+        const swatches = [
+            { k: 'AUTO', col: '#64748b', txt: 'A', title: 'Automático' },
+            { k: 'L1',   col: '#ef4444', txt: 'L1', title: 'Fase L1' },
+            { k: 'L2',   col: '#f59e0b', txt: 'L2', title: 'Fase L2' },
+            { k: 'L3',   col: '#8b5cf6', txt: 'L3', title: 'Fase L3' },
+            { k: 'N',    col: '#3b82f6', txt: 'N',  title: 'Neutro N' },
+            { k: 'PE',   col: '#22c55e', txt: 'PE', title: 'Tierra PE' },
+            { k: 'CTRL', col: '#f97316', txt: 'M',  title: 'Mando/Retorno' }
+        ].map(s => `
+            <button type="button" class="sim-swatch-btn ${(w.wireType || 'AUTO') === s.k ? 'active' : ''}"
+                    style="background:${s.col};" title="${s.title}"
+                    onclick="editarPropWire('${w.id}', 'wireType', '${s.k}'); actualizarInspector();">${s.txt}</button>
+        `).join('');
+
         return `
             <div class="sim-prop-grid">
-                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">Conductor / Cable Seleccionado</strong>
-                <small style="color: var(--ngc-text-faded);">Podés arrastrar el tramo o sus extremos azules directamente en el plano.</small>
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">Conductor / Tramo Seleccionado</strong>
+                <div>
+                    <label>Referencia / Identificación del Cable (ej. L1, 13-14, A1)</label>
+                    <input type="text" class="corp-input" value="${w.label || ''}" placeholder="Sin etiqueta"
+                           oninput="editarPropWire('${w.id}', 'label', this.value.toUpperCase())">
+                </div>
                 <div>
                     <label>Color / Función del Conductor</label>
-                    <select class="corp-input" onchange="editarPropWire('${w.id}', 'wireType', this.value)">
-                        <option value="AUTO" ${(w.wireType || 'AUTO') === 'AUTO' ? 'selected' : ''}>Automático (según tensión)</option>
-                        <option value="L1"   ${w.wireType === 'L1' ? 'selected' : ''}>Fase L1 (Rojo/Marrón)</option>
-                        <option value="L2"   ${w.wireType === 'L2' ? 'selected' : ''}>Fase L2 (Ámbar/Negro)</option>
-                        <option value="L3"   ${w.wireType === 'L3' ? 'selected' : ''}>Fase L3 (Violeta)</option>
-                        <option value="N"    ${w.wireType === 'N' ? 'selected' : ''}>Neutro N (Azul)</option>
-                        <option value="PE"   ${w.wireType === 'PE' ? 'selected' : ''}>Tierra PE (Verde)</option>
-                        <option value="CTRL" ${w.wireType === 'CTRL' ? 'selected' : ''}>Mando / Retorno (Naranja)</option>
-                    </select>
+                    <div class="sim-color-swatches">${swatches}</div>
                 </div>
                 <div>
                     <label>Sección Nominal (mm²)</label>
