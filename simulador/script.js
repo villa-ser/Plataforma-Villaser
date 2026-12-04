@@ -507,6 +507,96 @@ function puntoSobreInteriorSegmento(px, py, w) {
     return false;
 }
 
+function obtenerInterseccionesCables() {
+    const puntos = new Map();
+    const horizontales = estadoSim.wires.filter(w => w.y1 === w.y2);
+    const verticales = estadoSim.wires.filter(w => w.x1 === w.x2);
+
+    // 1. Cruces sin empalme (un H y un V que se cruzan en su interior sin compartir extremo)
+    for (const h of horizontales) {
+        const minX = Math.min(h.x1, h.x2), maxX = Math.max(h.x1, h.x2);
+        const yH = h.y1;
+        for (const v of verticales) {
+            const minY = Math.min(v.y1, v.y2), maxY = Math.max(v.y1, v.y2);
+            const xV = v.x1;
+            if (xV > minX && xV < maxX && yH > minY && yH < maxY) {
+                puntos.set(`${xV},${yH}`, { x: xV, y: yH, spliced: false });
+            }
+        }
+    }
+
+    // 2. Empalmes reales (nodos donde concurren 3 o más tramos)
+    const nodeCounts = new Map();
+    estadoSim.wires.forEach(w => {
+        const k1 = `${w.x1},${w.y1}`, k2 = `${w.x2},${w.y2}`;
+        nodeCounts.set(k1, (nodeCounts.get(k1) || 0) + 1);
+        nodeCounts.set(k2, (nodeCounts.get(k2) || 0) + 1);
+    });
+    nodeCounts.forEach((count, key) => {
+        if (count >= 3) {
+            const [x, y] = key.split(',').map(Number);
+            puntos.set(key, { x, y, spliced: true, degree: count });
+        }
+    });
+
+    return [...puntos.values()];
+}
+
+function detectarInterseccionEnPunto(wx, wy) {
+    const tol = 11 / estadoSim.camera.zoom;
+    let best = null, bestDist = tol;
+    for (const pt of obtenerInterseccionesCables()) {
+        const d = Math.hypot(wx - pt.x, wy - pt.y);
+        if (d <= bestDist) {
+            bestDist = d;
+            best = pt;
+        }
+    }
+    return best;
+}
+
+function alternarEmpalmeSeleccionado() {
+    if (!estadoSim.selected || estadoSim.selected.kind !== 'CROSSING') return;
+    const { x, y, spliced } = estadoSim.selected;
+    guardarSnapshotUndo();
+
+    if (!spliced) {
+        // Convertir CRUCE SIN TOCARSE en EMPALME: partir ambos tramos en (x, y)
+        const next = [];
+        estadoSim.wires.forEach(w => {
+            if (puntoSobreInteriorSegmento(x, y, w)) {
+                next.push({ ...w, id: 'w_' + Date.now() + '_a_' + Math.random(), x2: x, y2: y });
+                next.push({ ...w, id: 'w_' + Date.now() + '_b_' + Math.random(), x1: x, y1: y });
+            } else {
+                next.push(w);
+            }
+        });
+        estadoSim.wires = next;
+        estadoSim.selected = { kind: 'CROSSING', x, y, spliced: true };
+        mostrarToastSim('Empalme Creado', 'Los conductores quedaron unidos eléctricamente en ese punto.');
+    } else {
+        // Convertir EMPALME en CRUCE SIN TOCARSE: fusionar colineales que pasan por (x, y)
+        const horiz = estadoSim.wires.filter(w => w.y1 === w.y2 && w.y1 === y && (w.x1 === x || w.x2 === x));
+        const vert  = estadoSim.wires.filter(w => w.x1 === w.x2 && w.x1 === x && (w.y1 === y || w.y2 === y));
+
+        if (horiz.length === 2 && vert.length === 2) {
+            const xs = [horiz[0].x1, horiz[0].x2, horiz[1].x1, horiz[1].x2];
+            const ys = [vert[0].y1, vert[0].y2, vert[1].y1, vert[1].y2];
+            const idsBorrar = new Set([...horiz.map(w => w.id), ...vert.map(w => w.id)]);
+            estadoSim.wires = estadoSim.wires.filter(w => !idsBorrar.has(w.id));
+            estadoSim.wires.push({ ...horiz[0], id: 'w_' + Date.now() + '_h', x1: Math.min(...xs), y1: y, x2: Math.max(...xs), y2: y });
+            estadoSim.wires.push({ ...vert[0],  id: 'w_' + Date.now() + '_v', x1: x, y1: Math.min(...ys), x2: x, y2: Math.max(...ys) });
+            estadoSim.selected = { kind: 'CROSSING', x, y, spliced: false };
+            mostrarToastSim('Cruce Aislado', 'Los conductores ahora cruzan sin tocarse.');
+        } else {
+            mostrarToastSim('Derivación en T', 'Este empalme es una derivación en T. Borrá el tramo derivado si querés abrirlo.');
+        }
+    }
+
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
 // ==========================================================================
 // 4. EVENTOS DE MOUSE, TECLADO Y GESTOS MULTI-TOUCH (PINCH-TO-ZOOM + PAN)
 // ==========================================================================
