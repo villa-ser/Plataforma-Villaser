@@ -1856,11 +1856,12 @@ function verificarRetornoDesdeMaterialesPlano() {
             estadoPlano.cliente.nombre = paquete.cliNombre;
             if (paquete.cliDireccion !== undefined) estadoPlano.cliente.direccion = paquete.cliDireccion;
         }
-        if (paquete.cliProyecto) {
+            if (paquete.cliProyecto) {
             estadoPlano.nombre = paquete.cliProyecto;
-            const inpNombrePlano = document.getElementById('nombrePlanoCad');
+            const inpNombrePlano = document.getElementById('inputNombreProyecto');
             if (inpNombrePlano) inpNombrePlano.value = paquete.cliProyecto;
-        }
+         }
+       
 
         estadoPlano.materialesEditados = paquete.items.map(it => ({
             rubro: it.rubro || it.nota || 'Catálogo Materiales',
