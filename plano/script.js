@@ -1094,10 +1094,28 @@ function actualizarTransformacionViewport() {
     renderizarTiradoresSeleccion();
 }
 
+
+
+function renderizarGrillaInfinita() {
+    const g = document.getElementById('layerGrilla');
+    if (!g) return;
+    if (!cadUI.capas.grilla) {
+        g.innerHTML = '';
+        return;
+    }
+
+function esTemaClaroPlano() {
+    return document.documentElement.getAttribute('data-theme') === 'light';
+}
+
 function renderizarReglasMetricas() {
     const rTop = document.getElementById('cadRulerTop');
     const rLeft = document.getElementById('cadRulerLeft');
     if (!rTop || !rLeft) return;
+
+    const claro = esTemaClaroPlano();
+    const strokeTick = claro ? '#64748b' : '#6e7681';
+    const fillTxt = claro ? '#334155' : '#cbd5e1';
 
     const wTop = rTop.clientWidth || 800;
     const hLeft = rLeft.clientHeight || 600;
@@ -1112,8 +1130,8 @@ function renderizarReglasMetricas() {
     let svgTop = '';
     for (let m = mStartX; m <= mEndX; m = Number((m + pasoMayor).toFixed(2))) {
         const px = m * escala + cadUI.viewport.panX;
-        svgTop += `<line x1="${px}" y1="12" x2="${px}" y2="24" stroke="#64748b" stroke-width="1"/>`;
-        svgTop += `<text x="${px + 3}" y="11" fill="#334155" font-size="9.5" font-family="monospace">${m}m</text>`;
+        svgTop += `<line x1="${px}" y1="12" x2="${px}" y2="24" stroke="${strokeTick}" stroke-width="1"/>`;
+        svgTop += `<text x="${px + 3}" y="11" fill="${fillTxt}" font-size="9.5" font-family="monospace">${m}m</text>`;
     }
     rTop.innerHTML = svgTop;
 
@@ -1122,8 +1140,8 @@ function renderizarReglasMetricas() {
     let svgLeft = '';
     for (let m = mStartY; m <= mEndY; m = Number((m + pasoMayor).toFixed(2))) {
         const py = m * escala + cadUI.viewport.panY;
-        svgLeft += `<line x1="12" y1="${py}" x2="24" y2="${py}" stroke="#64748b" stroke-width="1"/>`;
-        svgLeft += `<text x="10" y="${py - 3}" fill="#334155" font-size="9.5" font-family="monospace" transform="rotate(-90 10 ${py - 3})">${m}m</text>`;
+        svgLeft += `<line x1="12" y1="${py}" x2="24" y2="${py}" stroke="${strokeTick}" stroke-width="1"/>`;
+        svgLeft += `<text x="10" y="${py - 3}" fill="${fillTxt}" font-size="9.5" font-family="monospace" transform="rotate(-90 10 ${py - 3})">${m}m</text>`;
     }
     rLeft.innerHTML = svgLeft;
 }
@@ -1135,6 +1153,10 @@ function renderizarGrillaInfinita() {
         g.innerHTML = '';
         return;
     }
+
+    const claro = esTemaClaroPlano();
+    const colorMetro = claro ? '#cbd5e1' : '#2d3136';
+    const colorSub = claro ? '#f1f5f9' : '#1f2226';
 
     const wrap = document.getElementById('cadCanvasWrapper');
     const topLeft = pantallaAMundo(0, 0);
@@ -1151,11 +1173,11 @@ function renderizarGrillaInfinita() {
 
     for (let x = x0; x <= x1; x += 0.5) {
         const esMetro = Math.abs(x % 1) < 0.01;
-        s += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="${esMetro ? '#cbd5e1' : '#f1f5f9'}" stroke-width="${esMetro ? swMayor : swFina}"/>`;
+        s += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="${esMetro ? colorMetro : colorSub}" stroke-width="${esMetro ? swMayor : swFina}"/>`;
     }
     for (let y = y0; y <= y1; y += 0.5) {
         const esMetro = Math.abs(y % 1) < 0.01;
-        s += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${esMetro ? '#cbd5e1' : '#f1f5f9'}" stroke-width="${esMetro ? swMayor : swFina}"/>`;
+        s += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${esMetro ? colorMetro : colorSub}" stroke-width="${esMetro ? swMayor : swFina}"/>`;
     }
 
     s += `<line x1="-0.3" y1="0" x2="0.3" y2="0" stroke="#2374E1" stroke-width="${swMayor * 1.5}"/>`;
