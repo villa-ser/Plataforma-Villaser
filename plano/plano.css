@@ -116,18 +116,18 @@ body.plano-cad-body {
     border: 1px solid transparent;
     color: var(--ngc-text-main);
     font-weight: 700;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     padding: 2px 5px;
     border-radius: 5px;
-    width: 155px;
-    min-width: 90px;
+    width: 125px;
+    min-width: 75px;
     outline: none;
     text-overflow: ellipsis;
 }
 
 @media (min-width: 1480px) {
     .cad-project-input {
-        width: 225px;
+        width: 210px;
     }
 }
 
