@@ -1746,79 +1746,90 @@ function enviarComputoPlanoAMateriales() {
         return;
     }
 
-    // 1. Guardar estado completo del plano CAD y sincronizar cliente global antes de salir
     guardarEstadoLocalPlano();
-    if (estadoPlano.cliente?.nombre) {
+
+    const cliNombre = (estadoPlano.cliente?.nombre || '').trim();
+    const cliDireccion = (estadoPlano.cliente?.direccion || '').trim();
+    const cliTelefono = (estadoPlano.cliente?.telefono || '').trim();
+    const cliProyecto = (estadoPlano.nombre || 'Plano Integral CAD').trim();
+
+    if (cliNombre) {
         try {
             localStorage.setItem('villaser_cliente_global', JSON.stringify({
-                id: estadoPlano.cliente.id || 'plano',
-                nombre: estadoPlano.cliente.nombre,
-                direccion: estadoPlano.cliente.direccion || '',
-                telefono: estadoPlano.cliente.telefono || '',
-                proyecto: estadoPlano.nombre || 'Plano Integral CAD'
+                id: estadoPlano.cliente?.id || 'plano',
+                nombre: cliNombre,
+                direccion: cliDireccion,
+                telefono: cliTelefono,
+                proyecto: cliProyecto
             }));
         } catch (e) {}
     }
 
-    const itemsExport = res.items.map((it, idx) => ({
-        id: Date.now() + idx,
-        material: it.material,
-        cantidad: Number(it.cantidad) || 1,
-        unidad: it.unidad || 'UNID',
-        nota: it.nota || `${it.rubro || 'Plano CAD'} • ${estadoPlano.nombre || 'Plano Integral CAD'}`
-    }));
+    const esAgendado = typeof clienteDesdeAgenda !== 'undefined'
+        ? Boolean(clienteDesdeAgenda)
+        : Boolean(estadoPlano.cliente?.id);
+    const puedeNube = typeof permiteGuardarNube !== 'undefined'
+        ? Boolean(permiteGuardarNube)
+        : esAgendado;
 
-    // 2. Enviar paquete compatible con el receptor de Materiales
-    localStorage.setItem('villaser_import_materiales_desde_croquis', JSON.stringify({
+    const paquete = {
         origen: 'plano',
-        retornoUrl: '../plano/index.html?retorno=materiales',
-        proyecto: estadoPlano.nombre || 'Plano Integral CAD',
-        cliente: estadoPlano.cliente || null,
-        items: itemsExport,
-        fecha: Date.now()
-    }));
+        retornoUrl: '../plano/index.html?from=materiales',
+        cliNombre,
+        cliDireccion,
+        cliProyecto,
+        clienteDesdeAgenda: esAgendado,
+        permiteGuardarNube: puedeNube,
+        ambienteNombre: cliProyecto,
+        desperdicio: elecUI.desperdicioPct || 10,
+        telefonoClienteActual: cliTelefono,
+        items: res.items.map((it, idx) => ({
+            id: Date.now() + idx,
+            rubro: it.rubro || 'Plano CAD',
+            material: it.material,
+            cantidad: Number(it.cantidad) || 1,
+            unidad: it.unidad || 'UNID',
+            nota: it.nota || `${it.rubro || 'Plano CAD'} • ${cliProyecto}`
+        }))
+    };
+
+    localStorage.setItem('villaser_computo_croquis', JSON.stringify(paquete));
 
     notificarCad('Abriendo Materiales...', 'Podés editar cantidades, reemplazar ítems del catálogo y volver.');
     setTimeout(() => {
-        window.location.href = '../materiales/index.html?import=croquis';
+        window.location.href = '../materiales/index.html?from=plano';
     }, 320);
 }
 
 function verificarRetornoDesdeMaterialesPlano() {
     const params = new URLSearchParams(window.location.search);
-    const retornoParam = params.get('retorno') || params.get('from');
+    const fromParam = params.get('from') || params.get('retorno');
+    const raw = localStorage.getItem('villaser_computo_croquis_return');
 
-    const llavesPosibles = [
-        'villaser_retorno_croquis_desde_materiales',
-        'villaser_export_materiales_a_croquis',
-        'villaser_materiales_retorno_plano'
-    ];
-
-    let llaveEncontrada = null;
-    let paquete = null;
-
-    for (const k of llavesPosibles) {
-        try {
-            const raw = localStorage.getItem(k);
-            if (!raw) continue;
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.items)) {
-                if (parsed.origen === 'plano' || retornoParam === 'materiales') {
-                    llaveEncontrada = k;
-                    paquete = parsed;
-                    break;
-                }
-            }
-        } catch (e) {}
-    }
-
-    if (!paquete) return;
+    if (!raw) return;
 
     try {
-        if (llaveEncontrada) localStorage.removeItem(llaveEncontrada);
+        const paquete = JSON.parse(raw);
+        if (!paquete || !Array.isArray(paquete.items)) return;
+
+        // Procesar solo si este retorno pertenece al módulo Plano CAD
+        if (paquete.destino !== 'plano' && paquete.origen !== 'plano') return;
+
+        localStorage.removeItem('villaser_computo_croquis_return');
+
+        if (paquete.cliNombre) {
+            if (!estadoPlano.cliente) estadoPlano.cliente = {};
+            estadoPlano.cliente.nombre = paquete.cliNombre;
+            if (paquete.cliDireccion !== undefined) estadoPlano.cliente.direccion = paquete.cliDireccion;
+        }
+        if (paquete.cliProyecto) {
+            estadoPlano.nombre = paquete.cliProyecto;
+            const inpNombrePlano = document.getElementById('nombrePlanoCad');
+            if (inpNombrePlano) inpNombrePlano.value = paquete.cliProyecto;
+        }
 
         estadoPlano.materialesEditados = paquete.items.map(it => ({
-            rubro: it.nota || 'Catálogo Materiales',
+            rubro: it.rubro || it.nota || 'Catálogo Materiales',
             material: it.material || 'Material',
             cantidad: Number(it.cantidad) || 1,
             unidad: it.unidad || 'UNID',
@@ -1828,8 +1839,10 @@ function verificarRetornoDesdeMaterialesPlano() {
 
         guardarEstadoLocalPlano();
 
-        if (retornoParam) {
-            const urlLimpia = window.location.pathname;
+        if (fromParam) {
+            params.delete('from');
+            params.delete('retorno');
+            const urlLimpia = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
             window.history.replaceState({}, document.title, urlLimpia);
         }
 
