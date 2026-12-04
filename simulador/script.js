@@ -330,17 +330,125 @@ function agregarCableOrtogonal(x1, y1, x2, y2, invertCorner = false) {
     x2 = snapGrid(x2); y2 = snapGrid(y2);
     if (x1 === x2 && y1 === y2) return;
 
-    if (x1 === x2 || y1 === y2) {
-        estadoSim.wires.push({ id: 'w_' + Date.now() + Math.random(), x1, y1, x2, y2, wireType: 'AUTO', section: '1.5' });
-    } else if (!invertCorner) {
-        estadoSim.wires.push({ id: 'w_' + Date.now() + '_1', x1, y1, x2, y2: y1, wireType: 'AUTO', section: '1.5' });
-        estadoSim.wires.push({ id: 'w_' + Date.now() + '_2', x1: x2, y1, x2, y2, wireType: 'AUTO', section: '1.5' });
-    } else {
-        estadoSim.wires.push({ id: 'w_' + Date.now() + '_1', x1, y1, x1, y2, wireType: 'AUTO', section: '1.5' });
-        estadoSim.wires.push({ id: 'w_' + Date.now() + '_2', x1, y1: y2, x2, y2, wireType: 'AUTO', section: '1.5' });
+    // Si el usuario invirtió esquina manualmente con Tab/Esquina, respetar su L
+    if (invertCorner && x1 !== x2 && y1 !== y2) {
+        estadoSim.wires.push({ id: 'w_' + Date.now() + '_1', x1, y1, x2: x1, y2, wireType: 'AUTO', section: '1.5', label: '' });
+        estadoSim.wires.push({ id: 'w_' + Date.now() + '_2', x1, y1: y2, x2, y2, wireType: 'AUTO', section: '1.5', label: '' });
+        normalizarEmpalmesCables();
+        return;
+    }
+
+    const puntosRuta = calcularRutaEsquivandoObstaculos(x1, y1, x2, y2);
+    for (let i = 0; i < puntosRuta.length - 1; i++) {
+        const a = puntosRuta[i];
+        const b = puntosRuta[i + 1];
+        if (a.x !== b.x || a.y !== b.y) {
+            estadoSim.wires.push({
+                id: 'w_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+                x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+                wireType: 'AUTO',
+                section: '1.5',
+                label: ''
+            });
+        }
     }
     normalizarEmpalmesCables();
 }
+
+function calcularRutaEsquivandoObstaculos(x1, y1, x2, y2) {
+    const pad = GRID * 6;
+    const minX = Math.min(x1, x2) - pad;
+    const maxX = Math.max(x1, x2) + pad;
+    const minY = Math.min(y1, y2) - pad;
+    const maxY = Math.max(y1, y2) + pad;
+
+    const esLibre = (gx, gy) => {
+        if ((gx === x1 && gy === y1) || (gx === x2 && gy === y2)) return true;
+        for (const c of estadoSim.components) {
+            if (c.type.startsWith('ALIM_')) {
+                if (Math.abs(gx - c.x) <= 40 && gy >= c.y - 20 && gy <= c.y) return false;
+            } else {
+                if (Math.abs(gx - c.x) <= 20 && Math.abs(gy - c.y) <= 20) return false;
+            }
+            for (const p of getWorldPins(c)) {
+                if (p.wx === gx && p.wy === gy) return false;
+            }
+        }
+        return true;
+    };
+
+    const solapaCable = (ax, ay, bx, by) => {
+        const horiz = ay === by;
+        for (const w of estadoSim.wires) {
+            if (horiz && w.y1 === w.y2 && w.y1 === ay) {
+                const aMin = Math.min(ax, bx), aMax = Math.max(ax, bx);
+                const wMin = Math.min(w.x1, w.x2), wMax = Math.max(w.x1, w.x2);
+                if (Math.max(aMin, wMin) < Math.min(aMax, wMax)) return true;
+            }
+            if (!horiz && w.x1 === w.x2 && w.x1 === ax) {
+                const aMin = Math.min(ay, by), aMax = Math.max(ay, by);
+                const wMin = Math.min(w.y1, w.y2), wMax = Math.max(w.y1, w.y2);
+                if (Math.max(aMin, wMin) < Math.min(aMax, wMax)) return true;
+            }
+        }
+        return false;
+    };
+
+    const key = (x, y, dir) => `${x},${y},${dir}`;
+    const open = [{ x: x1, y: y1, dir: 'NONE', g: 0, f: Math.abs(x2 - x1) + Math.abs(y2 - y1), parent: null }];
+    const bestG = new Map();
+    const dirs = [
+        { dx: GRID, dy: 0, name: 'H' },
+        { dx: -GRID, dy: 0, name: 'H' },
+        { dx: 0, dy: GRID, name: 'V' },
+        { dx: 0, dy: -GRID, name: 'V' }
+    ];
+
+    let iter = 0;
+    while (open.length > 0 && iter++ < 2500) {
+        open.sort((a, b) => a.f - b.f);
+        const cur = open.shift();
+        if (cur.x === x2 && cur.y === y2) {
+            const raw = [];
+            let n = cur;
+            while (n) { raw.unshift({ x: n.x, y: n.y }); n = n.parent; }
+            // Compactar puntos colineales
+            const compact = [raw[0]];
+            for (let i = 1; i < raw.length - 1; i++) {
+                const p0 = compact[compact.length - 1];
+                const p1 = raw[i];
+                const p2 = raw[i + 1];
+                if (!((p0.x === p1.x && p1.x === p2.x) || (p0.y === p1.y && p1.y === p2.y))) {
+                    compact.push(p1);
+                }
+            }
+            compact.push(raw[raw.length - 1]);
+            return compact;
+        }
+
+        for (const d of dirs) {
+            const nx = cur.x + d.dx;
+            const ny = cur.y + d.dy;
+            if (nx < minX || nx > maxX || ny < minY || ny > maxY) continue;
+
+            let stepCost = GRID;
+            if (cur.dir !== 'NONE' && cur.dir !== d.name) stepCost += 8;
+            if (!esLibre(nx, ny)) stepCost += 600;
+            if (solapaCable(cur.x, cur.y, nx, ny)) stepCost += 140;
+
+            const ng = cur.g + stepCost;
+            const k = key(nx, ny, d.name);
+            if (!bestG.has(k) || ng < bestG.get(k)) {
+                bestG.set(k, ng);
+                const h = Math.abs(x2 - nx) + Math.abs(y2 - ny);
+                open.push({ x: nx, y: ny, dir: d.name, g: ng, f: ng + h, parent: cur });
+            }
+        }
+    }
+
+    return [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }];
+        }
+        
 
 function normalizarEmpalmesCables() {
     let wires = estadoSim.wires
