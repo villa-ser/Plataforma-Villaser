@@ -593,3 +593,148 @@ body.sim-body {
     box-shadow: 0 0 0 2px var(--ngc-neon);
     transform: scale(1.08);
 }
+
+/* ========================================================================== */
+/* CONTROL DE VELOCIDAD DE SIMULACIÓN, CASCADA Y MENÚ MÓVIL AGRUPADO          */
+/* ========================================================================== */
+
+.sim-topbar-left {
+    flex: 1;
+    min-width: 0;
+}
+
+.sim-topbar-center,
+.sim-topbar-right {
+    flex-shrink: 0;
+}
+
+.sim-speed-group {
+    display: inline-flex;
+    align-items: center;
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.sim-speed-btn {
+    height: 30px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ngc-text-faded);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+.sim-speed-btn:hover {
+    color: var(--ngc-text-main);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.sim-speed-btn.active {
+    background: var(--ngc-neon);
+    color: #ffffff;
+}
+
+.sim-log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 145px;
+    overflow-y: auto;
+    font-size: 0.72rem;
+}
+
+.sim-log-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    background: var(--ngc-glass);
+    border-left: 2px solid var(--ngc-neon);
+}
+
+.sim-log-row time {
+    color: var(--ngc-text-faded);
+    font-family: monospace;
+    flex-shrink: 0;
+}
+
+/* Menú desplegable de proyecto en móvil */
+.sim-more-wrap {
+    position: relative;
+}
+
+.sim-more-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 200px;
+    background: var(--bg-body);
+    border: 1px solid var(--ngc-neon);
+    border-radius: 12px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    z-index: 120;
+}
+
+.sim-more-dropdown button {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ngc-text-main);
+    font-size: 0.82rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sim-more-dropdown button:active {
+    background: var(--ngc-bg-input);
+}
+
+.sim-more-dropdown button.primary {
+    color: var(--ngc-neon);
+    background: rgba(35, 116, 225, 0.14);
+}
+
+@media (max-width: 899px) {
+    .sim-topbar {
+        padding: 0 8px;
+        gap: 6px;
+    }
+
+    .sim-topbar-right {
+        gap: 8px;
+    }
+
+    #btnMobileMoreMenu {
+        width: 36px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .sim-speed-group {
+        position: fixed;
+        top: 62px;
+        left: 10px;
+        z-index: 55;
+        background: var(--ngc-glass);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+}
