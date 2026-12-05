@@ -2335,6 +2335,120 @@ function editarPropWire(id, prop, val) {
     }
 }
 
+function obtenerTramosEmpalmados(startWireId) {
+    const startWire = estadoSim.wires.find(w => w.id === startWireId);
+    if (!startWire) return [];
+
+    const pinCoords = new Set();
+    estadoSim.components.forEach(c => {
+        getWorldPins(c).forEach(p => {
+            pinCoords.add(`${p.wx},${p.wy}`);
+        });
+    });
+
+    const endpointToWires = new Map();
+    estadoSim.wires.forEach(w => {
+        const k1 = `${w.x1},${w.y1}`;
+        const k2 = `${w.x2},${w.y2}`;
+        if (!endpointToWires.has(k1)) endpointToWires.set(k1, []);
+        if (!endpointToWires.has(k2)) endpointToWires.set(k2, []);
+        endpointToWires.get(k1).push(w);
+        endpointToWires.get(k2).push(w);
+    });
+
+    const visited = new Set([startWire.id]);
+    const queue = [startWire];
+
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        const ends = [`${curr.x1},${curr.y1}`, `${curr.x2},${curr.y2}`];
+        for (const ptKey of ends) {
+            if (pinCoords.has(ptKey)) continue;
+            const vecinos = endpointToWires.get(ptKey) || [];
+            for (const nw of vecinos) {
+                if (!visited.has(nw.id)) {
+                    visited.add(nw.id);
+                    queue.push(nw);
+                }
+            }
+        }
+    }
+
+    return estadoSim.wires.filter(w => visited.has(w.id));
+}
+
+function setModoPintadoEmpalme(activo) {
+    estadoSim.pintarCableEmpalmado = Boolean(activo);
+    actualizarInspector();
+}
+
+function aplicarColorWire(wireId, wireType, customHex = null) {
+    const w = estadoSim.wires.find(wire => wire.id === wireId);
+    if (!w) return;
+
+    if ((wireType === 'CUSTOM1' || wireType === 'CUSTOM2') && !customHex && !estadoSim.customWireColors[wireType]) {
+        estadoSim.editingCustomSlot = wireType;
+        actualizarInspector();
+        return;
+    }
+
+    const hexFinal = (wireType === 'CUSTOM1' || wireType === 'CUSTOM2')
+        ? (customHex || estadoSim.customWireColors[wireType] || '')
+        : '';
+
+    guardarSnapshotUndo();
+    const objetivos = estadoSim.pintarCableEmpalmado ? obtenerTramosEmpalmados(wireId) : [w];
+    objetivos.forEach(tramo => {
+        tramo.wireType = wireType;
+        tramo.customColor = hexFinal;
+    });
+
+    guardarEstadoLocalSim();
+    actualizarInspector();
+
+    if (estadoSim.pintarCableEmpalmado && objetivos.length > 1) {
+        mostrarToastSim('Cable Pintado', `Color aplicado a ${objetivos.length} tramos empalmados.`);
+    }
+}
+
+function alternarEditorColorOpcional() {
+    estadoSim.editingCustomSlot = estadoSim.editingCustomSlot ? null : 'CUSTOM1';
+    actualizarInspector();
+}
+
+function cerrarEditorColorOpcional() {
+    estadoSim.editingCustomSlot = null;
+    actualizarInspector();
+}
+
+function configurarColorOpcionalWire(slot, hexColor) {
+    estadoSim.customWireColors[slot] = hexColor;
+    guardarColoresCustomSim();
+
+    if (estadoSim.selected?.kind === 'WIRE' && hexColor) {
+        aplicarColorWire(estadoSim.selected.id, slot, hexColor);
+    } else {
+        if (!hexColor && estadoSim.selected?.kind === 'WIRE') {
+            const w = estadoSim.wires.find(wire => wire.id === estadoSim.selected.id);
+            if (w && w.wireType === slot) {
+                w.wireType = 'AUTO';
+                w.customColor = '';
+            }
+        }
+        guardarEstadoLocalSim();
+        actualizarInspector();
+    }
+}
+
+function seleccionarSeccionWire(wireId, val) {
+    const w = estadoSim.wires.find(wire => wire.id === wireId);
+    if (!w) return;
+    guardarSnapshotUndo();
+    w.section = val;
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
 function actualizarMonitorTiempoReal() {
     const mon = document.getElementById('monitorTiempoReal');
     if (!mon) return;
