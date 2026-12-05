@@ -4,9 +4,9 @@
    - Navegación horizontal con flechas adaptativas y rueda del mouse
    - Imán a doble cara de muro con orientación automática hacia el ambiente
    - Captura magnética por proximidad para trazado ágil de cañerías
-   - Trazado de cañerías por circuito con línea continua (Techo / Pared / Contrapiso)
+   - Trazado de cañerías por circuito con carriles paralelos (Techo / Pared / Contrapiso)
    - Etiquetas arrastrables libremente para cañerías y bocas eléctricas
-   - Cómputo 2.5D + Puente con Potencia y Materiales
+   - Cómputo 2.5D (AEA 90364) + Puente bidireccional con Potencia y Materiales
    ========================================================================== */
 
 const CATALOGO_ELEM_IRAM = {
@@ -33,7 +33,8 @@ const elecUI = {
     capaVisible: true,
     origenTramoId: null,
     snapMuroActual: null,
-    arrastrandoElemId: null
+    arrastrandoElemId: null,
+    proyectosPotenciaCache: []
 };
 
 // ==========================================================================
@@ -80,7 +81,6 @@ function inyectarInterfazElectrica() {
         ribArq.id = 'ribbonArquitectura';
     }
 
-    // Estilos para ocultar scrollbar nativo y dar formato compacto a las flechas
     if (!document.getElementById('elecRibbonScrollStyles')) {
         const st = document.createElement('style');
         st.id = 'elecRibbonScrollStyles';
@@ -572,7 +572,7 @@ function inicializarEventosLienzoElectrico() {
                 if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             } else if (elecUI.origenTramoId !== elemId) {
                 crearTramoElectrico(elecUI.origenTramoId, elemId);
-                elecUI.origenTramoId = elemId; // Encadenar siguiente tramo automáticamente
+                elecUI.origenTramoId = elemId;
                 const hud = document.getElementById('hudAyudaHerramienta');
                 if (hud) {
                     hud.innerHTML = `<i class="fa-solid fa-route"></i> Tramo conectado • Nuevo origen: <strong>[${escapeXmlPlano(elemCercano.tag)}]</strong> (Esc para soltar).`;
@@ -704,6 +704,8 @@ function inicializarEventosLienzoElectrico() {
     window.addEventListener('keydown', (e) => {
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
         if (e.key === 'Escape' && elecUI.etapaActiva === 'ELEC') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
             if (elecUI.origenTramoId) {
                 elecUI.origenTramoId = null;
                 const hud = document.getElementById('hudAyudaHerramienta');
@@ -713,7 +715,7 @@ function inicializarEventosLienzoElectrico() {
                 seleccionarHerramientaElectrica('SELECCIONAR');
             }
         }
-    });
+    }, true);
 }
 
 // ==========================================================================
@@ -807,13 +809,10 @@ function calcularLongitudTramo25D(tr) {
 }
 
 // ==========================================================================
-// 5. RENDERIZADO SVG DE CAÑERÍAS (LÍNEA CONTINUA) Y SÍMBOLOS IRAM
-// ==========================================================================
-// ==========================================================================
 // 5. RENDERIZADO SVG DE CAÑERÍAS (CARRILES PARALELOS) Y SÍMBOLOS IRAM
 // ==========================================================================
 function calcularGeometriaVisualTramos() {
-    const PASO_CARRIL_PARED = 0.045; // 4.5 cm de separación visual entre cañerías paralelas
+    const PASO_CARRIL_PARED = 0.045;
     const tramos = estadoPlano.tramosElectricos || [];
     const elems = estadoPlano.elementosElectricos || [];
     const resultado = {};
@@ -821,7 +820,6 @@ function calcularGeometriaVisualTramos() {
     const segmentosPared = [];
     const gruposCurvas = {};
 
-    // 1. Clasificar tramos por tipo de recorrido
     tramos.forEach(tr => {
         const elA = elems.find(e => e.id === tr.origenId);
         const elB = elems.find(e => e.id === tr.destinoId);
@@ -844,7 +842,6 @@ function calcularGeometriaVisualTramos() {
                 const mx = (p1.x + p2.x) / 2;
                 const my = (p1.y + p2.y) / 2;
 
-                // Determinar normal apuntando hacia el interior del ambiente (lejos del muro)
                 let nx = -uy;
                 let ny = ux;
                 const snapM = buscarSnapMuroDobleCara(mx, my);
@@ -881,7 +878,6 @@ function calcularGeometriaVisualTramos() {
 
             resultado[tr.id] = { tipo: 'PARED', elA, elB, ptsBase, segsTramo };
         } else {
-            // Agrupar curvas que comparten cajas o corredor para abrirlas en paralelo
             const parOrdenado = [elA.id, elB.id].sort().join('__');
             const claveGrupo = `${tr.recorrido}__${parOrdenado}`;
             if (!gruposCurvas[claveGrupo]) gruposCurvas[claveGrupo] = [];
@@ -891,22 +887,18 @@ function calcularGeometriaVisualTramos() {
         }
     });
 
-    // 2. Asignar carriles (0, 1, 2...) a segmentos de pared colineales y solapados
     for (let i = 0; i < segmentosPared.length; i++) {
         const sA = segmentosPared[i];
         const carrilesOcupados = new Set();
 
         for (let j = 0; j < i; j++) {
             const sB = segmentosPared[j];
-            // Verificar paralelismo
             const cross = Math.abs(sA.ux * sB.uy - sA.uy * sB.ux);
             if (cross > 0.05) continue;
 
-            // Verificar distancia perpendicular entre ejes (< 3 cm)
             const distPerp = Math.abs((sB.x1 - sA.x1) * (-sA.uy) + (sB.y1 - sA.y1) * sA.ux);
             if (distPerp > 0.03) continue;
 
-            // Verificar solapamiento longitudinal
             const a1 = sA.x1 * sA.ux + sA.y1 * sA.uy;
             const a2 = sA.x2 * sA.ux + sA.y2 * sA.uy;
             const b1 = sB.x1 * sA.ux + sB.y1 * sA.uy;
@@ -925,7 +917,6 @@ function calcularGeometriaVisualTramos() {
         sA.lane = lane;
     }
 
-    // 3. Reconstruir polilíneas ortogonales desplazadas por carril
     Object.values(resultado).forEach(info => {
         if (info.tipo !== 'PARED') return;
         const { elA, elB, segsTramo } = info;
@@ -953,7 +944,6 @@ function calcularGeometriaVisualTramos() {
             return;
         }
 
-        // Ruta en L (2 segmentos ortogonales)
         const s0 = segsTramo[0];
         const s1 = segsTramo[1];
         const d0 = s0.lane * PASO_CARRIL_PARED;
@@ -965,7 +955,6 @@ function calcularGeometriaVisualTramos() {
             pts.push({ x: s0.x1 + s0.nx * d0, y: s0.y1 + s0.ny * d0 });
         }
 
-        // Intersección exacta de los dos tramos desplazados en la esquina
         const esS0Horiz = Math.abs(s0.ux) > Math.abs(s0.uy);
         const cornerX = esS0Horiz ? (s1.x1 + s1.nx * d1) : (s0.x1 + s0.nx * d0);
         const cornerY = esS0Horiz ? (s0.y1 + s0.ny * d0) : (s1.y1 + s1.ny * d1);
@@ -979,7 +968,6 @@ function calcularGeometriaVisualTramos() {
         info.ptsFinal = pts;
     });
 
-    // 4. Asignar índices de apertura a grupos de curvas paralelas
     Object.values(gruposCurvas).forEach(listaIds => {
         listaIds.forEach((trId, idx) => {
             if (resultado[trId]) resultado[trId].curveIndex = idx;
@@ -1023,7 +1011,6 @@ function renderizarCapaElectrica() {
             const pts = geom?.ptsFinal || obtenerRutaPared2D(elA, elB);
             dPath = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ');
 
-            // Ubicar etiqueta sobre el tramo largo desplazado, escalonada si comparte corredor
             let maxSegLen = -1;
             let bestUx = 1, bestUy = 0;
             for (let i = 1; i < pts.length; i++) {
@@ -1047,7 +1034,6 @@ function renderizarCapaElectrica() {
                 ly += bestUy * despLong;
             }
         } else {
-            // Normalizar cuerda por ID para que curvas paralelas nunca se crucen entre sí
             const invertir = String(elA.id) > String(elB.id);
             const pBase1 = invertir ? elB : elA;
             const pBase2 = invertir ? elA : elB;
@@ -1063,7 +1049,6 @@ function renderizarCapaElectrica() {
             const cy = my + dx * factorCurva;
             dPath = `M ${elA.x} ${elA.y} Q ${cx.toFixed(3)} ${cy.toFixed(3)} ${elB.x} ${elB.y}`;
 
-            // Punto medio real sobre la curva Bézier B(0.5)
             lx = 0.25 * elA.x + 0.5 * cx + 0.25 * elB.x;
             ly = 0.25 * elA.y + 0.5 * cy + 0.25 * elB.y;
         }
@@ -1390,7 +1375,7 @@ function eliminarSeleccionElectrica() {
 }
 
 // ==========================================================================
-// 7. GESTOR DE CIRCUITOS E IMPORTACIÓN DESDE MÓDULO POTENCIA
+// 7. GESTOR DE CIRCUITOS E IMPORTACIÓN SELECCIONABLE DESDE POTENCIA
 // ==========================================================================
 function abrirModalCircuitosPlano() {
     let modal = document.getElementById('modalCircuitosPlano');
@@ -1398,18 +1383,25 @@ function abrirModalCircuitosPlano() {
         const div = document.createElement('div');
         div.innerHTML = `
             <div id="modalCircuitosPlano" class="modal-overlay oculto gpu-accel" style="z-index:10010;" onclick="if(event.target === this) cerrarModalCircuitosPlano()">
-                <div class="corp-modal-card" style="max-width:520px; width:94vw;">
+                <div class="corp-modal-card" style="max-width:560px; width:94vw;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-diagram-project" style="color:var(--ngc-neon);"></i> Circuitos del Plano</h3>
                         <button type="button" class="corp-btn-icon" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
                     </div>
-                    <div id="listaCircuitosModalPlano" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto; margin-bottom:10px;"></div>
-                    <div style="display:grid; grid-template-columns:68px 1fr 42px auto; gap:6px; align-items:center;">
+                    <div id="listaCircuitosModalPlano" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; margin-bottom:10px;"></div>
+                    <div style="display:grid; grid-template-columns:62px 1fr 78px 38px auto; gap:6px; align-items:center;">
                         <input type="text" id="nuevoCircId" placeholder="C5" maxlength="5" class="cad-input-mini">
                         <input type="text" id="nuevoCircNombre" placeholder="Ej: C5 - Iluminación Exterior" class="cad-input-mini">
+                        <select id="nuevoCircSeccion" class="cad-input-mini" title="Sección de fase/neutro">
+                            <option value="1.5">1,5 mm²</option>
+                            <option value="2.5" selected>2,5 mm²</option>
+                            <option value="4">4,0 mm²</option>
+                            <option value="6">6,0 mm²</option>
+                        </select>
                         <input type="color" id="nuevoCircColor" value="#9333ea" style="width:100%; height:30px; border:none; background:none; cursor:pointer;">
                         <button type="button" class="corp-btn-small primary-action" onclick="agregarCircuitoPlano()"><i class="fa-solid fa-plus"></i></button>
                     </div>
+                    <div id="panelSelectorPotenciaPlano" class="oculto" style="margin-top:10px; padding:8px; border-radius:8px; background:var(--ngc-bg-input); border:1px solid var(--ngc-privacy-border);"></div>
                     <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--ngc-privacy-border); display:flex; justify-content:space-between; gap:8px;">
                         <button type="button" class="corp-btn-small" onclick="importarCircuitosDesdePotencia()">
                             <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Importar de Potencia
@@ -1422,6 +1414,11 @@ function abrirModalCircuitosPlano() {
         document.body.appendChild(div);
         modal = document.getElementById('modalCircuitosPlano');
     }
+    const panelPot = document.getElementById('panelSelectorPotenciaPlano');
+    if (panelPot) {
+        panelPot.classList.add('oculto');
+        panelPot.innerHTML = '';
+    }
     renderizarListaCircuitosModal();
     modal.classList.remove('oculto');
 }
@@ -1433,26 +1430,43 @@ function cerrarModalCircuitosPlano() {
 function renderizarListaCircuitosModal() {
     const cont = document.getElementById('listaCircuitosModalPlano');
     if (!cont) return;
-    cont.innerHTML = (estadoPlano.circuitos || []).map(c => `
-        <div class="cad-room-item" style="cursor:default;">
-            <div style="display:flex; align-items:center; gap:8px;">
-                <span style="width:14px; height:14px; border-radius:4px; background:${c.color}; display:inline-block;"></span>
-                <div>
+    cont.innerHTML = (estadoPlano.circuitos || []).map((c, idx) => {
+        const secActual = parseFloat(c.seccion) || (c.id === 'C1' ? 1.5 : (c.id === 'C4' ? 4 : 2.5));
+        return `
+        <div class="cad-room-item" style="cursor:default; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                <span style="width:14px; height:14px; border-radius:4px; background:${c.color}; display:inline-block; flex-shrink:0;"></span>
+                <div style="min-width:0;">
                     <div class="cad-room-item-title">${escapeXmlPlano(c.nombre)}</div>
-                    <div class="cad-room-item-sub">ID: ${escapeXmlPlano(c.id)}</div>
+                    <div class="cad-room-item-sub">ID: ${escapeXmlPlano(c.id)} • Sección: ${String(secActual).replace('.', ',')} mm²</div>
                 </div>
             </div>
+            <select class="cad-input-mini" style="width:82px;" onchange="cambiarSeccionCircuitoPlano(${idx}, parseFloat(this.value))" title="Sección de conductores">
+                <option value="1.5" ${secActual === 1.5 ? 'selected' : ''}>1,5 mm²</option>
+                <option value="2.5" ${secActual === 2.5 ? 'selected' : ''}>2,5 mm²</option>
+                <option value="4" ${secActual === 4 ? 'selected' : ''}>4,0 mm²</option>
+                <option value="6" ${secActual === 6 ? 'selected' : ''}>6,0 mm²</option>
+            </select>
             ${estadoPlano.circuitos.length > 1 ? `
             <button type="button" class="corp-btn-small danger" onclick="eliminarCircuitoPlano('${escapeXmlPlano(c.id)}')">
                 <i class="fa-solid fa-trash"></i>
             </button>` : ''}
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
+}
+
+function cambiarSeccionCircuitoPlano(idx, sec) {
+    if (!estadoPlano.circuitos[idx] || isNaN(sec)) return;
+    guardarSnapshotUndo();
+    estadoPlano.circuitos[idx].seccion = sec;
+    marcarComputoDesactualizado();
+    guardarEstadoLocalPlano();
 }
 
 function agregarCircuitoPlano() {
     const id = (document.getElementById('nuevoCircId')?.value || '').trim().toUpperCase();
     const nombre = (document.getElementById('nuevoCircNombre')?.value || '').trim();
+    const seccion = parseFloat(document.getElementById('nuevoCircSeccion')?.value) || 2.5;
     const color = document.getElementById('nuevoCircColor')?.value || '#0284c7';
     if (!id || !nombre) return;
     if (estadoPlano.circuitos.some(c => c.id === id)) {
@@ -1460,7 +1474,7 @@ function agregarCircuitoPlano() {
         return;
     }
     guardarSnapshotUndo();
-    estadoPlano.circuitos.push({ id, nombre, color });
+    estadoPlano.circuitos.push({ id, nombre, seccion, color });
     document.getElementById('nuevoCircId').value = '';
     document.getElementById('nuevoCircNombre').value = '';
     actualizarSelectCircuitosUI();
@@ -1477,43 +1491,118 @@ function eliminarCircuitoPlano(id) {
     if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
+function aplicarCircuitosImportadosPotencia(listaCircuitos, tituloProyecto = 'Potencia') {
+    const paleta = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
+    guardarSnapshotUndo();
+    estadoPlano.circuitos = listaCircuitos.map((c, idx) => {
+        const idC = c.id || `C${idx + 1}`;
+        const tipoC = c.tipo || c.uso || 'Circuito';
+        const secC = parseFloat(c.seccionLN) || parseFloat(c.seccion) || (tipoC === 'IUG' ? 1.5 : (tipoC === 'TUE' || tipoC === 'ACU' ? 4.0 : 2.5));
+        return {
+            id: idC,
+            nombre: `${idC} - ${tipoC}${c.descripcion ? ' (' + c.descripcion + ')' : ''}`,
+            seccion: secC,
+            color: paleta[idx % paleta.length]
+        };
+    });
+    elecUI.circuitoActivo = estadoPlano.circuitos[0]?.id || 'C1';
+    actualizarSelectCircuitosUI();
+    renderizarListaCircuitosModal();
+    marcarComputoDesactualizado();
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+    notificarCad('Importado', `Se cargaron ${estadoPlano.circuitos.length} circuitos desde ${tituloProyecto}.`);
+}
+
+function confirmarSeleccionPotenciaPlano(idx) {
+    const proy = elecUI.proyectosPotenciaCache[idx];
+    if (!proy || !Array.isArray(proy.circuitos)) return;
+    aplicarCircuitosImportadosPotencia(proy.circuitos, proy.titulo);
+    const panel = document.getElementById('panelSelectorPotenciaPlano');
+    if (panel) panel.classList.add('oculto');
+}
+
 async function importarCircuitosDesdePotencia() {
+    const opciones = [];
+
+    // 1. Revisar si hay estado activo local en Potencia
+    try {
+        const rawLocal = localStorage.getItem('potencia_estado_actual');
+        if (rawLocal) {
+            const parsed = JSON.parse(rawLocal);
+            if (Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0) {
+                opciones.push({
+                    titulo: parsed.proyecto || parsed.cliNombre || 'Borrador Local de Potencia',
+                    cliente: parsed.cliNombre || '',
+                    circuitos: parsed.circuitos
+                });
+            }
+        }
+    } catch (e) {}
+
+    // 2. Consultar todos los proyectos en Firebase Firestore
     if (!db && typeof inicializarFirebasePlano === 'function') inicializarFirebasePlano();
     const uid = typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null;
-    if (!uid || !db) {
-        notificarCad('Sin Sesión', 'Iniciá sesión para importar circuitos desde Potencia.');
+    if (uid && db) {
+        try {
+            const snap = await db.collection('perfiles').doc(uid).collection('borradores_potencia').get();
+            snap.forEach(doc => {
+                const d = doc.data();
+                if (Array.isArray(d.circuitos) && d.circuitos.length > 0) {
+                    opciones.push({
+                        titulo: d.nombre || d.proyecto || d.cliNombre || `Proyecto (${doc.id.slice(0, 6)})`,
+                        cliente: d.cliNombre || d.cliente?.nombre || '',
+                        circuitos: d.circuitos
+                    });
+                }
+            });
+        } catch (e) {
+            console.error('Error leyendo borradores_potencia:', e);
+        }
+    }
+
+    if (opciones.length === 0) {
+        notificarCad('Sin Datos', 'No se encontraron proyectos con circuitos en Potencia.');
         return;
     }
-    try {
-        const snap = await db.collection('perfiles').doc(uid).collection('borradores_potencia').limit(1).get();
-        if (snap.empty) {
-            notificarCad('Sin Datos', 'No hay proyectos guardados en Potencia.');
-            return;
-        }
-        const data = snap.docs[0].data();
-        const paleta = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
-        if (Array.isArray(data.circuitos) && data.circuitos.length > 0) {
-            guardarSnapshotUndo();
-            estadoPlano.circuitos = data.circuitos.map((c, idx) => ({
-                id: c.id || `C${idx + 1}`,
-                nombre: `${c.id || 'C' + (idx + 1)} - ${c.tipo || c.uso || 'Circuito'}`,
-                seccion: parseFloat(c.seccionLN) || 2.5,
-                color: paleta[idx % paleta.length]
-            }));
-            actualizarSelectCircuitosUI();
-            renderizarListaCircuitosModal();
-            guardarEstadoLocalPlano();
-            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
-            notificarCad('Importado', `Se cargaron ${estadoPlano.circuitos.length} circuitos desde Potencia.`);
-        }
-    } catch (e) {
-        console.error('Error importando desde Potencia:', e);
-        notificarCad('Error', 'No se pudieron leer los circuitos de Potencia.');
+
+    // Priorizar proyectos que coincidan con el cliente vinculado al plano
+    const cliPlano = (estadoPlano.cliente?.nombre || '').trim().toLowerCase();
+    if (cliPlano) {
+        opciones.sort((a, b) => {
+            const matchA = a.cliente.toLowerCase().includes(cliPlano) ? 1 : 0;
+            const matchB = b.cliente.toLowerCase().includes(cliPlano) ? 1 : 0;
+            return matchB - matchA;
+        });
+    }
+
+    if (opciones.length === 1) {
+        aplicarCircuitosImportadosPotencia(opciones[0].circuitos, opciones[0].titulo);
+        return;
+    }
+
+    elecUI.proyectosPotenciaCache = opciones;
+    const panel = document.getElementById('panelSelectorPotenciaPlano');
+    if (panel) {
+        panel.innerHTML = `
+            <div style="font-size:0.75rem; font-weight:700; margin-bottom:6px; color:var(--ngc-neon);">
+                Seleccioná el cálculo de Potencia a importar:
+            </div>
+            <div style="display:flex; flex-direction:column; gap:5px; max-height:135px; overflow-y:auto;">
+                ${opciones.map((op, idx) => `
+                    <button type="button" class="corp-btn-small" style="justify-content:space-between; width:100%; text-align:left;" onclick="confirmarSeleccionPotenciaPlano(${idx})">
+                        <span><strong>${escapeXmlPlano(op.titulo)}</strong>${op.cliente ? ' • ' + escapeXmlPlano(op.cliente) : ''}</span>
+                        <span style="color:var(--ngc-neon);">${op.circuitos.length} circ.</span>
+                    </button>
+                `).join('')}
+            </div>
+        `;
+        panel.classList.remove('oculto');
     }
 }
 
 // ==========================================================================
-// 8. CÓMPUTO DE MATERIALES 2.5D Y PUENTE CON MÓDULO MATERIALES
+// 8. CÓMPUTO DE MATERIALES 2.5D (AEA 90364) Y PUENTE CON MATERIALES
 // ==========================================================================
 function marcarComputoDesactualizado() {
     if (Array.isArray(estadoPlano.materialesEditados) && estadoPlano.materialesEditados.length > 0) {
@@ -1544,24 +1633,26 @@ function calcularComputoElectrico25D() {
         const L = calcularLongitudTramo25D(tr);
         if (L <= 0) return;
         metrosCanoNeto += L;
-        const Lhilo = L + 0.40;
+        const Lhilo = L + 0.40; // +0,20 m de chicote en cada extremo
 
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
         const tipos = [elA?.tipo, elB?.tipo];
         const cid = (tr.circuitoId || 'C1').toUpperCase();
+        const circObj = (estadoPlano.circuitos || []).find(c => (c.id || '').toUpperCase() === cid);
+        const seccionCirc = parseFloat(circObj?.seccion) || 0;
 
         if (tipos.includes('LLAVE_1P')) {
-            cables.f15 += Lhilo; cables.ret15 += Lhilo;
+            cables.f15 += Lhilo; cables.ret15 += Lhilo; cables.pe15 += Lhilo;
         } else if (tipos.includes('LLAVE_2P')) {
-            cables.f15 += Lhilo; cables.ret15 += Lhilo * 2;
+            cables.f15 += Lhilo; cables.ret15 += Lhilo * 2; cables.pe15 += Lhilo;
         } else if (tipos.includes('LLAVE_3P')) {
-            cables.f15 += Lhilo; cables.ret15 += Lhilo * 3;
+            cables.f15 += Lhilo; cables.ret15 += Lhilo * 3; cables.pe15 += Lhilo;
         } else if (tipos.includes('LLAVE_COMB')) {
-            cables.ret15 += Lhilo * 3;
-        } else if (cid === 'C4' || tipos.includes('TOMA_20A')) {
+            cables.ret15 += Lhilo * 3; cables.pe15 += Lhilo;
+        } else if (seccionCirc >= 4 || cid === 'C4' || tipos.includes('TOMA_20A')) {
             cables.f40 += Lhilo; cables.n40 += Lhilo; cables.pe40 += Lhilo;
-        } else if (cid === 'C2' || cid === 'C3' || tipos.includes('TOMA_10A') || tipos.includes('TOMA_DOBLE')) {
+        } else if (seccionCirc === 2.5 || cid === 'C2' || cid === 'C3' || tipos.includes('TOMA_10A') || tipos.includes('TOMA_DOBLE')) {
             cables.f25 += Lhilo; cables.n25 += Lhilo; cables.pe25 += Lhilo;
         } else {
             cables.f15 += Lhilo; cables.n15 += Lhilo; cables.pe15 += Lhilo;
@@ -1664,6 +1755,18 @@ function obtenerItemsComputoActivos() {
     return { ...calc, desactualizado: false };
 }
 
+function cambiarParametroComputoPlano(tipo, valor) {
+    if (tipo === 'CANO') {
+        elecUI.canoDiamActivo = valor;
+    } else if (tipo === 'DESP') {
+        const pct = parseInt(valor, 10);
+        if (!isNaN(pct)) elecUI.desperdicioPct = pct;
+    }
+    estadoPlano.materialesEditados = null;
+    estadoPlano.computoDesactualizado = false;
+    abrirModalComputoElectrico();
+}
+
 function abrirModalComputoElectrico() {
     let modal = document.getElementById('modalComputoElectrico');
     if (!modal) {
@@ -1674,6 +1777,24 @@ function abrirModalComputoElectrico() {
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-boxes-stacked" style="color:var(--ngc-neon);"></i> Cómputo de Materiales 2.5D</h3>
                         <button type="button" class="corp-btn-icon" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px; padding:8px; border-radius:8px; background:var(--ngc-bg-input); border:1px solid var(--ngc-privacy-border); font-size:0.78rem;">
+                        <label style="display:inline-flex; align-items:center; gap:5px;">
+                            <span>Caño:</span>
+                            <select id="selCanoDiamComputo" class="cad-input-mini" style="width:auto;" onchange="cambiarParametroComputoPlano('CANO', this.value)">
+                                <option value='3/4" (Ø 20mm)'>3/4" (Ø 20mm)</option>
+                                <option value='7/8" (Ø 22mm)'>7/8" (Ø 22mm)</option>
+                                <option value='1" (Ø 25mm)'>1" (Ø 25mm)</option>
+                            </select>
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:5px;">
+                            <span>Desperdicio:</span>
+                            <select id="selDespComputo" class="cad-input-mini" style="width:auto;" onchange="cambiarParametroComputoPlano('DESP', this.value)">
+                                <option value="5">+5%</option>
+                                <option value="10">+10%</option>
+                                <option value="15">+15%</option>
+                            </select>
+                        </label>
                     </div>
                     <div id="contenidoModalComputoElectrico" style="flex:1; overflow-y:auto;"></div>
                     <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--ngc-privacy-border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
@@ -1694,12 +1815,23 @@ function abrirModalComputoElectrico() {
         modal = document.getElementById('modalComputoElectrico');
     }
 
+    const selCano = document.getElementById('selCanoDiamComputo');
+    const selDesp = document.getElementById('selDespComputo');
+    if (selCano) selCano.value = elecUI.canoDiamActivo;
+    if (selDesp) selDesp.value = String(elecUI.desperdicioPct);
+
     const comp = obtenerItemsComputoActivos();
     const cont = document.getElementById('contenidoModalComputoElectrico');
     if (cont) {
         if (comp.items.length === 0) {
             cont.innerHTML = `<p style="text-align:center; padding:20px; color:var(--ngc-text-faded);">Insertá bocas y conectá cañerías para generar el cómputo automático.</p>`;
         } else {
+            const avisoDesact = comp.desactualizado
+                ? `<div style="margin-bottom:8px; padding:6px 10px; border-radius:6px; background:rgba(245,158,11,0.14); border:1px solid #f59e0b; font-size:0.75rem; color:#f59e0b;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Modificaste el plano después de editar en Materiales. Tocá <strong>Recalcular desde Plano</strong> para actualizar cantidades.
+                   </div>`
+                : '';
+
             const filas = comp.items.map((it, i) => `
                 <tr>
                     <td style="padding:6px 8px; border-bottom:1px solid var(--ngc-privacy-border);">${i + 1}</td>
@@ -1711,6 +1843,7 @@ function abrirModalComputoElectrico() {
             `).join('');
 
             cont.innerHTML = `
+                ${avisoDesact}
                 <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
                     <span><strong>Bocas / Cajas:</strong> ${comp.totalBocas}</span>
                     <span><strong>Tramos:</strong> ${comp.totalTramos}</span>
@@ -1762,9 +1895,14 @@ function enviarComputoPlanoAMateriales() {
         cliNombre: estadoPlano.cliente?.nombre || '',
         cliDireccion: estadoPlano.cliente?.direccion || '',
         cliProyecto: estadoPlano.nombre || 'Plano Integral CAD',
+        proyecto: estadoPlano.nombre || 'Plano Integral CAD',
+        cliente: estadoPlano.cliente || null,
         items: comp.items.map((it, idx) => ({
             id: Date.now() + idx,
             rubro: it.rubro || 'Material',
+            desc: it.material,
+            cant: Number(it.cantidad || 1),
+            unid: it.unidad || 'UNID',
             material: it.material,
             cantidad: Number(it.cantidad || 1),
             unidad: it.unidad || 'UNID',
@@ -1772,17 +1910,24 @@ function enviarComputoPlanoAMateriales() {
         }))
     };
 
-    localStorage.setItem('villaser_computo_plano', JSON.stringify(paquete));
+    localStorage.setItem('villaser_computo_croquis', JSON.stringify(paquete));
     window.location.href = '../materiales/index.html?from=plano';
 }
 
 function verificarRetornoMaterialesPlano() {
-    const raw = localStorage.getItem('villaser_computo_plano_return');
+    const raw = localStorage.getItem('villaser_computo_croquis_return') || localStorage.getItem('villaser_computo_plano_return');
     if (!raw) return;
     try {
         const ret = JSON.parse(raw);
+        if (ret.origen && ret.origen !== 'plano') return;
         if (Array.isArray(ret.items)) {
-            estadoPlano.materialesEditados = ret.items;
+            estadoPlano.materialesEditados = ret.items.map(it => ({
+                rubro: it.rubro || 'Material',
+                material: it.desc || it.material || 'Material',
+                cantidad: Number(it.cant ?? it.cantidad ?? 1),
+                unidad: it.unid || it.unidad || 'UNID',
+                nota: it.nota || 'Editado en Materiales'
+            }));
             estadoPlano.computoDesactualizado = false;
             guardarEstadoLocalPlano();
             actualizarBadgeBotonComputo();
@@ -1791,6 +1936,7 @@ function verificarRetornoMaterialesPlano() {
     } catch (e) {
         console.warn('Error leyendo retorno de materiales en Plano:', e);
     } finally {
+        localStorage.removeItem('villaser_computo_croquis_return');
         localStorage.removeItem('villaser_computo_plano_return');
     }
 }
