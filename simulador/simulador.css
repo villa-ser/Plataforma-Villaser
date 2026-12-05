@@ -782,3 +782,60 @@ body.sim-body {
     word-break: break-word;
     overflow-wrap: anywhere;
 }
+
+/* Selector visual de color para Piloto Luminoso */
+.sim-piloto-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.sim-piloto-btn {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main);
+    cursor: pointer;
+    text-align: left;
+    transition: 0.15s ease;
+}
+
+.sim-piloto-btn:hover {
+    border-color: var(--ngc-neon);
+}
+
+.sim-piloto-btn.active {
+    border-color: var(--ngc-neon);
+    background: rgba(35, 116, 225, 0.16);
+    box-shadow: 0 0 0 1px var(--ngc-neon);
+}
+
+.sim-piloto-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.sim-piloto-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.sim-piloto-info strong {
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.sim-piloto-info small {
+    font-size: 0.67rem;
+    color: var(--ngc-text-faded);
+}
