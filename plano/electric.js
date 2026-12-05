@@ -1,461 +1,211 @@
 /* ==========================================================================
-   VILLASER GESTIÓN - MOTOR ELÉCTRICO CAD INTEGRAL (ETAPA 2)
-   - Símbolos vectoriales IRAM / IEC 60617 embebidos 100% offline
-   - Imán a doble cara de muro con detección de ambiente y aberturas
-   - Trazado de cañerías por circuito (Techo / Pared / Contrapiso)
-   - Cómputo 2.5D real + Puente Bidireccional con Potencia y Materiales
-   - Atajos: [Tab/2] Etapa | [B] Boca | [A] Aplique | [T] Toma | [D] Doble |
-             [E] Toma 20A | [L] Llave 1P | [G] Tablero | [K] Caño
+   VILLASER GESTIÓN - MOTOR CAD ELÉCTRICO (ETAPA 2: SIMBOLOGÍA IRAM + 2.5D)
+   - Imán a doble cara de muro con orientación automática hacia el ambiente
+   - Trazado de cañerías por circuito con línea continua (Techo / Pared / Contrapiso)
+   - Etiquetas arrastrables libremente para cañerías y bocas eléctricas
+   - Detección automática de ubicación Interior vs. Exterior
+   - Cómputo 2.5D + Puente con Potencia y Materiales
    ========================================================================== */
 
-const ALTURAS_Z_DEFECTO = {
-    BOCA_TECHO: 2.60,
-    APLIQUE: 2.10,
-    TOMA_SIMPLE: 0.30,
-    TOMA_DOBLE: 0.30,
-    TOMA_ESPECIAL: 1.10,
-    LLAVE_1P: 1.10,
-    LLAVE_2P: 1.10,
-    LLAVE_3P: 1.10,
-    LLAVE_COMB: 1.10,
-    TABLERO: 1.60,
-    CAJA_PASO: 2.40
-};
-
 const CATALOGO_ELEM_IRAM = {
-    BOCA_TECHO:    { nombre: 'Boca de Techo (Centro)',     prefijo: 'B',  montaje: 'TECHO', circuitoDef: 'C1', caja: 'Octogonal Grande',   modulos: [] },
-    APLIQUE:       { nombre: 'Aplique de Pared',           prefijo: 'AP', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Octogonal Chica',    modulos: [] },
-    TOMA_SIMPLE:   { nombre: 'Tomacorriente Simple 10A',   prefijo: 'T',  montaje: 'MURO',  circuitoDef: 'C2', caja: 'Rectangular 10×5',   modulos: ['1× Módulo Toma 10A (IRAM 2071)'] },
-    TOMA_DOBLE:    { nombre: 'Tomacorriente Doble 2×10A',  prefijo: 'TD', montaje: 'MURO',  circuitoDef: 'C2', caja: 'Rectangular 10×5',   modulos: ['2× Módulos Toma 10A (IRAM 2071)'] },
-    TOMA_ESPECIAL: { nombre: 'Toma Uso Especial 20A',      prefijo: 'TE', montaje: 'MURO',  circuitoDef: 'C3', caja: 'Rectangular 10×5',   modulos: ['1× Módulo Toma 20A (IRAM 2071)'] },
-    LLAVE_1P:      { nombre: 'Llave Interruptora 1 Punto', prefijo: 'LL', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Rectangular 10×5',   modulos: ['1× Módulo Punto 10A (IRAM 2007)'] },
-    LLAVE_2P:      { nombre: 'Llave Interruptora 2 Puntos',prefijo: 'LL', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Rectangular 10×5',   modulos: ['2× Módulos Punto 10A (IRAM 2007)'] },
-    LLAVE_3P:      { nombre: 'Llave Interruptora 3 Puntos',prefijo: 'LL', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Rectangular 10×5',   modulos: ['3× Módulos Punto 10A (IRAM 2007)'] },
-    LLAVE_COMB:    { nombre: 'Llave Combinación',          prefijo: 'LC', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Rectangular 10×5',   modulos: ['1× Módulo Combinación 10A'] },
-    TABLERO:       { nombre: 'Tablero Seccional / Princ.', prefijo: 'TS', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Gabinete DIN Embutir', modulos: [] },
-    CAJA_PASO:     { nombre: 'Caja de Paso / Derivación',  prefijo: 'CP', montaje: 'MURO',  circuitoDef: 'C1', caja: 'Caja Cuadrada 10×10',  modulos: [] }
+    BOCA_TECHO: { prefijo: 'B',  nombre: 'Boca de Centro (Techo)',      zDefault: 2.60, enPared: false, circDefault: 'C1' },
+    APLIQUE:    { prefijo: 'AP', nombre: 'Aplique de Pared',            zDefault: 2.10, enPared: true,  circDefault: 'C1' },
+    LLAVE_1P:   { prefijo: 'LL', nombre: 'Llave 1 Punto',               zDefault: 1.10, enPared: true,  circDefault: 'C1' },
+    LLAVE_2P:   { prefijo: 'LL', nombre: 'Llave 2 Puntos',              zDefault: 1.10, enPared: true,  circDefault: 'C1' },
+    LLAVE_3P:   { prefijo: 'LL', nombre: 'Llave 3 Puntos',              zDefault: 1.10, enPared: true,  circDefault: 'C1' },
+    LLAVE_COMB: { prefijo: 'LC', nombre: 'Llave Combinación',           zDefault: 1.10, enPared: true,  circDefault: 'C1' },
+    TOMA_10A:   { prefijo: 'T',  nombre: 'Tomacorriente Simple 10A',    zDefault: 0.30, enPared: true,  circDefault: 'C2' },
+    TOMA_DOBLE: { prefijo: 'T',  nombre: 'Tomacorriente Doble 2×10A',   zDefault: 0.30, enPared: true,  circDefault: 'C2' },
+    TOMA_20A:   { prefijo: 'TE', nombre: 'Tomacorriente Especial 20A',  zDefault: 1.10, enPared: true,  circDefault: 'C3' },
+    TABLERO:    { prefijo: 'TS', nombre: 'Tablero Seccional / Principal', zDefault: 1.60, enPared: true, circDefault: 'C1' },
+    CAJA_PASO:  { prefijo: 'CP', nombre: 'Caja de Paso / Derivación',   zDefault: 2.40, enPared: true,  circDefault: 'C1' }
 };
 
 const elecUI = {
-    etapaActiva: 'ARQUITECTURA', // 'ARQUITECTURA' | 'ELECTRICIDAD'
+    etapaActiva: 'ARQ', // 'ARQ' | 'ELEC'
+    herramienta: null,  // 'ELEC_BOCA_TECHO' | 'ELEC_TOMA_10A' | ... | 'ELEC_TRAMO'
     circuitoActivo: 'C1',
-    recorridoActivo: 'AUTO',     // 'AUTO' | 'TECHO' | 'PARED' | 'CONTRAPISO'
-    origenTramoId: null,
+    recorridoActivo: 'TECHO', // 'TECHO' | 'PARED' | 'CONTRAPISO'
+    canoDiamActivo: '3/4" (Ø 20mm)',
     desperdicioPct: 10,
-    snapMuroActual: null,        // Preview magnético sobre doble cara de muro
-    arrastrandoElemId: null,
-    arrastreMovido: false
+    capaVisible: true,
+    origenTramoId: null,
+    snapMuroActual: null,
+    arrastrandoElemId: null
 };
 
-let motorElectricoInicializado = false;
-
 // ==========================================================================
-// 1. INICIALIZACIÓN DE CAPAS SVG, BARRA DE ETAPA 2 Y MODALES
+// 1. INICIALIZACIÓN Y SINCRONIZACIÓN DE CAPAS SVG
 // ==========================================================================
-function iniciarMotorElectrico() {
-    if (motorElectricoInicializado) return;
-    motorElectricoInicializado = true;
-
-    asegurarEstructuraElectricaEstado();
+document.addEventListener('DOMContentLoaded', () => {
     inyectarCapasSvgElectricas();
-    inyectarBarraYModalesElectricos();
     inicializarEventosLienzoElectrico();
-    inicializarAtajosTecladoElectricos();
-    renderizarCapaElectrica();
-    verificarRetornoDesdeMaterialesPlano();
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', iniciarMotorElectrico);
-} else {
-    iniciarMotorElectrico();
-}
-
-function asegurarEstructuraElectricaEstado() {
-    if (typeof estadoPlano === 'undefined') return;
-
-    if (!Array.isArray(estadoPlano.circuitos) || estadoPlano.circuitos.length === 0) {
-        estadoPlano.circuitos = [
-            { id: 'C1', nombre: 'C1 - IUG General', tipo: 'IUG', seccion: 1.5, color: '#2563eb' },
-            { id: 'C2', nombre: 'C2 - TUG General', tipo: 'TUG', seccion: 2.5, color: '#059669' },
-            { id: 'C3', nombre: 'C3 - TUE Cocina',  tipo: 'TUE', seccion: 4.0, color: '#d97706' },
-            { id: 'C4', nombre: 'C4 - ACU Aire',    tipo: 'ACU', seccion: 2.5, color: '#dc2626' }
-        ];
-    } else {
-        estadoPlano.circuitos = estadoPlano.circuitos.map(c => ({
-            tipo: c.tipo || (c.id === 'C1' ? 'IUG' : (c.id === 'C3' ? 'TUE' : (c.id === 'C4' ? 'ACU' : 'TUG'))),
-            seccion: c.seccion || (c.id === 'C1' ? 1.5 : (c.id === 'C3' ? 4.0 : 2.5)),
-            ...c
-        }));
+    verificarRetornoMaterialesPlano();
+    actualizarSelectCircuitosUI();
+    actualizarBadgeBotonComputo();
+    if (typeof renderizarTodoPlano === 'function') {
+        renderizarTodoPlano();
     }
-    if (!Array.isArray(estadoPlano.elementosElectricos)) estadoPlano.elementosElectricos = [];
-    if (!Array.isArray(estadoPlano.tramosElectricos)) estadoPlano.tramosElectricos = [];
-    if (estadoPlano.materialesEditados === undefined) estadoPlano.materialesEditados = null;
-    if (estadoPlano.computoDesactualizado === undefined) estadoPlano.computoDesactualizado = false;
-    if (typeof cadUI !== 'undefined' && cadUI.capas && cadUI.capas.electricidad === undefined) {
-        cadUI.capas.electricidad = true;
-    }
-}
-
-function marcarComputoDesactualizadoSiCorresponde() {
-    if (Array.isArray(estadoPlano.materialesEditados) && estadoPlano.materialesEditados.length > 0) {
-        estadoPlano.computoDesactualizado = true;
-    }
-}
+});
 
 function inyectarCapasSvgElectricas() {
     const vp = document.getElementById('viewportTransformGroup');
     if (!vp) return;
-    const layerHandles = document.getElementById('layerHandles');
+    const handles = document.getElementById('layerHandles');
 
     if (!document.getElementById('layerTramosElectricos')) {
-        const gTramos = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        gTramos.id = 'layerTramosElectricos';
-        if (layerHandles) vp.insertBefore(gTramos, layerHandles);
-        else vp.appendChild(gTramos);
+        const gTr = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        gTr.setAttribute('id', 'layerTramosElectricos');
+        if (handles) vp.insertBefore(gTr, handles);
+        else vp.appendChild(gTr);
     }
+
     if (!document.getElementById('layerElementosElectricos')) {
-        const gElems = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        gElems.id = 'layerElementosElectricos';
-        if (layerHandles) vp.insertBefore(gElems, layerHandles);
-        else vp.appendChild(gElems);
+        const gEl = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        gEl.setAttribute('id', 'layerElementosElectricos');
+        if (handles) vp.insertBefore(gEl, handles);
+        else vp.appendChild(gEl);
     }
 }
 
-function inyectarBarraYModalesElectricos() {
-    if (document.getElementById('elecStageSwitcher')) return;
-
-    const btnSelRef = document.getElementById('tool-SELECCIONAR') || document.querySelector('.cad-tool-btn');
-    const toolbar = document.getElementById('cadTopToolbar')
-        || document.querySelector('.cad-toolbar')
-        || document.querySelector('.cad-topbar')
-        || (btnSelRef ? (btnSelRef.closest('header, nav, .cad-topbar, .cad-header, .cad-toolbar') || btnSelRef.parentElement) : null);
-
-    // 1. Selector de Etapa 1 (Arquitectura) vs Etapa 2 (Electricidad)
-    const switcher = document.createElement('div');
-    switcher.id = 'elecStageSwitcher';
-    switcher.style.cssText = 'display:inline-flex; align-items:center; gap:4px; background:var(--ngc-bg-input); padding:3px; border-radius:8px; border:1px solid var(--ngc-privacy-border); margin-right:4px; flex-shrink:0;';
-    switcher.innerHTML = `
-        <button type="button" id="btnEtapaArq" class="corp-btn-small primary-action" style="padding:4px 8px; font-size:0.73rem;" onclick="cambiarEtapaPlano('ARQUITECTURA')" title="Etapa 1: Muros, ambientes y aberturas">
-            <i class="fa-solid fa-vector-square"></i> 1. Arquitectura
-        </button>
-        <button type="button" id="btnEtapaElec" class="corp-btn-small" style="padding:4px 8px; font-size:0.73rem;" onclick="cambiarEtapaPlano('ELECTRICIDAD')" title="Etapa 2: Bocas, tomas, llaves y cañerías (Atajo: Tab o 2)">
-            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> 2. Electricidad
-        </button>
-    `;
-
-    // 2. Cinta de herramientas eléctricas (Etapa 2) con catálogo IRAM completo
-    const ribbon = document.createElement('div');
-    ribbon.id = 'elecRibbonToolbar';
-    ribbon.className = 'oculto';
-    ribbon.style.cssText = 'display:none; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 10px; background:var(--ngc-glass); border-bottom:1px solid var(--ngc-privacy-border); z-index:25; width:100%; box-sizing:border-box;';
-    ribbon.innerHTML = `
-        <button type="button" id="tool-ELEC_SELECCIONAR" class="cad-tool-btn elec-tool-btn active" onclick="seleccionarHerramientaElectrica('SELECCIONAR')" title="Seleccionar o mover cajas (Esc / V)">
-            <i class="fa-solid fa-arrow-pointer"></i><span>Sel. (V)</span>
-        </button>
-        <div style="width:1px; height:22px; background:var(--ngc-privacy-border);"></div>
-        <button type="button" id="tool-ELEC_BOCA_TECHO" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_BOCA_TECHO')" title="Boca de Techo / Centro (Atajo: B)">
-            <i class="fa-regular fa-sun"></i><span>Boca (B)</span>
-        </button>
-        <button type="button" id="tool-ELEC_APLIQUE" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_APLIQUE')" title="Aplique de Pared (Atajo: A)">
-            <i class="fa-solid fa-lightbulb"></i><span>Aplique (A)</span>
-        </button>
-        <button type="button" id="tool-ELEC_TOMA_SIMPLE" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TOMA_SIMPLE')" title="Tomacorriente Simple 10A (Atajo: T)">
-            <i class="fa-solid fa-plug"></i><span>Toma (T)</span>
-        </button>
-        <button type="button" id="tool-ELEC_TOMA_DOBLE" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TOMA_DOBLE')" title="Tomacorriente Doble 2×10A (Atajo: D)">
-            <i class="fa-solid fa-plug-circle-plus"></i><span>Doble (D)</span>
-        </button>
-        <button type="button" id="tool-ELEC_TOMA_ESPECIAL" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TOMA_ESPECIAL')" title="Toma Especial 20A / ACU (Atajo: E)">
-            <i class="fa-solid fa-plug-circle-bolt"></i><span>20A (E)</span>
-        </button>
-        <button type="button" id="tool-ELEC_LLAVE_1P" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_1P')" title="Llave 1 Punto (Atajo: L)">
-            <i class="fa-solid fa-toggle-on"></i><span>Llave (L)</span>
-        </button>
-        <button type="button" id="tool-ELEC_LLAVE_2P" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_2P')" title="Llave 2 Puntos">
-            <i class="fa-solid fa-sliders"></i><span>2P</span>
-        </button>
-        <button type="button" id="tool-ELEC_LLAVE_3P" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_3P')" title="Llave 3 Puntos">
-            <i class="fa-solid fa-bars-staggered"></i><span>3P</span>
-        </button>
-        <button type="button" id="tool-ELEC_LLAVE_COMB" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_COMB')" title="Llave Combinación">
-            <i class="fa-solid fa-code-branch"></i><span>Comb.</span>
-        </button>
-        <button type="button" id="tool-ELEC_TABLERO" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TABLERO')" title="Tablero TP / TS (Atajo: G)">
-            <i class="fa-solid fa-table-cells"></i><span>Tablero (G)</span>
-        </button>
-        <button type="button" id="tool-ELEC_CAJA_PASO" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_CAJA_PASO')" title="Caja de Paso / Derivación">
-            <i class="fa-regular fa-square-plus"></i><span>Paso</span>
-        </button>
-        <div style="width:1px; height:22px; background:var(--ngc-privacy-border);"></div>
-        <button type="button" id="tool-ELEC_TRAMO" class="cad-tool-btn elec-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TRAMO')" title="Unir cajas con cañería / cable (Atajo: K)">
-            <i class="fa-solid fa-bezier-curve"></i><span>Caño (K)</span>
-        </button>
-        <select id="selCircuitoActivoElec" class="cad-input-mini" style="width:auto; min-width:132px; font-weight:700;" onchange="elecUI.circuitoActivo = this.value;" title="Circuito activo">
-        </select>
-        <select id="selRecorridoActivoElec" class="cad-input-mini" style="width:auto; min-width:105px;" onchange="elecUI.recorridoActivo = this.value;" title="Modo de canalización">
-            <option value="AUTO">Trazo: Auto</option>
-            <option value="TECHO">Por Techo (Losa)</option>
-            <option value="PARED">Por Pared</option>
-            <option value="CONTRAPISO">Por Contrapiso</option>
-        </select>
-        <button type="button" class="corp-btn-small" onclick="abrirModalCircuitosPlano()" title="Gestionar circuitos o importar de Potencia">
-            <i class="fa-solid fa-bolt"></i> Circuitos
-        </button>
-        <button type="button" id="btnAbrirComputoElec" class="corp-btn-small success-btn" onclick="abrirModalComputoElectrico()" title="Ver cómputo 2.5D y editar/cotizar en Materiales">
-            <i class="fa-solid fa-calculator"></i> Cómputo 2.5D
-        </button>
-    `;
-
-    if (toolbar && toolbar.parentNode) {
-        toolbar.insertBefore(switcher, toolbar.firstChild);
-        toolbar.parentNode.insertBefore(ribbon, toolbar.nextSibling);
-    } else {
-        const wrap = document.getElementById('cadCanvasWrapper');
-        if (wrap && wrap.parentNode) {
-            const fallbackBar = document.createElement('div');
-            fallbackBar.style.cssText = 'display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--ngc-glass); border-bottom:1px solid var(--ngc-privacy-border);';
-            fallbackBar.appendChild(switcher);
-            wrap.parentNode.insertBefore(fallbackBar, wrap);
-            wrap.parentNode.insertBefore(ribbon, wrap);
-        }
-    }
-
-    actualizarSelectCircuitosUI();
-
-    // 3. Modales de Gestión de Circuitos y Cómputo 2.5D <-> Materiales (con clases oficiales PWA)
-    if (!document.getElementById('modalCircuitosPlano')) {
-        const modalesDiv = document.createElement('div');
-        modalesDiv.innerHTML = `
-            <div id="modalCircuitosPlano" class="modal-overlay oculto gpu-accel" style="z-index:10000;" onclick="if(event.target === this) cerrarModalCircuitosPlano()">
-                <div class="corp-modal-card" style="max-width:520px; width:94%;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                        <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Circuitos Eléctricos del Plano</h3>
-                        <button type="button" class="corp-btn-icon" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-                        <button type="button" class="corp-btn-small primary-action" onclick="agregarNuevoCircuitoPlano()">
-                            <i class="fa-solid fa-plus"></i> Nuevo Circuito
-                        </button>
-                        <button type="button" class="corp-btn-small" onclick="importarCircuitosDesdePotencia()">
-                            <i class="fa-solid fa-file-import" style="color:#f59e0b;"></i> Importar de Potencia
-                        </button>
-                    </div>
-                    <div id="listaCircuitosModalPlano" style="max-height:290px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
-                </div>
-            </div>
-
-            <div id="modalComputoElectrico" class="modal-overlay oculto gpu-accel" style="z-index:10000;" onclick="if(event.target === this) cerrarModalComputoElectrico()">
-                <div class="corp-modal-card" style="max-width:720px; width:95%;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                        <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-calculator corp-accent-color"></i> Cómputo 2.5D de Cañerías, Cables y Materiales</h3>
-                        <button type="button" class="corp-btn-icon" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding:8px 10px; background:var(--ngc-bg-input); border:1px solid var(--ngc-privacy-border); border-radius:8px;">
-                        <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem;">
-                            <span>Desperdicio obra:</span>
-                            <select id="selDesperdicioElec" class="cad-input-mini" style="width:auto;" onchange="elecUI.desperdicioPct = parseInt(this.value,10) || 10; renderizarTablaComputoElectrico();">
-                                <option value="5" ${elecUI.desperdicioPct === 5 ? 'selected' : ''}>+5%</option>
-                                <option value="10" ${elecUI.desperdicioPct === 10 ? 'selected' : ''}>+10%</option>
-                                <option value="15" ${elecUI.desperdicioPct === 15 ? 'selected' : ''}>+15%</option>
-                            </select>
-                        </div>
-                        <div id="kpiResumenComputoElec" style="font-size:0.78rem; font-weight:700; color:var(--ngc-neon);"></div>
-                    </div>
-                    <div id="bannerEstadoCatalogoPlano"></div>
-                    <div id="contenedorTablaComputoElec" style="max-height:330px; overflow-y:auto; border:1px solid var(--ngc-privacy-border); border-radius:8px; padding:6px;"></div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap;">
-                        <div id="zonaBotonResetComputo"></div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-left:auto;">
-                            <button type="button" class="corp-btn-small" onclick="copiarComputoWhatsApp()">
-                                <i class="fa-brands fa-whatsapp" style="color:#22c55e;"></i> Copiar Lista
-                            </button>
-                            <button type="button" class="corp-btn-small primary-action" onclick="enviarComputoPlanoAMateriales()">
-                                <i class="fa-solid fa-boxes-stacked"></i> Editar / Cotizar en Materiales
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(modalesDiv);
-    }
-}
-
-// ==========================================================================
-// 2. CAMBIO DE ETAPA (ARQUITECTURA <-> ELECTRICIDAD) Y ATAJOS DE TECLADO
-// ==========================================================================
 function cambiarEtapaPlano(etapa) {
     elecUI.etapaActiva = etapa;
+    elecUI.herramienta = null;
     elecUI.origenTramoId = null;
     elecUI.snapMuroActual = null;
-    cadUI.seleccion = null;
 
-    const esElec = etapa === 'ELECTRICIDAD';
-    document.getElementById('btnEtapaArq')?.classList.toggle('primary-action', !esElec);
-    document.getElementById('btnEtapaElec')?.classList.toggle('primary-action', esElec);
+    const btnArq = document.getElementById('btnEtapaArq');
+    const btnElec = document.getElementById('btnEtapaElec');
+    const ribArq = document.getElementById('ribbonArquitectura');
+    const ribElec = document.getElementById('ribbonElectricidad');
 
-    const ribbon = document.getElementById('elecRibbonToolbar');
-    if (ribbon) {
-        ribbon.classList.toggle('oculto', !esElec);
-        ribbon.style.display = esElec ? 'flex' : 'none';
-    }
+    if (btnArq) btnArq.classList.toggle('active', etapa === 'ARQ');
+    if (btnElec) btnElec.classList.toggle('active', etapa === 'ELEC');
+    if (ribArq) ribArq.classList.toggle('oculto', etapa !== 'ARQ');
+    if (ribElec) ribElec.classList.toggle('oculto', etapa !== 'ELEC');
 
-    ['AMBIENTE', 'MURO', 'PUERTA', 'VENTANA', 'COTA'].forEach(t => {
-        const b = document.getElementById(`tool-${t}`);
-        if (b) b.style.display = esElec ? 'none' : '';
-    });
-
-    if (esElec) {
-        seleccionarHerramientaElectrica('SELECCIONAR');
+    if (etapa === 'ELEC') {
+        cadUI.herramienta = 'SELECCIONAR';
+        document.querySelectorAll('.cad-tool-btn, .elec-tool-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tool-ELEC-SELECT')?.classList.add('active');
+        actualizarSelectCircuitosUI();
+        const hud = document.getElementById('hudAyudaHerramienta');
+        if (hud) {
+            hud.innerHTML = `<i class="fa-solid fa-bolt"></i> Etapa Eléctrica: Elegí un símbolo IRAM (se acopla a la cara del muro) o trazá cañerías por circuito.`;
+        }
     } else {
-        seleccionarHerramienta('SELECCIONAR');
+        if (typeof seleccionarHerramienta === 'function') {
+            seleccionarHerramienta('SELECCIONAR');
+        }
     }
-    renderizarTodoPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
-function seleccionarHerramientaElectrica(nombre) {
+function seleccionarHerramientaElectrica(tool) {
+    elecUI.etapaActiva = 'ELEC';
+    elecUI.herramienta = tool;
     elecUI.origenTramoId = null;
     elecUI.snapMuroActual = null;
 
-    document.querySelectorAll('.elec-tool-btn').forEach(b => b.classList.remove('active'));
-    const btn = document.getElementById(`tool-${nombre === 'SELECCIONAR' ? 'ELEC_SELECCIONAR' : nombre}`);
+    if (tool === 'SELECCIONAR') {
+        cadUI.herramienta = 'SELECCIONAR';
+        elecUI.herramienta = null;
+    } else {
+        cadUI.herramienta = tool;
+    }
+
+    document.querySelectorAll('.cad-tool-btn, .elec-tool-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById(`tool-${tool}`) || document.getElementById('tool-ELEC-SELECT');
     if (btn) btn.classList.add('active');
 
-    if (nombre === 'SELECCIONAR') {
-        seleccionarHerramienta('SELECCIONAR');
-        const hud = document.getElementById('hudAyudaHerramienta');
-        if (hud) hud.innerHTML = `<i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Clic en símbolo/caño para editar • Atajos: [B] Boca [T] Toma [D] Doble [L] Llave [K] Caño`;
-        return;
-    }
-
-    cadUI.herramienta = nombre;
-    cadUI.dibujoActivo = null;
-    cadUI.interaccion = null;
-
-    const ayudas = {
-        ELEC_BOCA_TECHO: 'Hacé clic en el centro o cualquier punto del ambiente para colocar Boca de Techo [B]',
-        ELEC_APLIQUE: 'Acercate a cualquier cara del muro (imán doble cara) y hacé clic para colocar Aplique [A]',
-        ELEC_TOMA_SIMPLE: 'Acercate a la cara del muro donde va el Toma 10A y hacé clic [T]',
-        ELEC_TOMA_DOBLE: 'Acercate a la cara del muro donde va el Toma Doble 2×10A y hacé clic [D]',
-        ELEC_TOMA_ESPECIAL: 'Acercate a la cara del muro donde va el Toma Especial 20A y hacé clic [E]',
-        ELEC_LLAVE_1P: 'Acercate a la cara del muro (se imanta a 0,15 m de puertas) y hacé clic [L]',
-        ELEC_LLAVE_2P: 'Acercate a la cara del muro para insertar Llave de 2 Puntos',
-        ELEC_LLAVE_3P: 'Acercate a la cara del muro para insertar Llave de 3 Puntos',
-        ELEC_LLAVE_COMB: 'Acercate a la cara del muro para insertar Llave de Combinación',
-        ELEC_TABLERO: 'Acercate a la cara del muro donde se embute el Tablero TP/TS [G]',
-        ELEC_CAJA_PASO: 'Acercate a un muro o techo para insertar Caja de Paso',
-        ELEC_TRAMO: 'Hacé clic en la caja/boca de origen y luego clic en la caja destino para tender caño [K]'
+    const textos = {
+        SELECCIONAR: 'Clic para seleccionar • Arrastrá símbolos o etiquetas libremente • Supr para borrar',
+        ELEC_BOCA_TECHO: 'Hacé clic en el techo de cualquier ambiente para ubicar la Boca de Centro',
+        ELEC_APLIQUE: 'Acercate a una cara de muro y hacé clic para fijar el Aplique',
+        ELEC_LLAVE_1P: 'Acercate a la cara interior del muro (junto a puerta) para colocar Llave 1P',
+        ELEC_LLAVE_2P: 'Acercate a la cara del muro para colocar Llave 2 Puntos',
+        ELEC_LLAVE_3P: 'Acercate a la cara del muro para colocar Llave 3 Puntos',
+        ELEC_LLAVE_COMB: 'Acercate a la cara del muro para colocar Llave Combinación',
+        ELEC_TOMA_10A: 'Acercate a la cara del muro para colocar Tomacorriente Simple 10A',
+        ELEC_TOMA_DOBLE: 'Acercate a la cara del muro para colocar Tomacorriente Doble 2×10A',
+        ELEC_TOMA_20A: 'Acercate a la cara del muro para colocar Toma Especial 20A',
+        ELEC_TABLERO: 'Acercate a un muro para ubicar el Tablero Seccional / Principal',
+        ELEC_CAJA_PASO: 'Acercate a un muro para ubicar Caja de Paso / Derivación',
+        ELEC_TRAMO: 'Paso 1: Hacé clic sobre la caja o boca de ORIGEN de la cañería'
     };
     const hud = document.getElementById('hudAyudaHerramienta');
-    if (hud) hud.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${ayudas[nombre] || ''}`;
-    renderizarTodoPlano();
+    if (hud) hud.innerHTML = `<i class="fa-solid fa-bolt"></i> ${textos[tool] || ''}`;
+
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
-function inicializarAtajosTecladoElectricos() {
-    window.addEventListener('keydown', (e) => {
-        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+function cambiarCircuitoActivo(circId) {
+    elecUI.circuitoActivo = circId || 'C1';
+}
 
-        if (e.key === 'Tab' || e.key === '2') {
-            e.preventDefault();
-            const siguiente = elecUI.etapaActiva === 'ELECTRICIDAD' ? 'ARQUITECTURA' : 'ELECTRICIDAD';
-            cambiarEtapaPlano(siguiente);
-            return;
-        }
-        if (e.key === '1' && elecUI.etapaActiva === 'ELECTRICIDAD') {
-            e.preventDefault();
-            cambiarEtapaPlano('ARQUITECTURA');
-            return;
-        }
+function cambiarRecorridoActivo(via) {
+    elecUI.recorridoActivo = via || 'TECHO';
+}
 
-        const k = e.key.toLowerCase();
-
-        if ((k === 'escape' || k === 'v') && elecUI.etapaActiva === 'ELECTRICIDAD') {
-            cerrarModalCircuitosPlano();
-            cerrarModalComputoElectrico();
-            seleccionarHerramientaElectrica('SELECCIONAR');
-            return;
-        }
-
-        const mapaElec = {
-            b: 'ELEC_BOCA_TECHO',
-            a: 'ELEC_APLIQUE',
-            t: 'ELEC_TOMA_SIMPLE',
-            d: 'ELEC_TOMA_DOBLE',
-            e: 'ELEC_TOMA_ESPECIAL',
-            l: 'ELEC_LLAVE_1P',
-            g: 'ELEC_TABLERO',
-            k: 'ELEC_TRAMO'
-        };
-
-        const toolElec = mapaElec[k];
-        if (toolElec) {
-            e.preventDefault();
-            if (elecUI.etapaActiva !== 'ELECTRICIDAD') {
-                cambiarEtapaPlano('ELECTRICIDAD');
-            }
-            seleccionarHerramientaElectrica(toolElec);
-        }
-    });
+function actualizarSelectCircuitosUI() {
+    const sel = document.getElementById('selCircuitoElectricoActivo');
+    if (!sel) return;
+    const prev = elecUI.circuitoActivo;
+    sel.innerHTML = (estadoPlano.circuitos || []).map(c =>
+        `<option value="${escapeXmlPlano(c.id)}" ${c.id === prev ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
+    ).join('');
+    if (!estadoPlano.circuitos.some(c => c.id === prev) && estadoPlano.circuitos.length > 0) {
+        elecUI.circuitoActivo = estadoPlano.circuitos[0].id;
+    }
 }
 
 // ==========================================================================
-// 3. IMÁN A DOBLE CARA DE MURO + DETECCIÓN DE AMBIENTE Y MARCO DE PUERTA
+// 2. IMÁN A DOBLE CARA DE MURO Y DETECCIÓN DE AMBIENTE / EXTERIOR
 // ==========================================================================
-function calcularImanDobleCaraMuro(wx, wy, umbral = 0.65) {
+function buscarSnapMuroDobleCara(wx, wy) {
+    const umbral = 0.42;
     let mejor = null;
 
-    estadoPlano.muros.forEach(m => {
+    (estadoPlano.muros || []).forEach(m => {
         const dx = m.x2 - m.x1;
         const dy = m.y2 - m.y1;
         const len = Math.hypot(dx, dy);
-        if (len < 0.20) return;
+        if (len < 0.25) return;
 
         const ux = dx / len;
         const uy = dy / len;
+        // Normal unitaria hacia la derecha del vector (x1,y1)->(x2,y2)
         const nx = -uy;
         const ny = ux;
 
-        let t = ((wx - m.x1) * ux + (wy - m.y1) * uy) / len;
-        t = Math.max(0.08 / len, Math.min(1 - 0.08 / len, t));
+        const relX = wx - m.x1;
+        const relY = wy - m.y1;
+        const proj = relX * ux + relY * uy;
+        const signedDist = relX * nx + relY * ny;
+        const absDist = Math.abs(signedDist);
 
-        let distSobreMuro = t * len;
-        estadoPlano.aberturas.filter(a => a.muroId === m.id && a.tipo === 'PUERTA').forEach(puerta => {
-            const pIzq = Math.max(0.08, puerta.offset - 0.15);
-            const pDer = Math.min(len - 0.08, puerta.offset + puerta.ancho + 0.15);
-            if (Math.abs(distSobreMuro - pIzq) < 0.18) distSobreMuro = pIzq;
-            else if (Math.abs(distSobreMuro - pDer) < 0.18) distSobreMuro = pDer;
-        });
+        if (absDist <= umbral && proj >= -0.05 && proj <= len + 0.05) {
+            const distSobreMuro = Math.max(0.12, Math.min(len - 0.12, proj));
+            const lado = signedDist >= 0 ? 1 : -1;
+            const halfEsp = (m.espesor || 0.15) / 2;
 
-        if (cadUI.snapActivo) {
-            distSobreMuro = Math.max(0.08, Math.min(len - 0.08, redondearPaso(distSobreMuro, 0.05)));
-        }
-        t = distSobreMuro / len;
+            const snapX = m.x1 + ux * distSobreMuro + nx * halfEsp * lado;
+            const snapY = m.y1 + uy * distSobreMuro + ny * halfEsp * lado;
 
-        const projX = m.x1 + ux * distSobreMuro;
-        const projY = m.y1 + uy * distSobreMuro;
+            // Ángulo apuntando hacia afuera de esa cara del muro (0° apunta hacia +Y)
+            const outNx = nx * lado;
+            const outNy = ny * lado;
+            const rotacion = Number(((Math.atan2(outNy, outNx) * 180) / Math.PI - 90).toFixed(1));
 
-        const distFirmada = (wx - projX) * nx + (wy - projY) * ny;
-        const distAbs = Math.abs(distFirmada);
-
-        if (distAbs <= umbral) {
-            const lado = distFirmada >= 0 ? 1 : -1;
-            const mediaCara = (m.espesor || 0.15) / 2;
-            const caraX = projX + nx * (lado * mediaCara);
-            const caraY = projY + ny * (lado * mediaCara);
-            const rotacion = Math.atan2(lado * ny, lado * nx) * (180 / Math.PI);
-
-            if (!mejor || distAbs < mejor.dist) {
+            if (!mejor || absDist < mejor.dist) {
                 mejor = {
-                    muro: m,
-                    t: Number(t.toFixed(4)),
-                    distMuro: Number(distSobreMuro.toFixed(3)),
+                    muroId: m.id,
+                    distSobreMuro: Number(distSobreMuro.toFixed(3)),
                     lado,
-                    x: Number(caraX.toFixed(3)),
-                    y: Number(caraY.toFixed(3)),
-                    rotacion: Number(rotacion.toFixed(1)),
-                    dist: distAbs
+                    x: Number(snapX.toFixed(3)),
+                    y: Number(snapY.toFixed(3)),
+                    rotacion,
+                    dist: absDist
                 };
             }
         }
@@ -464,174 +214,194 @@ function calcularImanDobleCaraMuro(wx, wy, umbral = 0.65) {
     return mejor;
 }
 
-function detectarAmbienteEnPunto(x, y) {
-    return estadoPlano.ambientes.find(a =>
-        x >= a.x - 0.02 && x <= a.x + a.ancho + 0.02 &&
-        y >= a.y - 0.02 && y <= a.y + a.largo + 0.02
-    ) || null;
-}
-
 function sincronizarElementosConMuros() {
-    estadoPlano.elementosElectricos.forEach(el => {
+    (estadoPlano.elementosElectricos || []).forEach(el => {
         if (!el.muroId) return;
         const m = estadoPlano.muros.find(w => w.id === el.muroId);
-        if (!m) return;
-
+        if (!m) {
+            el.muroId = null;
+            return;
+        }
         const dx = m.x2 - m.x1;
         const dy = m.y2 - m.y1;
         const len = Math.hypot(dx, dy);
-        if (len < 0.10) return;
+        if (len < 0.15) return;
 
         const ux = dx / len;
         const uy = dy / len;
         const nx = -uy;
         const ny = ux;
-        const t = Math.max(0.02, Math.min(0.98, el.t ?? 0.5));
         const lado = el.lado || 1;
-        const mediaCara = (m.espesor || 0.15) / 2;
+        const halfEsp = (m.espesor || 0.15) / 2;
+        const distClamped = Math.max(0.10, Math.min(len - 0.10, el.distSobreMuro || 0.20));
 
-        el.x = Number((m.x1 + dx * t + nx * (lado * mediaCara)).toFixed(3));
-        el.y = Number((m.y1 + dy * t + ny * (lado * mediaCara)).toFixed(3));
-        el.rotacion = Number((Math.atan2(lado * ny, lado * nx) * (180 / Math.PI)).toFixed(1));
+        el.distSobreMuro = Number(distClamped.toFixed(3));
+        el.x = Number((m.x1 + ux * distClamped + nx * halfEsp * lado).toFixed(3));
+        el.y = Number((m.y1 + uy * distClamped + ny * halfEsp * lado).toFixed(3));
+
+        const outNx = nx * lado;
+        const outNy = ny * lado;
+        el.rotacion = Number(((Math.atan2(outNy, outNx) * 180) / Math.PI - 90).toFixed(1));
     });
 }
 
+function detectarAmbienteEnPunto(x, y) {
+    const tol = 0.18;
+    return (estadoPlano.ambientes || []).find(a =>
+        x >= a.x - tol && x <= a.x + a.ancho + tol &&
+        y >= a.y - tol && y <= a.y + a.largo + tol
+    ) || null;
+}
+
+function detectarUbicacionTerreno(x, y) {
+    const amb = detectarAmbienteEnPunto(x, y);
+    if (amb) {
+        const esExt = amb.zona === 'EXTERIOR';
+        return {
+            zona: esExt ? 'EXTERIOR' : 'INTERIOR',
+            detalle: `${esExt ? 'Exterior' : 'Interior'} • ${amb.nombre}`
+        };
+    }
+    if (estadoPlano.terreno?.activo) {
+        const t = estadoPlano.terreno;
+        const dentroLote = x >= t.x && x <= t.x + t.ancho && y >= t.y && y <= t.y + t.largo;
+        if (dentroLote) {
+            return { zona: 'EXTERIOR', detalle: 'Exterior • Patio / Terreno Libre' };
+        }
+    }
+    return { zona: 'EXTERIOR', detalle: 'Exterior • Fuera de ambiente' };
+}
+
+function generarSiguienteTagElectrico(prefijo) {
+    let n = 1;
+    while ((estadoPlano.elementosElectricos || []).some(e => (e.tag || '').toUpperCase() === `${prefijo}${n}`)) {
+        n++;
+    }
+    return `${prefijo}${n}`;
+}
+
 // ==========================================================================
-// 4. EVENTOS DEL LIENZO EN MODO ELECTRICIDAD
+// 3. EVENTOS EN LIENZO (COLOCACIÓN IRAM, ARRASTRE Y CONEXIÓN DE CAÑERÍAS)
 // ==========================================================================
 function inicializarEventosLienzoElectrico() {
     const wrap = document.getElementById('cadCanvasWrapper');
     if (!wrap) return;
 
     wrap.addEventListener('mousedown', (e) => {
-        if (e.button === 2 && elecUI.etapaActiva === 'ELECTRICIDAD') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (elecUI.origenTramoId) {
-                elecUI.origenTramoId = null;
-                renderizarTodoPlano();
-            } else {
-                seleccionarHerramientaElectrica('SELECCIONAR');
-            }
-            return;
-        }
-
         if (e.button !== 0 || cadUI.espacioPresionado || cadUI.herramienta === 'PAN') return;
 
         const rect = wrap.getBoundingClientRect();
-        const mundoRaw = pantallaAMundo(e.clientX - rect.left, e.clientY - rect.top);
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
+        // 1. MODO SELECCIONAR: permitir arrastrar cajas eléctricas (pero ceder etiquetas a script.js)
         if (h === 'SELECCIONAR') {
-            const targetEl = e.target.closest('[data-cad-tipo="ELEM_ELEC"]');
-            if (targetEl) {
-                const id = targetEl.getAttribute('data-cad-id');
+            if (e.target.closest('[data-cad-label-tipo]')) return;
+
+            const targetEl = e.target.closest('[data-cad-tipo]');
+            if (!targetEl) return;
+
+            const tipo = targetEl.getAttribute('data-cad-tipo');
+            const id = targetEl.getAttribute('data-cad-id');
+
+            if (tipo === 'ELEM_ELEC') {
+                e.stopPropagation();
                 cadUI.seleccion = { tipo: 'ELEM_ELEC', id };
                 elecUI.arrastrandoElemId = id;
-                elecUI.arrastreMovido = false;
-                renderizarTodoPlano();
+                guardarSnapshotUndo();
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            } else if (tipo === 'TRAMO_ELEC') {
                 e.stopPropagation();
-                return;
-            }
-            const targetTramo = e.target.closest('[data-cad-tipo="TRAMO_ELEC"]');
-            if (targetTramo) {
-                const id = targetTramo.getAttribute('data-cad-id');
                 cadUI.seleccion = { tipo: 'TRAMO_ELEC', id };
-                renderizarTodoPlano();
-                e.stopPropagation();
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             }
             return;
         }
 
-        if (h.startsWith('ELEC_') && h !== 'ELEC_TRAMO') {
-            const tipoSym = h.replace('ELEC_', '');
-            const meta = CATALOGO_ELEM_IRAM[tipoSym];
-            if (!meta) return;
-
-            let posX = redondearPaso(mundoRaw.x, cadUI.pasoGrilla);
-            let posY = redondearPaso(mundoRaw.y, cadUI.pasoGrilla);
-            let rotacion = 0;
-            let muroId = null;
-            let tMuro = null;
-            let ladoMuro = 1;
-
-            if (meta.montaje === 'MURO') {
-                const iman = calcularImanDobleCaraMuro(mundoRaw.x, mundoRaw.y, 0.75);
-                if (!iman && tipoSym !== 'CAJA_PASO') {
-                    notificarCad('Acercate a un muro', 'Apoyá el cursor sobre la cara del muro donde querés fijar la caja.');
-                    return;
-                }
-                if (iman) {
-                    posX = iman.x;
-                    posY = iman.y;
-                    rotacion = iman.rotacion;
-                    muroId = iman.muro.id;
-                    tMuro = iman.t;
-                    ladoMuro = iman.lado;
-                }
-            } else if (tipoSym === 'BOCA_TECHO') {
-                const amb = detectarAmbienteEnPunto(mundoRaw.x, mundoRaw.y);
-                if (amb) {
-                    const cx = amb.x + amb.ancho / 2;
-                    const cy = amb.y + amb.largo / 2;
-                    if (Math.hypot(mundoRaw.x - cx, mundoRaw.y - cy) < 0.45) {
-                        posX = Number(cx.toFixed(3));
-                        posY = Number(cy.toFixed(3));
-                    }
-                }
-            }
-
-            guardarSnapshotUndo();
-            const cantTipo = estadoPlano.elementosElectricos.filter(x => x.tipo === tipoSym).length + 1;
-            const probeX = posX + Math.cos((rotacion * Math.PI) / 180) * 0.18;
-            const probeY = posY + Math.sin((rotacion * Math.PI) / 180) * 0.18;
-            const ambContenedor = detectarAmbienteEnPunto(probeX, probeY) || detectarAmbienteEnPunto(posX, posY);
-
-            let zDefault = ALTURAS_Z_DEFECTO[tipoSym] ?? 1.10;
-            if (tipoSym === 'BOCA_TECHO' && ambContenedor?.alto) zDefault = ambContenedor.alto;
-
-            const nuevoElem = {
-                id: 'el_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-                tipo: tipoSym,
-                tag: `${meta.prefijo}${cantTipo}`,
-                circuitoId: elecUI.circuitoActivo || meta.circuitoDef,
-                x: posX,
-                y: posY,
-                z: zDefault,
-                rotacion,
-                muroId,
-                t: tMuro,
-                lado: ladoMuro,
-                ambienteId: ambContenedor ? ambContenedor.id : null,
-                letraEncendido: tipoSym.startsWith('LLAVE_') || tipoSym === 'BOCA_TECHO' || tipoSym === 'APLIQUE' ? 'a' : '',
-                modulos: [...meta.modulos]
-            };
-
-            estadoPlano.elementosElectricos.push(nuevoElem);
-            cadUI.seleccion = { tipo: 'ELEM_ELEC', id: nuevoElem.id };
-            marcarComputoDesactualizadoSiCorresponde();
-            guardarEstadoLocalPlano();
-            renderizarTodoPlano();
-            return;
-        }
-
+        // 2. MODO TRAZAR CAÑERÍA ENTRE DOS BOCAS/CAJAS
         if (h === 'ELEC_TRAMO') {
+            e.stopPropagation();
             const targetEl = e.target.closest('[data-cad-tipo="ELEM_ELEC"]');
             if (!targetEl) {
-                notificarCad('Seleccioná una caja', 'Hacé clic sobre una boca, llave, toma o tablero.');
+                notificarCad('Trazado de Cañería', 'Hacé clic directamente sobre una boca, llave, toma o tablero.');
                 return;
             }
             const elemId = targetEl.getAttribute('data-cad-id');
             if (!elecUI.origenTramoId) {
                 elecUI.origenTramoId = elemId;
                 cadUI.seleccion = { tipo: 'ELEM_ELEC', id: elemId };
-                notificarCad('Origen fijado', 'Ahora hacé clic en la caja o boca destino para cerrar el tramo.');
-                renderizarTodoPlano();
+                const elA = estadoPlano.elementosElectricos.find(x => x.id === elemId);
+                const hud = document.getElementById('hudAyudaHerramienta');
+                if (hud && elA) {
+                    hud.innerHTML = `<i class="fa-solid fa-route"></i> Origen: <strong>[${escapeXmlPlano(elA.tag)}]</strong>. Ahora hacé clic en la boca/caja de DESTINO.`;
+                }
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             } else if (elecUI.origenTramoId !== elemId) {
                 crearTramoElectrico(elecUI.origenTramoId, elemId);
-                elecUI.origenTramoId = null;
-                renderizarTodoPlano();
+                elecUI.origenTramoId = elemId; // Encadenar siguiente tramo automáticamente
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             }
+            return;
+        }
+
+        // 3. MODO INSERCIÓN DE SÍMBOLOS ELÉCTRICOS IRAM
+        if (h && h.startsWith('ELEC_')) {
+            e.stopPropagation();
+            const tipoSym = h.replace('ELEC_', '');
+            const meta = CATALOGO_ELEM_IRAM[tipoSym];
+            if (!meta) return;
+
+            let posX = Number(redondearPaso(mundoRaw.x, cadUI.pasoGrilla).toFixed(3));
+            let posY = Number(redondearPaso(mundoRaw.y, cadUI.pasoGrilla).toFixed(3));
+            let muroId = null;
+            let distSobreMuro = 0;
+            let lado = 1;
+            let rotacion = 0;
+
+            if (meta.enPared) {
+                const snapM = buscarSnapMuroDobleCara(mundoRaw.x, mundoRaw.y);
+                if (!snapM) {
+                    notificarCad('Imán de Muro', 'Acercá el cursor a una cara de muro para apoyar este elemento.');
+                    return;
+                }
+                posX = snapM.x;
+                posY = snapM.y;
+                muroId = snapM.muroId;
+                distSobreMuro = snapM.distSobreMuro;
+                lado = snapM.lado;
+                rotacion = snapM.rotacion;
+            }
+
+            const amb = detectarAmbienteEnPunto(posX, posY);
+            const zVal = tipoSym === 'BOCA_TECHO'
+                ? (amb?.alto || estadoPlano.alturaLosaDefault || 2.60)
+                : meta.zDefault;
+
+            guardarSnapshotUndo();
+            const nuevoElem = {
+                id: 'el_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+                tag: generarSiguienteTagElectrico(meta.prefijo),
+                tipo: tipoSym,
+                circuitoId: elecUI.circuitoActivo || meta.circDefault,
+                x: posX,
+                y: posY,
+                z: Number(zVal.toFixed(2)),
+                muroId,
+                distSobreMuro,
+                lado,
+                rotacion,
+                letraEncendido: '',
+                labelOffsetX: 0,
+                labelOffsetY: 0
+            };
+
+            estadoPlano.elementosElectricos.push(nuevoElem);
+            cadUI.seleccion = { tipo: 'ELEM_ELEC', id: nuevoElem.id };
+            marcarComputoDesactualizado();
+            guardarEstadoLocalPlano();
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
         }
     }, true);
 
@@ -641,489 +411,153 @@ function inicializarEventosLienzoElectrico() {
         const sy = e.clientY - rect.top;
         const mundoRaw = pantallaAMundo(sx, sy);
 
+        // Arrastrar símbolo eléctrico existente
         if (elecUI.arrastrandoElemId) {
             const el = estadoPlano.elementosElectricos.find(x => x.id === elecUI.arrastrandoElemId);
-            if (!el) return;
-            if (!elecUI.arrastreMovido && Math.hypot(mundoRaw.x - el.x, mundoRaw.y - el.y) > 0.04) {
-                guardarSnapshotUndo();
-                elecUI.arrastreMovido = true;
-            }
-            if (!elecUI.arrastreMovido) return;
-
-            const meta = CATALOGO_ELEM_IRAM[el.tipo];
-            if (meta && meta.montaje === 'MURO') {
-                const iman = calcularImanDobleCaraMuro(mundoRaw.x, mundoRaw.y, 0.85);
-                if (iman) {
-                    el.x = iman.x;
-                    el.y = iman.y;
-                    el.rotacion = iman.rotacion;
-                    el.muroId = iman.muro.id;
-                    el.t = iman.t;
-                    el.lado = iman.lado;
+            if (el) {
+                const meta = CATALOGO_ELEM_IRAM[el.tipo];
+                if (meta && meta.enPared) {
+                    const snapM = buscarSnapMuroDobleCara(mundoRaw.x, mundoRaw.y);
+                    if (snapM) {
+                        el.x = snapM.x;
+                        el.y = snapM.y;
+                        el.muroId = snapM.muroId;
+                        el.distSobreMuro = snapM.distSobreMuro;
+                        el.lado = snapM.lado;
+                        el.rotacion = snapM.rotacion;
+                    }
+                } else {
+                    el.x = Number(redondearPaso(mundoRaw.x, cadUI.pasoGrilla).toFixed(3));
+                    el.y = Number(redondearPaso(mundoRaw.y, cadUI.pasoGrilla).toFixed(3));
                 }
-            } else {
-                el.x = redondearPaso(mundoRaw.x, cadUI.pasoGrilla);
-                el.y = redondearPaso(mundoRaw.y, cadUI.pasoGrilla);
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             }
-            renderizarTodoPlano();
             return;
         }
 
-        if (sx < 0 || sy < 0 || sx > rect.width || sy > rect.height) return;
-
+        // Vista previa de imán a doble cara de muro
         if (cadUI.herramienta && cadUI.herramienta.startsWith('ELEC_') && cadUI.herramienta !== 'ELEC_TRAMO') {
             const tipoSym = cadUI.herramienta.replace('ELEC_', '');
             const meta = CATALOGO_ELEM_IRAM[tipoSym];
-            if (meta && meta.montaje === 'MURO') {
-                elecUI.snapMuroActual = calcularImanDobleCaraMuro(mundoRaw.x, mundoRaw.y, 0.75);
+            if (meta && meta.enPared) {
+                elecUI.snapMuroActual = buscarSnapMuroDobleCara(mundoRaw.x, mundoRaw.y);
             } else {
-                let px = redondearPaso(mundoRaw.x, cadUI.pasoGrilla);
-                let py = redondearPaso(mundoRaw.y, cadUI.pasoGrilla);
-                if (tipoSym === 'BOCA_TECHO') {
-                    const amb = detectarAmbienteEnPunto(mundoRaw.x, mundoRaw.y);
-                    if (amb) {
-                        const cx = amb.x + amb.ancho / 2;
-                        const cy = amb.y + amb.largo / 2;
-                        if (Math.hypot(mundoRaw.x - cx, mundoRaw.y - cy) < 0.45) {
-                            px = Number(cx.toFixed(3));
-                            py = Number(cy.toFixed(3));
-                        }
-                    }
-                }
                 elecUI.snapMuroActual = {
-                    x: px,
-                    y: py,
-                    rotacion: 0,
-                    libre: true
+                    x: Number(redondearPaso(mundoRaw.x, cadUI.pasoGrilla).toFixed(3)),
+                    y: Number(redondearPaso(mundoRaw.y, cadUI.pasoGrilla).toFixed(3)),
+                    rotacion: 0
                 };
             }
-            renderizarPreview();
-        } else if (cadUI.herramienta === 'ELEC_TRAMO' && elecUI.origenTramoId) {
-            renderizarPreview();
+            if (typeof renderizarPreview === 'function') renderizarPreview();
         }
     });
 
     window.addEventListener('mouseup', () => {
         if (elecUI.arrastrandoElemId) {
-            const movido = elecUI.arrastreMovido;
             elecUI.arrastrandoElemId = null;
-            elecUI.arrastreMovido = false;
-            if (movido) {
-                marcarComputoDesactualizadoSiCorresponde();
-                guardarEstadoLocalPlano();
-                renderizarTodoPlano();
-            }
+            marcarComputoDesactualizado();
+            guardarEstadoLocalPlano();
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
         }
     });
 }
 
 // ==========================================================================
-// 5. CREACIÓN DE TRAMOS, DETECCIÓN DE ABERTURAS Y ROL DE CONDUCTORES
+// 4. TRAZADO DE CAÑERÍAS, RUTAS POR PARED Y DETECCIÓN DE ABERTURAS
 // ==========================================================================
-function detectarObstruccionAberturaEnMuro(muroId, distA, distB, zPromedio) {
-    const dMin = Math.min(distA, distB);
-    const dMax = Math.max(distA, distB);
-    const aberturas = estadoPlano.aberturas.filter(a => a.muroId === muroId);
-
-    for (const ab of aberturas) {
-        const abIni = ab.offset;
-        const abFin = ab.offset + ab.ancho;
-        const hayCruce = Math.max(dMin, abIni) < Math.min(dMax, abFin);
-        if (!hayCruce) continue;
-
-        if (ab.tipo === 'PUERTA') {
-            return { bloqueado: true, motivo: 'Puerta en el recorrido horizontal' };
-        }
-        if (ab.tipo === 'VENTANA' && zPromedio > 0.85) {
-            return { bloqueado: true, motivo: 'Ventana en el recorrido horizontal a media altura' };
-        }
-    }
-    return { bloqueado: false, motivo: '' };
-}
-
 function crearTramoElectrico(origenId, destinoId) {
     const elA = estadoPlano.elementosElectricos.find(e => e.id === origenId);
     const elB = estadoPlano.elementosElectricos.find(e => e.id === destinoId);
     if (!elA || !elB) return;
 
-    const yaExiste = estadoPlano.tramosElectricos.some(t =>
-        (t.origenId === origenId && t.destinoId === destinoId) ||
-        (t.origenId === destinoId && t.destinoId === origenId)
-    );
-    if (yaExiste) {
-        notificarCad('Tramo existente', 'Esas dos cajas ya están vinculadas.');
-        return;
+    let recorrido = elecUI.recorridoActivo || 'TECHO';
+    if (elA.tipo === 'BOCA_TECHO' || elB.tipo === 'BOCA_TECHO') {
+        recorrido = 'TECHO';
     }
 
-    let recorrido = elecUI.recorridoActivo;
-    let obstruido = false;
-
-    if (recorrido === 'AUTO') {
-        if (elA.tipo === 'BOCA_TECHO' || elB.tipo === 'BOCA_TECHO') {
-            recorrido = 'TECHO';
-        } else if (elA.muroId && elA.muroId === elB.muroId) {
-            const m = estadoPlano.muros.find(w => w.id === elA.muroId);
-            const len = m ? Math.hypot(m.x2 - m.x1, m.y2 - m.y1) : 1;
-            const obs = detectarObstruccionAberturaEnMuro(elA.muroId, (elA.t || 0) * len, (elB.t || 0) * len, (elA.z + elB.z) / 2);
-            if (obs.bloqueado) {
-                recorrido = (elA.z <= 0.45 && elB.z <= 0.45) ? 'CONTRAPISO' : 'TECHO';
-                notificarCad('Abertura detectada', `${obs.motivo}: se derivó automáticamente por ${recorrido}.`);
-            } else {
-                recorrido = 'PARED';
-            }
-        } else if (elA.tipo.startsWith('TOMA_') && elB.tipo.startsWith('TOMA_')) {
-            recorrido = 'CONTRAPISO';
-        } else {
-            recorrido = 'TECHO';
-        }
-    } else if (recorrido === 'PARED' && elA.muroId && elA.muroId === elB.muroId) {
-        const m = estadoPlano.muros.find(w => w.id === elA.muroId);
-        const len = m ? Math.hypot(m.x2 - m.x1, m.y2 - m.y1) : 1;
-        const obs = detectarObstruccionAberturaEnMuro(elA.muroId, (elA.t || 0) * len, (elB.t || 0) * len, (elA.z + elB.z) / 2);
-        if (obs.bloqueado) {
-            obstruido = true;
-            notificarCad('Advertencia de Abertura', `${obs.motivo}. Cambiá el tramo a Techo o Contrapiso en el Inspector.`);
-        }
-    }
-
-    let rol = 'troncal';
-    const tipos = [elA.tipo, elB.tipo];
-    if (tipos.includes('LLAVE_1P')) rol = 'bajada_1p';
-    else if (tipos.includes('LLAVE_2P')) rol = 'bajada_2p';
-    else if (tipos.includes('LLAVE_3P')) rol = 'bajada_3p';
-    else if (tipos.includes('LLAVE_COMB')) rol = 'combinacion';
+    const obstruido = recorrido === 'PARED' ? verificarObstruccionAbertura(elA, elB) : false;
 
     guardarSnapshotUndo();
     const nuevoTramo = {
         id: 'tr_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        circuitoId: elecUI.circuitoActivo || elA.circuitoId || 'C1',
         origenId,
         destinoId,
+        circuitoId: elA.circuitoId || elecUI.circuitoActivo || 'C1',
         recorrido,
-        rol,
-        diametroCano: '3/4" (20 mm)',
-        obstruido
+        obstruido,
+        labelOffsetX: 0,
+        labelOffsetY: 0
     };
 
     estadoPlano.tramosElectricos.push(nuevoTramo);
     cadUI.seleccion = { tipo: 'TRAMO_ELEC', id: nuevoTramo.id };
-    marcarComputoDesactualizadoSiCorresponde();
+    marcarComputoDesactualizado();
     guardarEstadoLocalPlano();
-}
 
-// ==========================================================================
-// 6. RENDERIZADO VECTORIAL SVG DE SÍMBOLOS IRAM Y CAÑERÍAS
-// ==========================================================================
-function dibujarSimboloIRAM(el, sel) {
-    const circ = estadoPlano.circuitos.find(c => c.id === el.circuitoId) || { color: '#2563eb' };
-    const strokeMain = sel ? '#f59e0b' : circ.color;
-    const sw = 0.026;
-
-    switch (el.tipo) {
-        case 'BOCA_TECHO':
-            return `
-                <circle cx="0" cy="0" r="0.17" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="-0.17" y1="0" x2="0.17" y2="0" stroke="${strokeMain}" stroke-width="${sw * 0.85}"/>
-                <line x1="0" y1="-0.17" x2="0" y2="0.17" stroke="${strokeMain}" stroke-width="${sw * 0.85}"/>
-                <circle cx="0" cy="0" r="0.035" fill="${strokeMain}"/>
-            `;
-
-        case 'APLIQUE':
-            return `
-                <line x1="0" y1="-0.11" x2="0" y2="0.11" stroke="${strokeMain}" stroke-width="${sw * 1.2}"/>
-                <line x1="0" y1="0" x2="0.12" y2="0" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <circle cx="0.21" cy="0" r="0.09" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.15" y1="-0.06" x2="0.27" y2="0.06" stroke="${strokeMain}" stroke-width="${sw * 0.8}"/>
-                <line x1="0.15" y1="0.06" x2="0.27" y2="-0.06" stroke="${strokeMain}" stroke-width="${sw * 0.8}"/>
-            `;
-
-        case 'TOMA_SIMPLE':
-            return `
-                <line x1="0" y1="0" x2="0.11" y2="0" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <path d="M 0.19 -0.11 A 0.11 0.11 0 0 0 0.19 0.11" fill="none" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.15" y1="0" x2="0.25" y2="0" stroke="${strokeMain}" stroke-width="${sw}"/>
-            `;
-
-        case 'TOMA_DOBLE':
-            return `
-                <line x1="0" y1="0" x2="0.11" y2="0" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <path d="M 0.19 -0.12 A 0.12 0.12 0 0 0 0.19 0.12" fill="none" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.15" y1="-0.04" x2="0.26" y2="-0.04" stroke="${strokeMain}" stroke-width="${sw * 0.9}"/>
-                <line x1="0.15" y1="0.04" x2="0.26" y2="0.04" stroke="${strokeMain}" stroke-width="${sw * 0.9}"/>
-            `;
-
-        case 'TOMA_ESPECIAL':
-            return `
-                <line x1="0" y1="0" x2="0.11" y2="0" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <path d="M 0.19 -0.12 A 0.12 0.12 0 0 0 0.19 0.12" fill="#fef3c7" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.15" y1="0" x2="0.26" y2="0" stroke="${strokeMain}" stroke-width="${sw * 1.1}"/>
-                <circle cx="0.21" cy="0" r="0.035" fill="${strokeMain}"/>
-            `;
-
-        case 'LLAVE_1P':
-            return `
-                <circle cx="0.12" cy="0" r="0.055" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.16" y1="-0.04" x2="0.28" y2="-0.16" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.28" y1="-0.16" x2="0.33" y2="-0.11" stroke="${strokeMain}" stroke-width="${sw}"/>
-            `;
-
-        case 'LLAVE_2P':
-            return `
-                <circle cx="0.12" cy="0" r="0.055" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.16" y1="-0.04" x2="0.29" y2="-0.17" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.29" y1="-0.17" x2="0.34" y2="-0.12" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.24" y1="-0.12" x2="0.29" y2="-0.07" stroke="${strokeMain}" stroke-width="${sw}"/>
-            `;
-
-        case 'LLAVE_3P':
-            return `
-                <circle cx="0.12" cy="0" r="0.055" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.16" y1="-0.04" x2="0.30" y2="-0.18" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.30" y1="-0.18" x2="0.35" y2="-0.13" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.26" y1="-0.14" x2="0.31" y2="-0.09" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.22" y1="-0.10" x2="0.27" y2="-0.05" stroke="${strokeMain}" stroke-width="${sw}"/>
-            `;
-
-        case 'LLAVE_COMB':
-            return `
-                <circle cx="0.12" cy="0" r="0.055" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.16" y1="-0.04" x2="0.28" y2="-0.16" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.28" y1="-0.16" x2="0.33" y2="-0.11" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.16" y1="0.04" x2="0.28" y2="0.16" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="0.28" y1="0.16" x2="0.33" y2="0.11" stroke="${strokeMain}" stroke-width="${sw}"/>
-            `;
-
-        case 'TABLERO':
-            return `
-                <rect x="0.02" y="-0.22" width="0.18" height="0.44" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw * 1.1}"/>
-                <polygon points="0.02,-0.22 0.20,-0.22 0.02,0.22" fill="${strokeMain}"/>
-            `;
-
-        case 'CAJA_PASO':
-        default:
-            return `
-                <rect x="-0.11" y="-0.11" width="0.22" height="0.22" fill="#ffffff" stroke="${strokeMain}" stroke-width="${sw}"/>
-                <line x1="-0.11" y1="-0.11" x2="0.11" y2="0.11" stroke="${strokeMain}" stroke-width="${sw * 0.8}"/>
-                <line x1="-0.11" y1="0.11" x2="0.11" y2="-0.11" stroke="${strokeMain}" stroke-width="${sw * 0.8}"/>
-            `;
+    if (obstruido) {
+        notificarCad('Cruce de Abertura', 'El trazado horizontal por pared cruza una puerta o ventana. Considerá pasarlo por Techo o Contrapiso.');
     }
 }
 
 function obtenerRutaPared2D(elA, elB) {
-    const sep = 0.06;
-    const radA = ((elA.rotacion || 0) * Math.PI) / 180;
-    const radB = ((elB.rotacion || 0) * Math.PI) / 180;
-    const nA = { x: Math.cos(radA), y: Math.sin(radA) };
-    const nB = { x: Math.cos(radB), y: Math.sin(radB) };
-
-    const pIni = { x: elA.x, y: elA.y };
-    const pFin = { x: elB.x, y: elB.y };
-    const pIniOff = { x: elA.x + nA.x * sep, y: elA.y + nA.y * sep };
-    const pFinOff = { x: elB.x + nB.x * sep, y: elB.y + nB.y * sep };
-
     if (elA.muroId && elA.muroId === elB.muroId) {
-        if ((elA.lado || 1) === (elB.lado || 1)) {
-            return [pIni, pIniOff, pFinOff, pFin];
-        }
-        return [pIni, pFin];
+        return [{ x: elA.x, y: elA.y }, { x: elB.x, y: elB.y }];
     }
-
-    const muros = estadoPlano.muros || [];
-    const mA = muros.find(m => m.id === elA.muroId);
-    const mB = muros.find(m => m.id === elB.muroId);
-    if (!mA || !mB) {
-        return [pIni, pFin];
-    }
-
-    const projA = {
-        x: mA.x1 + (mA.x2 - mA.x1) * (elA.t ?? 0.5),
-        y: mA.y1 + (mA.y2 - mA.y1) * (elA.t ?? 0.5)
-    };
-    const projB = {
-        x: mB.x1 + (mB.x2 - mB.x1) * (elB.t ?? 0.5),
-        y: mB.y1 + (mB.y2 - mB.y1) * (elB.t ?? 0.5)
-    };
-
-    const puntosPorMuro = new Map();
-    muros.forEach(m => {
-        puntosPorMuro.set(m.id, [
-            { x: m.x1, y: m.y1, t: 0 },
-            { x: m.x2, y: m.y2, t: 1 }
-        ]);
-    });
-
-    const agregarPuntoEnMuro = (m, px, py) => {
-        const dx = m.x2 - m.x1;
-        const dy = m.y2 - m.y1;
-        const len2 = dx * dx + dy * dy;
-        if (len2 < 1e-4) return;
-        const t = ((px - m.x1) * dx + (py - m.y1) * dy) / len2;
-        if (t < -0.02 || t > 1.02) return;
-        const tClamped = Math.max(0, Math.min(1, t));
-        const qx = m.x1 + dx * tClamped;
-        const qy = m.y1 + dy * tClamped;
-        if (Math.hypot(px - qx, py - qy) <= 0.05) {
-            puntosPorMuro.get(m.id).push({ x: qx, y: qy, t: tClamped });
-        }
-    };
-
-    muros.forEach(m1 => {
-        muros.forEach(m2 => {
-            if (m1.id === m2.id) return;
-            agregarPuntoEnMuro(m1, m2.x1, m2.y1);
-            agregarPuntoEnMuro(m1, m2.x2, m2.y2);
-        });
-    });
-    agregarPuntoEnMuro(mA, projA.x, projA.y);
-    agregarPuntoEnMuro(mB, projB.x, projB.y);
-
-    const nodos = [];
-    const aristas = [];
-    const obtenerNodo = (x, y) => {
-        const ex = nodos.find(n => Math.hypot(n.x - x, n.y - y) < 0.045);
-        if (ex) return ex.id;
-        const id = nodos.length;
-        nodos.push({ id, x, y });
-        aristas.push([]);
-        return id;
-    };
-
-    const zProm = ((elA.z ?? 1.10) + (elB.z ?? 1.10)) / 2;
-
-    muros.forEach(m => {
-        const len = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
-        const lista = puntosPorMuro.get(m.id).sort((a, b) => a.t - b.t);
-        for (let i = 1; i < lista.length; i++) {
-            const p1 = lista[i - 1];
-            const p2 = lista[i];
-            const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-            if (segLen < 0.01) continue;
-
-            const u = obtenerNodo(p1.x, p1.y);
-            const v = obtenerNodo(p2.x, p2.y);
-            if (u === v) continue;
-
-            const obs = detectarObstruccionAberturaEnMuro(m.id, p1.t * len, p2.t * len, zProm);
-            const costo = segLen + (obs.bloqueado ? 50 : 0);
-
-            aristas[u].push({ to: v, costo, muroId: m.id });
-            aristas[v].push({ to: u, costo, muroId: m.id });
-        }
-    });
-
-    const idStart = obtenerNodo(projA.x, projA.y);
-    const idEnd = obtenerNodo(projB.x, projB.y);
-
-    const dist = new Array(nodos.length).fill(Infinity);
-    const prev = new Array(nodos.length).fill(-1);
-    const prevMuro = new Array(nodos.length).fill(null);
-    const visitado = new Array(nodos.length).fill(false);
-    dist[idStart] = 0;
-
-    for (let step = 0; step < nodos.length; step++) {
-        let u = -1;
-        for (let i = 0; i < nodos.length; i++) {
-            if (!visitado[i] && (u === -1 || dist[i] < dist[u])) u = i;
-        }
-        if (u === -1 || u === idEnd || dist[u] === Infinity) break;
-        visitado[u] = true;
-
-        for (const edge of aristas[u]) {
-            if (dist[u] + edge.costo < dist[edge.to]) {
-                dist[edge.to] = dist[u] + edge.costo;
-                prev[edge.to] = u;
-                prevMuro[edge.to] = edge.muroId;
-            }
-        }
-    }
-
-    if (dist[idEnd] === Infinity) {
-        return [pIni, pFin];
-    }
-
-    const rawChain = [];
-    for (let curr = idEnd; curr !== -1; curr = prev[curr]) {
-        rawChain.unshift({ x: nodos[curr].x, y: nodos[curr].y, muroId: prevMuro[curr] });
-    }
-
-    const chain = [rawChain[0]];
-    for (let i = 1; i < rawChain.length; i++) {
-        const p = rawChain[i];
-        if (chain.length >= 2) {
-            const a = chain[chain.length - 2];
-            const b = chain[chain.length - 1];
-            const cross = Math.abs((b.x - a.x) * (p.y - b.y) - (b.y - a.y) * (p.x - b.x));
-            const len1 = Math.hypot(b.x - a.x, b.y - a.y);
-            const len2 = Math.hypot(p.x - b.x, p.y - b.y);
-            if (cross < 0.01 * Math.max(len1, len2, 0.1)) {
-                chain[chain.length - 1] = p;
-                continue;
-            }
-        }
-        chain.push(p);
-    }
-
-    if (chain.length < 2) {
-        return [pIni, pFin];
-    }
-
-    const segs = [];
-    let ladoSigno = 1;
-
-    for (let i = 0; i < chain.length - 1; i++) {
-        const c1 = chain[i];
-        const c2 = chain[i + 1];
-        const dx = c2.x - c1.x;
-        const dy = c2.y - c1.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len;
-        const uy = dy / len;
-        const nIzq = { x: -uy, y: ux };
-
-        if (i === 0) {
-            ladoSigno = (nIzq.x * nA.x + nIzq.y * nA.y) >= 0 ? 1 : -1;
-        }
-
-        const mSeg = muros.find(m => m.id === c2.muroId) || (i === 0 ? mA : mB);
-        const offDist = ((mSeg?.espesor || 0.15) / 2) + sep;
-        const nx = nIzq.x * ladoSigno;
-        const ny = nIzq.y * ladoSigno;
-
-        segs.push({
-            ux,
-            uy,
-            p1: { x: c1.x + nx * offDist, y: c1.y + ny * offDist },
-            p2: { x: c2.x + nx * offDist, y: c2.y + ny * offDist }
-        });
-    }
-
-    const ruta = [pIni, pIniOff];
-    for (let i = 0; i < segs.length - 1; i++) {
-        const s1 = segs[i];
-        const s2 = segs[i + 1];
-        const denom = s1.ux * s2.uy - s1.uy * s2.ux;
-        if (Math.abs(denom) > 0.05) {
-            const tInt = ((s2.p1.x - s1.p1.x) * s2.uy - (s2.p1.y - s1.p1.y) * s2.ux) / denom;
-            ruta.push({
-                x: s1.p1.x + tInt * s1.ux,
-                y: s1.p1.y + tInt * s1.uy
-            });
-        } else {
-            ruta.push(s1.p2);
-        }
-    }
-
-    const ultSeg = segs[segs.length - 1];
-    const nUlt = { x: -ultSeg.uy * ladoSigno, y: ultSeg.ux * ladoSigno };
-    if ((nUlt.x * nB.x + nUlt.y * nB.y) < 0) {
-        const cUltimo = chain[chain.length - 1];
-        ruta.push({ x: cUltimo.x, y: cUltimo.y });
-    }
-    ruta.push(pFinOff, pFin);
-
-    return ruta;
+    // Ruta ortogonal siguiendo ejes de los muros conectados
+    return [
+        { x: elA.x, y: elA.y },
+        { x: elB.x, y: elA.y },
+        { x: elB.x, y: elB.y }
+    ];
 }
 
+function verificarObstruccionAbertura(elA, elB) {
+    if (!elA.muroId || elA.muroId !== elB.muroId) return false;
+    const minD = Math.min(elA.distSobreMuro || 0, elB.distSobreMuro || 0);
+    const maxD = Math.max(elA.distSobreMuro || 0, elB.distSobreMuro || 0);
+
+    return (estadoPlano.aberturas || []).some(ab => {
+        if (ab.muroId !== elA.muroId) return false;
+        const abIni = ab.offset;
+        const abFin = ab.offset + ab.ancho;
+        const seCruzan = maxD > abIni + 0.05 && minD < abFin - 0.05;
+        if (!seCruzan) return false;
+        // Las puertas bloquean todo paso horizontal en pared; las ventanas bloquean entre 0.90m y 2.10m
+        if (ab.tipo === 'PUERTA') return true;
+        const zMin = Math.min(elA.z || 0, elB.z || 0);
+        const zMax = Math.max(elA.z || 0, elB.z || 0);
+        return zMax > 0.85 && zMin < 2.15;
+    });
+}
+
+function calcularLongitudTramo25D(tr) {
+    const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === tr.origenId);
+    const elB = (estadoPlano.elementosElectricos || []).find(e => e.id === tr.destinoId);
+    if (!elA || !elB) return 0;
+
+    const dx = Math.abs(elB.x - elA.x);
+    const dy = Math.abs(elB.y - elA.y);
+    const dist2D = dx + dy; // Trazado ortogonal reglamentario
+    const zA = elA.z ?? 1.10;
+    const zB = elB.z ?? 1.10;
+    const techo = estadoPlano.alturaLosaDefault || 2.60;
+
+    if (tr.recorrido === 'CONTRAPISO') {
+        return Number((zA + dist2D + zB).toFixed(2));
+    }
+    if (tr.recorrido === 'PARED') {
+        return Number((dist2D + Math.abs(zB - zA)).toFixed(2));
+    }
+    // TECHO
+    if (!elA.muroId || !elB.muroId || elA.tipo === 'BOCA_TECHO' || elB.tipo === 'BOCA_TECHO') {
+        return Number((dist2D + Math.abs(zB - zA)).toFixed(2));
+    }
+    return Number((Math.abs(techo - zA) + dist2D + Math.abs(techo - zB)).toFixed(2));
+}
+
+// ==========================================================================
+// 5. RENDERIZADO SVG DE CAÑERÍAS (LÍNEA CONTINUA) Y SÍMBOLOS IRAM
+// ==========================================================================
 function renderizarCapaElectrica() {
     const gTramos = document.getElementById('layerTramosElectricos');
     const gElems = document.getElementById('layerElementosElectricos');
@@ -1139,16 +573,15 @@ function renderizarCapaElectrica() {
 
     sincronizarElementosConMuros();
 
-    // 1. CAÑERÍAS POR CIRCUITO Y MODO DE RECORRIDO
-    gTramos.innerHTML = estadoPlano.tramosElectricos.map(tr => {
+    // 1. CAÑERÍAS CON LÍNEA CONTINUA (SIN PUNTEADO) Y ETIQUETA MOVIBLE
+    gTramos.innerHTML = (estadoPlano.tramosElectricos || []).map(tr => {
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
         if (!elA || !elB) return '';
 
         const sel = cadUI.seleccion?.tipo === 'TRAMO_ELEC' && cadUI.seleccion?.id === tr.id;
-        const circ = estadoPlano.circuitos.find(c => c.id === tr.circuitoId) || { color: '#2563eb' };
+        const circ = (estadoPlano.circuitos || []).find(c => c.id === tr.circuitoId) || { color: '#2563eb' };
         const color = tr.obstruido ? '#ef4444' : (sel ? '#f59e0b' : circ.color);
-        const dash = tr.recorrido === 'PARED' ? '0.10,0.06' : (tr.recorrido === 'CONTRAPISO' ? '0.16,0.06,0.03,0.06' : 'none');
 
         let dPath = '';
         let lx = (elA.x + elB.x) / 2;
@@ -1179,24 +612,43 @@ function renderizarCapaElectrica() {
         }
 
         const long25 = calcularLongitudTramo25D(tr);
+        const offX = tr.labelOffsetX || 0;
+        const offY = tr.labelOffsetY || 0;
+        const labelX = lx + offX;
+        const labelY = ly + offY;
+        const lineaGuia = Math.hypot(offX, offY) > 0.25
+            ? `<line x1="${lx}" y1="${ly}" x2="${labelX}" y2="${labelY}" stroke="${color}" stroke-width="0.01" stroke-opacity="0.55"/>`
+            : '';
 
         return `
             <g data-cad-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:pointer;">
                 <path d="${dPath}" fill="none" stroke="transparent" stroke-width="0.22"/>
-                <path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.042 : 0.028}" stroke-dasharray="${dash}"/>
-                <rect x="${lx - 0.34}" y="${ly - 0.10}" width="0.68" height="0.18" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
-                <text x="${lx}" y="${ly + 0.03}" font-size="0.11" font-weight="bold" fill="${color}" text-anchor="middle">${tr.circuitoId} • ${long25.toFixed(1)}m</text>
+                <path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.042 : 0.028}" stroke-linecap="round" stroke-linejoin="round"/>
+                ${lineaGuia}
+                <g data-cad-label-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:grab;" title="Arrastrá para mover la etiqueta de cañería">
+                    <rect x="${labelX - 0.34}" y="${labelY - 0.10}" width="0.68" height="0.18" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
+                    <text x="${labelX}" y="${labelY + 0.03}" font-size="0.11" font-weight="bold" fill="${color}" text-anchor="middle">${escapeXmlPlano(tr.circuitoId)} • ${long25.toFixed(1)}m</text>
+                </g>
             </g>
         `;
     }).join('');
 
-    // 2. SÍMBOLOS ELÉCTRICOS IRAM
-    gElems.innerHTML = estadoPlano.elementosElectricos.map(el => {
+    // 2. SÍMBOLOS ELÉCTRICOS IRAM CON ETIQUETA MOVIBLE
+    gElems.innerHTML = (estadoPlano.elementosElectricos || []).map(el => {
         const sel = (cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id) || (elecUI.origenTramoId === el.id);
         const rad = ((el.rotacion || 0) * Math.PI) / 180;
         const labelDist = el.tipo === 'BOCA_TECHO' ? 0.28 : 0.42;
-        const tx = el.x + Math.cos(rad) * labelDist;
-        const ty = el.y + Math.sin(rad) * labelDist + (el.tipo === 'BOCA_TECHO' ? 0.06 : 0.04);
+        const baseTx = el.x + Math.cos(rad + Math.PI / 2) * labelDist;
+        const baseTy = el.y + Math.sin(rad + Math.PI / 2) * labelDist + (el.tipo === 'BOCA_TECHO' ? 0.06 : 0.04);
+
+        const offX = el.labelOffsetX || 0;
+        const offY = el.labelOffsetY || 0;
+        const tx = baseTx + offX;
+        const ty = baseTy + offY;
+        const lineaGuia = Math.hypot(offX, offY) > 0.25
+            ? `<line x1="${el.x}" y1="${el.y}" x2="${tx}" y2="${ty - 0.03}" stroke="#64748b" stroke-width="0.01" stroke-opacity="0.55"/>`
+            : '';
+
         const subTag = el.letraEncendido ? `${el.tag} (${el.circuitoId}·${el.letraEncendido})` : `${el.tag} (${el.circuitoId})`;
 
         return `
@@ -1205,10 +657,74 @@ function renderizarCapaElectrica() {
                 <g transform="translate(${el.x}, ${el.y}) rotate(${el.rotacion || 0})">
                     ${dibujarSimboloIRAM(el, sel)}
                 </g>
-                <text x="${tx}" y="${ty}" font-size="0.12" font-weight="bold" fill="#0f172a" stroke="#ffffff" stroke-width="0.03" paint-order="stroke" text-anchor="middle">${escapeXmlPlano(subTag)}</text>
+                ${lineaGuia}
+                <text data-cad-label-tipo="ELEM_ELEC" data-cad-id="${el.id}" x="${tx}" y="${ty}" font-size="0.12" font-weight="bold" fill="#0f172a" stroke="#ffffff" stroke-width="0.03" paint-order="stroke" text-anchor="middle" style="cursor:grab;" title="Arrastrá para acomodar el nombre">${escapeXmlPlano(subTag)}</text>
             </g>
         `;
     }).join('');
+}
+
+function dibujarSimboloIRAM(el, seleccionado = false) {
+    const circ = (estadoPlano.circuitos || []).find(c => c.id === el.circuitoId);
+    const stroke = seleccionado ? '#f59e0b' : (circ?.color || '#0f172a');
+
+    switch (el.tipo) {
+        case 'BOCA_TECHO':
+            return `
+                <circle cx="0" cy="0" r="0.15" fill="#ffffff" stroke="${stroke}" stroke-width="0.026"/>
+                <line x1="-0.10" y1="-0.10" x2="0.10" y2="0.10" stroke="${stroke}" stroke-width="0.022"/>
+                <line x1="0.10" y1="-0.10" x2="-0.10" y2="0.10" stroke="${stroke}" stroke-width="0.022"/>
+            `;
+        case 'APLIQUE':
+            return `
+                <line x1="0" y1="0" x2="0" y2="0.11" stroke="${stroke}" stroke-width="0.026"/>
+                <circle cx="0" cy="0.20" r="0.095" fill="#ffffff" stroke="${stroke}" stroke-width="0.024"/>
+                <line x1="-0.065" y1="0.135" x2="0.065" y2="0.265" stroke="${stroke}" stroke-width="0.02"/>
+                <line x1="0.065" y1="0.135" x2="-0.065" y2="0.265" stroke="${stroke}" stroke-width="0.02"/>
+            `;
+        case 'LLAVE_1P':
+        case 'LLAVE_2P':
+        case 'LLAVE_3P':
+        case 'LLAVE_COMB': {
+            const cant = el.tipo === 'LLAVE_3P' ? 3 : (el.tipo === 'LLAVE_2P' ? 2 : 1);
+            let extra = '';
+            if (el.tipo === 'LLAVE_COMB') {
+                extra = `<line x1="0" y1="0.18" x2="-0.11" y2="0.28" stroke="${stroke}" stroke-width="0.024"/>`;
+            } else if (cant > 1) {
+                extra = `<text x="0.14" y="0.16" font-size="0.11" font-weight="bold" fill="${stroke}">×${cant}</text>`;
+            }
+            return `
+                <circle cx="0" cy="0.11" r="0.075" fill="#ffffff" stroke="${stroke}" stroke-width="0.024"/>
+                <line x1="0" y1="0.04" x2="0.11" y2="-0.06" stroke="${stroke}" stroke-width="0.024"/>
+                ${extra}
+            `;
+        }
+        case 'TOMA_10A':
+        case 'TOMA_DOBLE':
+        case 'TOMA_20A': {
+            let badge = '';
+            if (el.tipo === 'TOMA_DOBLE') {
+                badge = `<text x="0.14" y="0.22" font-size="0.10" font-weight="bold" fill="${stroke}">×2</text>`;
+            } else if (el.tipo === 'TOMA_20A') {
+                badge = `<text x="0.15" y="0.22" font-size="0.095" font-weight="bold" fill="#dc2626">20A</text>`;
+            }
+            return `
+                <line x1="0" y1="0" x2="0" y2="0.10" stroke="${stroke}" stroke-width="0.026"/>
+                <path d="M -0.10 0.20 A 0.10 0.10 0 0 1 0.10 0.20" fill="none" stroke="${stroke}" stroke-width="0.026"/>
+                <line x1="-0.12" y1="0.20" x2="0.12" y2="0.20" stroke="${stroke}" stroke-width="0.024"/>
+                ${badge}
+            `;
+        }
+        case 'TABLERO':
+            return `
+                <rect x="-0.18" y="0.02" width="0.36" height="0.14" fill="${stroke}" stroke="#0f172a" stroke-width="0.02"/>
+                <line x1="-0.18" y1="0.02" x2="0.18" y2="0.16" stroke="#ffffff" stroke-width="0.02"/>
+            `;
+        default:
+            return `
+                <rect x="-0.09" y="0.03" width="0.18" height="0.18" fill="#ffffff" stroke="${stroke}" stroke-width="0.024"/>
+            `;
+    }
 }
 
 function renderizarPreviewElectrica() {
@@ -1216,50 +732,54 @@ function renderizarPreviewElectrica() {
     if (cadUI.herramienta && cadUI.herramienta.startsWith('ELEC_') && cadUI.herramienta !== 'ELEC_TRAMO' && elecUI.snapMuroActual) {
         const p = elecUI.snapMuroActual;
         const tipoSym = cadUI.herramienta.replace('ELEC_', '');
-        s += `<g opacity="0.72" transform="translate(${p.x}, ${p.y}) rotate(${p.rotacion || 0})">
+        s += `<g opacity="0.78" transform="translate(${p.x}, ${p.y}) rotate(${p.rotacion || 0})">
                 <circle cx="0" cy="0" r="0.22" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="0.025"/>
                 ${dibujarSimboloIRAM({ tipo: tipoSym, circuitoId: elecUI.circuitoActivo }, false)}
               </g>`;
     }
 
     if (cadUI.herramienta === 'ELEC_TRAMO' && elecUI.origenTramoId && cadUI.mouseMundo) {
-        const elA = estadoPlano.elementosElectricos.find(e => e.id === elecUI.origenTramoId);
+        const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === elecUI.origenTramoId);
         if (elA) {
-            s += `<line x1="${elA.x}" y1="${elA.y}" x2="${cadUI.mouseMundo.x}" y2="${cadUI.mouseMundo.y}" stroke="#f59e0b" stroke-width="0.03" stroke-dasharray="0.08,0.05"/>`;
+            s += `<line x1="${elA.x}" y1="${elA.y}" x2="${cadUI.mouseMundo.x}" y2="${cadUI.mouseMundo.y}" stroke="#f59e0b" stroke-width="0.03"/>`;
         }
     }
     return s;
 }
 
 // ==========================================================================
-// 7. INSPECTOR DERECHO PARA SÍMBOLOS IRAM Y CAÑERÍAS
+// 6. INSPECTOR DERECHO Y EDICIÓN DE ELEMENTOS / TRAMOS ELÉCTRICOS
 // ==========================================================================
 function actualizarInspectorElectrico(box, badge) {
     const sel = cadUI.seleccion;
     if (!sel) return false;
 
     if (sel.tipo === 'ELEM_ELEC') {
-        const el = estadoPlano.elementosElectricos.find(x => x.id === sel.id);
+        const el = (estadoPlano.elementosElectricos || []).find(e => e.id === sel.id);
         if (!el) return false;
-        const meta = CATALOGO_ELEM_IRAM[el.tipo] || { nombre: el.tipo };
-        badge.textContent = 'Símbolo IRAM';
 
-        const optsCirc = estadoPlano.circuitos.map(c =>
-            `<option value="${c.id}" ${el.circuitoId === c.id ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
+        const meta = CATALOGO_ELEM_IRAM[el.tipo] || { nombre: el.tipo };
+        const ubic = detectarUbicacionTerreno(el.x, el.y);
+        const optsCirc = (estadoPlano.circuitos || []).map(c =>
+            `<option value="${escapeXmlPlano(c.id)}" ${c.id === el.circuitoId ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
         ).join('');
 
+        badge.textContent = 'Elemento IRAM';
         box.innerHTML = `
             <div class="cad-prop-card">
                 <div style="font-size:0.78rem; font-weight:700; color:var(--ngc-neon);">${escapeXmlPlano(meta.nombre)}</div>
+                <div style="font-size:0.72rem; font-weight:600; color:${ubic.zona === 'EXTERIOR' ? '#f59e0b' : '#10b981'};">
+                    <i class="fa-solid fa-location-dot"></i> ${escapeXmlPlano(ubic.detalle)}
+                </div>
                 <div class="cad-prop-grid-2">
                     <div>
-                        <label class="cad-prop-label">Etiqueta</label>
+                        <label class="cad-prop-label">Etiqueta / Tag</label>
                         <input type="text" class="cad-input-mini" value="${escapeXmlPlano(el.tag)}"
-                               oninput="editarElementoElectrico('${el.id}', 'tag', this.value)">
+                               onchange="editarElementoElectrico('${el.id}', 'tag', this.value)">
                     </div>
                     <div>
                         <label class="cad-prop-label">Altura Z (m)</label>
-                        <input type="number" step="0.05" min="0" max="5" class="cad-input-mini" value="${el.z}"
+                        <input type="number" step="0.05" min="0" max="6" class="cad-input-mini" value="${el.z ?? 1.10}"
                                onchange="editarElementoElectrico('${el.id}', 'z', parseFloat(this.value))">
                     </div>
                 </div>
@@ -1269,18 +789,21 @@ function actualizarInspectorElectrico(box, badge) {
                         ${optsCirc}
                     </select>
                 </div>
-                ${(el.tipo.startsWith('LLAVE_') || el.tipo === 'BOCA_TECHO' || el.tipo === 'APLIQUE') ? `
                 <div>
-                    <label class="cad-prop-label">Letra de Efecto / Encendido</label>
-                    <input type="text" maxlength="4" class="cad-input-mini" value="${escapeXmlPlano(el.letraEncendido || '')}" placeholder="ej. a, b"
-                           oninput="editarElementoElectrico('${el.id}', 'letraEncendido', this.value)">
-                </div>` : ''}
+                    <label class="cad-prop-label">Letra de Encendido / Efecto (Opcional)</label>
+                    <input type="text" maxlength="4" placeholder="Ej: a, b" class="cad-input-mini" value="${escapeXmlPlano(el.letraEncendido || '')}"
+                           onchange="editarElementoElectrico('${el.id}', 'letraEncendido', this.value.trim())">
+                </div>
                 ${el.muroId ? `
-                <button type="button" class="corp-btn-small" style="width:100%;" onclick="invertirCaraMuroElemento('${el.id}')">
-                    <i class="fa-solid fa-repeat"></i> Invertir Cara del Muro
+                <button type="button" class="corp-btn-small" style="width:100%;" onclick="voltearCaraMuroElemento('${el.id}')">
+                    <i class="fa-solid fa-repeat"></i> Cambiar Cara del Muro
+                </button>` : ''}
+                ${(el.labelOffsetX || el.labelOffsetY) ? `
+                <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarElementoElectrico('${el.id}', 'labelOffsetX', 0); editarElementoElectrico('${el.id}', 'labelOffsetY', 0);">
+                    <i class="fa-solid fa-crosshairs"></i> Centrar Etiqueta
                 </button>` : ''}
                 <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" onclick="eliminarElementoSeleccionado()">
-                    <i class="fa-solid fa-trash-can"></i> Eliminar Símbolo
+                    <i class="fa-solid fa-trash-can"></i> Eliminar Elemento
                 </button>
             </div>
         `;
@@ -1288,44 +811,49 @@ function actualizarInspectorElectrico(box, badge) {
     }
 
     if (sel.tipo === 'TRAMO_ELEC') {
-        const tr = estadoPlano.tramosElectricos.find(x => x.id === sel.id);
+        const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === sel.id);
         if (!tr) return false;
-        badge.textContent = 'Cañería 2.5D';
 
+        const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
+        const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
         const long25 = calcularLongitudTramo25D(tr);
-        const optsCirc = estadoPlano.circuitos.map(c =>
-            `<option value="${c.id}" ${tr.circuitoId === c.id ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
+        const optsCirc = (estadoPlano.circuitos || []).map(c =>
+            `<option value="${escapeXmlPlano(c.id)}" ${c.id === tr.circuitoId ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
         ).join('');
 
+        badge.textContent = 'Cañería 2.5D';
         box.innerHTML = `
             <div class="cad-prop-card">
-                <div style="font-size:0.82rem; font-weight:700; color:var(--ngc-neon);">Longitud 2.5D: ${long25.toFixed(2)} m</div>
+                <div style="font-size:0.80rem; font-weight:700;">
+                    [${escapeXmlPlano(elA?.tag || '?')}] → [${escapeXmlPlano(elB?.tag || '?')}]
+                </div>
+                <div style="font-size:0.75rem; font-weight:700; color:var(--ngc-neon);">
+                    Longitud Real 2.5D: ${long25.toFixed(2)} m
+                </div>
+                ${tr.obstruido ? `
+                <div style="font-size:0.72rem; color:#ef4444; font-weight:600;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Cruza una abertura en pared.
+                </div>` : ''}
+                <div>
+                    <label class="cad-prop-label">Vía de Canalización</label>
+                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'recorrido', this.value)">
+                        <option value="TECHO" ${tr.recorrido === 'TECHO' ? 'selected' : ''}>Por Techo / Losa</option>
+                        <option value="PARED" ${tr.recorrido === 'PARED' ? 'selected' : ''}>Por Pared (Horizontal/Vertical)</option>
+                        <option value="CONTRAPISO" ${tr.recorrido === 'CONTRAPISO' ? 'selected' : ''}>Por Contrapiso / Piso</option>
+                    </select>
+                </div>
                 <div>
                     <label class="cad-prop-label">Circuito</label>
                     <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'circuitoId', this.value)">
                         ${optsCirc}
                     </select>
                 </div>
-                <div>
-                    <label class="cad-prop-label">Recorrido de Canalización</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'recorrido', this.value)">
-                        <option value="TECHO" ${tr.recorrido === 'TECHO' ? 'selected' : ''}>Por Techo / Losa</option>
-                        <option value="PARED" ${tr.recorrido === 'PARED' ? 'selected' : ''}>Por Pared (Horizontal)</option>
-                        <option value="CONTRAPISO" ${tr.recorrido === 'CONTRAPISO' ? 'selected' : ''}>Por Contrapiso / Piso</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="cad-prop-label">Función de Conductores</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'rol', this.value)">
-                        <option value="troncal" ${tr.rol === 'troncal' ? 'selected' : ''}>Troncal (Fase + Neutro + PE)</option>
-                        <option value="bajada_1p" ${tr.rol === 'bajada_1p' ? 'selected' : ''}>Bajada Llave 1P (Fase + 1 Ret. + PE)</option>
-                        <option value="bajada_2p" ${tr.rol === 'bajada_2p' ? 'selected' : ''}>Bajada Llave 2P (Fase + 2 Ret. + PE)</option>
-                        <option value="bajada_3p" ${tr.rol === 'bajada_3p' ? 'selected' : ''}>Bajada Llave 3P (Fase + 3 Ret. + PE)</option>
-                        <option value="combinacion" ${tr.rol === 'combinacion' ? 'selected' : ''}>Combinación (2 Puentes + Fase/Ret + PE)</option>
-                    </select>
-                </div>
+                ${(tr.labelOffsetX || tr.labelOffsetY) ? `
+                <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarTramoElectrico('${tr.id}', 'labelOffsetX', 0); editarTramoElectrico('${tr.id}', 'labelOffsetY', 0);">
+                    <i class="fa-solid fa-crosshairs"></i> Centrar Etiqueta de Cañería
+                </button>` : ''}
                 <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" onclick="eliminarElementoSeleccionado()">
-                    <i class="fa-solid fa-trash-can"></i> Eliminar Cañería
+                    <i class="fa-solid fa-trash-can"></i> Eliminar Tramo
                 </button>
             </div>
         `;
@@ -1336,34 +864,39 @@ function actualizarInspectorElectrico(box, badge) {
 }
 
 function editarElementoElectrico(id, prop, val) {
-    const el = estadoPlano.elementosElectricos.find(x => x.id === id);
+    const el = (estadoPlano.elementosElectricos || []).find(e => e.id === id);
     if (!el) return;
+    if (typeof val === 'number' && isNaN(val)) return;
     guardarSnapshotUndo();
     el[prop] = val;
-    marcarComputoDesactualizadoSiCorresponde();
+    marcarComputoDesactualizado();
     guardarEstadoLocalPlano();
-    renderizarTodoPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
-function invertirCaraMuroElemento(id) {
-    const el = estadoPlano.elementosElectricos.find(x => x.id === id);
+function voltearCaraMuroElemento(id) {
+    const el = (estadoPlano.elementosElectricos || []).find(e => e.id === id);
     if (!el || !el.muroId) return;
     guardarSnapshotUndo();
     el.lado = (el.lado || 1) * -1;
     sincronizarElementosConMuros();
     guardarEstadoLocalPlano();
-    renderizarTodoPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
 function editarTramoElectrico(id, prop, val) {
-    const tr = estadoPlano.tramosElectricos.find(x => x.id === id);
+    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
     if (!tr) return;
     guardarSnapshotUndo();
     tr[prop] = val;
-    if (prop === 'recorrido' && val !== 'PARED') tr.obstruido = false;
-    marcarComputoDesactualizadoSiCorresponde();
+    if (prop === 'recorrido') {
+        const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
+        const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
+        tr.obstruido = (val === 'PARED' && elA && elB) ? verificarObstruccionAbertura(elA, elB) : false;
+    }
+    marcarComputoDesactualizado();
     guardarEstadoLocalPlano();
-    renderizarTodoPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
 function eliminarSeleccionElectrica() {
@@ -1374,36 +907,59 @@ function eliminarSeleccionElectrica() {
         estadoPlano.elementosElectricos = estadoPlano.elementosElectricos.filter(e => e.id !== sel.id);
         estadoPlano.tramosElectricos = estadoPlano.tramosElectricos.filter(t => t.origenId !== sel.id && t.destinoId !== sel.id);
         cadUI.seleccion = null;
-        marcarComputoDesactualizadoSiCorresponde();
+        marcarComputoDesactualizado();
         guardarEstadoLocalPlano();
-        renderizarTodoPlano();
+        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
         return true;
     }
+
     if (sel.tipo === 'TRAMO_ELEC') {
         estadoPlano.tramosElectricos = estadoPlano.tramosElectricos.filter(t => t.id !== sel.id);
         cadUI.seleccion = null;
-        marcarComputoDesactualizadoSiCorresponde();
+        marcarComputoDesactualizado();
         guardarEstadoLocalPlano();
-        renderizarTodoPlano();
+        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
         return true;
     }
+
     return false;
 }
 
 // ==========================================================================
-// 8. GESTIÓN DE CIRCUITOS E IMPORTACIÓN DESDE POTENCIA
+// 7. GESTOR DE CIRCUITOS E IMPORTACIÓN DESDE MÓDULO POTENCIA
 // ==========================================================================
-function actualizarSelectCircuitosUI() {
-    const sel = document.getElementById('selCircuitoActivoElec');
-    if (!sel) return;
-    sel.innerHTML = estadoPlano.circuitos.map(c =>
-        `<option value="${c.id}" ${c.id === elecUI.circuitoActivo ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
-    ).join('');
-}
-
 function abrirModalCircuitosPlano() {
+    let modal = document.getElementById('modalCircuitosPlano');
+    if (!modal) {
+        const div = document.createElement('div');
+        div.innerHTML = `
+            <div id="modalCircuitosPlano" class="modal-overlay oculto gpu-accel" style="z-index:10010;" onclick="if(event.target === this) cerrarModalCircuitosPlano()">
+                <div class="corp-modal-card" style="max-width:520px; width:94vw;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-diagram-project" style="color:var(--ngc-neon);"></i> Circuitos del Plano</h3>
+                        <button type="button" class="corp-btn-icon" onclick="cerrarModalCircuitosPlano()"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div id="listaCircuitosModalPlano" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto; margin-bottom:10px;"></div>
+                    <div style="display:grid; grid-template-columns:68px 1fr 42px auto; gap:6px; align-items:center;">
+                        <input type="text" id="nuevoCircId" placeholder="C5" maxlength="5" class="cad-input-mini">
+                        <input type="text" id="nuevoCircNombre" placeholder="Ej: C5 - Iluminación Exterior" class="cad-input-mini">
+                        <input type="color" id="nuevoCircColor" value="#9333ea" style="width:100%; height:30px; border:none; background:none; cursor:pointer;">
+                        <button type="button" class="corp-btn-small primary-action" onclick="agregarCircuitoPlano()"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--ngc-privacy-border); display:flex; justify-content:space-between; gap:8px;">
+                        <button type="button" class="corp-btn-small" onclick="importarCircuitosDesdePotencia()">
+                            <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Importar de Potencia
+                        </button>
+                        <button type="button" class="corp-btn-small primary-action" onclick="cerrarModalCircuitosPlano()">Listo</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(div);
+        modal = document.getElementById('modalCircuitosPlano');
+    }
     renderizarListaCircuitosModal();
-    document.getElementById('modalCircuitosPlano')?.classList.remove('oculto');
+    modal.classList.remove('oculto');
 }
 
 function cerrarModalCircuitosPlano() {
@@ -1413,483 +969,364 @@ function cerrarModalCircuitosPlano() {
 function renderizarListaCircuitosModal() {
     const cont = document.getElementById('listaCircuitosModalPlano');
     if (!cont) return;
-    cont.innerHTML = estadoPlano.circuitos.map((c, idx) => `
-        <div style="display:flex; align-items:center; gap:6px; padding:6px 8px; border:1px solid var(--ngc-privacy-border); border-radius:8px;">
-            <input type="color" value="${c.color || '#2563eb'}" style="width:28px; height:28px; border:none; background:none; cursor:pointer;"
-                   onchange="estadoPlano.circuitos[${idx}].color = this.value; actualizarSelectCircuitosUI(); guardarEstadoLocalPlano(); renderizarTodoPlano();">
-            <input type="text" class="cad-input-mini" value="${escapeXmlPlano(c.nombre)}" style="flex:1;"
-                   oninput="estadoPlano.circuitos[${idx}].nombre = this.value; actualizarSelectCircuitosUI(); guardarEstadoLocalPlano();">
-            <select class="cad-input-mini" style="width:76px;" onchange="estadoPlano.circuitos[${idx}].seccion = parseFloat(this.value); guardarEstadoLocalPlano();">
-                <option value="1.5" ${c.seccion === 1.5 ? 'selected' : ''}>1,5 mm²</option>
-                <option value="2.5" ${c.seccion === 2.5 ? 'selected' : ''}>2,5 mm²</option>
-                <option value="4" ${c.seccion === 4 ? 'selected' : ''}>4 mm²</option>
-                <option value="6" ${c.seccion === 6 ? 'selected' : ''}>6 mm²</option>
-            </select>
+    cont.innerHTML = (estadoPlano.circuitos || []).map(c => `
+        <div class="cad-room-item" style="cursor:default;">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="width:14px; height:14px; border-radius:4px; background:${c.color}; display:inline-block;"></span>
+                <div>
+                    <div class="cad-room-item-title">${escapeXmlPlano(c.nombre)}</div>
+                    <div class="cad-room-item-sub">ID: ${escapeXmlPlano(c.id)}</div>
+                </div>
+            </div>
+            ${estadoPlano.circuitos.length > 1 ? `
+            <button type="button" class="corp-btn-small danger" onclick="eliminarCircuitoPlano('${escapeXmlPlano(c.id)}')">
+                <i class="fa-solid fa-trash"></i>
+            </button>` : ''}
         </div>
     `).join('');
 }
 
-function agregarNuevoCircuitoPlano() {
-    const n = estadoPlano.circuitos.length + 1;
-    const colores = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
-    const nuevo = {
-        id: `C${n}`,
-        nombre: `C${n} - Circuito Auxiliar`,
-        tipo: 'TUG',
-        seccion: 2.5,
-        color: colores[(n - 1) % colores.length]
-    };
-    estadoPlano.circuitos.push(nuevo);
-    elecUI.circuitoActivo = nuevo.id;
+function agregarCircuitoPlano() {
+    const id = (document.getElementById('nuevoCircId')?.value || '').trim().toUpperCase();
+    const nombre = (document.getElementById('nuevoCircNombre')?.value || '').trim();
+    const color = document.getElementById('nuevoCircColor')?.value || '#0284c7';
+    if (!id || !nombre) return;
+    if (estadoPlano.circuitos.some(c => c.id === id)) {
+        notificarCad('Duplicado', `Ya existe un circuito con ID ${id}.`);
+        return;
+    }
+    guardarSnapshotUndo();
+    estadoPlano.circuitos.push({ id, nombre, color });
+    document.getElementById('nuevoCircId').value = '';
+    document.getElementById('nuevoCircNombre').value = '';
     actualizarSelectCircuitosUI();
     renderizarListaCircuitosModal();
     guardarEstadoLocalPlano();
+}
+
+function eliminarCircuitoPlano(id) {
+    guardarSnapshotUndo();
+    estadoPlano.circuitos = estadoPlano.circuitos.filter(c => c.id !== id);
+    actualizarSelectCircuitosUI();
+    renderizarListaCircuitosModal();
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
 async function importarCircuitosDesdePotencia() {
-    const colores = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
-    let importados = null;
-
-    try {
-        const rawPot = localStorage.getItem('potencia_estado_actual');
-        if (rawPot) {
-            const parsed = JSON.parse(rawPot);
-            if (Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0) {
-                importados = parsed.circuitos;
-            }
-        }
-    } catch (e) {}
-
+    if (!db && typeof inicializarFirebasePlano === 'function') inicializarFirebasePlano();
     const uid = typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null;
-    if (!importados && uid && typeof db !== 'undefined' && db) {
-        try {
-            const snap = await db.collection('perfiles').doc(uid).collection('borradores_potencia').limit(1).get();
-            if (!snap.empty) {
-                const d = snap.docs[0].data();
-                if (Array.isArray(d.circuitos) && d.circuitos.length > 0) importados = d.circuitos;
-            }
-        } catch (e) {}
-    }
-
-    if (!importados || importados.length === 0) {
-        notificarCad('Sin datos en Potencia', 'Guardá primero tus circuitos en el módulo Potencia.');
+    if (!uid || !db) {
+        notificarCad('Sin Sesión', 'Iniciá sesión para importar circuitos desde Potencia.');
         return;
     }
-
-    estadoPlano.circuitos = importados.map((c, idx) => {
-        const idC = c.id || `C${idx + 1}`;
-        const tipoC = c.tipo || 'TUG';
-        const sec = parseFloat(c.seccionLN) || (tipoC === 'IUG' ? 1.5 : (tipoC === 'TUE' ? 4.0 : 2.5));
-        return {
-            id: idC,
-            nombre: `${idC} - ${tipoC}${c.descripcion ? ' (' + c.descripcion + ')' : ''}`,
-            tipo: tipoC,
-            seccion: sec,
-            color: colores[idx % colores.length]
-        };
-    });
-
-    elecUI.circuitoActivo = estadoPlano.circuitos[0].id;
-    actualizarSelectCircuitosUI();
-    renderizarListaCircuitosModal();
-    guardarEstadoLocalPlano();
-    renderizarTodoPlano();
-    notificarCad('Circuitos Importados', `Se cargaron ${estadoPlano.circuitos.length} circuitos desde Potencia.`);
+    try {
+        const snap = await db.collection('perfiles').doc(uid).collection('borradores_potencia').limit(1).get();
+        if (snap.empty) {
+            notificarCad('Sin Datos', 'No hay proyectos guardados en Potencia.');
+            return;
+        }
+        const data = snap.docs[0].data();
+        const paleta = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
+        if (Array.isArray(data.circuitos) && data.circuitos.length > 0) {
+            guardarSnapshotUndo();
+            estadoPlano.circuitos = data.circuitos.map((c, idx) => ({
+                id: c.id || `C${idx + 1}`,
+                nombre: `${c.id || 'C' + (idx + 1)} - ${c.tipo || c.uso || 'Circuito'}`,
+                seccion: parseFloat(c.seccionLN) || 2.5,
+                color: paleta[idx % paleta.length]
+            }));
+            actualizarSelectCircuitosUI();
+            renderizarListaCircuitosModal();
+            guardarEstadoLocalPlano();
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            notificarCad('Importado', `Se cargaron ${estadoPlano.circuitos.length} circuitos desde Potencia.`);
+        }
+    } catch (e) {
+        console.error('Error importando desde Potencia:', e);
+        notificarCad('Error', 'No se pudieron leer los circuitos de Potencia.');
+    }
 }
 
 // ==========================================================================
-// 9. MOTOR DE CÓMPUTO 2.5D + PUENTE BIDIRECCIONAL CON MATERIALES
+// 8. CÓMPUTO DE MATERIALES 2.5D Y PUENTE CON MÓDULO MATERIALES
 // ==========================================================================
-function calcularLongitudTramo25D(tr) {
-    const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
-    const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
-    if (!elA || !elB) return 0;
-
-    const hLosa = estadoPlano.alturaLosaDefault || 2.60;
-    const distPlanta = Math.hypot(elB.x - elA.x, elB.y - elA.y);
-
-    if (tr.recorrido === 'PARED') {
-        const pts = obtenerRutaPared2D(elA, elB);
-        let distPared = 0;
-        for (let i = 1; i < pts.length; i++) {
-            distPared += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-        }
-        const dz = Math.abs((elB.z ?? 1.10) - (elA.z ?? 1.10));
-        return Number((distPared + dz).toFixed(2));
+function marcarComputoDesactualizado() {
+    if (Array.isArray(estadoPlano.materialesEditados) && estadoPlano.materialesEditados.length > 0) {
+        estadoPlano.computoDesactualizado = true;
     }
+    actualizarBadgeBotonComputo();
+}
 
-    if (tr.recorrido === 'CONTRAPISO') {
-        const zA = elA.z ?? 0.30;
-        const zB = elB.z ?? 0.30;
-        return Number((zA + distPlanta + zB).toFixed(2));
-    }
-
-    const subidaA = Math.max(0, hLosa - (elA.z ?? 1.10));
-    const bajadaB = Math.max(0, hLosa - (elB.z ?? 1.10));
-    return Number((subidaA + distPlanta + bajadaB).toFixed(2));
+function actualizarBadgeBotonComputo() {
+    const btn = document.getElementById('btnAbrirComputoPlano');
+    if (!btn) return;
+    const tramosCount = (estadoPlano.tramosElectricos || []).length;
+    const warn = estadoPlano.computoDesactualizado ? ' ⚠' : '';
+    btn.innerHTML = `<i class="fa-solid fa-calculator"></i> Cómputo 2.5D (${tramosCount})${warn}`;
 }
 
 function calcularComputoElectrico25D() {
-    const factor = 1 + (elecUI.desperdicioPct || 10) / 100;
+    const factorDesp = 1 + ((elecUI.desperdicioPct || 10) / 100);
     let metrosCanoNeto = 0;
 
     const cables = {
-        '1.5_MARRON': 0,
-        '1.5_CELESTE': 0,
-        '1.5_RETORNO': 0,
-        '2.5_MARRON': 0,
-        '2.5_CELESTE': 0,
-        '2.5_PE': 0,
-        '4.0_MARRON': 0,
-        '4.0_CELESTE': 0
+        f15: 0, n15: 0, pe15: 0, ret15: 0,
+        f25: 0, n25: 0, pe25: 0,
+        f40: 0, n40: 0, pe40: 0
     };
 
-    estadoPlano.tramosElectricos.forEach(tr => {
-        const longCano = calcularLongitudTramo25D(tr);
-        metrosCanoNeto += longCano;
+    (estadoPlano.tramosElectricos || []).forEach(tr => {
+        const L = calcularLongitudTramo25D(tr);
+        if (L <= 0) return;
+        metrosCanoNeto += L;
+        const Lhilo = L + 0.40; // 20 cm chicote por cada caja
 
-        const circ = estadoPlano.circuitos.find(c => c.id === tr.circuitoId) || { seccion: 2.5 };
-        const sec = circ.seccion || 2.5;
-        const longCable = longCano + 0.40; // +0,20 m de chicote en cada caja
+        const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
+        const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
+        const tipos = [elA?.tipo, elB?.tipo];
+        const cid = (tr.circuitoId || 'C1').toUpperCase();
 
-        cables['2.5_PE'] += longCable;
-
-        if (tr.rol === 'bajada_1p') {
-            cables['1.5_MARRON'] += longCable;
-            cables['1.5_RETORNO'] += longCable;
-        } else if (tr.rol === 'bajada_2p') {
-            cables['1.5_MARRON'] += longCable;
-            cables['1.5_RETORNO'] += longCable * 2;
-        } else if (tr.rol === 'bajada_3p') {
-            cables['1.5_MARRON'] += longCable;
-            cables['1.5_RETORNO'] += longCable * 3;
-        } else if (tr.rol === 'combinacion') {
-            cables['1.5_MARRON'] += longCable;
-            cables['1.5_RETORNO'] += longCable * 2;
+        if (tipos.includes('LLAVE_1P')) {
+            cables.f15 += Lhilo; cables.ret15 += Lhilo;
+        } else if (tipos.includes('LLAVE_2P')) {
+            cables.f15 += Lhilo; cables.ret15 += Lhilo * 2;
+        } else if (tipos.includes('LLAVE_3P')) {
+            cables.f15 += Lhilo; cables.ret15 += Lhilo * 3;
+        } else if (tipos.includes('LLAVE_COMB')) {
+            cables.ret15 += Lhilo * 3;
+        } else if (cid === 'C4' || tipos.includes('TOMA_20A')) {
+            cables.f40 += Lhilo; cables.n40 += Lhilo; cables.pe40 += Lhilo;
+        } else if (cid === 'C2' || cid === 'C3' || tipos.includes('TOMA_10A') || tipos.includes('TOMA_DOBLE')) {
+            cables.f25 += Lhilo; cables.n25 += Lhilo; cables.pe25 += Lhilo;
         } else {
-            const keySec = sec >= 4 ? '4.0' : (sec <= 1.5 ? '1.5' : '2.5');
-            cables[`${keySec}_MARRON`] += longCable;
-            cables[`${keySec}_CELESTE`] += longCable;
+            cables.f15 += Lhilo; cables.n15 += Lhilo; cables.pe15 += Lhilo;
+        }
+    });
+
+    let octoGrandes = 0, octoChicas = 0, rect10x5 = 0, cajasPaso = 0, gabinetes = 0;
+    let modPunto = 0, modComb = 0, modToma10 = 0, modToma20 = 0;
+
+    (estadoPlano.elementosElectricos || []).forEach(el => {
+        if (el.tipo === 'BOCA_TECHO') octoGrandes++;
+        else if (el.tipo === 'APLIQUE') octoChicas++;
+        else if (el.tipo === 'CAJA_PASO') cajasPaso++;
+        else if (el.tipo === 'TABLERO') gabinetes++;
+        else {
+            rect10x5++;
+            if (el.tipo === 'LLAVE_1P') modPunto += 1;
+            else if (el.tipo === 'LLAVE_2P') modPunto += 2;
+            else if (el.tipo === 'LLAVE_3P') modPunto += 3;
+            else if (el.tipo === 'LLAVE_COMB') modComb += 1;
+            else if (el.tipo === 'TOMA_10A') modToma10 += 1;
+            else if (el.tipo === 'TOMA_DOBLE') modToma10 += 2;
+            else if (el.tipo === 'TOMA_20A') modToma20 += 1;
         }
     });
 
     const items = [];
-    const metrosCanoTotal = Math.ceil(metrosCanoNeto * factor);
-    if (metrosCanoTotal > 0) {
-        const rollos = Math.ceil(metrosCanoTotal / 25);
+    const metrosCanoConDesp = Math.ceil(metrosCanoNeto * factorDesp);
+    if (metrosCanoConDesp > 0) {
+        const rollos = Math.ceil(metrosCanoConDesp / 25);
         items.push({
             rubro: 'Canalización',
-            material: `Caño Corrugado Ignífugo 3/4" (Neto ${metrosCanoNeto.toFixed(1)} m → ${rollos} rollo/s × 25 m)`,
-            cantidad: metrosCanoTotal,
-            unidad: 'MTS'
+            material: `Caño Corrugado Ignífugo ${elecUI.canoDiamActivo} (~${rollos} rollo/s × 25m)`,
+            cantidad: metrosCanoConDesp,
+            unidad: 'MTS',
+            nota: 'Cómputo 2.5D Plano'
         });
     }
 
-    const etiquetasCables = [
-        ['1.5_MARRON', 'Cable Unipolar IRAM NM 247-3 1,5 mm² - Marrón (Fase IUG)'],
-        ['1.5_CELESTE', 'Cable Unipolar IRAM NM 247-3 1,5 mm² - Celeste (Neutro IUG)'],
-        ['1.5_RETORNO', 'Cable Unipolar IRAM NM 247-3 1,5 mm² - Blanco/Negro (Retornos)'],
-        ['2.5_MARRON', 'Cable Unipolar IRAM NM 247-3 2,5 mm² - Marrón (Fase TUG)'],
-        ['2.5_CELESTE', 'Cable Unipolar IRAM NM 247-3 2,5 mm² - Celeste (Neutro TUG)'],
-        ['2.5_PE', 'Cable Unipolar IRAM NM 247-3 2,5 mm² - Verde/Amarillo (PE Tierra)'],
-        ['4.0_MARRON', 'Cable Unipolar IRAM NM 247-3 4 mm² - Marrón (Fase TUE/ACU)'],
-        ['4.0_CELESTE', 'Cable Unipolar IRAM NM 247-3 4 mm² - Celeste (Neutro TUE/ACU)']
-    ];
+    if (octoGrandes > 0) items.push({ rubro: 'Cajas', material: 'Caja Octogonal Grande (Losa / Centro)', cantidad: octoGrandes, unidad: 'UNID', nota: 'Plano CAD' });
+    if (octoChicas > 0) items.push({ rubro: 'Cajas', material: 'Caja Octogonal Chica / Mignon (Aplique)', cantidad: octoChicas, unidad: 'UNID', nota: 'Plano CAD' });
+    if (rect10x5 > 0) {
+        items.push({ rubro: 'Cajas', material: 'Caja Rectangular Embutir 10×5 cm', cantidad: rect10x5, unidad: 'UNID', nota: 'Plano CAD' });
+        items.push({ rubro: 'Mecanismos', material: 'Conjunto Bastidor + Tapa 10×5 cm', cantidad: rect10x5, unidad: 'UNID', nota: 'Plano CAD' });
+    }
+    if (cajasPaso > 0) items.push({ rubro: 'Cajas', material: 'Caja de Paso / Derivación con Tapa', cantidad: cajasPaso, unidad: 'UNID', nota: 'Plano CAD' });
+    if (gabinetes > 0) items.push({ rubro: 'Tableros', material: 'Gabinete Seccional DIN Embutir/Sup.', cantidad: gabinetes, unidad: 'UNID', nota: 'Plano CAD' });
 
-    etiquetasCables.forEach(([key, desc]) => {
-        const mTotal = Math.ceil(cables[key] * factor);
-        if (mTotal > 0) {
-            items.push({ rubro: 'Conductores', material: desc, cantidad: mTotal, unidad: 'MTS' });
+    if (modPunto > 0) items.push({ rubro: 'Mecanismos', material: 'Módulo Interruptor Unipolar 1 Punto 10A', cantidad: modPunto, unidad: 'UNID', nota: 'Plano CAD' });
+    if (modComb > 0) items.push({ rubro: 'Mecanismos', material: 'Módulo Interruptor Combinación 10A', cantidad: modComb, unidad: 'UNID', nota: 'Plano CAD' });
+    if (modToma10 > 0) items.push({ rubro: 'Mecanismos', material: 'Módulo Tomacorriente 2P+T 10A IRAM 2071', cantidad: modToma10, unidad: 'UNID', nota: 'Plano CAD' });
+    if (modToma20 > 0) items.push({ rubro: 'Mecanismos', material: 'Módulo Tomacorriente 2P+T 20A Reforzado', cantidad: modToma20, unidad: 'UNID', nota: 'Plano CAD' });
+
+    const addCable = (m, mat) => {
+        if (m > 0) {
+            items.push({
+                rubro: 'Conductores',
+                material: mat,
+                cantidad: Math.ceil(m * factorDesp),
+                unidad: 'MTS',
+                nota: 'Cómputo 2.5D Plano'
+            });
         }
-    });
+    };
 
-    const conteoCajas = {};
-    const conteoModulos = {};
-    let bastidores10x5 = 0;
+    addCable(cables.f15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.ret15, 'Cable Unipolar 1,5 mm² IRAM 247-3 (Negro - Retorno)');
+    addCable(cables.pe15,  'Cable Unipolar 1,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
-    estadoPlano.elementosElectricos.forEach(el => {
-        const meta = CATALOGO_ELEM_IRAM[el.tipo];
-        if (!meta) return;
-        conteoCajas[meta.caja] = (conteoCajas[meta.caja] || 0) + 1;
-        if (meta.caja === 'Rectangular 10×5') bastidores10x5++;
-        (el.modulos || []).forEach(mod => {
-            conteoModulos[mod] = (conteoModulos[mod] || 0) + 1;
-        });
-    });
+    addCable(cables.f25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.pe25,  'Cable Unipolar 2,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
-    Object.entries(conteoCajas).forEach(([caja, cant]) => {
-        items.push({ rubro: 'Cajas y Gabinetes', material: `Caja ${caja} Embutir`, cantidad: cant, unidad: 'UNID' });
-    });
-
-    if (bastidores10x5 > 0) {
-        items.push({ rubro: 'Mecanismos', material: 'Bastidor Oculto 10×5 + Tapa Blanca', cantidad: bastidores10x5, unidad: 'UNID' });
-    }
-
-    Object.entries(conteoModulos).forEach(([mod, cant]) => {
-        items.push({ rubro: 'Mecanismos', material: mod, cantidad: cant, unidad: 'UNID' });
-    });
+    addCable(cables.f40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.pe40,  'Cable Unipolar 4,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
     return {
+        items,
+        totalBocas: (estadoPlano.elementosElectricos || []).length,
+        totalTramos: (estadoPlano.tramosElectricos || []).length,
         metrosCanoNeto: Number(metrosCanoNeto.toFixed(2)),
-        metrosCanoTotal,
-        totalBocas: estadoPlano.elementosElectricos.length,
-        totalTramos: estadoPlano.tramosElectricos.length,
-        items
+        metrosCanoConDesp
     };
 }
 
 function obtenerItemsComputoActivos() {
-    const base = calcularComputoElectrico25D();
+    const calc = calcularComputoElectrico25D();
     if (Array.isArray(estadoPlano.materialesEditados) && estadoPlano.materialesEditados.length > 0) {
         return {
-            ...base,
-            editadoEnCatalogo: true,
-            items: estadoPlano.materialesEditados
+            items: estadoPlano.materialesEditados,
+            totalBocas: calc.totalBocas,
+            totalTramos: calc.totalTramos,
+            metrosCanoNeto: calc.metrosCanoNeto,
+            metrosCanoConDesp: calc.metrosCanoConDesp,
+            desactualizado: Boolean(estadoPlano.computoDesactualizado)
         };
     }
-    return {
-        ...base,
-        editadoEnCatalogo: false
-    };
-}
-
-function actualizarBadgeBotonComputo() {
-    const btn = document.getElementById('btnAbrirComputoElec');
-    if (!btn) return;
-    const res = obtenerItemsComputoActivos();
-    const cant = res.items.length;
-    btn.innerHTML = cant > 0
-        ? `<i class="fa-solid fa-calculator"></i> Cómputo 2.5D (${cant})`
-        : `<i class="fa-solid fa-calculator"></i> Cómputo 2.5D`;
+    return { ...calc, desactualizado: false };
 }
 
 function abrirModalComputoElectrico() {
-    renderizarTablaComputoElectrico();
-    document.getElementById('modalComputoElectrico')?.classList.remove('oculto');
+    let modal = document.getElementById('modalComputoElectrico');
+    if (!modal) {
+        const div = document.createElement('div');
+        div.innerHTML = `
+            <div id="modalComputoElectrico" class="modal-overlay oculto gpu-accel" style="z-index:10015;" onclick="if(event.target === this) cerrarModalComputoElectrico()">
+                <div class="corp-modal-card" style="max-width:740px; width:95vw; max-height:88vh; display:flex; flex-direction:column;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0; font-size:1rem;"><i class="fa-solid fa-boxes-stacked" style="color:var(--ngc-neon);"></i> Cómputo de Materiales 2.5D</h3>
+                        <button type="button" class="corp-btn-icon" onclick="cerrarModalComputoElectrico()"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div id="contenidoModalComputoElectrico" style="flex:1; overflow-y:auto;"></div>
+                    <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--ngc-privacy-border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                        <button type="button" class="corp-btn-small" onclick="recalcularComputoDesdeCero()">
+                            <i class="fa-solid fa-rotate"></i> Recalcular desde Plano
+                        </button>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="corp-btn-small" onclick="cerrarModalComputoElectrico()">Cerrar</button>
+                            <button type="button" class="corp-btn-small primary-action" onclick="enviarComputoPlanoAMateriales()">
+                                <i class="fa-solid fa-share-from-square"></i> Enviar a Materiales
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(div);
+        modal = document.getElementById('modalComputoElectrico');
+    }
+
+    const comp = obtenerItemsComputoActivos();
+    const cont = document.getElementById('contenidoModalComputoElectrico');
+    if (cont) {
+        if (comp.items.length === 0) {
+            cont.innerHTML = `<p style="text-align:center; padding:20px; color:var(--ngc-text-faded);">Insertá bocas y conectá cañerías para generar el cómputo automático.</p>`;
+        } else {
+            const filas = comp.items.map((it, i) => `
+                <tr>
+                    <td style="padding:6px 8px; border-bottom:1px solid var(--ngc-privacy-border);">${i + 1}</td>
+                    <td style="padding:6px 8px; border-bottom:1px solid var(--ngc-privacy-border);">${escapeXmlPlano(it.rubro || 'Material')}</td>
+                    <td style="padding:6px 8px; border-bottom:1px solid var(--ngc-privacy-border); font-weight:600;">${escapeXmlPlano(it.material)}</td>
+                    <td style="padding:6px 8px; border-bottom:1px solid var(--ngc-privacy-border); text-align:right; font-weight:700;">${it.cantidad}</td>
+                    <td style="padding:6px 8px; border-bottom:1px solid var(--ngc-privacy-border); text-align:center;">${escapeXmlPlano(it.unidad)}</td>
+                </tr>
+            `).join('');
+
+            cont.innerHTML = `
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
+                    <span><strong>Bocas / Cajas:</strong> ${comp.totalBocas}</span>
+                    <span><strong>Tramos:</strong> ${comp.totalTramos}</span>
+                    <span><strong>Caño Neto:</strong> ${comp.metrosCanoNeto} m</span>
+                    <span><strong>Caño +${elecUI.desperdicioPct}%:</strong> ${comp.metrosCanoConDesp} m</span>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:0.80rem;">
+                    <thead>
+                        <tr style="background:var(--ngc-bg-input); text-align:left;">
+                            <th style="padding:6px 8px;">#</th>
+                            <th style="padding:6px 8px;">Rubro</th>
+                            <th style="padding:6px 8px;">Material</th>
+                            <th style="padding:6px 8px; text-align:right;">Cant.</th>
+                            <th style="padding:6px 8px; text-align:center;">Unid.</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filas}</tbody>
+                </table>
+            `;
+        }
+    }
+
+    modal.classList.remove('oculto');
 }
 
 function cerrarModalComputoElectrico() {
     document.getElementById('modalComputoElectrico')?.classList.add('oculto');
 }
 
-function restaurarComputoAutomaticoPlano() {
-    guardarSnapshotUndo();
+function recalcularComputoDesdeCero() {
     estadoPlano.materialesEditados = null;
     estadoPlano.computoDesactualizado = false;
     guardarEstadoLocalPlano();
     actualizarBadgeBotonComputo();
-    renderizarTablaComputoElectrico();
-    notificarCad('Recalculado', 'Se restauró el cómputo automático 2.5D desde el plano.');
-}
-
-function renderizarTablaComputoElectrico() {
-    const res = obtenerItemsComputoActivos();
-    const kpi = document.getElementById('kpiResumenComputoElec');
-    if (kpi) {
-        kpi.textContent = `${res.totalBocas} cajas • ${res.totalTramos} tramos • ${res.metrosCanoNeto} m caño neto`;
-    }
-
-    const selDesp = document.getElementById('selDesperdicioElec');
-    if (selDesp) {
-        selDesp.disabled = res.editadoEnCatalogo;
-        selDesp.title = res.editadoEnCatalogo
-            ? 'Deshabilitado mientras usás cantidades editadas desde Materiales'
-            : 'Porcentaje de desperdicio en obra';
-    }
-
-    const banner = document.getElementById('bannerEstadoCatalogoPlano');
-    const zonaReset = document.getElementById('zonaBotonResetComputo');
-    if (banner && zonaReset) {
-        if (res.editadoEnCatalogo) {
-            const avisoDesact = estadoPlano.computoDesactualizado
-                ? `<div style="margin-top:4px; color:#f59e0b; font-size:0.73rem;"><i class="fa-solid fa-triangle-exclamation"></i> Modificaste el plano después de editar en Materiales. Podés recalcular o volver a editar.</div>`
-                : '';
-            banner.innerHTML = `
-                <div style="margin-bottom:8px; padding:7px 10px; border-radius:8px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.35); font-size:0.76rem; color:#10b981;">
-                    <strong><i class="fa-solid fa-circle-check"></i> Lista personalizada desde Catálogo Materiales</strong> (${res.items.length} ítems)
-                    ${avisoDesact}
-                </div>
-            `;
-            zonaReset.innerHTML = `
-                <button type="button" class="corp-btn-small" onclick="restaurarComputoAutomaticoPlano()" title="Descartar cambios manuales y recalcular desde el dibujo 2.5D">
-                    <i class="fa-solid fa-rotate-left"></i> Recalcular 2.5D
-                </button>
-            `;
-        } else {
-            banner.innerHTML = '';
-            zonaReset.innerHTML = '';
-        }
-    }
-
-    const cont = document.getElementById('contenedorTablaComputoElec');
-    if (!cont) return;
-
-    if (res.items.length === 0) {
-        cont.innerHTML = `<p style="text-align:center; padding:18px; font-size:0.8rem; color:var(--ngc-text-faded);">
-            Insertá bocas, tomas o llaves y trazá cañerías entre ellas para generar el cómputo 2.5D.
-        </p>`;
-        return;
-    }
-
-    cont.innerHTML = `
-        <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
-            <thead>
-                <tr style="border-bottom:1px solid var(--ngc-privacy-border); text-align:left;">
-                    <th style="padding:6px;">Rubro / Nota</th>
-                    <th style="padding:6px;">Material</th>
-                    <th style="padding:6px; text-align:right;">Cant.</th>
-                    <th style="padding:6px;">Unid.</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${res.items.map(it => `
-                    <tr style="border-bottom:1px solid rgba(148,163,184,0.15);">
-                        <td style="padding:6px; color:var(--ngc-text-faded);">${escapeXmlPlano(it.rubro || it.nota || 'Material')}</td>
-                        <td style="padding:6px; font-weight:600;">${escapeXmlPlano(it.material)}</td>
-                        <td style="padding:6px; text-align:right; font-weight:800; color:var(--ngc-neon);">${it.cantidad}</td>
-                        <td style="padding:6px;">${escapeXmlPlano(it.unidad)}</td>
-                    </tr>
-                `).join('')}
-            </tbody>
-        </table>
-    `;
-}
-
-function copiarComputoWhatsApp() {
-    const res = obtenerItemsComputoActivos();
-    if (res.items.length === 0) return;
-
-    let txt = `*CÓMPUTO DE MATERIALES - ${(estadoPlano.nombre || 'PLANO CAD').toUpperCase()}*\n`;
-    if (estadoPlano.cliente?.nombre) txt += `*Cliente:* ${estadoPlano.cliente.nombre}\n`;
-    if (estadoPlano.cliente?.direccion) txt += `*Obra:* ${estadoPlano.cliente.direccion}\n`;
-    txt += `\n`;
-    res.items.forEach(it => {
-        txt += `• ${it.cantidad} ${it.unidad} — ${it.material}\n`;
-    });
-
-    if (navigator.clipboard) {
-        navigator.clipboard.writeText(txt);
-        notificarCad('Copiado', 'Listado de materiales copiado al portapapeles.');
-    }
+    abrirModalComputoElectrico();
 }
 
 function enviarComputoPlanoAMateriales() {
-    const res = obtenerItemsComputoActivos();
-    if (res.items.length === 0) {
-        notificarCad('Sin materiales', 'No hay elementos o tramos calculados para exportar.');
+    const comp = obtenerItemsComputoActivos();
+    if (!comp.items || comp.items.length === 0) {
+        notificarCad('Sin Materiales', 'No hay ítems calculados para enviar.');
         return;
     }
 
     guardarEstadoLocalPlano();
-
-    const cliNombre = (estadoPlano.cliente?.nombre || '').trim();
-    const cliDireccion = (estadoPlano.cliente?.direccion || '').trim();
-    const cliTelefono = (estadoPlano.cliente?.telefono || '').trim();
-    const cliProyecto = (estadoPlano.nombre || 'Plano Integral CAD').trim();
-
-    if (cliNombre) {
-        try {
-            localStorage.setItem('villaser_cliente_global', JSON.stringify({
-                id: estadoPlano.cliente?.id || 'plano',
-                nombre: cliNombre,
-                direccion: cliDireccion,
-                telefono: cliTelefono,
-                proyecto: cliProyecto
-            }));
-        } catch (e) {}
-    }
-
-    const esAgendado = typeof clienteDesdeAgenda !== 'undefined'
-        ? Boolean(clienteDesdeAgenda)
-        : Boolean(estadoPlano.cliente?.id);
-    const puedeNube = typeof permiteGuardarNube !== 'undefined'
-        ? Boolean(permiteGuardarNube)
-        : esAgendado;
-
     const paquete = {
         origen: 'plano',
-        retornoUrl: '../plano/index.html?from=materiales',
-        cliNombre,
-        cliDireccion,
-        cliProyecto,
-        clienteDesdeAgenda: esAgendado,
-        permiteGuardarNube: puedeNube,
-        ambienteNombre: cliProyecto,
-        desperdicio: elecUI.desperdicioPct || 10,
-        telefonoClienteActual: cliTelefono,
-        items: res.items.map((it, idx) => ({
+        timestamp: Date.now(),
+        cliNombre: estadoPlano.cliente?.nombre || '',
+        cliDireccion: estadoPlano.cliente?.direccion || '',
+        cliProyecto: estadoPlano.nombre || 'Plano Integral CAD',
+        items: comp.items.map((it, idx) => ({
             id: Date.now() + idx,
-            rubro: it.rubro || 'Plano CAD',
+            rubro: it.rubro || 'Material',
             material: it.material,
-            cantidad: Number(it.cantidad) || 1,
+            cantidad: Number(it.cantidad || 1),
             unidad: it.unidad || 'UNID',
-            nota: it.nota || `${it.rubro || 'Plano CAD'} • ${cliProyecto}`
+            nota: it.nota || `Plano: ${estadoPlano.nombre}`
         }))
     };
 
-    localStorage.setItem('villaser_computo_croquis', JSON.stringify(paquete));
-
-    notificarCad('Abriendo Materiales...', 'Podés editar cantidades, reemplazar ítems del catálogo y volver.');
-    setTimeout(() => {
-        window.location.href = '../materiales/index.html?from=plano';
-    }, 320);
+    localStorage.setItem('villaser_computo_plano', JSON.stringify(paquete));
+    window.location.href = '../materiales/index.html?from=plano';
 }
 
-function verificarRetornoDesdeMaterialesPlano() {
-    const params = new URLSearchParams(window.location.search);
-    const fromParam = params.get('from') || params.get('retorno');
-    const raw = localStorage.getItem('villaser_computo_croquis_return');
-
+function verificarRetornoMaterialesPlano() {
+    const raw = localStorage.getItem('villaser_computo_plano_return');
     if (!raw) return;
-
     try {
-        const paquete = JSON.parse(raw);
-        if (!paquete || !Array.isArray(paquete.items)) return;
-
-        // Procesar solo si este retorno pertenece al módulo Plano CAD
-        if (paquete.destino !== 'plano' && paquete.origen !== 'plano') return;
-
-        localStorage.removeItem('villaser_computo_croquis_return');
-
-        if (paquete.cliNombre) {
-            if (!estadoPlano.cliente) estadoPlano.cliente = {};
-            estadoPlano.cliente.nombre = paquete.cliNombre;
-            if (paquete.cliDireccion !== undefined) estadoPlano.cliente.direccion = paquete.cliDireccion;
+        const ret = JSON.parse(raw);
+        if (Array.isArray(ret.items)) {
+            estadoPlano.materialesEditados = ret.items;
+            estadoPlano.computoDesactualizado = false;
+            guardarEstadoLocalPlano();
+            actualizarBadgeBotonComputo();
+            notificarCad('Materiales Sincronizados', 'Se actualizaron los materiales editados desde el catálogo.');
         }
-            if (paquete.cliProyecto) {
-            estadoPlano.nombre = paquete.cliProyecto;
-            const inpNombrePlano = document.getElementById('inputNombreProyecto');
-            if (inpNombrePlano) inpNombrePlano.value = paquete.cliProyecto;
-         }
-       
-
-        estadoPlano.materialesEditados = paquete.items.map(it => ({
-            rubro: it.rubro || it.nota || 'Catálogo Materiales',
-            material: it.material || 'Material',
-            cantidad: Number(it.cantidad) || 1,
-            unidad: it.unidad || 'UNID',
-            nota: it.nota || ''
-        }));
-        estadoPlano.computoDesactualizado = false;
-
-        guardarEstadoLocalPlano();
-
-        if (fromParam) {
-            params.delete('from');
-            params.delete('retorno');
-            const urlLimpia = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
-            window.history.replaceState({}, document.title, urlLimpia);
-        }
-
-        if (elecUI.etapaActiva !== 'ELECTRICIDAD') {
-            cambiarEtapaPlano('ELECTRICIDAD');
-        } else {
-            renderizarTodoPlano();
-        }
-
-        abrirModalComputoElectrico();
-        notificarCad('Materiales Actualizados', `Se aplicaron ${estadoPlano.materialesEditados.length} ítems editados desde el catálogo.`);
     } catch (e) {
-        console.warn('Error procesando retorno desde Materiales en Plano:', e);
+        console.warn('Error leyendo retorno de materiales en Plano:', e);
+    } finally {
+        localStorage.removeItem('villaser_computo_plano_return');
     }
 }
