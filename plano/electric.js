@@ -1,6 +1,7 @@
 /* ==========================================================================
    VILLASER GESTIÓN - MOTOR CAD ELÉCTRICO (ETAPA 2: SIMBOLOGÍA IRAM + 2.5D)
    - Imán a doble cara de muro con orientación automática hacia el ambiente
+   - Captura magnética por proximidad para trazado ágil de cañerías
    - Trazado de cañerías por circuito con línea continua (Techo / Pared / Contrapiso)
    - Etiquetas arrastrables libremente para cañerías y bocas eléctricas
    - Detección automática de ubicación Interior vs. Exterior
@@ -131,7 +132,7 @@ function seleccionarHerramientaElectrica(tool) {
         ELEC_TOMA_20A: 'Acercate a la cara del muro para colocar Toma Especial 20A',
         ELEC_TABLERO: 'Acercate a un muro para ubicar el Tablero Seccional / Principal',
         ELEC_CAJA_PASO: 'Acercate a un muro para ubicar Caja de Paso / Derivación',
-        ELEC_TRAMO: 'Paso 1: Hacé clic sobre la caja o boca de ORIGEN de la cañería'
+        ELEC_TRAMO: 'Paso 1: Hacé clic cerca de la boca, llave, toma o tablero de ORIGEN'
     };
     const hud = document.getElementById('hudAyudaHerramienta');
     if (hud) hud.innerHTML = `<i class="fa-solid fa-bolt"></i> ${textos[tool] || ''}`;
@@ -214,16 +215,28 @@ function buscarSnapMuroDobleCara(wx, wy) {
     return mejor;
 }
 
-function buscarElementoElectricoCercano(wx, wy, radioMax = 0.35) {
+function buscarElementoElectricoCercano(wx, wy, radioMax = 0.40) {
     let mejor = null;
     let minDist = radioMax;
+
     (estadoPlano.elementosElectricos || []).forEach(el => {
-        const d = Math.hypot(el.x - wx, el.y - wy);
+        // Distancia al punto de anclaje en muro/techo
+        let d = Math.hypot(el.x - wx, el.y - wy);
+
+        // Si el símbolo está en pared, medir también contra su centro visual proyectado hacia el interior
+        if (el.muroId) {
+            const rad = ((el.rotacion || 0) * Math.PI) / 180;
+            const visX = el.x + Math.cos(rad + Math.PI / 2) * 0.12;
+            const visY = el.y + Math.sin(rad + Math.PI / 2) * 0.12;
+            d = Math.min(d, Math.hypot(visX - wx, visY - wy));
+        }
+
         if (d <= minDist) {
             minDist = d;
             mejor = el;
         }
     });
+
     return mejor;
 }
 
@@ -333,27 +346,35 @@ function inicializarEventosLienzoElectrico() {
             return;
         }
 
-        // 2. MODO TRAZAR CAÑERÍA ENTRE DOS BOCAS/CAJAS
+        // 2. MODO TRAZAR CAÑERÍA ENTRE DOS BOCAS/CAJAS (CON DETECCIÓN MAGNÉTICA POR PROXIMIDAD)
         if (h === 'ELEC_TRAMO') {
             e.stopPropagation();
-            const targetEl = e.target.closest('[data-cad-tipo="ELEM_ELEC"]');
-            if (!targetEl) {
-                notificarCad('Trazado de Cañería', 'Hacé clic directamente sobre una boca, llave, toma o tablero.');
+            const targetDom = e.target.closest('[data-cad-tipo="ELEM_ELEC"]');
+            const elemCercano = targetDom
+                ? (estadoPlano.elementosElectricos || []).find(x => x.id === targetDom.getAttribute('data-cad-id'))
+                : buscarElementoElectricoCercano(mundoRaw.x, mundoRaw.y, 0.40);
+
+            if (!elemCercano) {
+                notificarCad('Trazado de Cañería', 'Hacé clic cerca de una boca, llave, toma o tablero.');
                 return;
             }
-            const elemId = targetEl.getAttribute('data-cad-id');
+
+            const elemId = elemCercano.id;
             if (!elecUI.origenTramoId) {
                 elecUI.origenTramoId = elemId;
                 cadUI.seleccion = { tipo: 'ELEM_ELEC', id: elemId };
-                const elA = estadoPlano.elementosElectricos.find(x => x.id === elemId);
                 const hud = document.getElementById('hudAyudaHerramienta');
-                if (hud && elA) {
-                    hud.innerHTML = `<i class="fa-solid fa-route"></i> Origen: <strong>[${escapeXmlPlano(elA.tag)}]</strong>. Ahora hacé clic en la boca/caja de DESTINO.`;
+                if (hud) {
+                    hud.innerHTML = `<i class="fa-solid fa-route"></i> Origen: <strong>[${escapeXmlPlano(elemCercano.tag)}]</strong>. Ahora hacé clic cerca de la boca/caja de DESTINO.`;
                 }
                 if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             } else if (elecUI.origenTramoId !== elemId) {
                 crearTramoElectrico(elecUI.origenTramoId, elemId);
                 elecUI.origenTramoId = elemId; // Encadenar siguiente tramo automáticamente
+                const hud = document.getElementById('hudAyudaHerramienta');
+                if (hud) {
+                    hud.innerHTML = `<i class="fa-solid fa-route"></i> Tramo conectado • Nuevo origen: <strong>[${escapeXmlPlano(elemCercano.tag)}]</strong> (Esc para soltar).`;
+                }
                 if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             }
             return;
@@ -445,6 +466,13 @@ function inicializarEventosLienzoElectrico() {
                 }
                 if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             }
+            return;
+        }
+
+        // Vista previa magnética al conectar cañerías
+        if (cadUI.herramienta === 'ELEC_TRAMO') {
+            cadUI.mouseMundo = mundoRaw;
+            if (typeof renderizarPreview === 'function') renderizarPreview();
             return;
         }
 
@@ -646,7 +674,7 @@ function renderizarCapaElectrica() {
         `;
     }).join('');
 
-    // 2. SÍMBOLOS ELÉCTRICOS IRAM CON ETIQUETA MOVIBLE
+    // 2. SÍMBOLOS ELÉCTRICOS IRAM CON ÁREA TÁCTIL AMPLIADA Y ETIQUETA MOVIBLE
     gElems.innerHTML = (estadoPlano.elementosElectricos || []).map(el => {
         const sel = (cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id) || (elecUI.origenTramoId === el.id);
         const rad = ((el.rotacion || 0) * Math.PI) / 180;
@@ -666,7 +694,7 @@ function renderizarCapaElectrica() {
 
         return `
             <g data-cad-tipo="ELEM_ELEC" data-cad-id="${el.id}" style="cursor:move;">
-                <circle cx="${el.x}" cy="${el.y}" r="0.26" fill="${sel ? 'rgba(245,158,11,0.22)' : 'transparent'}" stroke="${sel ? '#f59e0b' : 'none'}" stroke-width="0.02"/>
+                <circle cx="${el.x}" cy="${el.y}" r="0.34" fill="${sel ? 'rgba(245,158,11,0.22)' : 'transparent'}" stroke="${sel ? '#f59e0b' : 'none'}" stroke-width="0.02"/>
                 <g transform="translate(${el.x}, ${el.y}) rotate(${el.rotacion || 0})">
                     ${dibujarSimboloIRAM(el, sel)}
                 </g>
@@ -751,10 +779,18 @@ function renderizarPreviewElectrica() {
               </g>`;
     }
 
-    if (cadUI.herramienta === 'ELEC_TRAMO' && elecUI.origenTramoId && cadUI.mouseMundo) {
-        const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === elecUI.origenTramoId);
-        if (elA) {
-            s += `<line x1="${elA.x}" y1="${elA.y}" x2="${cadUI.mouseMundo.x}" y2="${cadUI.mouseMundo.y}" stroke="#f59e0b" stroke-width="0.03"/>`;
+    if (cadUI.herramienta === 'ELEC_TRAMO' && cadUI.mouseMundo) {
+        const candidato = buscarElementoElectricoCercano(cadUI.mouseMundo.x, cadUI.mouseMundo.y, 0.40);
+        if (candidato && candidato.id !== elecUI.origenTramoId) {
+            s += `<circle cx="${candidato.x}" cy="${candidato.y}" r="0.28" fill="rgba(16,185,129,0.24)" stroke="#10b981" stroke-width="0.03"/>`;
+        }
+        if (elecUI.origenTramoId) {
+            const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === elecUI.origenTramoId);
+            const destX = (candidato && candidato.id !== elecUI.origenTramoId) ? candidato.x : cadUI.mouseMundo.x;
+            const destY = (candidato && candidato.id !== elecUI.origenTramoId) ? candidato.y : cadUI.mouseMundo.y;
+            if (elA) {
+                s += `<line x1="${elA.x}" y1="${elA.y}" x2="${destX}" y2="${destY}" stroke="#f59e0b" stroke-width="0.03"/>`;
+            }
         }
     }
     return s;
