@@ -872,3 +872,198 @@ body.sim-body {
     color: var(--ngc-neon);
     box-shadow: 0 0 0 1px var(--ngc-neon);
 }
+
+/* ========================================================================== */
+/* SELECTOR PERSONALIZADO DE SECCIÓN, PINTADO DE EMPALMES Y COLORES OPCIONALES*/
+/* ========================================================================== */
+.sim-custom-select {
+    width: 100%;
+    position: relative;
+}
+
+.sim-select-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.sim-select-summary::-webkit-details-marker {
+    display: none;
+}
+
+.sim-select-arrow {
+    font-size: 0.72rem;
+    color: var(--ngc-text-faded);
+    transition: transform 0.2s ease;
+}
+
+.sim-custom-select[open] .sim-select-arrow {
+    transform: rotate(180deg);
+    color: var(--ngc-neon);
+}
+
+.sim-select-options {
+    margin-top: 5px;
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 9px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.sim-select-opt {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ngc-text-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    cursor: pointer;
+    transition: 0.14s ease;
+}
+
+.sim-select-opt:hover {
+    background: rgba(35, 116, 225, 0.1);
+}
+
+.sim-select-opt.active {
+    background: rgba(35, 116, 225, 0.18);
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+    font-weight: 700;
+}
+
+/* Cuadros opcionales en blanco */
+.sim-swatch-btn.is-blank {
+    background: #ffffff;
+    color: #475569;
+    border: 2px dashed #94a3b8;
+    font-size: 0.85rem;
+}
+
+.sim-mini-link {
+    background: none;
+    border: none;
+    color: var(--ngc-neon);
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0;
+}
+
+.sim-mini-link.danger {
+    color: var(--error-red);
+}
+
+/* Panel configurador de colores opcionales */
+.sim-custom-color-panel {
+    margin-top: 7px;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.sim-custom-color-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.71rem;
+    font-weight: 700;
+    color: var(--ngc-text-main);
+}
+
+.sim-custom-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sim-preset-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    cursor: pointer;
+}
+
+.sim-preset-dot.active {
+    box-shadow: 0 0 0 2px var(--ngc-neon);
+    transform: scale(1.08);
+}
+
+.sim-custom-picker-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sim-color-wheel-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    margin: 0 !important;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main) !important;
+    font-size: 0.71rem !important;
+    cursor: pointer;
+}
+
+.sim-color-wheel-btn input[type="color"] {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* Selector de alcance: tramo individual vs cable empalmado */
+.sim-splice-scope-row {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.sim-scope-btn {
+    height: 29px;
+    padding: 0 7px;
+    border-radius: 7px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-glass);
+    color: var(--ngc-text-faded);
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: 0.15s ease;
+}
+
+.sim-scope-btn.active {
+    background: rgba(35, 116, 225, 0.18);
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+}
