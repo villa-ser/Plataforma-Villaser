@@ -6,6 +6,8 @@ const GRID = 20;
 const STORAGE_KEY_SIM = 'villaser_simulador_estado_v2';
 const VOLTAJES_RAPIDOS = [380, 220, 120, 50, 24, 12];
 
+const STORAGE_KEY_CUSTOM_COLORS = 'villaser_sim_colores_custom_v1';
+
 const COLORES_CABLE_MANUAL = {
     AUTO: null,
     L1:   '#ef4444',
@@ -15,6 +17,41 @@ const COLORES_CABLE_MANUAL = {
     PE:   '#22c55e',
     CTRL: '#f97316'
 };
+
+const SECCIONES_CABLE = [
+    { val: '1.5', label: '1,5 mm² (Mando / IUG)' },
+    { val: '2.5', label: '2,5 mm² (Fuerza / TUG)' },
+    { val: '4',   label: '4 mm² (Potencia)' },
+    { val: '6',   label: '6 mm² (Acometida / Motor)' },
+    { val: '10',  label: '10 mm² (Principal)' }
+];
+
+function cargarColoresCustomSim() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_COLORS);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+            CUSTOM1: parsed.CUSTOM1 || '',
+            CUSTOM2: parsed.CUSTOM2 || ''
+        };
+    } catch (e) {
+        return { CUSTOM1: '', CUSTOM2: '' };
+    }
+}
+
+function guardarColoresCustomSim() {
+    try {
+        localStorage.setItem(STORAGE_KEY_CUSTOM_COLORS, JSON.stringify(estadoSim.customWireColors));
+    } catch (e) {}
+}
+
+function obtenerColorManualCable(wire) {
+    if (!wire || !wire.wireType || wire.wireType === 'AUTO') return null;
+    if (wire.wireType === 'CUSTOM1' || wire.wireType === 'CUSTOM2') {
+        return wire.customColor || estadoSim.customWireColors[wire.wireType] || null;
+    }
+    return COLORES_CABLE_MANUAL[wire.wireType] || null;
+}
 
 const estadoSim = {
     nombreProyecto: 'Arranque Directo 3F + Relé Térmico',
@@ -30,6 +67,11 @@ const estadoSim = {
     components: [],
     wires: [],
     undoStack: [],
+
+    // Opciones de pintado de conductores
+    pintarCableEmpalmado: true,
+    editingCustomSlot: null,
+    customWireColors: cargarColoresCustomSim(),
 
     // Cámara, zoom y gestos táctiles
     camera: { x: 40, y: 20, zoom: 1 },
@@ -70,7 +112,7 @@ const estadoSim = {
         eventLog: []
     }
 };
-
+        
 let canvas, ctx;
 let lastTickTime = performance.now();
 
