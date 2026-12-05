@@ -618,6 +618,7 @@ function normalizarEmpalmesCables() {
             x2: snapGrid(w.x2),
             y2: snapGrid(w.y2),
             wireType: w.wireType || 'AUTO',
+            customColor: w.customColor || '',
             section: w.section || '1.5',
             label: w.label || ''
         }))
