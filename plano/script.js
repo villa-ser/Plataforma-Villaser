@@ -13,6 +13,14 @@ let estadoPlano = {
     nombre: 'Vivienda Unifamiliar - Planta Baja',
     cliente: null,
     alturaLosaDefault: 2.60,
+    terreno: {
+        activo: false,
+        x: -1.50,
+        y: -1.50,
+        ancho: 12.00,
+        largo: 20.00,
+        frente: 'SUR' // 'NORTE' | 'SUR' | 'ESTE' | 'OESTE'
+    },
     ambientes: [],   // { id, nombre, tipo, x, y, ancho, largo, alto, muroIds: [] }
     muros: [],       // { id, x1, y1, x2, y2, espesor }
     aberturas: [],   // { id, muroId, tipo: 'PUERTA'|'VENTANA', offset, ancho, invertirHinge, invertirLado }
@@ -39,6 +47,7 @@ const cadUI = {
         ambientes: true,
         aberturas: true,
         cotas: true,
+        terreno: true,
         electricidad: true
     },
     viewport: {
