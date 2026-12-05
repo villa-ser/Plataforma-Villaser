@@ -2141,6 +2141,13 @@ async function guardarProyectoEnNube() {
         .replace(/[^\w\-]+/g, '_')
         .replace(/^_+|_+$/g, '') || ('esquema_' + Date.now());
 
+    const btnGuardar = document.getElementById('btnConfirmarGuardarSim');
+    const htmlOriginal = btnGuardar ? btnGuardar.innerHTML : '';
+    if (btnGuardar) {
+        btnGuardar.disabled = true;
+        btnGuardar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Guardando...';
+    }
+
     try {
         await db.collection('perfiles').doc(uid).collection('borradores_simulador').doc(docId).set({
             nombre,
@@ -2153,6 +2160,11 @@ async function guardarProyectoEnNube() {
     } catch (err) {
         console.error('Error Firestore Simulador:', err);
         mostrarToastSim('Error', 'No se pudo guardar en Firestore.');
+    } finally {
+        if (btnGuardar) {
+            btnGuardar.disabled = false;
+            btnGuardar.innerHTML = htmlOriginal;
+        }
     }
 }
 
@@ -2205,14 +2217,29 @@ async function abrirModalBorradoresSim() {
         console.error('Error leyendo borradores Simulador:', e);
         lista.innerHTML = `<p style="text-align:center; color:var(--error-red);">Error al leer borradores.</p>`;
     }
-                }
+}
 
+let toastSimTimer = null;
+
+function ocultarToastSim() {
+    if (toastSimTimer) {
+        clearTimeout(toastSimTimer);
+        toastSimTimer = null;
+    }
+    const t = document.getElementById('toastSim');
+    if (t) t.classList.remove('mostrar');
+}
 
 function mostrarToastSim(titulo, msg) {
     const t = document.getElementById('toastSim');
     if (!t) return;
+    if (toastSimTimer) clearTimeout(toastSimTimer);
+
     document.getElementById('toastSimTitle').textContent = titulo;
     document.getElementById('toastSimMsg').textContent = msg;
     t.classList.add('mostrar');
-    setTimeout(() => t.classList.remove('mostrar'), 2800);
+
+    toastSimTimer = setTimeout(() => {
+        ocultarToastSim();
+    }, 2500);
 }
