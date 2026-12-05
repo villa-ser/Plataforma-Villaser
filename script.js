@@ -153,6 +153,8 @@ const rutas = {
     'btnCroquis': './croquis/index.html',
     'btnCalculadora': './leyescalc/index.html',
     'btnCatalogos': './catalogos/index.html',
+    'btnPlano': './plano/index.html',
+    'btnSimulador': './simulador/index.html',
     'btnFotos': './fotos/index.html',
     'btnAdminPrecios': './admin-precios/index.html',
     'btnPreguntas': './preguntas/index.html',
