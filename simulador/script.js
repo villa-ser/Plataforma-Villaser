@@ -1803,7 +1803,7 @@ function dibujarEscenaCanvas() {
     cablesOrdenados.forEach(wire => {
         const k1 = `${wire.x1},${wire.y1}`;
         const isSelected = estadoSim.selected?.kind === 'WIRE' && estadoSim.selected?.id === wire.id;
-        let strokeColor = COLORES_CABLE_MANUAL[wire.wireType] || (isLight ? '#334155' : '#94a3b8');
+        let strokeColor = obtenerColorManualCable(wire) || (isLight ? '#334155' : '#94a3b8');
         let isEnergized = false;
 
         if (estadoSim.simulating) {
@@ -1888,7 +1888,7 @@ function dibujarEscenaCanvas() {
         const tw = ctx.measureText(wire.label).width + 8;
         ctx.fillStyle = isLight ? 'rgba(240,242,245,0.92)' : 'rgba(24,25,26,0.92)';
         ctx.fillRect(mx - tw / 2, my - 13, tw, 13);
-        ctx.fillStyle = COLORES_CABLE_MANUAL[wire.wireType] || '#2374E1';
+        ctx.fillStyle = obtenerColorManualCable(wire) || '#2374E1';
         ctx.textAlign = 'center';
         ctx.fillText(wire.label, mx, my - 3);
         ctx.restore();
@@ -1998,9 +1998,8 @@ function dibujarEscenaCanvas() {
     }
 
     ctx.restore();
-                              }
-                
-
+                                                                             }
+            
 // ==========================================================================
 // 7. INSPECTOR DE PROPIEDADES (SELECTORES DE VOLTAJE CA/CD + TRAFOS)
 // ==========================================================================
