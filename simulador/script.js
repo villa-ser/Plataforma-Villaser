@@ -2082,10 +2082,41 @@ function cargarPlantilla(clave, silencioso = false) {
     if (!silencioso) mostrarToastSim('Esquema Cargado', tpl.nombre);
 }
 
+let db = null;
+let uidSeguroSim = null;
+
+function inicializarFirebaseSim() {
+    try {
+        if (typeof firebase !== 'undefined') {
+            if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+                firebase.initializeApp(firebaseConfig);
+            }
+            if (firebase.apps.length > 0) {
+                if (!db) db = firebase.firestore();
+                if (typeof firebase.auth === 'function') {
+                    firebase.auth().onAuthStateChanged(user => {
+                        uidSeguroSim = user ? user.uid : null;
+                        if (user) window.currentUserUid = user.uid;
+                    });
+                }
+            }
+        }
+    } catch (e) {
+        console.warn('Error inicializando Firebase en Simulador:', e);
+    }
+}
+
+inicializarFirebaseSim();
+
 function obtenerUidSim() {
-    return (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser)
-        ? firebase.auth().currentUser.uid
-        : null;
+    if (!db) inicializarFirebaseSim();
+    if (uidSeguroSim) return uidSeguroSim;
+    if (typeof window.currentUserUid !== 'undefined' && window.currentUserUid) return window.currentUserUid;
+    if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        uidSeguroSim = firebase.auth().currentUser.uid;
+        return uidSeguroSim;
+    }
+    return null;
 }
 
 function abrirModalGuardarSim() {
@@ -2095,7 +2126,7 @@ function abrirModalGuardarSim() {
 
 async function guardarProyectoEnNube() {
     const uid = obtenerUidSim();
-    if (!uid || typeof db === 'undefined') {
+    if (!uid || !db) {
         mostrarToastSim('Sin Sesión', 'Iniciá sesión en el menú principal para guardar en la nube.');
         return;
     }
@@ -2104,8 +2135,14 @@ async function guardarProyectoEnNube() {
     document.getElementById('uiProyectoNombre').textContent = nombre;
     guardarEstadoLocalSim();
 
+    const docId = nombre
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\w\-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || ('esquema_' + Date.now());
+
     try {
-        await db.collection('perfiles').doc(uid).collection('borradores_simulador').doc(nombre.replace(/[^\w\-]+/g, '_')).set({
+        await db.collection('perfiles').doc(uid).collection('borradores_simulador').doc(docId).set({
             nombre,
             components: estadoSim.components,
             wires: estadoSim.wires,
@@ -2114,6 +2151,7 @@ async function guardarProyectoEnNube() {
         cerrarModal('modalGuardarSim');
         mostrarToastSim('Guardado en Nube', `"${nombre}" sincronizado correctamente.`);
     } catch (err) {
+        console.error('Error Firestore Simulador:', err);
         mostrarToastSim('Error', 'No se pudo guardar en Firestore.');
     }
 }
@@ -2125,7 +2163,7 @@ async function abrirModalBorradoresSim() {
     if (!modal || !lista) return;
 
     modal.classList.remove('oculto');
-    if (!uid || typeof db === 'undefined') {
+    if (!uid || !db) {
         lista.innerHTML = `<p style="text-align:center; color:var(--ngc-text-faded);">Iniciá sesión para ver tus esquemas guardados.</p>`;
         return;
     }
@@ -2164,9 +2202,11 @@ async function abrirModalBorradoresSim() {
             lista.appendChild(item);
         });
     } catch (e) {
+        console.error('Error leyendo borradores Simulador:', e);
         lista.innerHTML = `<p style="text-align:center; color:var(--error-red);">Error al leer borradores.</p>`;
     }
-}
+                }
+
 
 function mostrarToastSim(titulo, msg) {
     const t = document.getElementById('toastSim');
