@@ -1400,6 +1400,100 @@ function actualizarControlesRapidosMovil() {
     });
 }
 
+function evaluarEntradaEquipoConversion(comp, def, pinMap, netPotentials, netVoltages) {
+    const tieneAC = (setA, setB) => {
+        if (!setA || !setB) return false;
+        const acVivas = ['L1', 'L2', 'L3', 'N'];
+        for (const a of setA) {
+            if (!acVivas.includes(a)) continue;
+            for (const b of setB) {
+                if (acVivas.includes(b) && a !== b) return true;
+            }
+        }
+        return false;
+    };
+
+    const tieneDC = (setA, setB) => {
+        if (!setA || !setB) return false;
+        return (setA.has('DC+') && setB.has('DC-')) || (setA.has('DC-') && setB.has('DC+'));
+    };
+
+    const vNominalIn = Number(comp.voltageIn ?? def.defaultVoltageIn ?? 220);
+    const tolMax = vNominalIn * 1.15;
+    const tolMin = vNominalIn * 0.85;
+
+    if (def.isConverter === 'AC_DC') {
+        const pL1 = netPotentials.get(pinMap.L1);
+        const pN  = netPotentials.get(pinMap.N);
+
+        if (tieneDC(pL1, pN)) {
+            return {
+                ok: false,
+                fault: `¡FALLA EN ${comp.tag}: Se conectó CC/DC en entrada de CA — Equipo quemado!`
+            };
+        }
+        if (!tieneAC(pL1, pN)) return { ok: false, fault: null };
+
+        const vAplicada = Math.max(netVoltages.get(pinMap.L1) || 0, netVoltages.get(pinMap.N) || 0);
+        if (vAplicada > tolMax) {
+            return {
+                ok: false,
+                fault: `¡FALLA EN ${comp.tag}: Recibe ${vAplicada}V AC y soporta ${vNominalIn}V (Sobretensión / Quemado)!`
+            };
+        }
+        if (vAplicada < tolMin) return { ok: false, fault: null };
+        return { ok: true, fault: null };
+    }
+
+    if (def.isConverter === 'DC_AC') {
+        const pPos = netPotentials.get(pinMap.IN_POS);
+        const pNeg = netPotentials.get(pinMap.IN_NEG);
+
+        if (tieneAC(pPos, pNeg)) {
+            return {
+                ok: false,
+                fault: `¡FALLA EN ${comp.tag}: Se conectó CA en entrada de CC/DC — Equipo quemado!`
+            };
+        }
+        if (!tieneDC(pPos, pNeg)) return { ok: false, fault: null };
+
+        const vAplicada = Math.max(netVoltages.get(pinMap.IN_POS) || 0, netVoltages.get(pinMap.IN_NEG) || 0);
+        if (vAplicada > tolMax) {
+            return {
+                ok: false,
+                fault: `¡FALLA EN ${comp.tag}: Recibe ${vAplicada}V DC y soporta ${vNominalIn}V (Sobretensión / Quemado)!`
+            };
+        }
+        if (vAplicada < tolMin) return { ok: false, fault: null };
+        return { ok: true, fault: null };
+    }
+
+    if (def.isTransformer) {
+        const pP1 = netPotentials.get(pinMap.P1);
+        const pP2 = netPotentials.get(pinMap.P2);
+
+        if (tieneDC(pP1, pP2)) {
+            return {
+                ok: false,
+                fault: `¡FALLA EN ${comp.tag}: Se conectó CC/DC en transformador de CA — Bobinado quemado!`
+            };
+        }
+        if (!tieneAC(pP1, pP2)) return { ok: false, fault: null };
+
+        const vAplicada = Math.max(netVoltages.get(pinMap.P1) || 0, netVoltages.get(pinMap.P2) || 0);
+        if (vAplicada > tolMax) {
+            return {
+                ok: false,
+                fault: `¡FALLA EN ${comp.tag}: Recibe ${vAplicada}V AC en primario de ${vNominalIn}V (Sobretensión / Quemado)!`
+            };
+        }
+        if (vAplicada < tolMin) return { ok: false, fault: null };
+        return { ok: true, fault: null };
+    }
+
+    return { ok: false, fault: null };
+                                        }
+
 function ejecutarPasoSimulacion(dtMs) {
     if (!estadoSim.simulating || typeof IEC_CATALOGO === 'undefined') return;
 
@@ -1479,12 +1573,13 @@ function ejecutarPasoSimulacion(dtMs) {
         return tieneDiferenciaPotencialAC(setA, setB) || tieneDiferenciaPotencialDC(setA, setB);
     };
 
-    // Propagación iterativa (hasta 3 etapas para convertidores y transformadores encadenados)
+    // Propagación iterativa con validación de tensión en convertidores y transformadores
     let netPotentials = new Map();
     let netVoltages = new Map();
     const activeConverters = new Set();
+    let fallaEquipo = null;
 
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < 5; pass++) {
         netPotentials = new Map();
         netVoltages = new Map();
 
@@ -1509,52 +1604,54 @@ function ejecutarPasoSimulacion(dtMs) {
             }
         });
 
+        let cortoEnEtapa = false;
+        netPotentials.forEach((pots) => {
+            const activas = [...pots].filter(p => ['L1', 'L2', 'L3', 'N', 'DC+', 'DC-'].includes(p));
+            if (activas.length > 1) cortoEnEtapa = true;
+        });
+        if (cortoEnEtapa) break;
+
         let nuevosSeedsAgregados = false;
-        estadoSim.components.forEach(comp => {
+        for (const comp of estadoSim.components) {
             const def = IEC_CATALOGO[comp.type];
-            if (!def || (!def.isConverter && !def.isTransformer)) return;
+            if (!def || (!def.isConverter && !def.isTransformer)) continue;
             const pinMap = compPinKeys.get(comp.id) || {};
 
+            const evalIn = evaluarEntradaEquipoConversion(comp, def, pinMap, netPotentials, netVoltages);
+            if (evalIn.fault) {
+                fallaEquipo = evalIn.fault;
+                break;
+            }
+            if (!evalIn.ok) continue;
+
             if (def.isConverter === 'AC_DC') {
-                const pL1 = netPotentials.get(pinMap.L1);
-                const pN  = netPotentials.get(pinMap.N);
-                if (tieneDiferenciaPotencialAC(pL1, pN)) {
-                    activeConverters.add(comp.id);
-                    const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? 24;
-                    if (!sourceSeeds.some(s => s.key === pinMap.POS && s.potential === 'DC+')) {
-                        sourceSeeds.push({ key: pinMap.POS, potential: 'DC+', voltage: vOut });
-                        sourceSeeds.push({ key: pinMap.NEG, potential: 'DC-', voltage: 0 });
-                        nuevosSeedsAgregados = true;
-                    }
+                activeConverters.add(comp.id);
+                const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? 24;
+                if (!sourceSeeds.some(s => s.key === pinMap.POS && s.potential === 'DC+')) {
+                    sourceSeeds.push({ key: pinMap.POS, potential: 'DC+', voltage: vOut });
+                    sourceSeeds.push({ key: pinMap.NEG, potential: 'DC-', voltage: 0 });
+                    nuevosSeedsAgregados = true;
                 }
             } else if (def.isConverter === 'DC_AC') {
-                const pPos = netPotentials.get(pinMap.IN_POS);
-                const pNeg = netPotentials.get(pinMap.IN_NEG);
-                if (tieneDiferenciaPotencialDC(pPos, pNeg)) {
-                    activeConverters.add(comp.id);
-                    const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? 220;
-                    if (!sourceSeeds.some(s => s.key === pinMap.L1 && s.potential === 'L1')) {
-                        sourceSeeds.push({ key: pinMap.L1, potential: 'L1', voltage: vOut });
-                        sourceSeeds.push({ key: pinMap.N,  potential: 'N',  voltage: 0 });
-                        nuevosSeedsAgregados = true;
-                    }
+                activeConverters.add(comp.id);
+                const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? 220;
+                if (!sourceSeeds.some(s => s.key === pinMap.L1 && s.potential === 'L1')) {
+                    sourceSeeds.push({ key: pinMap.L1, potential: 'L1', voltage: vOut });
+                    sourceSeeds.push({ key: pinMap.N,  potential: 'N',  voltage: 0 });
+                    nuevosSeedsAgregados = true;
                 }
             } else if (def.isTransformer) {
-                const pP1 = netPotentials.get(pinMap.P1);
-                const pP2 = netPotentials.get(pinMap.P2);
-                if (tieneDiferenciaPotencialAC(pP1, pP2)) {
-                    activeConverters.add(comp.id);
-                    const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? (def.isTransformer === 'STEP_DOWN' ? 24 : 380);
-                    if (!sourceSeeds.some(s => s.key === pinMap.S1 && s.potential === 'L1')) {
-                        sourceSeeds.push({ key: pinMap.S1, potential: 'L1', voltage: vOut });
-                        sourceSeeds.push({ key: pinMap.S2, potential: 'N',  voltage: 0 });
-                        nuevosSeedsAgregados = true;
-                    }
+                activeConverters.add(comp.id);
+                const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? (def.isTransformer === 'STEP_DOWN' ? 24 : 380);
+                if (!sourceSeeds.some(s => s.key === pinMap.S1 && s.potential === 'L1')) {
+                    sourceSeeds.push({ key: pinMap.S1, potential: 'L1', voltage: vOut });
+                    sourceSeeds.push({ key: pinMap.S2, potential: 'N',  voltage: 0 });
+                    nuevosSeedsAgregados = true;
                 }
             }
-        });
+        }
 
-        if (!nuevosSeedsAgregados) break;
+        if (fallaEquipo || !nuevosSeedsAgregados) break;
     }
 
     estadoSim.live.netPotentials = netPotentials;
@@ -1570,19 +1667,12 @@ function ejecutarPasoSimulacion(dtMs) {
     });
 
     if (cortoDetectado) {
-        estadoSim.live.shortCircuit = true;
-        estadoSim.live.shortMessage = cortoDetectado;
-        registrarEventoCascada(cortoDetectado);
-        const banner = document.getElementById('bannerFallaSim');
-        const txt = document.getElementById('textoFallaSim');
-        if (banner && txt) {
-            txt.textContent = cortoDetectado;
-            banner.classList.remove('oculto');
-        }
-        estadoSim.components.forEach(c => {
-            if (c.type.startsWith('TERMICA_') || c.type.startsWith('GUARDAMOTOR_')) c.closed = false;
-        });
-        actualizarControlesRapidosMovil();
+        activarBannerFallaSim(cortoDetectado);
+        return;
+    }
+
+    if (fallaEquipo) {
+        activarBannerFallaSim(fallaEquipo);
         return;
     }
 
@@ -1740,7 +1830,8 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.motorStates = nextMotors;
 
     actualizarMonitorTiempoReal();
-}
+            }
+    
 
 // ==========================================================================
 // 6. RENDERIZADO CANVAS 2D
