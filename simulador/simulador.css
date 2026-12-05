@@ -839,3 +839,36 @@ body.sim-body {
     font-size: 0.67rem;
     color: var(--ngc-text-faded);
 }
+
+/* ========================================================================== */
+/* SELECTOR DE VOLTAJES RÁPIDOS CA / CD Y TRANSFORMADORES                     */
+/* ========================================================================== */
+.sim-volt-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 4px;
+}
+
+.sim-volt-btn {
+    height: 30px;
+    border-radius: 7px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-glass);
+    color: var(--ngc-text-main);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+.sim-volt-btn:hover {
+    border-color: var(--ngc-neon);
+}
+
+.sim-volt-btn.active {
+    background: rgba(35, 116, 225, 0.22);
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+    box-shadow: 0 0 0 1px var(--ngc-neon);
+}
