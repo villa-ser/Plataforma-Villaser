@@ -214,6 +214,19 @@ function buscarSnapMuroDobleCara(wx, wy) {
     return mejor;
 }
 
+function buscarElementoElectricoCercano(wx, wy, radioMax = 0.35) {
+    let mejor = null;
+    let minDist = radioMax;
+    (estadoPlano.elementosElectricos || []).forEach(el => {
+        const d = Math.hypot(el.x - wx, el.y - wy);
+        if (d <= minDist) {
+            minDist = d;
+            mejor = el;
+        }
+    });
+    return mejor;
+}
+
 function sincronizarElementosConMuros() {
     (estadoPlano.elementosElectricos || []).forEach(el => {
         if (!el.muroId) return;
