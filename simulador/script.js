@@ -114,7 +114,6 @@ function inicializarFooterModulos() {
     footer.innerHTML = '';
     const modulos = [
         { nombre: 'Inicio', icon: 'fa-house', url: '../index.html' },
-        { nombre: 'Simulador', icon: 'fa-microchip', url: '#', active: true },
         { nombre: 'Presupuestos', icon: 'fa-file-invoice-dollar', url: '../presupuesto/index.html' },
         { nombre: 'Materiales', icon: 'fa-boxes-stacked', url: '../materiales/index.html' },
         { nombre: 'Informes', icon: 'fa-clipboard-check', url: '../informes/index.html' },
@@ -126,7 +125,8 @@ function inicializarFooterModulos() {
         { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html' },
         { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html' },
         { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html' },
-        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html' }
+        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html' },
+        { nombre: 'Simulador', icon: 'fa-microchip', url: '#', active: true }
     ];
     modulos.forEach(mod => {
         const btn = document.createElement('button');
