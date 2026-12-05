@@ -1,10 +1,10 @@
 /* ==========================================================================
    VILLASER GESTIÓN - MOTOR CAD ELÉCTRICO (ETAPA 2: SIMBOLOGÍA IRAM + 2.5D)
+   - Inyección automática del selector de etapa (Arq / Eléc) y cinta IRAM
    - Imán a doble cara de muro con orientación automática hacia el ambiente
    - Captura magnética por proximidad para trazado ágil de cañerías
    - Trazado de cañerías por circuito con línea continua (Techo / Pared / Contrapiso)
    - Etiquetas arrastrables libremente para cañerías y bocas eléctricas
-   - Detección automática de ubicación Interior vs. Exterior
    - Cómputo 2.5D + Puente con Potencia y Materiales
    ========================================================================== */
 
@@ -36,10 +36,11 @@ const elecUI = {
 };
 
 // ==========================================================================
-// 1. INICIALIZACIÓN Y SINCRONIZACIÓN DE CAPAS SVG
+// 1. INICIALIZACIÓN, INYECCIÓN DE BARRA Y SINCRONIZACIÓN DE CAPAS SVG
 // ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     inyectarCapasSvgElectricas();
+    inyectarInterfazElectrica();
     inicializarEventosLienzoElectrico();
     verificarRetornoMaterialesPlano();
     actualizarSelectCircuitosUI();
@@ -69,6 +70,113 @@ function inyectarCapasSvgElectricas() {
     }
 }
 
+function inyectarInterfazElectrica() {
+    const ribbon = document.querySelector('.cad-ribbon');
+    const ribArq = document.querySelector('.cad-tools-bar');
+    if (!ribbon || !ribArq) return;
+
+    if (!ribArq.id) {
+        ribArq.id = 'ribbonArquitectura';
+    }
+
+    // 1. Selector de Etapa (Arquitectura / Electricidad) en la barra superior
+    if (!document.getElementById('elecStageSwitcher')) {
+        const switcher = document.createElement('div');
+        switcher.id = 'elecStageSwitcher';
+        switcher.style.cssText = 'display:inline-flex; align-items:center; gap:3px; background:var(--ngc-bg-input); padding:3px; border-radius:8px; border:1px solid var(--ngc-privacy-border); flex-shrink:0;';
+        switcher.innerHTML = `
+            <button type="button" id="btnEtapaArq" class="cad-mod-btn active" onclick="cambiarEtapaPlano('ARQ')" title="Etapa 1: Muros, Ambientes y Aberturas">
+                <i class="fa-solid fa-compass-drafting"></i> Arq.
+            </button>
+            <button type="button" id="btnEtapaElec" class="cad-mod-btn" onclick="cambiarEtapaPlano('ELEC')" title="Etapa 2: Símbolos IRAM, Cañerías y Cómputo 2.5D">
+                <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Eléc.
+            </button>
+        `;
+        ribbon.insertBefore(switcher, ribArq);
+    }
+
+    // 2. Cinta de Herramientas Eléctricas (oculta hasta activar Etapa Eléctrica)
+    if (!document.getElementById('ribbonElectricidad')) {
+        const ribElec = document.createElement('div');
+        ribElec.id = 'ribbonElectricidad';
+        ribElec.className = 'cad-ribbon-group cad-tools-bar oculto';
+        ribElec.style.cssText = 'overflow-x:auto; scrollbar-width:thin; flex:1; min-width:0;';
+        ribElec.innerHTML = `
+            <button type="button" id="tool-ELEC-SELECT" class="cad-tool-btn active" onclick="seleccionarHerramientaElectrica('SELECCIONAR')" title="Seleccionar y mover símbolos o etiquetas">
+                <i class="fa-solid fa-arrow-pointer"></i>
+                <span>Sel.</span>
+            </button>
+            <button type="button" id="tool-ELEC_BOCA_TECHO" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_BOCA_TECHO')" title="Boca de Centro (Techo)">
+                <i class="fa-regular fa-lightbulb"></i>
+                <span>Boca</span>
+            </button>
+            <button type="button" id="tool-ELEC_APLIQUE" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_APLIQUE')" title="Aplique de Pared">
+                <i class="fa-solid fa-sun"></i>
+                <span>Aplique</span>
+            </button>
+            <button type="button" id="tool-ELEC_LLAVE_1P" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_1P')" title="Llave 1 Punto">
+                <i class="fa-solid fa-toggle-on"></i>
+                <span>Llave 1P</span>
+            </button>
+            <button type="button" id="tool-ELEC_LLAVE_2P" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_2P')" title="Llave 2 Puntos">
+                <i class="fa-solid fa-toggle-off"></i>
+                <span>Llave 2P</span>
+            </button>
+            <button type="button" id="tool-ELEC_LLAVE_3P" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_3P')" title="Llave 3 Puntos">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Llave 3P</span>
+            </button>
+            <button type="button" id="tool-ELEC_LLAVE_COMB" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_LLAVE_COMB')" title="Llave Combinación">
+                <i class="fa-solid fa-shuffle"></i>
+                <span>Comb.</span>
+            </button>
+            <button type="button" id="tool-ELEC_TOMA_10A" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TOMA_10A')" title="Tomacorriente Simple 10A">
+                <i class="fa-solid fa-plug"></i>
+                <span>Toma 10A</span>
+            </button>
+            <button type="button" id="tool-ELEC_TOMA_DOBLE" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TOMA_DOBLE')" title="Tomacorriente Doble 2×10A">
+                <i class="fa-solid fa-plug-circle-plus"></i>
+                <span>Toma 2×</span>
+            </button>
+            <button type="button" id="tool-ELEC_TOMA_20A" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TOMA_20A')" title="Tomacorriente Especial 20A">
+                <i class="fa-solid fa-plug-circle-bolt"></i>
+                <span>Toma 20A</span>
+            </button>
+            <button type="button" id="tool-ELEC_TABLERO" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TABLERO')" title="Tablero Seccional / Principal">
+                <i class="fa-solid fa-server"></i>
+                <span>Tablero</span>
+            </button>
+            <button type="button" id="tool-ELEC_CAJA_PASO" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_CAJA_PASO')" title="Caja de Paso / Derivación">
+                <i class="fa-regular fa-square-plus"></i>
+                <span>Caja</span>
+            </button>
+
+            <div class="cad-divider"></div>
+
+            <button type="button" id="tool-ELEC_TRAMO" class="cad-tool-btn" onclick="seleccionarHerramientaElectrica('ELEC_TRAMO')" title="Trazar Cañería entre dos bocas/cajas">
+                <i class="fa-solid fa-route" style="color:#10b981;"></i>
+                <span>Cañería</span>
+            </button>
+
+            <select id="selCircuitoElectricoActivo" class="cad-select-mini" style="width:auto; min-width:95px; height:30px;" onchange="cambiarCircuitoActivo(this.value)" title="Circuito activo"></select>
+
+            <select id="selRecorridoElectricoActivo" class="cad-select-mini" style="width:auto; min-width:88px; height:30px;" onchange="cambiarRecorridoActivo(this.value)" title="Vía de canalización">
+                <option value="TECHO" selected>Por Techo</option>
+                <option value="PARED">Por Pared</option>
+                <option value="CONTRAPISO">Contrapiso</option>
+            </select>
+
+            <button type="button" class="corp-btn-small" onclick="abrirModalCircuitosPlano()" title="Gestionar circuitos e importar desde Potencia">
+                <i class="fa-solid fa-diagram-project"></i> Circuitos
+            </button>
+            <button type="button" id="btnAbrirComputoPlano" class="corp-btn-small primary-action" onclick="abrirModalComputoElectrico()" title="Ver cómputo de materiales 2.5D">
+                <i class="fa-solid fa-calculator"></i> Cómputo 2.5D (0)
+            </button>
+        `;
+        ribArq.insertAdjacentElement('afterend', ribElec);
+    }
+}
+
 function cambiarEtapaPlano(etapa) {
     elecUI.etapaActiva = etapa;
     elecUI.herramienta = null;
@@ -90,6 +198,7 @@ function cambiarEtapaPlano(etapa) {
         document.querySelectorAll('.cad-tool-btn, .elec-tool-btn').forEach(b => b.classList.remove('active'));
         document.getElementById('tool-ELEC-SELECT')?.classList.add('active');
         actualizarSelectCircuitosUI();
+        actualizarBadgeBotonComputo();
         const hud = document.getElementById('hudAyudaHerramienta');
         if (hud) {
             hud.innerHTML = `<i class="fa-solid fa-bolt"></i> Etapa Eléctrica: Elegí un símbolo IRAM (se acopla a la cara del muro) o trazá cañerías por circuito.`;
@@ -175,7 +284,6 @@ function buscarSnapMuroDobleCara(wx, wy) {
 
         const ux = dx / len;
         const uy = dy / len;
-        // Normal unitaria hacia la derecha del vector (x1,y1)->(x2,y2)
         const nx = -uy;
         const ny = ux;
 
@@ -193,7 +301,6 @@ function buscarSnapMuroDobleCara(wx, wy) {
             const snapX = m.x1 + ux * distSobreMuro + nx * halfEsp * lado;
             const snapY = m.y1 + uy * distSobreMuro + ny * halfEsp * lado;
 
-            // Ángulo apuntando hacia afuera de esa cara del muro (0° apunta hacia +Y)
             const outNx = nx * lado;
             const outNy = ny * lado;
             const rotacion = Number(((Math.atan2(outNy, outNx) * 180) / Math.PI - 90).toFixed(1));
@@ -220,10 +327,8 @@ function buscarElementoElectricoCercano(wx, wy, radioMax = 0.40) {
     let minDist = radioMax;
 
     (estadoPlano.elementosElectricos || []).forEach(el => {
-        // Distancia al punto de anclaje en muro/techo
         let d = Math.hypot(el.x - wx, el.y - wy);
 
-        // Si el símbolo está en pared, medir también contra su centro visual proyectado hacia el interior
         if (el.muroId) {
             const rad = ((el.rotacion || 0) * Math.PI) / 180;
             const visX = el.x + Math.cos(rad + Math.PI / 2) * 0.12;
@@ -322,7 +427,7 @@ function inicializarEventosLienzoElectrico() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // 1. MODO SELECCIONAR: permitir arrastrar cajas eléctricas (pero ceder etiquetas a script.js)
+        // 1. MODO SELECCIONAR: arrastrar cajas eléctricas (cede etiquetas a script.js)
         if (h === 'SELECCIONAR') {
             if (e.target.closest('[data-cad-label-tipo]')) return;
 
@@ -445,7 +550,6 @@ function inicializarEventosLienzoElectrico() {
         const sy = e.clientY - rect.top;
         const mundoRaw = pantallaAMundo(sx, sy);
 
-        // Arrastrar símbolo eléctrico existente
         if (elecUI.arrastrandoElemId) {
             const el = estadoPlano.elementosElectricos.find(x => x.id === elecUI.arrastrandoElemId);
             if (el) {
@@ -469,14 +573,12 @@ function inicializarEventosLienzoElectrico() {
             return;
         }
 
-        // Vista previa magnética al conectar cañerías
         if (cadUI.herramienta === 'ELEC_TRAMO') {
             cadUI.mouseMundo = mundoRaw;
             if (typeof renderizarPreview === 'function') renderizarPreview();
             return;
         }
 
-        // Vista previa de imán a doble cara de muro
         if (cadUI.herramienta && cadUI.herramienta.startsWith('ELEC_') && cadUI.herramienta !== 'ELEC_TRAMO') {
             const tipoSym = cadUI.herramienta.replace('ELEC_', '');
             const meta = CATALOGO_ELEM_IRAM[tipoSym];
@@ -499,6 +601,20 @@ function inicializarEventosLienzoElectrico() {
             marcarComputoDesactualizado();
             guardarEstadoLocalPlano();
             if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+        }
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === 'Escape' && elecUI.etapaActiva === 'ELEC') {
+            if (elecUI.origenTramoId) {
+                elecUI.origenTramoId = null;
+                const hud = document.getElementById('hudAyudaHerramienta');
+                if (hud) hud.innerHTML = `<i class="fa-solid fa-bolt"></i> Tramo suelto • Hacé clic cerca de una boca/caja para iniciar otro.`;
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            } else {
+                seleccionarHerramientaElectrica('SELECCIONAR');
+            }
         }
     });
 }
@@ -544,7 +660,6 @@ function obtenerRutaPared2D(elA, elB) {
     if (elA.muroId && elA.muroId === elB.muroId) {
         return [{ x: elA.x, y: elA.y }, { x: elB.x, y: elB.y }];
     }
-    // Ruta ortogonal siguiendo ejes de los muros conectados
     return [
         { x: elA.x, y: elA.y },
         { x: elB.x, y: elA.y },
@@ -563,7 +678,6 @@ function verificarObstruccionAbertura(elA, elB) {
         const abFin = ab.offset + ab.ancho;
         const seCruzan = maxD > abIni + 0.05 && minD < abFin - 0.05;
         if (!seCruzan) return false;
-        // Las puertas bloquean todo paso horizontal en pared; las ventanas bloquean entre 0.90m y 2.10m
         if (ab.tipo === 'PUERTA') return true;
         const zMin = Math.min(elA.z || 0, elB.z || 0);
         const zMax = Math.max(elA.z || 0, elB.z || 0);
@@ -578,7 +692,7 @@ function calcularLongitudTramo25D(tr) {
 
     const dx = Math.abs(elB.x - elA.x);
     const dy = Math.abs(elB.y - elA.y);
-    const dist2D = dx + dy; // Trazado ortogonal reglamentario
+    const dist2D = dx + dy;
     const zA = elA.z ?? 1.10;
     const zB = elB.z ?? 1.10;
     const techo = estadoPlano.alturaLosaDefault || 2.60;
@@ -589,7 +703,6 @@ function calcularLongitudTramo25D(tr) {
     if (tr.recorrido === 'PARED') {
         return Number((dist2D + Math.abs(zB - zA)).toFixed(2));
     }
-    // TECHO
     if (!elA.muroId || !elB.muroId || elA.tipo === 'BOCA_TECHO' || elB.tipo === 'BOCA_TECHO') {
         return Number((dist2D + Math.abs(zB - zA)).toFixed(2));
     }
@@ -614,7 +727,6 @@ function renderizarCapaElectrica() {
 
     sincronizarElementosConMuros();
 
-    // 1. CAÑERÍAS CON LÍNEA CONTINUA (SIN PUNTEADO) Y ETIQUETA MOVIBLE
     gTramos.innerHTML = (estadoPlano.tramosElectricos || []).map(tr => {
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
@@ -674,7 +786,6 @@ function renderizarCapaElectrica() {
         `;
     }).join('');
 
-    // 2. SÍMBOLOS ELÉCTRICOS IRAM CON ÁREA TÁCTIL AMPLIADA Y ETIQUETA MOVIBLE
     gElems.innerHTML = (estadoPlano.elementosElectricos || []).map(el => {
         const sel = (cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id) || (elecUI.origenTramoId === el.id);
         const rad = ((el.rotacion || 0) * Math.PI) / 180;
@@ -1129,7 +1240,7 @@ function calcularComputoElectrico25D() {
         const L = calcularLongitudTramo25D(tr);
         if (L <= 0) return;
         metrosCanoNeto += L;
-        const Lhilo = L + 0.40; // 20 cm chicote por cada caja
+        const Lhilo = L + 0.40;
 
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
