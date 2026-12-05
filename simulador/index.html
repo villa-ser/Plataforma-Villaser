@@ -311,8 +311,8 @@
         </div>
     </div>
 
-    <!-- MODAL: GUARDAR PROYECTO EN FIRESTORE -->
-    <div id="modalGuardarSim" class="modal-overlay oculto">
+        <!-- MODAL: GUARDAR PROYECTO EN FIRESTORE -->
+    <div id="modalGuardarSim" class="modal-overlay oculto" onclick="if(event.target === this) cerrarModal('modalGuardarSim')">
         <div class="corp-modal-card">
             <h3><i class="fa-solid fa-cloud-arrow-up corp-accent-color"></i> Guardar Esquema</h3>
             <p>Se sincronizará en tu cuenta para abrirlo desde PC o celular en obra.</p>
@@ -321,7 +321,7 @@
                 <input type="text" id="inputNombreProyectoSim" class="corp-input" placeholder="Ej. Tablero Bomba Piscina">
             </div>
             <div class="corp-modal-actions">
-                <button type="button" class="corp-btn primary-action" onclick="guardarProyectoEnNube()">
+                <button type="button" id="btnConfirmarGuardarSim" class="corp-btn primary-action" onclick="guardarProyectoEnNube()">
                     <i class="fa-solid fa-check"></i> Guardar en Nube
                 </button>
                 <button type="button" class="corp-btn" onclick="cerrarModal('modalGuardarSim')">Cancelar</button>
@@ -330,7 +330,7 @@
     </div>
 
     <!-- MODAL: ABRIR BORRADORES DE FIRESTORE -->
-    <div id="modalBorradores" class="modal-overlay oculto">
+    <div id="modalBorradores" class="modal-overlay oculto" onclick="if(event.target === this) cerrarModal('modalBorradores')">
         <div class="corp-modal-card" style="max-width: 460px;">
             <h3><i class="fa-solid fa-folder-open corp-accent-color"></i> Esquemas Guardados</h3>
             <div id="listaBorradoresSim" class="modal-list-container" style="margin-top: 12px;"></div>
@@ -341,13 +341,14 @@
     </div>
 
     <!-- TOAST CORPORATIVO -->
-    <div id="toastSim" class="toast-corp">
+    <div id="toastSim" class="toast-corp" onclick="ocultarToastSim()" title="Tocar para cerrar">
         <i class="fa-solid fa-circle-check toast-icon"></i>
         <div>
             <div class="toast-title" id="toastSimTitle">Listo</div>
             <div class="toast-msg" id="toastSimMsg">Acción completada</div>
         </div>
     </div>
+    
 
     <!-- FIREBASE SDKs -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
