@@ -721,6 +721,17 @@ body.sim-body {
         gap: 6px;
     }
 
+    .sim-play-btn {
+        width: 36px;
+        padding: 0;
+        justify-content: center;
+        gap: 0;
+    }
+
+    .sim-play-btn span {
+        display: none;
+    }
+
     .sim-topbar-right {
         gap: 8px;
     }
