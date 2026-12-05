@@ -740,3 +740,34 @@ body.sim-body {
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     }
 }
+
+/* ========================================================================== */
+/* NOTIFICACIÓN FLOTANTE (#toastSim) - OCULTAMIENTO GARANTIZADO Y AJUSTE MÓVIL */
+/* ========================================================================== */
+#toastSim.toast-corp {
+    position: fixed;
+    top: 62px;
+    right: 12px;
+    left: auto;
+    max-width: min(360px, calc(100vw - 24px));
+    z-index: 10050;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-14px);
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+#toastSim.toast-corp.mostrar {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+#toastSim .toast-msg {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
