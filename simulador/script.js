@@ -1934,16 +1934,32 @@ function generarHtmlInspector() {
                 <input type="number" step="0.5" min="0.5" max="60" class="corp-input" value="${(comp.delayMs || 3000) / 1000}"
                        onchange="editarPropComp('${comp.id}', 'delayMs', Math.max(500, parseFloat(this.value) * 1000))">
             </div>` : ''}
-            ${comp.type === 'PILOTO' ? `
-            <div>
-                <label>Color del Piloto</label>
-                <select class="corp-input" onchange="editarPropComp('${comp.id}', 'color', this.value)">
-                    <option value="#22c55e" ${comp.color === '#22c55e' ? 'selected' : ''}>Verde (Marcha)</option>
-                    <option value="#ef4444" ${comp.color === '#ef4444' ? 'selected' : ''}>Rojo (Falla / Paro)</option>
-                    <option value="#f59e0b" ${comp.color === '#f59e0b' ? 'selected' : ''}>Ámbar (Alerta)</option>
-                    <option value="#3b82f6" ${comp.color === '#3b82f6' ? 'selected' : ''}>Azul (Tensión)</option>
-                </select>
-            </div>` : ''}
+                    ${comp.type === 'PILOTO' ? `
+        <div>
+            <label>Color del Piloto</label>
+            <div class="sim-piloto-grid">
+                ${[
+                    { val: '#22c55e', nombre: 'Verde', desc: 'Marcha' },
+                    { val: '#ef4444', nombre: 'Rojo',  desc: 'Falla / Paro' },
+                    { val: '#f59e0b', nombre: 'Ámbar', desc: 'Alerta' },
+                    { val: '#3b82f6', nombre: 'Azul',  desc: 'Tensión' }
+                ].map(opt => {
+                    const activo = (comp.color || '#22c55e').toLowerCase() === opt.val;
+                    return `
+                        <button type="button"
+                                class="sim-piloto-btn ${activo ? 'active' : ''}"
+                                onclick="editarPropComp('${comp.id}', 'color', '${opt.val}'); actualizarInspector();">
+                            <span class="sim-piloto-dot" style="background:${opt.val}; box-shadow: 0 0 8px ${opt.val};"></span>
+                            <span class="sim-piloto-info">
+                                <strong>${opt.nombre}</strong>
+                                <small>${opt.desc}</small>
+                            </span>
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+        </div>` : ''}
+        
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px;">
                 <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
                     <i class="fa-solid fa-rotate-right"></i> Rotar
