@@ -3,12 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#181a1f">
     <title>Plano Integral CAD • Villaser Gestión</title>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="../global.css">
-    <link rel="stylesheet" href="plano.css?v=2">
+    <link rel="stylesheet" href="plano.css?v=3">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
     <!-- Detección inmediata de Tema (Día / Noche / Sistema) -->
     <script>
         (function() {
@@ -23,6 +26,15 @@
     </script>
 </head>
 <body class="plano-cad-body">
+
+    <!-- TOAST NOTIFICACIÓN CORPORATIVA -->
+    <div id="toastCliente" class="toast-corp oculto gpu-accel" style="z-index: 10050;">
+        <div class="toast-icon"><i class="fa-solid fa-check-circle"></i></div>
+        <div class="toast-content">
+            <div id="toastTitle" class="toast-title">Notificación</div>
+            <div id="toastMessage" class="toast-msg">Operación realizada con éxito.</div>
+        </div>
+    </div>
 
     <!-- AVISO PARA PANTALLAS MUY PEQUEÑAS (< 768px) -->
     <div id="avisoMobilePlano" class="plano-mobile-warning">
@@ -69,7 +81,7 @@
         </div>
 
         <!-- Bloque Central: Herramientas de Arquitectura -->
-        <div class="cad-ribbon-group cad-tools-bar">
+        <div id="ribbonArquitectura" class="cad-ribbon-group cad-tools-bar">
             <button type="button" id="tool-SELECCIONAR" class="cad-tool-btn active" onclick="seleccionarHerramienta('SELECCIONAR')" title="Seleccionar, mover y redimensionar (Tecla V / Esc)">
                 <i class="fa-solid fa-arrow-pointer"></i>
                 <span>Seleccionar</span>
@@ -82,7 +94,7 @@
                 <i class="fa-solid fa-draw-polygon"></i>
                 <span>Terreno</span>
             </button>
-            
+
             <div class="cad-divider"></div>
 
             <button type="button" id="tool-AMBIENTE" class="cad-tool-btn" onclick="seleccionarHerramienta('AMBIENTE')" title="Crear Ambiente: Arrastrá de esquina a esquina (Tecla R)">
@@ -208,7 +220,6 @@
                     <input type="checkbox" id="layer-electricidad" checked onchange="toggleCapa('electricidad', this.checked)">
                     <span><i class="fa-solid fa-bolt"></i> Instalación eléctrica</span>
                 </label>
-
                 <label class="cad-layer-check">
                     <input type="checkbox" id="layer-cotas" checked onchange="toggleCapa('cotas', this.checked)">
                     <span><i class="fa-solid fa-ruler"></i> Cotas y medidas</span>
@@ -268,6 +279,8 @@
                         <g id="layerAmbientes"></g>
                         <g id="layerMuros"></g>
                         <g id="layerAberturas"></g>
+                        <g id="layerTramosElectricos"></g>
+                        <g id="layerElementosElectricos"></g>
                         <g id="layerCotas"></g>
                         <g id="layerHandles"></g>
                         <g id="layerPreview"></g>
@@ -322,7 +335,7 @@
     <!-- =================================================================== -->
     <!-- MODAL: GUÍA DE MOUSE Y ATAJOS DE TECLADO                            -->
     <!-- =================================================================== -->
-    <div id="modalGuiaCad" class="modal-overlay oculto gpu-accel">
+    <div id="modalGuiaCad" class="modal-overlay oculto gpu-accel" onclick="if(event.target === this) cerrarModalGuiaCad()">
         <div class="corp-modal-card" style="max-width: 580px; max-height: 86vh; overflow-y: auto; text-align: left;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <h3 style="margin: 0;"><i class="fa-solid fa-circle-question corp-accent-color"></i> Guía de Mouse y Teclado CAD</h3>
@@ -338,6 +351,7 @@
                         <li><strong>Cambiar tamaño de un Ambiente:</strong> Seleccionalo y arrastrá cualquiera de los <strong>8 tiradores</strong> de sus esquinas o bordes.</li>
                         <li><strong>Mover el lienzo (Pan):</strong> Mantené apretada la <strong>rueda del mouse</strong> (botón central) y arrastrá, o mantené <strong><code>Espacio</code> + clic izquierdo</strong>.</li>
                         <li><strong>Zoom:</strong> Girá la <strong>rueda del mouse</strong> (hace zoom donde apunta el cursor).</li>
+                        <li><strong>Etapa Eléctrica (<code>Eléc.</code>):</strong> Elegí un símbolo IRAM (se acopla a ambas caras de cada muro) y conectá cañerías por circuito con <strong>Cañería</strong>.</li>
                         <li><strong>Cancelar dibujo en curso:</strong> <strong>Clic derecho</strong> o tecla <strong><code>Esc</code></strong>.</li>
                     </ul>
                 </div>
@@ -370,7 +384,7 @@
     </div>
 
     <!-- MODAL AGENDA -->
-    <div id="modalAgenda" class="modal-overlay oculto gpu-accel">
+    <div id="modalAgenda" class="modal-overlay oculto gpu-accel" onclick="if(event.target === this) cerrarModalAgendaPlano()">
         <div class="corp-modal-card" style="max-height: 82vh; display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <h3 style="margin: 0;"><i class="fa-solid fa-address-book corp-accent-color"></i> Vincular Cliente</h3>
@@ -387,8 +401,8 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="../firebase-config.js"></script>
     <script src="../global.js"></script>
-        <script src="script.js?v=4"></script>
-    <script src="electric.js?v=2"></script>
-    <script src="pdf.js?v=1"></script>
+    <script src="script.js?v=5"></script>
+    <script src="electric.js?v=3"></script>
+    <script src="pdf.js?v=2"></script>
 </body>
 </html>
