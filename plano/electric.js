@@ -809,6 +809,186 @@ function calcularLongitudTramo25D(tr) {
 // ==========================================================================
 // 5. RENDERIZADO SVG DE CAÑERÍAS (LÍNEA CONTINUA) Y SÍMBOLOS IRAM
 // ==========================================================================
+// ==========================================================================
+// 5. RENDERIZADO SVG DE CAÑERÍAS (CARRILES PARALELOS) Y SÍMBOLOS IRAM
+// ==========================================================================
+function calcularGeometriaVisualTramos() {
+    const PASO_CARRIL_PARED = 0.045; // 4.5 cm de separación visual entre cañerías paralelas
+    const tramos = estadoPlano.tramosElectricos || [];
+    const elems = estadoPlano.elementosElectricos || [];
+    const resultado = {};
+
+    const segmentosPared = [];
+    const gruposCurvas = {};
+
+    // 1. Clasificar tramos por tipo de recorrido
+    tramos.forEach(tr => {
+        const elA = elems.find(e => e.id === tr.origenId);
+        const elB = elems.find(e => e.id === tr.destinoId);
+        if (!elA || !elB) return;
+
+        if (tr.recorrido === 'PARED') {
+            const ptsBase = obtenerRutaPared2D(elA, elB);
+            const segsTramo = [];
+
+            for (let i = 0; i < ptsBase.length - 1; i++) {
+                const p1 = ptsBase[i];
+                const p2 = ptsBase[i + 1];
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.hypot(dx, dy);
+                if (len < 0.01) continue;
+
+                const ux = dx / len;
+                const uy = dy / len;
+                const mx = (p1.x + p2.x) / 2;
+                const my = (p1.y + p2.y) / 2;
+
+                // Determinar normal apuntando hacia el interior del ambiente (lejos del muro)
+                let nx = -uy;
+                let ny = ux;
+                const snapM = buscarSnapMuroDobleCara(mx, my);
+                if (snapM) {
+                    const rad = ((snapM.rotacion + 90) * Math.PI) / 180;
+                    nx = Math.cos(rad);
+                    ny = Math.sin(rad);
+                } else {
+                    const refEl = (i === 0 && elA.muroId) ? elA : (elB.muroId ? elB : elA);
+                    if (refEl && refEl.muroId) {
+                        const rad = (((refEl.rotacion || 0) + 90) * Math.PI) / 180;
+                        nx = Math.cos(rad);
+                        ny = Math.sin(rad);
+                    }
+                }
+
+                const segObj = {
+                    tramoId: tr.id,
+                    segIdx: i,
+                    x1: p1.x,
+                    y1: p1.y,
+                    x2: p2.x,
+                    y2: p2.y,
+                    ux,
+                    uy,
+                    nx,
+                    ny,
+                    len,
+                    lane: 0
+                };
+                segsTramo.push(segObj);
+                segmentosPared.push(segObj);
+            }
+
+            resultado[tr.id] = { tipo: 'PARED', elA, elB, ptsBase, segsTramo };
+        } else {
+            // Agrupar curvas que comparten cajas o corredor para abrirlas en paralelo
+            const parOrdenado = [elA.id, elB.id].sort().join('__');
+            const claveGrupo = `${tr.recorrido}__${parOrdenado}`;
+            if (!gruposCurvas[claveGrupo]) gruposCurvas[claveGrupo] = [];
+            gruposCurvas[claveGrupo].push(tr.id);
+
+            resultado[tr.id] = { tipo: 'CURVA', elA, elB, curveIndex: 0 };
+        }
+    });
+
+    // 2. Asignar carriles (0, 1, 2...) a segmentos de pared colineales y solapados
+    for (let i = 0; i < segmentosPared.length; i++) {
+        const sA = segmentosPared[i];
+        const carrilesOcupados = new Set();
+
+        for (let j = 0; j < i; j++) {
+            const sB = segmentosPared[j];
+            // Verificar paralelismo
+            const cross = Math.abs(sA.ux * sB.uy - sA.uy * sB.ux);
+            if (cross > 0.05) continue;
+
+            // Verificar distancia perpendicular entre ejes (< 3 cm)
+            const distPerp = Math.abs((sB.x1 - sA.x1) * (-sA.uy) + (sB.y1 - sA.y1) * sA.ux);
+            if (distPerp > 0.03) continue;
+
+            // Verificar solapamiento longitudinal
+            const a1 = sA.x1 * sA.ux + sA.y1 * sA.uy;
+            const a2 = sA.x2 * sA.ux + sA.y2 * sA.uy;
+            const b1 = sB.x1 * sA.ux + sB.y1 * sA.uy;
+            const b2 = sB.x2 * sA.ux + sB.y2 * sA.uy;
+
+            const minA = Math.min(a1, a2), maxA = Math.max(a1, a2);
+            const minB = Math.min(b1, b2), maxB = Math.max(b1, b2);
+
+            if (Math.min(maxA, maxB) - Math.max(minA, minB) > 0.05) {
+                carrilesOcupados.add(sB.lane);
+            }
+        }
+
+        let lane = 0;
+        while (carrilesOcupados.has(lane)) lane++;
+        sA.lane = lane;
+    }
+
+    // 3. Reconstruir polilíneas ortogonales desplazadas por carril
+    Object.values(resultado).forEach(info => {
+        if (info.tipo !== 'PARED') return;
+        const { elA, elB, segsTramo } = info;
+
+        if (segsTramo.length === 0) {
+            info.ptsFinal = [{ x: elA.x, y: elA.y }, { x: elB.x, y: elB.y }];
+            info.maxLane = 0;
+            return;
+        }
+
+        if (segsTramo.length === 1) {
+            const s0 = segsTramo[0];
+            const d0 = s0.lane * PASO_CARRIL_PARED;
+            info.maxLane = s0.lane;
+            if (d0 === 0) {
+                info.ptsFinal = [{ x: s0.x1, y: s0.y1 }, { x: s0.x2, y: s0.y2 }];
+            } else {
+                info.ptsFinal = [
+                    { x: s0.x1, y: s0.y1 },
+                    { x: s0.x1 + s0.nx * d0, y: s0.y1 + s0.ny * d0 },
+                    { x: s0.x2 + s0.nx * d0, y: s0.y2 + s0.ny * d0 },
+                    { x: s0.x2, y: s0.y2 }
+                ];
+            }
+            return;
+        }
+
+        // Ruta en L (2 segmentos ortogonales)
+        const s0 = segsTramo[0];
+        const s1 = segsTramo[1];
+        const d0 = s0.lane * PASO_CARRIL_PARED;
+        const d1 = s1.lane * PASO_CARRIL_PARED;
+        info.maxLane = Math.max(s0.lane, s1.lane);
+
+        const pts = [{ x: s0.x1, y: s0.y1 }];
+        if (d0 > 0) {
+            pts.push({ x: s0.x1 + s0.nx * d0, y: s0.y1 + s0.ny * d0 });
+        }
+
+        // Intersección exacta de los dos tramos desplazados en la esquina
+        const esS0Horiz = Math.abs(s0.ux) > Math.abs(s0.uy);
+        const cornerX = esS0Horiz ? (s1.x1 + s1.nx * d1) : (s0.x1 + s0.nx * d0);
+        const cornerY = esS0Horiz ? (s0.y1 + s0.ny * d0) : (s1.y1 + s1.ny * d1);
+        pts.push({ x: cornerX, y: cornerY });
+
+        if (d1 > 0) {
+            pts.push({ x: s1.x2 + s1.nx * d1, y: s1.y2 + s1.ny * d1 });
+        }
+        pts.push({ x: s1.x2, y: s1.y2 });
+
+        info.ptsFinal = pts;
+    });
+
+    // 4. Asignar índices de apertura a grupos de curvas paralelas
+    Object.values(gruposCurvas).forEach(listaIds => {
+        listaIds.forEach((trId, idx) => {
+            if (resultado[trId]) resultado[trId].curveIndex = idx;
+        });
+    });
+
+    return resultado;
+}
+
 function renderizarCapaElectrica() {
     const gTramos = document.getElementById('layerTramosElectricos');
     const gElems = document.getElementById('layerElementosElectricos');
@@ -823,6 +1003,7 @@ function renderizarCapaElectrica() {
     }
 
     sincronizarElementosConMuros();
+    const geomTramos = calcularGeometriaVisualTramos();
 
     gTramos.innerHTML = (estadoPlano.tramosElectricos || []).map(tr => {
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
@@ -832,33 +1013,59 @@ function renderizarCapaElectrica() {
         const sel = cadUI.seleccion?.tipo === 'TRAMO_ELEC' && cadUI.seleccion?.id === tr.id;
         const circ = (estadoPlano.circuitos || []).find(c => c.id === tr.circuitoId) || { color: '#2563eb' };
         const color = tr.obstruido ? '#ef4444' : (sel ? '#f59e0b' : circ.color);
+        const geom = geomTramos[tr.id];
 
         let dPath = '';
         let lx = (elA.x + elB.x) / 2;
         let ly = (elA.y + elB.y) / 2;
 
         if (tr.recorrido === 'PARED') {
-            const pts = obtenerRutaPared2D(elA, elB);
+            const pts = geom?.ptsFinal || obtenerRutaPared2D(elA, elB);
             dPath = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ');
 
+            // Ubicar etiqueta sobre el tramo largo desplazado, escalonada si comparte corredor
             let maxSegLen = -1;
+            let bestUx = 1, bestUy = 0;
             for (let i = 1; i < pts.length; i++) {
-                const segLen = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+                const segDx = pts[i].x - pts[i - 1].x;
+                const segDy = pts[i].y - pts[i - 1].y;
+                const segLen = Math.hypot(segDx, segDy);
                 if (segLen > maxSegLen) {
                     maxSegLen = segLen;
+                    bestUx = segDx / (segLen || 1);
+                    bestUy = segDy / (segLen || 1);
                     lx = (pts[i - 1].x + pts[i].x) / 2;
                     ly = (pts[i - 1].y + pts[i].y) / 2;
                 }
             }
+
+            const lane = geom?.maxLane || 0;
+            if (lane > 0 && maxSegLen > 0.9) {
+                const signo = lane % 2 === 1 ? 1 : -1;
+                const despLong = Math.min(0.42, maxSegLen * 0.22) * Math.ceil(lane / 2) * signo;
+                lx += bestUx * despLong;
+                ly += bestUy * despLong;
+            }
         } else {
+            // Normalizar cuerda por ID para que curvas paralelas nunca se crucen entre sí
+            const invertir = String(elA.id) > String(elB.id);
+            const pBase1 = invertir ? elB : elA;
+            const pBase2 = invertir ? elA : elB;
+            const dx = pBase2.x - pBase1.x;
+            const dy = pBase2.y - pBase1.y;
             const mx = (elA.x + elB.x) / 2;
             const my = (elA.y + elB.y) / 2;
-            const dx = elB.x - elA.x;
-            const dy = elB.y - elA.y;
-            const factorCurva = tr.recorrido === 'CONTRAPISO' ? -0.14 : 0.14;
+
+            const k = geom?.curveIndex || 0;
+            const signo = tr.recorrido === 'CONTRAPISO' ? -1 : 1;
+            const factorCurva = signo * (0.14 + k * 0.11);
             const cx = mx - dy * factorCurva;
             const cy = my + dx * factorCurva;
-            dPath = `M ${elA.x} ${elA.y} Q ${cx} ${cy} ${elB.x} ${elB.y}`;
+            dPath = `M ${elA.x} ${elA.y} Q ${cx.toFixed(3)} ${cy.toFixed(3)} ${elB.x} ${elB.y}`;
+
+            // Punto medio real sobre la curva Bézier B(0.5)
+            lx = 0.25 * elA.x + 0.5 * cx + 0.25 * elB.x;
+            ly = 0.25 * elA.y + 0.5 * cy + 0.25 * elB.y;
         }
 
         const long25 = calcularLongitudTramo25D(tr);
