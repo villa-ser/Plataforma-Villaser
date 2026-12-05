@@ -1,6 +1,6 @@
 /* ========================================================================== */
-/* LIBRERÍA VECTORIAL IEC 60617 + PLANTILLAS DE CIRCUITOS (ETAPA 2 PRO)       */
-/* Todos los pines y cables en múltiplos exactos de 20px                      */
+/* LIBRERÍA VECTORIAL IEC 60617 + PLANTILLAS DE CIRCUITOS (ETAPA 3 PRO)       */
+/* Incluye Fuentes CA/CD configurables, Convertidores AC/DC-DC/AC y Trafos     */
 /* ========================================================================== */
 
 function evaluarEstadoVinculado(tag, sim) {
@@ -11,27 +11,49 @@ function evaluarEstadoVinculado(tag, sim) {
     return false;
 }
 
+function dibujarBadgeTensionFuente(ctx, texto, color) {
+    ctx.save();
+    ctx.font = 'bold 9.5px sans-serif';
+    const tw = ctx.measureText(texto).width + 10;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(-tw / 2, -45, tw, 14, 4);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.fillText(texto, 0, -35);
+    ctx.restore();
+}
+
 const IEC_CATALOGO = {
-    // --- 1. ALIMENTACIÓN ---
+    // --- 1. ALIMENTACIÓN (CA Y CD) ---
     ALIM_1F_PE: {
         categoria: 'Alimentación',
-        nombre: 'Red 1F (L1+N+PE)',
+        nombre: 'Red 1F CA (L1+N+PE)',
         prefijo: 'X',
         defaultTag: 'RED 220V',
+        isPowerSource: true,
+        currentType: 'AC',
+        defaultVoltage: 220,
         pins: [
             { id: 'L1', label: 'L1', dx: -20, dy: 20, source: 'L1' },
             { id: 'N',  label: 'N',  dx: 0,   dy: 20, source: 'N'  },
             { id: 'PE', label: 'PE', dx: 20,  dy: 20, source: 'PE' }
         ],
-        draw(ctx) {
+        draw(ctx, c) {
             const cols = ['#ef4444', '#3b82f6', '#22c55e'];
             const lbls = ['L1', 'N', 'PE'];
+            const volt = c.voltage || 220;
+            dibujarBadgeTensionFuente(ctx, `${volt}V 1~`, '#ef4444');
             ctx.font = 'bold 10px sans-serif';
             ctx.textAlign = 'center';
             [-20, 0, 20].forEach((x, i) => {
                 ctx.fillStyle = cols[i];
                 ctx.beginPath(); ctx.arc(x, -12, 6, 0, Math.PI * 2); ctx.fill();
-                ctx.fillText(lbls[i], x, -22);
+                ctx.fillText(lbls[i], x, -21);
                 ctx.strokeStyle = cols[i];
                 ctx.beginPath(); ctx.moveTo(x, -6); ctx.lineTo(x, 20); ctx.stroke();
             });
@@ -39,9 +61,12 @@ const IEC_CATALOGO = {
     },
     ALIM_3F_PE: {
         categoria: 'Alimentación',
-        nombre: 'Red 3F (L1-L2-L3-N-PE)',
+        nombre: 'Red 3F CA (L1-L2-L3-N-PE)',
         prefijo: 'X',
         defaultTag: 'RED 380V',
+        isPowerSource: true,
+        currentType: 'AC',
+        defaultVoltage: 380,
         pins: [
             { id: 'L1', label: 'L1', dx: -40, dy: 20, source: 'L1' },
             { id: 'L2', label: 'L2', dx: -20, dy: 20, source: 'L2' },
@@ -49,22 +74,149 @@ const IEC_CATALOGO = {
             { id: 'N',  label: 'N',  dx: 20,  dy: 20, source: 'N'  },
             { id: 'PE', label: 'PE', dx: 40,  dy: 20, source: 'PE' }
         ],
-        draw(ctx) {
+        draw(ctx, c) {
             const cols = ['#ef4444', '#f59e0b', '#8b5cf6', '#3b82f6', '#22c55e'];
             const lbls = ['L1', 'L2', 'L3', 'N', 'PE'];
+            const volt = c.voltage || 380;
+            dibujarBadgeTensionFuente(ctx, `${volt}V 3~`, '#f59e0b');
             ctx.font = 'bold 10px sans-serif';
             ctx.textAlign = 'center';
             [-40, -20, 0, 20, 40].forEach((x, i) => {
                 ctx.fillStyle = cols[i];
                 ctx.beginPath(); ctx.arc(x, -12, 6, 0, Math.PI * 2); ctx.fill();
-                ctx.fillText(lbls[i], x, -22);
+                ctx.fillText(lbls[i], x, -21);
                 ctx.strokeStyle = cols[i];
                 ctx.beginPath(); ctx.moveTo(x, -6); ctx.lineTo(x, 20); ctx.stroke();
             });
         }
     },
+    ALIM_DC: {
+        categoria: 'Alimentación',
+        nombre: 'Fuente CD / CC (+ / -)',
+        prefijo: 'G',
+        defaultTag: 'DC 24V',
+        isPowerSource: true,
+        currentType: 'DC',
+        defaultVoltage: 24,
+        pins: [
+            { id: 'POS', label: '+', dx: -20, dy: 20, source: 'DC+' },
+            { id: 'NEG', label: '-', dx: 20,  dy: 20, source: 'DC-' }
+        ],
+        draw(ctx, c) {
+            const volt = c.voltage || 24;
+            dibujarBadgeTensionFuente(ctx, `${volt}V =`, '#06b6d4');
 
-    // --- 2. PROTECCIONES ---
+            // Borne Positivo (+)
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(-20, -12, 6.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ef4444';
+            ctx.beginPath(); ctx.moveTo(-20, -6); ctx.lineTo(-20, 20); ctx.stroke();
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('+', -20, -21);
+
+            // Borne Negativo (-)
+            ctx.fillStyle = '#3b82f6';
+            ctx.beginPath(); ctx.arc(20, -12, 6.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#3b82f6';
+            ctx.beginPath(); ctx.moveTo(20, -6); ctx.lineTo(20, 20); ctx.stroke();
+            ctx.fillText('-', 20, -21);
+
+            // Símbolo IEC corriente continua entre bornes
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-7, -14); ctx.lineTo(7, -14);
+            ctx.moveTo(-7, -10); ctx.lineTo(-3, -10);
+            ctx.moveTo(-1, -10); ctx.lineTo(3, -10);
+            ctx.moveTo(5, -10);  ctx.lineTo(7, -10);
+            ctx.stroke();
+        }
+    },
+
+    // --- 2. CONVERSIÓN Y TRANSFORMADORES ---
+    CONVERTIDOR_AC_DC: {
+        categoria: 'Conversión y Trafos',
+        nombre: 'Convertidor CA → DC (Fuente)',
+        prefijo: 'U',
+        defaultTag: 'U1',
+        isConverter: 'AC_DC',
+        defaultVoltageIn: 220,
+        defaultVoltageOut: 24,
+        pins: [
+            { id: 'L1',  label: 'L1', dx: -20, dy: -40 },
+            { id: 'N',   label: 'N',  dx: 20,  dy: -40 },
+            { id: 'POS', label: '+',  dx: -20, dy: 40  },
+            { id: 'NEG', label: '-',  dx: 20,  dy: 40  }
+        ],
+        draw(ctx, c, st, sim) {
+            const on = sim && sim.activeConverters && sim.activeConverters.has(c.id);
+            const col = on ? '#22c55e' : st.stroke;
+            dibujarBloqueConvertidorIEC(ctx, col, on, 'AC', 'DC', st.text);
+        }
+    },
+    CONVERTIDOR_DC_AC: {
+        categoria: 'Conversión y Trafos',
+        nombre: 'Convertidor DC → CA (Inversor)',
+        prefijo: 'U',
+        defaultTag: 'U1',
+        isConverter: 'DC_AC',
+        defaultVoltageIn: 24,
+        defaultVoltageOut: 220,
+        pins: [
+            { id: 'IN_POS', label: '+',  dx: -20, dy: -40 },
+            { id: 'IN_NEG', label: '-',  dx: 20,  dy: -40 },
+            { id: 'L1',     label: 'L1', dx: -20, dy: 40  },
+            { id: 'N',      label: 'N',  dx: 20,  dy: 40  }
+        ],
+        draw(ctx, c, st, sim) {
+            const on = sim && sim.activeConverters && sim.activeConverters.has(c.id);
+            const col = on ? '#22c55e' : st.stroke;
+            dibujarBloqueConvertidorIEC(ctx, col, on, 'DC', 'AC', st.text);
+        }
+    },
+    TRAFO_REDUCTOR: {
+        categoria: 'Conversión y Trafos',
+        nombre: 'Transformador Reductor (↓V)',
+        prefijo: 'T',
+        defaultTag: 'T1',
+        isTransformer: 'STEP_DOWN',
+        defaultVoltageIn: 220,
+        defaultVoltageOut: 24,
+        pins: [
+            { id: 'P1', label: 'P1', dx: -20, dy: -40 },
+            { id: 'P2', label: 'P2', dx: 20,  dy: -40 },
+            { id: 'S1', label: 'S1', dx: -20, dy: 40  },
+            { id: 'S2', label: 'S2', dx: 20,  dy: 40  }
+        ],
+        draw(ctx, c, st, sim) {
+            const on = sim && sim.activeConverters && sim.activeConverters.has(c.id);
+            const col = on ? '#22c55e' : st.stroke;
+            dibujarTransformadorIEC(ctx, col, on, 'DOWN');
+        }
+    },
+    TRAFO_ELEVADOR: {
+        categoria: 'Conversión y Trafos',
+        nombre: 'Transformador Elevador (↑V)',
+        prefijo: 'T',
+        defaultTag: 'T1',
+        isTransformer: 'STEP_UP',
+        defaultVoltageIn: 120,
+        defaultVoltageOut: 220,
+        pins: [
+            { id: 'P1', label: 'P1', dx: -20, dy: -40 },
+            { id: 'P2', label: 'P2', dx: 20,  dy: -40 },
+            { id: 'S1', label: 'S1', dx: -20, dy: 40  },
+            { id: 'S2', label: 'S2', dx: 20,  dy: 40  }
+        ],
+        draw(ctx, c, st, sim) {
+            const on = sim && sim.activeConverters && sim.activeConverters.has(c.id);
+            const col = on ? '#22c55e' : st.stroke;
+            dibujarTransformadorIEC(ctx, col, on, 'UP');
+        }
+    },
+
+    // --- 3. PROTECCIONES ---
     TERMICA_1P: {
         categoria: 'Protecciones',
         nombre: 'Térmica 1P (PIA)',
@@ -198,7 +350,7 @@ const IEC_CATALOGO = {
         }
     },
 
-    // --- 3. CONTACTORES Y CONTACTOS AUXILIARES ---
+    // --- 4. CONTACTORES Y CONTACTOS AUXILIARES ---
     CONTACTOR_3P: {
         categoria: 'Contactores y Relés',
         nombre: 'Contactor Fuerza 3P',
@@ -286,7 +438,7 @@ const IEC_CATALOGO = {
         }
     },
 
-    // --- 4. BOBINAS Y TEMPORIZADORES ---
+    // --- 5. BOBINAS Y TEMPORIZADORES ---
     BOBINA_KM: {
         categoria: 'Bobinas y Timers',
         nombre: 'Bobina Contactor (A1-A2)',
@@ -337,7 +489,7 @@ const IEC_CATALOGO = {
         }
     },
 
-    // --- 5. PULSADORES, SELECTORES Y FINALES DE CARRERA ---
+    // --- 6. PULSADORES, SELECTORES Y FINALES DE CARRERA ---
     PULSADOR_NA: {
         categoria: 'Mando y Sensores',
         nombre: 'Pulsador Marcha NA (3-4)',
@@ -452,7 +604,7 @@ const IEC_CATALOGO = {
         }
     },
 
-    // --- 6. SEÑALIZACIÓN Y MOTORES ---
+    // --- 7. SEÑALIZACIÓN Y MOTORES ---
     PILOTO: {
         categoria: 'Cargas y Pilotos',
         nombre: 'Piloto Luminoso (H)',
@@ -608,6 +760,84 @@ const IEC_CATALOGO = {
 // ==========================================================================
 // HELPERS DE DIBUJO VECTORIAL IEC
 // ==========================================================================
+function dibujarBloqueConvertidorIEC(ctx, col, on, topMode, botMode, textCol) {
+    ctx.strokeStyle = col;
+    [-20, 20].forEach(x => {
+        ctx.beginPath();
+        ctx.moveTo(x, -40); ctx.lineTo(x, -20);
+        ctx.moveTo(x, 20);  ctx.lineTo(x, 40);
+        ctx.stroke();
+    });
+
+    ctx.fillStyle = on ? 'rgba(34, 197, 94, 0.18)' : 'transparent';
+    ctx.fillRect(-28, -20, 56, 40);
+    ctx.strokeRect(-28, -20, 56, 40);
+
+    // Diagonal IEC 60617
+    ctx.beginPath();
+    ctx.moveTo(-28, 20);
+    ctx.lineTo(28, -20);
+    ctx.stroke();
+
+    // Símbolo superior izquierdo (-13, -8)
+    dibujarSignoCorriente(ctx, -13, -8, topMode, on ? '#22c55e' : textCol);
+    // Símbolo inferior derecho (13, 8)
+    dibujarSignoCorriente(ctx, 13, 8, botMode, on ? '#22c55e' : textCol);
+}
+
+function dibujarSignoCorriente(ctx, cx, cy, mode, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.7;
+    if (mode === 'AC') {
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, cy);
+        ctx.bezierCurveTo(cx - 4, cy - 6, cx - 1, cy - 6, cx, cy);
+        ctx.bezierCurveTo(cx + 1, cy + 6, cx + 4, cy + 6, cx + 7, cy);
+        ctx.stroke();
+    } else {
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, cy - 2); ctx.lineTo(cx + 7, cy - 2);
+        ctx.moveTo(cx - 7, cy + 2); ctx.lineTo(cx - 3, cy + 2);
+        ctx.moveTo(cx - 1, cy + 2); ctx.lineTo(cx + 3, cy + 2);
+        ctx.moveTo(cx + 5, cy + 2); ctx.lineTo(cx + 7, cy + 2);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function dibujarTransformadorIEC(ctx, col, on, dir) {
+    ctx.strokeStyle = col;
+    // Terminales Primario (arriba) y Secundario (abajo)
+    ctx.beginPath();
+    ctx.moveTo(-20, -40); ctx.lineTo(-20, -22); ctx.lineTo(-6, -22);
+    ctx.moveTo(20, -40);  ctx.lineTo(20, -22);  ctx.lineTo(6, -22);
+
+    ctx.moveTo(-20, 40); ctx.lineTo(-20, 22); ctx.lineTo(-6, 22);
+    ctx.moveTo(20, 40);  ctx.lineTo(20, 22);  ctx.lineTo(6, 22);
+    ctx.stroke();
+
+    // Dos devanados circulares entrelazados IEC 60617
+    ctx.fillStyle = on ? 'rgba(34, 197, 94, 0.16)' : 'transparent';
+    ctx.beginPath(); ctx.arc(0, -9, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 9, 13, 0, Math.PI * 2);  ctx.fill(); ctx.stroke();
+
+    // Flecha indicadora de elevación (↑) o reducción (↓)
+    ctx.save();
+    ctx.strokeStyle = dir === 'UP' ? '#f59e0b' : '#06b6d4';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    if (dir === 'DOWN') {
+        ctx.moveTo(-21, -8); ctx.lineTo(-21, 8);
+        ctx.moveTo(-24, 4);  ctx.lineTo(-21, 8); ctx.lineTo(-18, 4);
+    } else {
+        ctx.moveTo(-21, 8);  ctx.lineTo(-21, -8);
+        ctx.moveTo(-24, -4); ctx.lineTo(-21, -8); ctx.lineTo(-18, -4);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
 function dibujarInterruptorPolo(ctx, x, closed, color, tipo) {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -706,7 +936,7 @@ const PLANTILLAS_CIRCUITOS = {
     ARRANQUE_DIRECTO: {
         nombre: 'Arranque Directo 3F + Relé Térmico',
         components: [
-            { id: 'c1',  type: 'ALIM_3F_PE',      tag: 'RED 380V', x: 160, y: 60,  rot: 0 },
+            { id: 'c1',  type: 'ALIM_3F_PE',      tag: 'RED 380V', voltage: 380, x: 160, y: 60,  rot: 0 },
             { id: 'c2',  type: 'GUARDAMOTOR_3P',  tag: 'QM1',      x: 140, y: 160, rot: 0, closed: true },
             { id: 'c3',  type: 'CONTACTOR_3P',    tag: 'KM1',      x: 140, y: 260, rot: 0 },
             { id: 'c4',  type: 'RELE_TERMICO_3P', tag: 'F1',       x: 140, y: 360, rot: 0, closed: true },
@@ -723,7 +953,6 @@ const PLANTILLAS_CIRCUITOS = {
             { id: 'c14', type: 'PILOTO',          tag: 'H2',       x: 480, y: 560, rot: 0, color: '#ef4444' }
         ],
         wires: [
-            // Potencia 3F + PE
             { x1: 120, y1: 80,  x2: 120, y2: 120 },
             { x1: 140, y1: 80,  x2: 140, y2: 120 },
             { x1: 160, y1: 80,  x2: 160, y2: 120 },
@@ -742,13 +971,11 @@ const PLANTILLAS_CIRCUITOS = {
             { x1: 140, y1: 400, x2: 140, y2: 440 },
             { x1: 160, y1: 400, x2: 160, y2: 440 },
 
-            // Derivación L1 (y=100) y Neutro N (y=120) a Mando Q2 sin superposición
             { x1: 120, y1: 100, x2: 320, y2: 100 },
             { x1: 320, y1: 100, x2: 320, y2: 120 },
             { x1: 180, y1: 80,  x2: 180, y2: 120 },
             { x1: 180, y1: 120, x2: 360, y2: 120 },
 
-            // Mando F1(95-96) -> S0 -> S1 // KM1 -> KM1 + H1
             { x1: 320, y1: 200, x2: 320, y2: 220 },
             { x1: 320, y1: 300, x2: 320, y2: 320 },
             { x1: 320, y1: 400, x2: 320, y2: 420 },
@@ -759,12 +986,10 @@ const PLANTILLAS_CIRCUITOS = {
             { x1: 320, y1: 500, x2: 400, y2: 500 },
             { x1: 400, y1: 500, x2: 400, y2: 520 },
 
-            // Rama alarma falla térmica F1(97-98) -> H2 (por y=220 para no tocar borne N en 360,200)
             { x1: 320, y1: 220, x2: 480, y2: 220 },
             { x1: 480, y1: 220, x2: 480, y2: 320 },
             { x1: 480, y1: 400, x2: 480, y2: 520 },
 
-            // Retorno Neutro común a A2 y X2 (por y=200 libre)
             { x1: 360, y1: 200, x2: 540, y2: 200 },
             { x1: 540, y1: 200, x2: 540, y2: 600 },
             { x1: 540, y1: 600, x2: 320, y2: 600 }
@@ -774,7 +999,7 @@ const PLANTILLAS_CIRCUITOS = {
     INVERSION_GIRO: {
         nombre: 'Inversión de Giro 3F (KM1 / KM2)',
         components: [
-            { id: 'ig1',  type: 'ALIM_3F_PE',   tag: 'RED 380V', x: 160, y: 60,  rot: 0 },
+            { id: 'ig1',  type: 'ALIM_3F_PE',   tag: 'RED 380V', voltage: 380, x: 160, y: 60,  rot: 0 },
             { id: 'ig2',  type: 'TERMICA_3P',   tag: 'Q1',       x: 140, y: 160, rot: 0, closed: true },
             { id: 'ig3',  type: 'CONTACTOR_3P', tag: 'KM1',      x: 140, y: 300, rot: 0 },
             { id: 'ig4',  type: 'CONTACTOR_3P', tag: 'KM2',      x: 240, y: 300, rot: 0 },
@@ -815,7 +1040,6 @@ const PLANTILLAS_CIRCUITOS = {
             { x1: 240, y1: 340, x2: 240, y2: 380 }, { x1: 240, y1: 380, x2: 140, y2: 380 },
             { x1: 260, y1: 340, x2: 260, y2: 360 }, { x1: 260, y1: 360, x2: 120, y2: 360 },
 
-            // Derivación L1 (y=100) y Neutro N (y=120) a Mando Q2 sin superposición
             { x1: 120, y1: 100, x2: 360, y2: 100 }, { x1: 360, y1: 100, x2: 360, y2: 120 },
             { x1: 180, y1: 80,  x2: 180, y2: 120 }, { x1: 180, y1: 120, x2: 400, y2: 120 },
 
@@ -840,7 +1064,7 @@ const PLANTILLAS_CIRCUITOS = {
     ESTRELLA_TRIANGULO: {
         nombre: 'Estrella-Triángulo Automático (Y-Δ)',
         components: [
-            { id: 'yd1',  type: 'ALIM_3F_PE',      tag: 'RED 380V', x: 160, y: 60,  rot: 0 },
+            { id: 'yd1',  type: 'ALIM_3F_PE',      tag: 'RED 380V', voltage: 380, x: 160, y: 60,  rot: 0 },
             { id: 'yd2',  type: 'TERMICA_3P',      tag: 'Q1',       x: 140, y: 160, rot: 0, closed: true },
             { id: 'yd3',  type: 'CONTACTOR_3P',    tag: 'KM1',      x: 140, y: 280, rot: 0 },
             { id: 'yd4',  type: 'MOTOR_3F_6B',     tag: 'M1',       x: 140, y: 400, rot: 0 },
@@ -876,23 +1100,19 @@ const PLANTILLAS_CIRCUITOS = {
             { x1: 140, y1: 320, x2: 140, y2: 360 },
             { x1: 160, y1: 320, x2: 160, y2: 360 },
 
-            // Alimentación superior a KM3 (Triángulo) desde salida de Q1
             { x1: 120, y1: 220, x2: 240, y2: 220 }, { x1: 240, y1: 220, x2: 240, y2: 320 },
             { x1: 140, y1: 200, x2: 260, y2: 200 }, { x1: 260, y1: 200, x2: 260, y2: 320 },
             { x1: 160, y1: 240, x2: 280, y2: 240 }, { x1: 280, y1: 240, x2: 280, y2: 320 },
 
-            // Salida KM3 -> Bornes inferiores M1 (W2, U2, V2)
             { x1: 240, y1: 400, x2: 240, y2: 460 }, { x1: 240, y1: 460, x2: 120, y2: 460 }, { x1: 120, y1: 460, x2: 120, y2: 440 },
             { x1: 260, y1: 400, x2: 260, y2: 480 }, { x1: 260, y1: 480, x2: 140, y2: 480 }, { x1: 140, y1: 480, x2: 140, y2: 440 },
             { x1: 280, y1: 400, x2: 280, y2: 500 }, { x1: 280, y1: 500, x2: 160, y2: 500 }, { x1: 160, y1: 500, x2: 160, y2: 440 },
 
-            // Puente estrella debajo de KM2 (se cierra solo cuando KM2 está energizado)
             { x1: 240, y1: 540, x2: 240, y2: 560 },
             { x1: 260, y1: 540, x2: 260, y2: 560 },
             { x1: 280, y1: 540, x2: 280, y2: 560 },
             { x1: 240, y1: 560, x2: 280, y2: 560 },
 
-            // Derivación L1 (y=100) y Neutro N (y=120) a Mando Q2 sin superposición
             { x1: 120, y1: 100, x2: 380, y2: 100 }, { x1: 380, y1: 100, x2: 380, y2: 120 },
             { x1: 180, y1: 80,  x2: 180, y2: 120 }, { x1: 180, y1: 120, x2: 420, y2: 120 },
 
@@ -906,7 +1126,6 @@ const PLANTILLAS_CIRCUITOS = {
             { x1: 440, y1: 380, x2: 520, y2: 380 },
             { x1: 520, y1: 380, x2: 600, y2: 380 },
 
-            // Neutro común
             { x1: 420, y1: 200, x2: 640, y2: 200 }, { x1: 640, y1: 200, x2: 640, y2: 600 },
             { x1: 640, y1: 600, x2: 380, y2: 600 }
         ]
@@ -915,7 +1134,7 @@ const PLANTILLAS_CIRCUITOS = {
     TEMPORIZADO_TON_TOF: {
         nombre: 'Temporizador TON (3s) + Piloto',
         components: [
-            { id: 't1', type: 'ALIM_1F_PE',      tag: 'RED 220V', x: 160, y: 60,  rot: 0 },
+            { id: 't1', type: 'ALIM_1F_PE',      tag: 'RED 220V', voltage: 220, x: 160, y: 60,  rot: 0 },
             { id: 't2', type: 'TERMICA_2P',      tag: 'Q1',       x: 160, y: 160, rot: 0, closed: true },
             { id: 't3', type: 'PULSADOR_NA',     tag: 'S1',       x: 140, y: 260, rot: 0, closed: false },
             { id: 't4', type: 'BOBINA_TON',      tag: 'KT1',      x: 140, y: 360, rot: 0, delayMs: 3000 },
@@ -942,4 +1161,3 @@ const PLANTILLAS_CIRCUITOS = {
         wires: []
     }
 };
-             
