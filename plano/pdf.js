@@ -14,6 +14,12 @@ const pdfPlanoUI = {
 
 document.addEventListener('DOMContentLoaded', () => {
     inyectarModalPdfPlano();
+    window.addEventListener('resize', () => {
+        const modal = document.getElementById('modalExportarPdfPlano');
+        if (modal && !modal.classList.contains('oculto')) {
+            actualizarVistaPreviaPdfPlano();
+        }
+    });
 });
 
 function inyectarModalPdfPlano() {
@@ -100,8 +106,13 @@ function inyectarModalPdfPlano() {
 }
 
 function abrirModalExportarPdfPlano() {
-    if (estadoPlano.muros.length === 0 && estadoPlano.ambientes.length === 0 && !estadoPlano.terreno?.activo) {
-        notificarCad('Plano vacío', 'Dibujá al menos un ambiente, muro o terreno antes de exportar a PDF.');
+    const sinElementos = (estadoPlano.muros || []).length === 0 &&
+        (estadoPlano.ambientes || []).length === 0 &&
+        !estadoPlano.terreno?.activo &&
+        (estadoPlano.elementosElectricos || []).length === 0;
+
+    if (sinElementos) {
+        notificarCad('Plano vacío', 'Dibujá al menos un ambiente, muro, terreno o símbolo antes de exportar a PDF.');
         return;
     }
 
@@ -175,12 +186,14 @@ function calcularBoundingBoxPlanoCompleto() {
     });
 
     (estadoPlano.tramosElectricos || []).forEach(tr => {
-        const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
-        const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
+        const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === tr.origenId);
+        const elB = (estadoPlano.elementosElectricos || []).find(e => e.id === tr.destinoId);
         if (elA && elB) {
+            const dist = Math.hypot(elB.x - elA.x, elB.y - elA.y);
+            const margenCurva = Math.max(0.55, dist * 0.22);
             const mx = (elA.x + elB.x) / 2 + (tr.labelOffsetX || 0);
             const my = (elA.y + elB.y) / 2 + (tr.labelOffsetY || 0);
-            expandir(mx, my, 0.50);
+            expandir(mx, my, margenCurva);
         }
     });
 
@@ -220,6 +233,7 @@ function generarImagenPlanoParaPdf() {
     const imgW = Math.min(2600, Math.max(900, Math.round(bbox.width * pxPerM)));
     const imgH = Math.min(2600, Math.max(700, Math.round(bbox.height * pxPerM)));
 
+    svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     svgClone.setAttribute('viewBox', `${bbox.minX.toFixed(3)} ${bbox.minY.toFixed(3)} ${bbox.width.toFixed(3)} ${bbox.height.toFixed(3)}`);
     svgClone.setAttribute('width', imgW);
     svgClone.setAttribute('height', imgH);
@@ -236,8 +250,39 @@ function generarImagenPlanoParaPdf() {
         .replace(/rgba\(30,41,59,0\.32\)/gi, 'rgba(241,245,249,0.75)')
         .replace(/rgba\(16,185,129,0\.06\)/gi, 'rgba(220,252,231,0.55)');
 
-    const encoded = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
-    return encoded;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+}
+
+function rasterizarImagenesSvgEnContenedor(contenedor) {
+    const imgs = Array.from(contenedor.querySelectorAll('img.pdf-plano-img'));
+    const tareas = imgs.map(img => new Promise(resolve => {
+        const src = img.getAttribute('src') || '';
+        if (!src.startsWith('data:image/svg+xml')) {
+            resolve();
+            return;
+        }
+        const loader = new Image();
+        loader.onload = () => {
+            try {
+                const w = loader.naturalWidth || 1600;
+                const h = loader.naturalHeight || 1100;
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(loader, 0, 0, w, h);
+                img.src = canvas.toDataURL('image/png');
+            } catch (e) {
+                console.warn('Fallback SVG directo en PDF:', e);
+            }
+            resolve();
+        };
+        loader.onerror = () => resolve();
+        loader.src = src;
+    }));
+    return Promise.all(tareas);
 }
 
 function obtenerDatosProfesionalPdf() {
@@ -254,21 +299,28 @@ function obtenerDatosProfesionalPdf() {
 function construirHtmlReferenciasPdf() {
     if (!pdfPlanoUI.incluirReferencias) return '';
 
-    const circuitosUsadosIds = new Set([
-        ...estadoPlano.elementosElectricos.map(e => e.circuitoId),
-        ...estadoPlano.tramosElectricos.map(t => t.circuitoId)
-    ]);
-    const circuitosMostrar = estadoPlano.circuitos.filter(c => circuitosUsadosIds.has(c.id));
+    const elems = estadoPlano.elementosElectricos || [];
+    const tramos = estadoPlano.tramosElectricos || [];
+    const circuitos = estadoPlano.circuitos || [];
 
-    const tiposUsados = Array.from(new Set(estadoPlano.elementosElectricos.map(e => e.tipo)));
+    const circuitosUsadosIds = new Set([
+        ...elems.map(e => e.circuitoId),
+        ...tramos.map(t => t.circuitoId)
+    ]);
+    const circuitosMostrar = circuitos.filter(c => circuitosUsadosIds.has(c.id));
+    const tiposUsados = Array.from(new Set(elems.map(e => e.tipo)));
 
     const htmlCircuitos = circuitosMostrar.length > 0
-        ? circuitosMostrar.map(c => `
-            <div class="pdf-ref-chip">
-                <span class="pdf-color-dot" style="background:${c.color};"></span>
-                <span><strong>${escapeXmlPlano(c.id)}</strong>: ${escapeXmlPlano(c.nombre)} (${c.seccion || 2.5} mm²)</span>
-            </div>
-        `).join('')
+        ? circuitosMostrar.map(c => {
+            const sec = parseFloat(c.seccion) || (c.id === 'C1' ? 1.5 : (c.id === 'C4' ? 4 : 2.5));
+            const secTxt = String(sec).replace('.', ',');
+            return `
+                <div class="pdf-ref-chip">
+                    <span class="pdf-color-dot" style="background:${c.color};"></span>
+                    <span><strong>${escapeXmlPlano(c.id)}</strong>: ${escapeXmlPlano(c.nombre)} (${secTxt} mm²)</span>
+                </div>
+            `;
+        }).join('')
         : `<span style="color:#64748b; font-size:9.5px;">Sin circuitos eléctricos cargados</span>`;
 
     const htmlSimbolos = tiposUsados.length > 0
@@ -302,6 +354,11 @@ function construirHtmlLaminasPdf() {
     const metricas = typeof calcularMetricasSuperficie === 'function'
         ? calcularMetricasSuperficie()
         : { supTerreno: 0, supCubierta: 0, supExterior: 0 };
+
+    const compActiva = (pdfPlanoUI.incluirComputo && typeof obtenerItemsComputoActivos === 'function')
+        ? obtenerItemsComputoActivos()
+        : null;
+    const tieneHoja2 = Boolean(compActiva && Array.isArray(compActiva.items) && compActiva.items.length > 0);
 
     const cliNombre = estadoPlano.cliente?.nombre || 'A definir';
     const cliDir = estadoPlano.cliente?.direccion || 'Sin especificar';
@@ -347,7 +404,7 @@ function construirHtmlLaminasPdf() {
                         <td><strong>SUP. CUBIERTA (INT.):</strong> ${metricas.supCubierta.toFixed(2)} m²</td>
                         <td><strong>SUP. EXTERIOR / LIBRE:</strong> ${metricas.supExterior.toFixed(2)} m²</td>
                         <td><strong>ALTURA LOSA:</strong> ${(estadoPlano.alturaLosaDefault || 2.60).toFixed(2)} m</td>
-                        <td><strong>LÁMINA:</strong> 1 ${pdfPlanoUI.incluirComputo && estadoPlano.tramosElectricos.length > 0 ? 'de 2' : 'de 1'}</td>
+                        <td><strong>LÁMINA:</strong> 1 ${tieneHoja2 ? 'de 2' : 'de 1'}</td>
                     </tr>
                     <tr>
                         <td colspan="2">
@@ -364,54 +421,56 @@ function construirHtmlLaminasPdf() {
     `;
 
     // Hoja 2 opcional: Cómputo de Materiales 2.5D
-    if (pdfPlanoUI.incluirComputo && typeof obtenerItemsComputoActivos === 'function') {
-        const comp = obtenerItemsComputoActivos();
-        if (comp.items && comp.items.length > 0) {
-            const filas = comp.items.map((it, idx) => `
-                <tr>
-                    <td style="text-align:center;">${idx + 1}</td>
-                    <td>${escapeXmlPlano(it.rubro || 'Material')}</td>
-                    <td><strong>${escapeXmlPlano(it.material)}</strong></td>
-                    <td style="text-align:right; font-weight:700;">${it.cantidad}</td>
-                    <td style="text-align:center;">${escapeXmlPlano(it.unidad)}</td>
-                </tr>
-            `).join('');
+    if (tieneHoja2) {
+        const despPct = (typeof elecUI !== 'undefined' && elecUI.desperdicioPct) ? elecUI.desperdicioPct : 10;
+        const resumenCano = compActiva.metrosCanoConDesp
+            ? `${compActiva.metrosCanoNeto} m netos / ${compActiva.metrosCanoConDesp} m (+${despPct}%)`
+            : `${compActiva.metrosCanoNeto} m netos`;
 
-            html += `
-                <div class="${sheetClass}" style="page-break-before: always; break-before: page;">
-                    <div class="pdf-plano-topbar">
-                        <div>
-                            <div class="pdf-plano-main-title">PLANILLA DE CÓMPUTO DE MATERIALES (2.5D)</div>
-                            <div class="pdf-plano-sub-title">${escapeXmlPlano(pdfPlanoUI.titulo)} • Cliente: ${escapeXmlPlano(cliNombre)} • Fecha: ${fechaHoy}</div>
-                        </div>
-                        <div style="text-align:right;">${logoHtml}</div>
+        const filas = compActiva.items.map((it, idx) => `
+            <tr>
+                <td style="text-align:center;">${idx + 1}</td>
+                <td>${escapeXmlPlano(it.rubro || 'Material')}</td>
+                <td><strong>${escapeXmlPlano(it.material)}</strong></td>
+                <td style="text-align:right; font-weight:700;">${it.cantidad}</td>
+                <td style="text-align:center;">${escapeXmlPlano(it.unidad)}</td>
+            </tr>
+        `).join('');
+
+        html += `
+            <div class="${sheetClass}" style="page-break-before: always; break-before: page;">
+                <div class="pdf-plano-topbar">
+                    <div>
+                        <div class="pdf-plano-main-title">PLANILLA DE CÓMPUTO DE MATERIALES (2.5D)</div>
+                        <div class="pdf-plano-sub-title">${escapeXmlPlano(pdfPlanoUI.titulo)} • Cliente: ${escapeXmlPlano(cliNombre)} • Fecha: ${fechaHoy}</div>
                     </div>
+                    <div style="text-align:right;">${logoHtml}</div>
+                </div>
 
-                    <div style="flex:1; overflow:hidden; margin-top:8px;">
-                        <table class="pdf-computo-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:42px; text-align:center;">#</th>
-                                    <th style="width:140px;">Rubro</th>
-                                    <th>Descripción del Material</th>
-                                    <th style="width:80px; text-align:right;">Cantidad</th>
-                                    <th style="width:65px; text-align:center;">Unidad</th>
-                                </tr>
-                            </thead>
-                            <tbody>${filas}</tbody>
-                        </table>
-                    </div>
-
-                    <table class="pdf-rotulo-table" style="margin-top:8px;">
-                        <tr>
-                            <td><strong>BOCAS / CAJAS:</strong> ${comp.totalBocas} unid.</td>
-                            <td><strong>TRAMOS CAÑERÍA:</strong> ${comp.totalTramos} tramos (${comp.metrosCanoNeto} m netos)</td>
-                            <td style="text-align:right;"><strong>LÁMINA:</strong> 2 de 2</td>
-                        </tr>
+                <div style="flex:1; overflow:hidden; margin-top:8px;">
+                    <table class="pdf-computo-table">
+                        <thead>
+                            <tr>
+                                <th style="width:42px; text-align:center;">#</th>
+                                <th style="width:140px;">Rubro</th>
+                                <th>Descripción del Material</th>
+                                <th style="width:80px; text-align:right;">Cantidad</th>
+                                <th style="width:65px; text-align:center;">Unidad</th>
+                            </tr>
+                        </thead>
+                        <tbody>${filas}</tbody>
                     </table>
                 </div>
-            `;
-        }
+
+                <table class="pdf-rotulo-table" style="margin-top:8px;">
+                    <tr>
+                        <td><strong>BOCAS / CAJAS:</strong> ${compActiva.totalBocas} unid.</td>
+                        <td><strong>CAÑERÍA 2.5D:</strong> ${compActiva.totalTramos} tramos (${resumenCano})</td>
+                        <td style="text-align:right;"><strong>LÁMINA:</strong> 2 de 2</td>
+                    </tr>
+                </table>
+            </div>
+        `;
     }
 
     return html;
@@ -449,9 +508,9 @@ async function ejecutarDescargaPdfPlano() {
     const nombreArchivo = (document.getElementById('pdfPlanoNombreArchivo')?.value || 'Plano_Vivienda').trim();
     const orient = pdfPlanoUI.orientacion;
 
-    // Renderizar contenedor temporal a escala 1:1 fuera de pantalla
+    // Renderizar contenedor temporal en viewport (detrás del modal z-index: 10020) para captura segura en Android/PC
     const host = document.createElement('div');
-    host.style.cssText = 'position:fixed; left:-9999px; top:0; background:#ffffff; z-index:-1;';
+    host.style.cssText = 'position:fixed; left:0; top:0; background:#ffffff; z-index:10019; pointer-events:none;';
     host.innerHTML = construirHtmlLaminasPdf();
     document.body.appendChild(host);
 
@@ -459,11 +518,12 @@ async function ejecutarDescargaPdfPlano() {
         margin: 0,
         filename: `${nombreArchivo}.pdf`,
         image: { type: 'png' },
-        html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0 },
+        html2canvas: { scale: 2, useCORS: true, logging: false, scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: orient, compress: true }
     };
 
     try {
+        await rasterizarImagenesSvgEnContenedor(host);
         await html2pdf().set(opt).from(host).save();
         notificarCad('PDF Generado', `Se descargó ${nombreArchivo}.pdf (${orient === 'landscape' ? 'Horizontal' : 'Vertical'}).`);
         cerrarModalPdfPlano();
