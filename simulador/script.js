@@ -2107,19 +2107,80 @@ function generarHtmlInspector() {
     if (estadoSim.selected.kind === 'WIRE') {
         const w = estadoSim.wires.find(wire => wire.id === estadoSim.selected.id);
         if (!w) return '';
-        const swatches = [
-            { k: 'AUTO', col: '#64748b', txt: 'A', title: 'Automático' },
+
+        const tramosEmpalmados = obtenerTramosEmpalmados(w.id);
+        const cantEmpalme = tramosEmpalmados.length;
+        const seccionObj = SECCIONES_CABLE.find(s => s.val === (w.section || '1.5')) || SECCIONES_CABLE[0];
+
+        const coloresBase = [
+            { k: 'AUTO', col: '#64748b', txt: 'A',  title: 'Automático' },
             { k: 'L1',   col: '#ef4444', txt: 'L1', title: 'Fase L1 / Positivo +' },
             { k: 'L2',   col: '#f59e0b', txt: 'L2', title: 'Fase L2' },
             { k: 'L3',   col: '#8b5cf6', txt: 'L3', title: 'Fase L3' },
             { k: 'N',    col: '#3b82f6', txt: 'N',  title: 'Neutro N / Negativo -' },
             { k: 'PE',   col: '#22c55e', txt: 'PE', title: 'Tierra PE' },
-            { k: 'CTRL', col: '#f97316', txt: 'M',  title: 'Mando/Retorno' }
-        ].map(s => `
+            { k: 'CTRL', col: '#f97316', txt: 'M',  title: 'Mando / Retorno' }
+        ];
+
+        const swatchesFijos = coloresBase.map(s => `
             <button type="button" class="sim-swatch-btn ${(w.wireType || 'AUTO') === s.k ? 'active' : ''}"
                     style="background:${s.col};" title="${s.title}"
-                    onclick="editarPropWire('${w.id}', 'wireType', '${s.k}'); actualizarInspector();">${s.txt}</button>
+                    onclick="aplicarColorWire('${w.id}', '${s.k}')">${s.txt}</button>
         `).join('');
+
+        const swatchesOpcionales = ['CUSTOM1', 'CUSTOM2'].map((slot, idx) => {
+            const hex = estadoSim.customWireColors[slot];
+            const activo = w.wireType === slot;
+            const enBlanco = !hex;
+            return `
+                <button type="button"
+                        class="sim-swatch-btn ${enBlanco ? 'is-blank' : ''} ${activo ? 'active' : ''}"
+                        style="${enBlanco ? '' : `background:${hex};`}"
+                        title="${enBlanco ? `Color opcional ${idx + 1} (tocar para configurar)` : `Color opcional ${idx + 1} (${hex})`}"
+                        onclick="aplicarColorWire('${w.id}', '${slot}')">
+                    ${enBlanco ? '+' : `O${idx + 1}`}
+                </button>
+            `;
+        }).join('');
+
+        const slotEdit = estadoSim.editingCustomSlot;
+        const hexEditActual = slotEdit ? (estadoSim.customWireColors[slotEdit] || '#78350f') : '#78350f';
+        const tonosSugeridos = [
+            { hex: '#78350f', nombre: 'Marrón' },
+            { hex: '#1e293b', nombre: 'Negro' },
+            { hex: '#06b6d4', nombre: 'Celeste' },
+            { hex: '#f8fafc', nombre: 'Blanco' },
+            { hex: '#ec4899', nombre: 'Rosa' },
+            { hex: '#eab308', nombre: 'Amarillo' },
+            { hex: '#991b1b', nombre: 'Bordó' },
+            { hex: '#6b7280', nombre: 'Gris' }
+        ];
+
+        const panelConfigCustomHtml = slotEdit ? `
+            <div class="sim-custom-color-panel">
+                <div class="sim-custom-color-head">
+                    <span>Configurar ${slotEdit === 'CUSTOM1' ? 'Opcional 1' : 'Opcional 2'}</span>
+                    <button type="button" class="sim-mini-link" onclick="cerrarEditorColorOpcional()">Listo</button>
+                </div>
+                <div class="sim-custom-presets">
+                    ${tonosSugeridos.map(t => `
+                        <button type="button" class="sim-preset-dot ${hexEditActual.toLowerCase() === t.hex ? 'active' : ''}"
+                                style="background:${t.hex};" title="${t.nombre}"
+                                onclick="configurarColorOpcionalWire('${slotEdit}', '${t.hex}')"></button>
+                    `).join('')}
+                </div>
+                <div class="sim-custom-picker-row">
+                    <label class="sim-color-wheel-btn">
+                        <input type="color" value="${hexEditActual}"
+                               onchange="configurarColorOpcionalWire('${slotEdit}', this.value)">
+                        <i class="fa-solid fa-eye-dropper"></i> Otro tono
+                    </label>
+                    <button type="button" class="sim-mini-link danger" onclick="configurarColorOpcionalWire('${slotEdit}', '')">
+                        Dejar en blanco
+                    </button>
+                </div>
+            </div>
+        ` : '';
 
         return `
             <div class="sim-prop-grid">
@@ -2130,18 +2191,48 @@ function generarHtmlInspector() {
                            oninput="editarPropWire('${w.id}', 'label', this.value.toUpperCase())">
                 </div>
                 <div>
-                    <label>Color / Función del Conductor</label>
-                    <div class="sim-color-swatches">${swatches}</div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
+                        <label style="margin:0;">Color / Función del Conductor</label>
+                        <button type="button" class="sim-mini-link" onclick="alternarEditorColorOpcional()">
+                            <i class="fa-solid fa-palette"></i> Opcionales
+                        </button>
+                    </div>
+                    <div class="sim-color-swatches">
+                        ${swatchesFijos}
+                        ${swatchesOpcionales}
+                    </div>
+                    ${panelConfigCustomHtml}
+                    <div class="sim-splice-scope-row">
+                        <button type="button"
+                                class="sim-scope-btn ${!estadoSim.pintarCableEmpalmado ? 'active' : ''}"
+                                onclick="setModoPintadoEmpalme(false)">
+                            Solo este tramo
+                        </button>
+                        <button type="button"
+                                class="sim-scope-btn ${estadoSim.pintarCableEmpalmado ? 'active' : ''}"
+                                onclick="setModoPintadoEmpalme(true)">
+                            <i class="fa-solid fa-code-merge"></i> Cable empalmado${cantEmpalme > 1 ? ` (${cantEmpalme})` : ''}
+                        </button>
+                    </div>
                 </div>
                 <div>
                     <label>Sección Nominal (mm²)</label>
-                    <select class="corp-input" onchange="editarPropWire('${w.id}', 'section', this.value)">
-                        <option value="1.5" ${(w.section || '1.5') === '1.5' ? 'selected' : ''}>1,5 mm² (Mando / IUG)</option>
-                        <option value="2.5" ${w.section === '2.5' ? 'selected' : ''}>2,5 mm² (Fuerza / TUG)</option>
-                        <option value="4"   ${w.section === '4' ? 'selected' : ''}>4 mm² (Potencia)</option>
-                        <option value="6"   ${w.section === '6' ? 'selected' : ''}>6 mm² (Acometida / Motor)</option>
-                        <option value="10"  ${w.section === '10' ? 'selected' : ''}>10 mm² (Principal)</option>
-                    </select>
+                    <details id="detWireSection" class="corp-custom-select sim-custom-select">
+                        <summary class="corp-input sim-select-summary">
+                            <span>${seccionObj.label}</span>
+                            <i class="fa-solid fa-chevron-down sim-select-arrow"></i>
+                        </summary>
+                        <div class="corp-select-list sim-select-options">
+                            ${SECCIONES_CABLE.map(sec => `
+                                <button type="button"
+                                        class="sim-select-opt ${(w.section || '1.5') === sec.val ? 'active' : ''}"
+                                        onclick="seleccionarSeccionWire('${w.id}', '${sec.val}')">
+                                    <span>${sec.label}</span>
+                                    ${(w.section || '1.5') === sec.val ? '<i class="fa-solid fa-check"></i>' : ''}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </details>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px;">
                     <button type="button" class="corp-btn" style="padding: 8px; font-size: 0.76rem;" onclick="dividirCableSeleccionado()">
