@@ -1687,6 +1687,38 @@ function buclePrincipal(now) {
     requestAnimationFrame(buclePrincipal);
 }
 
+function trazarSegmentoCableConSaltos(ctx, wire, crucesAislados) {
+    ctx.beginPath();
+    if (wire.y1 === wire.y2 && wire.x1 !== wire.x2) {
+        const y = wire.y1;
+        const minX = Math.min(wire.x1, wire.x2);
+        const maxX = Math.max(wire.x1, wire.x2);
+        const dir = wire.x2 >= wire.x1 ? 1 : -1;
+        const radio = 5.5;
+
+        const saltos = crucesAislados
+            .filter(pt => pt.y === y && pt.x > minX + radio && pt.x < maxX - radio)
+            .sort((a, b) => (dir === 1 ? a.x - b.x : b.x - a.x));
+
+        ctx.moveTo(wire.x1, y);
+        if (dir === 1) {
+            saltos.forEach(pt => {
+                ctx.lineTo(pt.x - radio, y);
+                ctx.arc(pt.x, y, radio, Math.PI, 0, false);
+            });
+        } else {
+            saltos.forEach(pt => {
+                ctx.lineTo(pt.x + radio, y);
+                ctx.arc(pt.x, y, radio, 0, Math.PI, true);
+            });
+        }
+        ctx.lineTo(wire.x2, y);
+    } else {
+        ctx.moveTo(wire.x1, wire.y1);
+        ctx.lineTo(wire.x2, wire.y2);
+    }
+}
+
 function dibujarEscenaCanvas() {
     if (!ctx || !canvas) return;
     const stage = document.getElementById('canvasStage');
@@ -1716,8 +1748,16 @@ function dibujarEscenaCanvas() {
         }
     }
 
-    // 2. Cables y pulsos animados de flujo activo
-    estadoSim.wires.forEach(wire => {
+    // 2. Cables con salto limpio en cruces sin empalme y pulsos animados de flujo
+    const intersecciones = obtenerInterseccionesCables();
+    const crucesAislados = intersecciones.filter(pt => !pt.spliced);
+    const cablesOrdenados = [...estadoSim.wires].sort((a, b) => {
+        const aHoriz = a.y1 === a.y2 ? 1 : 0;
+        const bHoriz = b.y1 === b.y2 ? 1 : 0;
+        return aHoriz - bHoriz;
+    });
+
+    cablesOrdenados.forEach(wire => {
         const k1 = `${wire.x1},${wire.y1}`;
         const isSelected = estadoSim.selected?.kind === 'WIRE' && estadoSim.selected?.id === wire.id;
         let strokeColor = COLORES_CABLE_MANUAL[wire.wireType] || (isLight ? '#334155' : '#94a3b8');
@@ -1742,9 +1782,7 @@ function dibujarEscenaCanvas() {
 
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = isSelected ? baseWidth + 1.5 : baseWidth;
-        ctx.beginPath();
-        ctx.moveTo(wire.x1, wire.y1);
-        ctx.lineTo(wire.x2, wire.y2);
+        trazarSegmentoCableConSaltos(ctx, wire, crucesAislados);
         ctx.stroke();
 
         if (estadoSim.simulating && isEnergized) {
@@ -1753,9 +1791,7 @@ function dibujarEscenaCanvas() {
             ctx.lineWidth = 1.6;
             ctx.setLineDash([4, 12]);
             ctx.lineDashOffset = -estadoSim.flowPhase;
-            ctx.beginPath();
-            ctx.moveTo(wire.x1, wire.y1);
-            ctx.lineTo(wire.x2, wire.y2);
+            trazarSegmentoCableConSaltos(ctx, wire, crucesAislados);
             ctx.stroke();
             ctx.restore();
         }
@@ -1773,18 +1809,18 @@ function dibujarEscenaCanvas() {
         }
     });
 
-    // 3. Puentes en cruces sin empalme y puntos de empalme
-    obtenerInterseccionesCables().forEach(pt => {
+    // 3. Puntos de empalme y resaltado al seleccionar un cruce
+    intersecciones.forEach(pt => {
         const isSelCross = estadoSim.selected?.kind === 'CROSSING' && estadoSim.selected.x === pt.x && estadoSim.selected.y === pt.y;
         if (pt.spliced) {
             ctx.fillStyle = isSelCross ? '#2374E1' : (isLight ? '#0f172a' : '#e4e6eb');
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, isSelCross ? 5.2 : 3.6, 0, Math.PI * 2);
             ctx.fill();
-        } else {
+        } else if (isSelCross) {
             ctx.save();
-            ctx.strokeStyle = isSelCross ? '#2374E1' : (isLight ? '#334155' : '#94a3b8');
-            ctx.lineWidth = isSelCross ? 2.8 : 2.1;
+            ctx.strokeStyle = '#2374E1';
+            ctx.lineWidth = 2.8;
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, 5.5, Math.PI, 0, false);
             ctx.stroke();
@@ -1919,7 +1955,8 @@ function dibujarEscenaCanvas() {
     }
 
     ctx.restore();
-}
+                              }
+                
 
 // ==========================================================================
 // 7. INSPECTOR DE PROPIEDADES (SELECTORES DE VOLTAJE CA/CD + TRAFOS)
