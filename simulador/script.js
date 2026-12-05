@@ -1303,6 +1303,40 @@ function resetearFallasSim() {
     document.getElementById('bannerFallaSim')?.classList.add('oculto');
 }
 
+function activarBannerFallaSim(mensaje) {
+    const esNuevaFalla = !estadoSim.live.shortCircuit || estadoSim.live.shortMessage !== mensaje;
+    estadoSim.live.shortCircuit = true;
+    estadoSim.live.shortMessage = mensaje;
+
+    if (esNuevaFalla) {
+        registrarEventoCascada(mensaje);
+    }
+
+    const banner = document.getElementById('bannerFallaSim');
+    const txt = document.getElementById('textoFallaSim');
+    if (banner && txt) {
+        txt.textContent = mensaje;
+        banner.classList.remove('oculto');
+    }
+
+    estadoSim.live.activeConverters.clear();
+    estadoSim.live.energizedTags.clear();
+    estadoSim.live.litComponents.clear();
+    estadoSim.live.motorStates = {};
+
+    let disparoProteccion = false;
+    estadoSim.components.forEach(c => {
+        if ((c.type.startsWith('TERMICA_') || c.type.startsWith('GUARDAMOTOR_')) && c.closed) {
+            c.closed = false;
+            disparoProteccion = true;
+        }
+    });
+    if (disparoProteccion) {
+        actualizarControlesRapidosMovil();
+    }
+    actualizarMonitorTiempoReal();
+}
+
 function actualizarControlesRapidosMovil() {
     const cont = document.getElementById('mobilePulsadoresRapidos');
     if (!cont || typeof IEC_CATALOGO === 'undefined') return;
