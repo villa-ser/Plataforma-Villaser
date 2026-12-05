@@ -1,8 +1,8 @@
 /* ==========================================================================
    VILLASER GESTIÓN - MOTOR CAD INTEGRAL DE VIVIENDA (ETAPA 1: ARQUITECTURA)
    Escala base: 1.00 m = 65 px a Zoom 100%
-   Soporta: Arrastre de muros y ambientes, acople magnético, 8 tiradores y
-   trazo Clic+Arrastre / 2-Clics
+   Soporta: Terreno (Exterior/Interior), Arrastre de muros, ambientes y
+   etiquetas, acople magnético, 8 tiradores y trazo Clic+Arrastre / 2-Clics
    ========================================================================== */
 
 const BASE_PX_PER_M = 65;
@@ -21,7 +21,7 @@ let estadoPlano = {
         largo: 20.00,
         frente: 'SUR' // 'NORTE' | 'SUR' | 'ESTE' | 'OESTE'
     },
-    ambientes: [],   // { id, nombre, tipo, x, y, ancho, largo, alto, muroIds: [] }
+    ambientes: [],   // { id, nombre, tipo, zona, x, y, ancho, largo, alto, muroIds: [], labelOffsetX, labelOffsetY }
     muros: [],       // { id, x1, y1, x2, y2, espesor }
     aberturas: [],   // { id, muroId, tipo: 'PUERTA'|'VENTANA', offset, ancho, invertirHinge, invertirLado }
     cotas: [],       // { id, x1, y1, x2, y2, offset }
@@ -32,11 +32,13 @@ let estadoPlano = {
         { id: 'C4', nombre: 'C4 - ACU Aire Acond.', color: '#dc2626' }
     ],
     elementosElectricos: [],
-    tramosElectricos: []
+    tramosElectricos: [],
+    materialesEditados: null,
+    computoDesactualizado: false
 };
 
 const cadUI = {
-    herramienta: 'SELECCIONAR', // SELECCIONAR | PAN | AMBIENTE | MURO | PUERTA | VENTANA | COTA
+    herramienta: 'SELECCIONAR', // SELECCIONAR | PAN | TERRENO | AMBIENTE | MURO | PUERTA | VENTANA | COTA
     ortoActivo: true,
     snapActivo: true,
     pasoGrilla: 0.10,
@@ -44,10 +46,10 @@ const cadUI = {
     anchoAberturaActivo: 0.80,
     capas: {
         grilla: true,
+        terreno: true,
         ambientes: true,
         aberturas: true,
         cotas: true,
-        terreno: true,
         electricidad: true
     },
     viewport: {
@@ -55,9 +57,9 @@ const cadUI = {
         panY: 110,
         zoom: 1.0
     },
-    seleccion: null,      // { tipo: 'AMBIENTE'|'MURO'|'ABERTURA'|'COTA', id }
-    dibujoActivo: null,   // { tipo: 'AMBIENTE'|'MURO'|'COTA', inicio: {x,y}, arrastreDetectado: bool }
-    interaccion: null,    // { tipo: 'MOVER_AMBIENTE'|'RESIZE_AMBIENTE'|'MOVER_MURO'|'MOVER_MURO_NODO'|'MOVER_ABERTURA', ... }
+    seleccion: null,      // { tipo: 'TERRENO'|'AMBIENTE'|'MURO'|'ABERTURA'|'COTA'|'ELEM_ELEC'|'TRAMO_ELEC', id }
+    dibujoActivo: null,   // { tipo: 'TERRENO'|'AMBIENTE'|'MURO'|'COTA', inicio: {x,y}, arrastreDetectado: bool }
+    interaccion: null,    // { tipo: 'MOVER_ETIQUETA'|'MOVER_TERRENO'|'RESIZE_TERRENO'|'MOVER_AMBIENTE'|'RESIZE_AMBIENTE'|'MOVER_MURO'|'MOVER_MURO_NODO'|'MOVER_ABERTURA'|'MOVER_COTA'|'MOVER_COTA_NODO'|'MOVER_COTA_OFFSET', ... }
     guiasAcople: [],      // Líneas/puntos verdes de acople magnético activo durante arrastre
     mouseMundo: { x: 0, y: 0 },
     snapActual: null,
@@ -83,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     inicializarAtajosTeclado();
     window.addEventListener('resize', renderizarTodoPlano);
 
-    if (estadoPlano.muros.length > 0 || estadoPlano.ambientes.length > 0) {
+    if (estadoPlano.muros.length > 0 || estadoPlano.ambientes.length > 0 || estadoPlano.terreno?.activo) {
         setTimeout(encuadrarPlano, 60);
     } else {
         renderizarTodoPlano();
@@ -162,21 +164,27 @@ function actualizarEstadoNubeUI(conectado) {
 
 function guardarSnapshotUndo() {
     const copia = JSON.stringify({
-        ambientes: estadoPlano.ambientes,
-        muros: estadoPlano.muros,
-        aberturas: estadoPlano.aberturas,
-        cotas: estadoPlano.cotas,
-        circuitos: estadoPlano.circuitos,
-        elementosElectricos: estadoPlano.elementosElectricos,
-        tramosElectricos: estadoPlano.tramosElectricos
+        terreno: estadoPlano.terreno || null,
+        ambientes: estadoPlano.ambientes || [],
+        muros: estadoPlano.muros || [],
+        aberturas: estadoPlano.aberturas || [],
+        cotas: estadoPlano.cotas || [],
+        circuitos: estadoPlano.circuitos || [],
+        elementosElectricos: estadoPlano.elementosElectricos || [],
+        tramosElectricos: estadoPlano.tramosElectricos || [],
+        materialesEditados: estadoPlano.materialesEditados || null,
+        computoDesactualizado: Boolean(estadoPlano.computoDesactualizado)
     });
     cadUI.historialUndo.push(copia);
-    if (cadUI.historialUndo.length > 30) cadUI.historialUndo.shift();
+    if (cadUI.historialUndo.length > 30) {
+        cadUI.historialUndo.shift();
+    }
 }
 
 function deshacerAccion() {
-    if (cadUI.dibujoActivo) {
+    if (cadUI.dibujoActivo || cadUI.interaccion) {
         cadUI.dibujoActivo = null;
+        cadUI.interaccion = null;
         cadUI.guiasAcople = [];
         renderizarPreview();
         return;
@@ -186,6 +194,9 @@ function deshacerAccion() {
         return;
     }
     const anterior = JSON.parse(cadUI.historialUndo.pop());
+    if (anterior.terreno !== undefined) {
+        estadoPlano.terreno = anterior.terreno;
+    }
     estadoPlano.ambientes = anterior.ambientes || [];
     estadoPlano.muros = anterior.muros || [];
     estadoPlano.aberturas = anterior.aberturas || [];
@@ -193,6 +204,8 @@ function deshacerAccion() {
     estadoPlano.circuitos = anterior.circuitos || estadoPlano.circuitos;
     estadoPlano.elementosElectricos = anterior.elementosElectricos || [];
     estadoPlano.tramosElectricos = anterior.tramosElectricos || [];
+    estadoPlano.materialesEditados = anterior.materialesEditados ?? null;
+    estadoPlano.computoDesactualizado = Boolean(anterior.computoDesactualizado);
 
     cadUI.seleccion = null;
     cadUI.guiasAcople = [];
@@ -284,10 +297,20 @@ function obtenerLineasReferenciaAcople(excluirAmbId = null) {
         const ambEx = estadoPlano.ambientes.find(a => a.id === excluirAmbId);
         if (ambEx && Array.isArray(ambEx.muroIds)) {
             ambEx.muroIds.forEach(id => {
-                const compartido = estadoPlano.ambientes.some(o => o.id !== excluirAmbId && Array.isArray(o.muroIds) && o.muroIds.includes(id));
+                const compartido = estadoPlano.ambientes.some(
+                    o => o.id !== excluirAmbId && Array.isArray(o.muroIds) && o.muroIds.includes(id)
+                );
                 if (!compartido) murosExcluidos.add(id);
             });
         }
+    }
+
+    if (estadoPlano.terreno?.activo) {
+        const t = estadoPlano.terreno;
+        xs.add(Number(t.x.toFixed(3)));
+        xs.add(Number((t.x + t.ancho).toFixed(3)));
+        ys.add(Number(t.y.toFixed(3)));
+        ys.add(Number((t.y + t.largo).toFixed(3)));
     }
 
     estadoPlano.ambientes.forEach(a => {
@@ -345,7 +368,7 @@ function buscarMuroCercano(wx, wy, anchoAbertura) {
 }
 
 // ==========================================================================
-// 4. INTERACCIÓN CON EL LIENZO (SELECCIÓN, ARRASTRE, RESIZE Y TRAZO)
+// 4. INTERACCIÓN CON EL LIENZO (SELECCIÓN, ETIQUETAS, ARRASTRE, RESIZE Y TRAZO)
 // ==========================================================================
 function inicializarEventosLienzo() {
     const wrap = document.getElementById('cadCanvasWrapper');
@@ -392,12 +415,49 @@ function inicializarEventosLienzo() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // MODO SELECCIONAR: Tiradores (handles) o arrastre de Ambiente / Muro / Abertura / Cota
+        // MODO SELECCIONAR: Etiquetas movibles, Tiradores (handles) o arrastre de objetos
         if (h === 'SELECCIONAR') {
+            // 1. Prioridad: arrastrar etiquetas de Ambientes, Cañerías o Elementos Eléctricos
+            const labelEl = e.target.closest('[data-cad-label-tipo]');
+            if (labelEl) {
+                const targetTipo = labelEl.getAttribute('data-cad-label-tipo');
+                const id = labelEl.getAttribute('data-cad-id');
+                cadUI.seleccion = { tipo: targetTipo, id };
+
+                let itemRef = null;
+                if (targetTipo === 'AMBIENTE') itemRef = estadoPlano.ambientes.find(a => a.id === id);
+                else if (targetTipo === 'TRAMO_ELEC') itemRef = estadoPlano.tramosElectricos.find(t => t.id === id);
+                else if (targetTipo === 'ELEM_ELEC') itemRef = estadoPlano.elementosElectricos.find(el => el.id === id);
+
+                if (itemRef) {
+                    cadUI.interaccion = {
+                        tipo: 'MOVER_ETIQUETA',
+                        targetTipo,
+                        id,
+                        startMundoX: mundoRaw.x,
+                        startMundoY: mundoRaw.y,
+                        origOffX: itemRef.labelOffsetX || 0,
+                        origOffY: itemRef.labelOffsetY || 0,
+                        movido: false
+                    };
+                    renderizarTodoPlano();
+                    return;
+                }
+            }
+
+            // 2. Tiradores de redimensionado (Terreno, Ambientes, Muros, Cotas)
             const handleEl = e.target.closest('[data-handle]');
             if (handleEl && cadUI.seleccion) {
                 const handle = handleEl.getAttribute('data-handle');
-                if (cadUI.seleccion.tipo === 'AMBIENTE') {
+                if (cadUI.seleccion.tipo === 'TERRENO' && estadoPlano.terreno?.activo) {
+                    guardarSnapshotUndo();
+                    cadUI.interaccion = {
+                        tipo: 'RESIZE_TERRENO',
+                        handle,
+                        origTerreno: { ...estadoPlano.terreno }
+                    };
+                    return;
+                } else if (cadUI.seleccion.tipo === 'AMBIENTE') {
                     const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
                     if (amb) {
                         guardarSnapshotUndo();
@@ -436,13 +496,23 @@ function inicializarEventosLienzo() {
                 }
             }
 
+            // 3. Selección y arrastre de cuerpos
             const targetEl = e.target.closest('[data-cad-tipo]');
             if (targetEl) {
                 const tipo = targetEl.getAttribute('data-cad-tipo');
                 const id = targetEl.getAttribute('data-cad-id');
                 cadUI.seleccion = { tipo, id };
 
-                if (tipo === 'AMBIENTE') {
+                if (tipo === 'TERRENO' && estadoPlano.terreno?.activo) {
+                    cadUI.interaccion = {
+                        tipo: 'MOVER_TERRENO',
+                        startMundoX: mundoRaw.x,
+                        startMundoY: mundoRaw.y,
+                        origX: estadoPlano.terreno.x,
+                        origY: estadoPlano.terreno.y,
+                        movido: false
+                    };
+                } else if (tipo === 'AMBIENTE') {
                     const amb = estadoPlano.ambientes.find(a => a.id === id);
                     if (amb) {
                         cadUI.interaccion = {
@@ -506,10 +576,9 @@ function inicializarEventosLienzo() {
             return;
         }
 
-        // MODO AMBIENTE / MURO / COTA (Soporta Clic+Arrastre Y 2 Clics)
-        // Importante: en AMBIENTE ref debe ser null para que ORTO no aplaste el rectángulo a 1 eje
-        if (h === 'AMBIENTE' || h === 'MURO' || h === 'COTA') {
-            const ref = (cadUI.dibujoActivo && h !== 'AMBIENTE') ? cadUI.dibujoActivo.inicio : null;
+        // MODO TERRENO / AMBIENTE / MURO / COTA (Soporta Clic+Arrastre Y 2 Clics)
+        if (h === 'TERRENO' || h === 'AMBIENTE' || h === 'MURO' || h === 'COTA') {
+            const ref = (cadUI.dibujoActivo && h !== 'AMBIENTE' && h !== 'TERRENO') ? cadUI.dibujoActivo.inicio : null;
             const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
 
             if (!cadUI.dibujoActivo) {
@@ -572,7 +641,9 @@ function inicializarEventosLienzo() {
             return;
         }
 
-        const ref = (cadUI.dibujoActivo && cadUI.dibujoActivo.tipo !== 'AMBIENTE') ? cadUI.dibujoActivo.inicio : null;
+        const ref = (cadUI.dibujoActivo && cadUI.dibujoActivo.tipo !== 'AMBIENTE' && cadUI.dibujoActivo.tipo !== 'TERRENO')
+            ? cadUI.dibujoActivo.inicio
+            : null;
         const snap = obtenerPuntoSnap(mundoRaw.x, mundoRaw.y, ref, false);
         cadUI.snapActual = snap;
 
@@ -619,6 +690,34 @@ function finalizarTrazoActual(snap) {
     const tipo = cadUI.dibujoActivo.tipo;
     const p1 = cadUI.dibujoActivo.inicio;
     const p2 = { x: snap.x, y: snap.y };
+
+    if (tipo === 'TERRENO') {
+        const xMin = Math.min(p1.x, p2.x);
+        const yMin = Math.min(p1.y, p2.y);
+        const ancho = Number(Math.abs(p2.x - p1.x).toFixed(2));
+        const largo = Number(Math.abs(p2.y - p1.y).toFixed(2));
+
+        if (ancho >= 2.0 && largo >= 2.0) {
+            guardarSnapshotUndo();
+            estadoPlano.terreno = {
+                activo: true,
+                x: Number(xMin.toFixed(3)),
+                y: Number(yMin.toFixed(3)),
+                ancho,
+                largo,
+                frente: estadoPlano.terreno?.frente || 'SUR'
+            };
+            cadUI.dibujoActivo = null;
+            cadUI.seleccion = { tipo: 'TERRENO', id: 'terreno_principal' };
+            guardarEstadoLocalPlano();
+            renderizarTodoPlano();
+            seleccionarHerramienta('SELECCIONAR');
+        } else {
+            cadUI.dibujoActivo = null;
+            renderizarPreview();
+        }
+        return;
+    }
 
     if (tipo === 'AMBIENTE') {
         const xMin = Math.min(p1.x, p2.x);
@@ -683,8 +782,6 @@ function finalizarTrazoActual(snap) {
 // 5. MOVIMIENTO, REDIMENSIONADO Y ACOPLAMIENTO MAGNÉTICO
 // ==========================================================================
 function prepararMurosAmbienteParaMover(amb) {
-    // Respeta los muros eliminados (null) y conserva las medidas/posiciones editadas de cada muro.
-    // Solo clona si un muro existente estaba compartido con otro ambiente vecino.
     if (!Array.isArray(amb.muroIds)) {
         amb.muroIds = [null, null, null, null];
         return amb.muroIds;
@@ -693,7 +790,7 @@ function prepararMurosAmbienteParaMover(amb) {
     amb.muroIds = amb.muroIds.map((mId, idx) => {
         if (!mId) return null;
         const mExistente = estadoPlano.muros.find(w => w.id === mId);
-        if (!mExistente) return null; // Fue eliminado: mantener en null para que no reaparezca
+        if (!mExistente) return null;
 
         const compartido = estadoPlano.ambientes.some(
             otro => otro.id !== amb.id && Array.isArray(otro.muroIds) && otro.muroIds.includes(mId)
@@ -726,7 +823,6 @@ function trasladarMurosDeAmbiente(wallIds, dx, dy) {
 }
 
 function redimensionarMurosDeAmbiente(amb, oldBox) {
-    // Solo ajusta los muros que siguen existiendo (no null) sin resucitar los borrados
     const wallIds = Array.isArray(amb.muroIds) ? amb.muroIds : [];
     const oldLeft = oldBox.x;
     const oldTop = oldBox.y;
@@ -770,7 +866,73 @@ function procesarArrastreInteraccion(mundoRaw) {
     const paso = cadUI.snapActivo ? cadUI.pasoGrilla : 0.01;
     cadUI.guiasAcople = [];
 
-    // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO (CONSERVANDO EDICIONES DE MUROS)
+    // 0A. MOVER ETIQUETA DE AMBIENTE, CAÑERÍA O ELEMENTO ELÉCTRICO
+    if (it.tipo === 'MOVER_ETIQUETA') {
+        const rawDx = mundoRaw.x - it.startMundoX;
+        const rawDy = mundoRaw.y - it.startMundoY;
+        if (!it.movido && Math.hypot(rawDx, rawDy) > 0.02) {
+            guardarSnapshotUndo();
+            it.movido = true;
+        }
+        if (!it.movido) return;
+
+        let itemRef = null;
+        if (it.targetTipo === 'AMBIENTE') itemRef = estadoPlano.ambientes.find(a => a.id === it.id);
+        else if (it.targetTipo === 'TRAMO_ELEC') itemRef = estadoPlano.tramosElectricos.find(t => t.id === it.id);
+        else if (it.targetTipo === 'ELEM_ELEC') itemRef = estadoPlano.elementosElectricos.find(el => el.id === it.id);
+
+        if (itemRef) {
+            itemRef.labelOffsetX = Number((it.origOffX + rawDx).toFixed(3));
+            itemRef.labelOffsetY = Number((it.origOffY + rawDy).toFixed(3));
+            renderizarTodoPlano();
+        }
+        return;
+    }
+
+    // 0B. MOVER TERRENO PRINCIPAL
+    if (it.tipo === 'MOVER_TERRENO' && estadoPlano.terreno?.activo) {
+        const rawDx = mundoRaw.x - it.startMundoX;
+        const rawDy = mundoRaw.y - it.startMundoY;
+        if (!it.movido && Math.hypot(rawDx, rawDy) > 0.04) {
+            guardarSnapshotUndo();
+            it.movido = true;
+        }
+        if (!it.movido) return;
+
+        estadoPlano.terreno.x = Number(redondearPaso(it.origX + rawDx, paso).toFixed(3));
+        estadoPlano.terreno.y = Number(redondearPaso(it.origY + rawDy, paso).toFixed(3));
+        renderizarTodoPlano();
+        return;
+    }
+
+    // 0C. REDIMENSIONAR TERRENO PRINCIPAL CON 8 TIRADORES
+    if (it.tipo === 'RESIZE_TERRENO' && estadoPlano.terreno?.activo) {
+        const t = estadoPlano.terreno;
+        const o = it.origTerreno;
+        const minSize = 2.0;
+        let left = o.x;
+        let top = o.y;
+        let right = o.x + o.ancho;
+        let bottom = o.y + o.largo;
+
+        const snapX = redondearPaso(mundoRaw.x, paso);
+        const snapY = redondearPaso(mundoRaw.y, paso);
+        const h = it.handle;
+
+        if (h.includes('W')) left = Math.min(right - minSize, snapX);
+        if (h.includes('E')) right = Math.max(left + minSize, snapX);
+        if (h.includes('N')) top = Math.min(bottom - minSize, snapY);
+        if (h.includes('S')) bottom = Math.max(top + minSize, snapY);
+
+        t.x = Number(left.toFixed(3));
+        t.y = Number(top.toFixed(3));
+        t.ancho = Number((right - left).toFixed(2));
+        t.largo = Number((bottom - top).toFixed(2));
+        renderizarTodoPlano();
+        return;
+    }
+
+    // 1. MOVER AMBIENTE COMPLETO CON ACOPLAMIENTO MAGNÉTICO
     if (it.tipo === 'MOVER_AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === it.ambId);
         if (!amb) return;
@@ -1058,7 +1220,7 @@ function agregarMuroSiNoExiste(x1, y1, x2, y2, espesor = 0.15) {
     return nuevoMuro;
 }
 
-function crearAmbienteRectangular(x, y, ancho, largo, nombreCustom = null) {
+function crearAmbienteRectangular(x, y, ancho, largo, nombreCustom = null, zonaCustom = 'INTERIOR') {
     const esp = cadUI.espesorMuroActivo;
     const mTop = agregarMuroSiNoExiste(x, y, x + ancho, y, esp);
     const mRight = agregarMuroSiNoExiste(x + ancho, y, x + ancho, y + largo, esp);
@@ -1070,12 +1232,15 @@ function crearAmbienteRectangular(x, y, ancho, largo, nombreCustom = null) {
         id: 'amb_' + Date.now() + '_' + num,
         nombre: nombreCustom || `Ambiente ${num}`,
         tipo: 'GENERAL',
+        zona: zonaCustom,
         x: Number(x.toFixed(3)),
         y: Number(y.toFixed(3)),
         ancho: Number(ancho.toFixed(2)),
         largo: Number(largo.toFixed(2)),
         alto: estadoPlano.alturaLosaDefault || 2.60,
-        muroIds: [mTop.id, mRight.id, mBottom.id, mLeft.id]
+        muroIds: [mTop.id, mRight.id, mBottom.id, mLeft.id],
+        labelOffsetX: 0,
+        labelOffsetY: 0
     };
     estadoPlano.ambientes.push(nuevoAmb);
     cadUI.seleccion = { tipo: 'AMBIENTE', id: nuevoAmb.id };
@@ -1083,7 +1248,7 @@ function crearAmbienteRectangular(x, y, ancho, largo, nombreCustom = null) {
 }
 
 // ==========================================================================
-// 7. RENDERIZADO VECTORIAL SVG + REGLAS + 8 TIRADORES + PUERTAS CORREGIDAS
+// 7. RENDERIZADO VECTORIAL SVG + REGLAS + 8 TIRADORES + TERRENO + ETIQUETAS
 // ==========================================================================
 function actualizarTransformacionViewport() {
     const g = document.getElementById('viewportTransformGroup');
@@ -1186,28 +1351,76 @@ function renderizarTodoPlano() {
     actualizarTransformacionViewport();
     const claro = esTemaClaroPlano();
 
-    // 1. AMBIENTES
+    // 0. TERRENO / ZONA PRINCIPAL (EXTERIOR VS INTERIOR)
+    const gTerreno = document.getElementById('layerTerreno');
+    if (gTerreno) {
+        if (cadUI.capas.terreno && estadoPlano.terreno?.activo) {
+            const t = estadoPlano.terreno;
+            const selT = cadUI.seleccion?.tipo === 'TERRENO';
+            const supT = (t.ancho * t.largo).toFixed(2);
+            const fillExt = claro ? 'rgba(220, 252, 231, 0.45)' : 'rgba(16, 185, 129, 0.06)';
+            const strokeMed = selT ? '#2374E1' : '#10b981';
+
+            let lmLine = `<line x1="${t.x}" y1="${t.y + t.largo}" x2="${t.x + t.ancho}" y2="${t.y + t.largo}" stroke="#f59e0b" stroke-width="0.12"/>`;
+            let lmText = `<text x="${t.x + t.ancho / 2}" y="${t.y + t.largo + 0.34}" font-size="0.18" font-weight="bold" fill="#f59e0b" text-anchor="middle">LÍNEA MUNICIPAL / FRENTE (EXTERIOR)</text>`;
+            if (t.frente === 'NORTE') {
+                lmLine = `<line x1="${t.x}" y1="${t.y}" x2="${t.x + t.ancho}" y2="${t.y}" stroke="#f59e0b" stroke-width="0.12"/>`;
+                lmText = `<text x="${t.x + t.ancho / 2}" y="${t.y - 0.18}" font-size="0.18" font-weight="bold" fill="#f59e0b" text-anchor="middle">LÍNEA MUNICIPAL / FRENTE (EXTERIOR)</text>`;
+            } else if (t.frente === 'OESTE') {
+                lmLine = `<line x1="${t.x}" y1="${t.y}" x2="${t.x}" y2="${t.y + t.largo}" stroke="#f59e0b" stroke-width="0.12"/>`;
+                lmText = `<text x="${t.x - 0.22}" y="${t.y + t.largo / 2}" font-size="0.18" font-weight="bold" fill="#f59e0b" text-anchor="middle" transform="rotate(-90 ${t.x - 0.22} ${t.y + t.largo / 2})">LÍNEA MUNICIPAL / FRENTE</text>`;
+            } else if (t.frente === 'ESTE') {
+                lmLine = `<line x1="${t.x + t.ancho}" y1="${t.y}" x2="${t.x + t.ancho}" y2="${t.y + t.largo}" stroke="#f59e0b" stroke-width="0.12"/>`;
+                lmText = `<text x="${t.x + t.ancho + 0.32}" y="${t.y + t.largo / 2}" font-size="0.18" font-weight="bold" fill="#f59e0b" text-anchor="middle" transform="rotate(90 ${t.x + t.ancho + 0.32} ${t.y + t.largo / 2})">LÍNEA MUNICIPAL / FRENTE</text>`;
+            }
+
+            gTerreno.innerHTML = `
+                <g data-cad-tipo="TERRENO" data-cad-id="terreno_principal" style="cursor: ${selT ? 'move' : 'pointer'};">
+                    <rect x="${t.x}" y="${t.y}" width="${t.ancho}" height="${t.largo}"
+                          fill="${fillExt}" stroke="${strokeMed}" stroke-width="0.06" stroke-dasharray="0.45,0.14,0.08,0.14"/>
+                    ${lmLine}
+                    ${lmText}
+                    <text x="${t.x + 0.20}" y="${t.y + 0.32}" font-size="0.18" font-weight="bold" fill="${strokeMed}">
+                        TERRENO / ZONA PRINCIPAL • ${t.ancho.toFixed(2)}×${t.largo.toFixed(2)} m (${supT} m²) — ÁREA EXTERIOR
+                    </text>
+                </g>
+            `;
+        } else {
+            gTerreno.innerHTML = '';
+        }
+    }
+
+    // 1. AMBIENTES (CON ETIQUETAS MOVIBLES Y DISTINCIÓN INTERIOR / EXTERIOR)
     const gAmb = document.getElementById('layerAmbientes');
     if (gAmb) {
         if (cadUI.capas.ambientes) {
             gAmb.innerHTML = estadoPlano.ambientes.map(amb => {
                 const sel = cadUI.seleccion?.tipo === 'AMBIENTE' && cadUI.seleccion?.id === amb.id;
+                const esExt = amb.zona === 'EXTERIOR';
                 const sup = (amb.ancho * amb.largo).toFixed(2);
-                const cx = amb.x + amb.ancho / 2;
-                const cy = amb.y + amb.largo / 2;
+                const cx = amb.x + amb.ancho / 2 + (amb.labelOffsetX || 0);
+                const cy = amb.y + amb.largo / 2 + (amb.labelOffsetY || 0);
+
                 const fillAmb = sel
-                    ? 'rgba(35,116,225,0.16)'
-                    : (claro ? 'rgba(241,245,249,0.55)' : 'rgba(30,41,59,0.32)');
-                const titleColor = sel ? '#2563eb' : (claro ? '#334155' : '#e2e8f0');
+                    ? 'rgba(35,116,225,0.18)'
+                    : esExt
+                        ? (claro ? 'rgba(254,243,199,0.55)' : 'rgba(245,158,11,0.12)')
+                        : (claro ? 'rgba(241,245,249,0.88)' : 'rgba(30,41,59,0.52)');
+
+                const strokeAmb = sel ? '#2374E1' : (esExt ? '#f59e0b' : 'none');
+                const titleColor = sel ? '#2563eb' : (esExt ? '#f59e0b' : (claro ? '#334155' : '#e2e8f0'));
                 const subColor = claro ? '#64748b' : '#94a3b8';
+                const tagZona = esExt ? ' [EXT]' : '';
 
                 return `
                     <g data-cad-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
                         <rect x="${amb.x}" y="${amb.y}" width="${amb.ancho}" height="${amb.largo}"
                               fill="${fillAmb}"
-                              stroke="${sel ? '#2374E1' : 'none'}" stroke-width="0.035" stroke-dasharray="0.08,0.05"/>
-                        <text x="${cx}" y="${cy - 0.06}" font-size="0.22" font-weight="bold" fill="${titleColor}" text-anchor="middle">${escapeXmlPlano(amb.nombre.toUpperCase())}</text>
-                        <text x="${cx}" y="${cy + 0.16}" font-size="0.16" fill="${subColor}" text-anchor="middle">${amb.ancho.toFixed(2)}×${amb.largo.toFixed(2)} m (${sup} m²)</text>
+                              stroke="${strokeAmb}" stroke-width="0.035" stroke-dasharray="0.08,0.05"/>
+                        <g data-cad-label-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: grab;" title="Arrastrá para acomodar el nombre del ambiente">
+                            <text x="${cx}" y="${cy - 0.06}" font-size="0.22" font-weight="bold" fill="${titleColor}" text-anchor="middle">${escapeXmlPlano(amb.nombre.toUpperCase() + tagZona)}</text>
+                            <text x="${cx}" y="${cy + 0.16}" font-size="0.16" fill="${subColor}" text-anchor="middle">${amb.ancho.toFixed(2)}×${amb.largo.toFixed(2)} m (${sup} m²)</text>
+                        </g>
                     </g>
                 `;
             }).join('');
@@ -1358,6 +1571,26 @@ function renderizarTiradoresSeleccion() {
     const half = sz / 2;
     const sw = 0.025 / cadUI.viewport.zoom;
 
+    if (cadUI.seleccion.tipo === 'TERRENO' && estadoPlano.terreno?.activo) {
+        const t = estadoPlano.terreno;
+        const pts = [
+            { id: 'NW', x: t.x, y: t.y, cur: 'nwse-resize' },
+            { id: 'N',  x: t.x + t.ancho / 2, y: t.y, cur: 'ns-resize' },
+            { id: 'NE', x: t.x + t.ancho, y: t.y, cur: 'nesw-resize' },
+            { id: 'E',  x: t.x + t.ancho, y: t.y + t.largo / 2, cur: 'ew-resize' },
+            { id: 'SE', x: t.x + t.ancho, y: t.y + t.largo, cur: 'nwse-resize' },
+            { id: 'S',  x: t.x + t.ancho / 2, y: t.y + t.largo, cur: 'ns-resize' },
+            { id: 'SW', x: t.x, y: t.y + t.largo, cur: 'nesw-resize' },
+            { id: 'W',  x: t.x, y: t.y + t.largo / 2, cur: 'ew-resize' }
+        ];
+
+        gHandles.innerHTML = pts.map(p => `
+            <rect data-handle="${p.id}" x="${p.x - half}" y="${p.y - half}" width="${sz}" height="${sz}"
+                  fill="#10b981" stroke="#ffffff" stroke-width="${sw}" style="cursor: ${p.cur};"/>
+        `).join('');
+        return;
+    }
+
     if (cadUI.seleccion.tipo === 'AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
         if (!amb) { gHandles.innerHTML = ''; return; }
@@ -1422,7 +1655,6 @@ function renderizarPreview() {
     let s = '';
     const snap = cadUI.snapActual;
 
-    // Guías verdes de acople magnético durante arrastre de Ambiente o Muro
     if (Array.isArray(cadUI.guiasAcople) && cadUI.guiasAcople.length > 0) {
         const swG = 0.022 / cadUI.viewport.zoom;
         cadUI.guiasAcople.forEach(g => {
@@ -1455,13 +1687,17 @@ function renderizarPreview() {
         }
     }
 
-    if (cadUI.dibujoActivo && cadUI.dibujoActivo.tipo === 'AMBIENTE' && snap) {
+    if (cadUI.dibujoActivo && (cadUI.dibujoActivo.tipo === 'AMBIENTE' || cadUI.dibujoActivo.tipo === 'TERRENO') && snap) {
         const p1 = cadUI.dibujoActivo.inicio;
         const x = Math.min(p1.x, snap.x);
         const y = Math.min(p1.y, snap.y);
         const w = Math.abs(snap.x - p1.x);
         const h = Math.abs(snap.y - p1.y);
-        s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(35,116,225,0.20)" stroke="#2374E1" stroke-width="0.05" stroke-dasharray="0.10,0.06"/>`;
+        const esTerreno = cadUI.dibujoActivo.tipo === 'TERRENO';
+        const strokeColor = esTerreno ? '#10b981' : '#2374E1';
+        const fillColor = esTerreno ? 'rgba(16,185,129,0.16)' : 'rgba(35,116,225,0.20)';
+
+        s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.05" stroke-dasharray="0.10,0.06"/>`;
         if (w > 0.15 && h > 0.15) {
             s += `<rect x="${x + w / 2 - 0.70}" y="${y + h / 2 - 0.15}" width="1.40" height="0.28" rx="0.04" fill="#0f172a"/>`;
             s += `<text x="${x + w / 2}" y="${y + h / 2 + 0.04}" font-size="0.15" font-weight="bold" fill="#ffffff" text-anchor="middle">${w.toFixed(2)} × ${h.toFixed(2)} m</text>`;
@@ -1492,19 +1728,70 @@ function renderizarPreview() {
 }
 
 // ==========================================================================
-// 8. PANEL IZQUIERDO E INSPECTOR DERECHO
+// 8. MÉTRICAS TERRENO/EXTERIOR/INTERIOR, PANEL IZQUIERDO E INSPECTOR DERECHO
 // ==========================================================================
+function calcularMetricasSuperficie() {
+    let supCubierta = 0;
+    let supAmbExterior = 0;
+
+    estadoPlano.ambientes.forEach(a => {
+        const area = a.ancho * a.largo;
+        if (a.zona === 'EXTERIOR') supAmbExterior += area;
+        else supCubierta += area;
+    });
+
+    const t = estadoPlano.terreno;
+    const supTerreno = (t && t.activo) ? (t.ancho * t.largo) : 0;
+    const supExterior = supTerreno > 0
+        ? Math.max(supAmbExterior, supTerreno - supCubierta)
+        : supAmbExterior;
+
+    return { supTerreno, supCubierta, supExterior };
+}
+
+function activarTerrenoAutomatico() {
+    guardarSnapshotUndo();
+    if (estadoPlano.ambientes.length === 0 && estadoPlano.muros.length === 0) {
+        estadoPlano.terreno = { activo: true, x: -1.50, y: -1.50, ancho: 12.00, largo: 20.00, frente: 'SUR' };
+    } else {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        estadoPlano.ambientes.forEach(a => {
+            minX = Math.min(minX, a.x); minY = Math.min(minY, a.y);
+            maxX = Math.max(maxX, a.x + a.ancho); maxY = Math.max(maxY, a.y + a.largo);
+        });
+        estadoPlano.muros.forEach(m => {
+            minX = Math.min(minX, m.x1, m.x2); minY = Math.min(minY, m.y1, m.y2);
+            maxX = Math.max(maxX, m.x1, m.x2); maxY = Math.max(maxY, m.y1, m.y2);
+        });
+        estadoPlano.terreno = {
+            activo: true,
+            x: Number((minX - 1.50).toFixed(2)),
+            y: Number((minY - 2.50).toFixed(2)),
+            ancho: Number(((maxX - minX) + 3.00).toFixed(2)),
+            largo: Number(((maxY - minY) + 5.50).toFixed(2)),
+            frente: estadoPlano.terreno?.frente || 'SUR'
+        };
+    }
+    cadUI.seleccion = { tipo: 'TERRENO', id: 'terreno_principal' };
+    guardarEstadoLocalPlano();
+    renderizarTodoPlano();
+    encuadrarPlano();
+}
+
 function actualizarSidebarAmbientes() {
     const lista = document.getElementById('listaAmbientesSidebar');
     const count = document.getElementById('countAmbientes');
+    const kpiTerr = document.getElementById('kpiSuperficieTerreno');
     const kpiSup = document.getElementById('kpiSuperficieTotal');
+    const kpiExt = document.getElementById('kpiSuperficieExterior');
     const kpiMA = document.getElementById('kpiMurosAberturas');
 
     if (count) count.textContent = estadoPlano.ambientes.length;
 
-    let supTotal = 0;
-    estadoPlano.ambientes.forEach(a => supTotal += (a.ancho * a.largo));
-    if (kpiSup) kpiSup.textContent = `${supTotal.toFixed(2)} m²`;
+    const metricas = calcularMetricasSuperficie();
+    if (kpiTerr) kpiTerr.textContent = metricas.supTerreno > 0 ? `${metricas.supTerreno.toFixed(2)} m²` : 'Sin definir';
+    if (kpiSup) kpiSup.textContent = `${metricas.supCubierta.toFixed(2)} m²`;
+    if (kpiExt) kpiExt.textContent = `${metricas.supExterior.toFixed(2)} m²`;
     if (kpiMA) kpiMA.textContent = `${estadoPlano.muros.length} / ${estadoPlano.aberturas.length}`;
 
     if (!lista) return;
@@ -1517,10 +1804,13 @@ function actualizarSidebarAmbientes() {
 
     lista.innerHTML = estadoPlano.ambientes.map(amb => {
         const sel = cadUI.seleccion?.tipo === 'AMBIENTE' && cadUI.seleccion?.id === amb.id;
+        const badgeExt = amb.zona === 'EXTERIOR'
+            ? `<span style="font-size:0.62rem; color:#f59e0b; font-weight:700;"> [EXT]</span>`
+            : '';
         return `
             <div class="cad-room-item ${sel ? 'selected' : ''}" onclick="seleccionarYCentrarAmbiente('${amb.id}')">
                 <div>
-                    <div class="cad-room-item-title">${escapeXmlPlano(amb.nombre)}</div>
+                    <div class="cad-room-item-title">${escapeXmlPlano(amb.nombre)}${badgeExt}</div>
                     <div class="cad-room-item-sub">${amb.ancho.toFixed(2)} × ${amb.largo.toFixed(2)} m • ${(amb.ancho * amb.largo).toFixed(2)} m²</div>
                 </div>
                 <i class="fa-solid fa-chevron-right" style="font-size: 0.68rem; color: var(--ngc-text-faded);"></i>
@@ -1561,10 +1851,51 @@ function actualizarInspectorDerecho() {
                     <input type="number" step="0.05" min="2.0" max="6.0" class="cad-input-mini" value="${estadoPlano.alturaLosaDefault}"
                            onchange="estadoPlano.alturaLosaDefault = parseFloat(this.value) || 2.60; guardarEstadoLocalPlano();">
                 </div>
+                <button type="button" class="corp-btn-small" style="width:100%;" onclick="activarTerrenoAutomatico()">
+                    <i class="fa-solid fa-draw-polygon" style="color:#10b981;"></i> ${estadoPlano.terreno?.activo ? 'Ajustar Terreno / Zona Principal' : 'Definir Terreno (Exterior/Interior)'}
+                </button>
                 <div style="font-size: 0.73rem; color: var(--ngc-text-faded); line-height: 1.4;">
-                    • Seleccioná y <strong>arrastrá cualquier Ambiente o Muro</strong> para moverlo y acoplarlo con imán verde.<br>
-                    • Usá los <strong>8 tiradores</strong> de un ambiente para cambiar su tamaño.
+                    • Arrastrá cualquier <strong>Ambiente, Muro o Nombre</strong> para acomodarlo libremente.<br>
+                    • Definí el <strong>Terreno (Z)</strong> para diferenciar áreas exteriores e interiores.
                 </div>
+            </div>
+        `;
+        return;
+    }
+
+    if (sel.tipo === 'TERRENO' && estadoPlano.terreno?.activo) {
+        const t = estadoPlano.terreno;
+        badge.textContent = 'Terreno / Predio';
+        box.innerHTML = `
+            <div class="cad-prop-card">
+                <div style="font-size:0.78rem; font-weight:700; color:#10b981;">Zona Principal (Exterior / Interior)</div>
+                <div class="cad-prop-grid-2">
+                    <div>
+                        <label class="cad-prop-label">Ancho Lote (m)</label>
+                        <input type="number" step="0.50" min="2" class="cad-input-mini" value="${t.ancho}"
+                               onchange="guardarSnapshotUndo(); estadoPlano.terreno.ancho = Math.max(2, parseFloat(this.value)||10); guardarEstadoLocalPlano(); renderizarTodoPlano();">
+                    </div>
+                    <div>
+                        <label class="cad-prop-label">Largo Lote (m)</label>
+                        <input type="number" step="0.50" min="2" class="cad-input-mini" value="${t.largo}"
+                               onchange="guardarSnapshotUndo(); estadoPlano.terreno.largo = Math.max(2, parseFloat(this.value)||20); guardarEstadoLocalPlano(); renderizarTodoPlano();">
+                    </div>
+                </div>
+                <div>
+                    <label class="cad-prop-label">Ubicación Línea Municipal (Frente)</label>
+                    <select class="cad-input-mini" onchange="guardarSnapshotUndo(); estadoPlano.terreno.frente = this.value; guardarEstadoLocalPlano(); renderizarTodoPlano();">
+                        <option value="SUR" ${t.frente === 'SUR' ? 'selected' : ''}>Sur (Abajo)</option>
+                        <option value="NORTE" ${t.frente === 'NORTE' ? 'selected' : ''}>Norte (Arriba)</option>
+                        <option value="OESTE" ${t.frente === 'OESTE' ? 'selected' : ''}>Oeste (Izquierda)</option>
+                        <option value="ESTE" ${t.frente === 'ESTE' ? 'selected' : ''}>Este (Derecha)</option>
+                    </select>
+                </div>
+                <div style="font-size:0.75rem; font-weight:700; color:#10b981;">
+                    Superficie Total Terreno: ${(t.ancho * t.largo).toFixed(2)} m²
+                </div>
+                <button type="button" class="corp-btn-small danger" style="width:100%;" onclick="guardarSnapshotUndo(); estadoPlano.terreno.activo = false; cadUI.seleccion = null; guardarEstadoLocalPlano(); renderizarTodoPlano();">
+                    <i class="fa-solid fa-eye-slash"></i> Quitar Terreno
+                </button>
             </div>
         `;
         return;
@@ -1581,7 +1912,13 @@ function actualizarInspectorDerecho() {
                     <input type="text" class="cad-input-mini" value="${escapeXmlPlano(amb.nombre)}"
                            onchange="editarPropiedadAmbiente('${amb.id}', 'nombre', this.value)">
                 </div>
-                
+                <div>
+                    <label class="cad-prop-label">Clasificación de Zona</label>
+                    <select class="cad-input-mini" onchange="editarPropiedadAmbiente('${amb.id}', 'zona', this.value)">
+                        <option value="INTERIOR" ${(amb.zona || 'INTERIOR') === 'INTERIOR' ? 'selected' : ''}>Interior (Superficie Cubierta)</option>
+                        <option value="EXTERIOR" ${amb.zona === 'EXTERIOR' ? 'selected' : ''}>Exterior / Patio / Galería (Descubierta)</option>
+                    </select>
+                </div>
                 <div class="cad-prop-grid-2">
                     <div>
                         <label class="cad-prop-label">Posición X (m)</label>
@@ -1614,6 +1951,10 @@ function actualizarInspectorDerecho() {
                 <div style="font-size: 0.75rem; font-weight: 700; color: var(--ngc-neon);">
                     Superficie: ${(amb.ancho * amb.largo).toFixed(2)} m²
                 </div>
+                ${(amb.labelOffsetX || amb.labelOffsetY) ? `
+                <button type="button" class="corp-btn-small" style="width: 100%;" onclick="centrarEtiquetaAmbiente('${amb.id}')">
+                    <i class="fa-solid fa-crosshairs"></i> Centrar Nombre del Ambiente
+                </button>` : ''}
                 <button type="button" class="corp-btn-small danger" style="width: 100%; margin-top: 4px;" onclick="eliminarElementoSeleccionado()">
                     <i class="fa-solid fa-trash-can"></i> Eliminar Ambiente
                 </button>
@@ -1724,7 +2065,10 @@ function editarPropiedadAmbiente(id, prop, val) {
     }
     guardarSnapshotUndo();
     const prevBox = { x: amb.x, y: amb.y, ancho: amb.ancho, largo: amb.largo };
-    const wallIds = prepararMurosAmbienteParaMover(amb);
+    const wallIds = (prop === 'x' || prop === 'y' || prop === 'ancho' || prop === 'largo')
+        ? prepararMurosAmbienteParaMover(amb)
+        : null;
+
     amb[prop] = val;
 
     if (prop === 'x') {
@@ -1734,6 +2078,16 @@ function editarPropiedadAmbiente(id, prop, val) {
     } else if (prop === 'ancho' || prop === 'largo') {
         redimensionarMurosDeAmbiente(amb, prevBox);
     }
+    guardarEstadoLocalPlano();
+    renderizarTodoPlano();
+}
+
+function centrarEtiquetaAmbiente(id) {
+    const amb = estadoPlano.ambientes.find(a => a.id === id);
+    if (!amb) return;
+    guardarSnapshotUndo();
+    amb.labelOffsetX = 0;
+    amb.labelOffsetY = 0;
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
 }
@@ -1812,7 +2166,9 @@ function eliminarElementoSeleccionado() {
     guardarSnapshotUndo();
     if (typeof eliminarSeleccionElectrica === 'function' && eliminarSeleccionElectrica()) return;
 
-    if (sel.tipo === 'AMBIENTE') {
+    if (sel.tipo === 'TERRENO') {
+        if (estadoPlano.terreno) estadoPlano.terreno.activo = false;
+    } else if (sel.tipo === 'AMBIENTE') {
         const amb = estadoPlano.ambientes.find(a => a.id === sel.id);
         if (amb && Array.isArray(amb.muroIds)) {
             amb.muroIds.forEach(mId => {
@@ -1828,7 +2184,6 @@ function eliminarElementoSeleccionado() {
         }
         estadoPlano.ambientes = estadoPlano.ambientes.filter(a => a.id !== sel.id);
     } else if (sel.tipo === 'MURO') {
-        // Marcar como null en los ambientes que lo contenían para que nunca vuelva a regenerarse
         estadoPlano.ambientes.forEach(amb => {
             if (Array.isArray(amb.muroIds)) {
                 amb.muroIds = amb.muroIds.map(mId => (mId === sel.id ? null : mId));
@@ -1870,8 +2225,9 @@ function seleccionarHerramienta(nombre) {
     else if (nombre === 'PAN') wrap.classList.add('cursor-pan');
 
     const textosAyuda = {
-        SELECCIONAR: 'Clic para seleccionar • Arrastrá cualquier Ambiente o Muro para moverlo y acoplarlo',
+        SELECCIONAR: 'Clic para seleccionar • Arrastrá cualquier Ambiente, Muro o Etiqueta para acomodarlo',
         PAN: 'Arrastrá el lienzo para desplazarte libremente',
+        TERRENO: 'Hacé clic y arrastrá en diagonal para delimitar el Terreno / Zona Principal (Exterior e Interior)',
         AMBIENTE: 'Hacé clic y arrastrá en diagonal de esquina a esquina para crear el ambiente',
         MURO: 'Clic y arrastrá (o 2 clics) para trazar muro • Clic derecho o Esc para soltar',
         PUERTA: 'Acercate a cualquier muro y hacé clic para insertar la puerta',
@@ -1941,13 +2297,20 @@ function encuadrarPlano() {
     const w = wrap.clientWidth || 900;
     const h = wrap.clientHeight || 650;
 
-    if (estadoPlano.muros.length === 0 && estadoPlano.ambientes.length === 0) {
+    if (estadoPlano.muros.length === 0 && estadoPlano.ambientes.length === 0 && !estadoPlano.terreno?.activo) {
         cadUI.viewport = { panX: 120, panY: 100, zoom: 1.0 };
         actualizarTransformacionViewport();
         return;
     }
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    if (estadoPlano.terreno?.activo) {
+        const t = estadoPlano.terreno;
+        minX = Math.min(minX, t.x);
+        minY = Math.min(minY, t.y);
+        maxX = Math.max(maxX, t.x + t.ancho);
+        maxY = Math.max(maxY, t.y + t.largo);
+    }
     estadoPlano.muros.forEach(m => {
         minX = Math.min(minX, m.x1, m.x2);
         minY = Math.min(minY, m.y1, m.y2);
@@ -1993,11 +2356,20 @@ function inicializarAtajosTeclado() {
             return;
         }
 
-        // Mover ambiente o muro seleccionado con flechas del teclado (0.10 m)
+        // Mover terreno, ambiente o muro seleccionado con flechas del teclado (0.10 m)
         if (cadUI.seleccion && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
             const paso = e.shiftKey ? 0.50 : 0.10;
             const dx = e.key === 'ArrowLeft' ? -paso : (e.key === 'ArrowRight' ? paso : 0);
             const dy = e.key === 'ArrowUp' ? -paso : (e.key === 'ArrowDown' ? paso : 0);
+
+            if (cadUI.seleccion.tipo === 'TERRENO' && estadoPlano.terreno?.activo) {
+                e.preventDefault();
+                estadoPlano.terreno.x = Number((estadoPlano.terreno.x + dx).toFixed(2));
+                estadoPlano.terreno.y = Number((estadoPlano.terreno.y + dy).toFixed(2));
+                guardarEstadoLocalPlano();
+                renderizarTodoPlano();
+                return;
+            }
 
             if (cadUI.seleccion.tipo === 'AMBIENTE') {
                 e.preventDefault();
@@ -2032,11 +2404,13 @@ function inicializarAtajosTeclado() {
         if (k === 'escape' || k === 'v') {
             cerrarModalGuiaCad();
             cerrarModalAgendaPlano();
+            if (typeof cerrarModalPdfPlano === 'function') cerrarModalPdfPlano();
             document.getElementById('modalCircuitosPlano')?.classList.add('oculto');
             document.getElementById('modalComputoElectrico')?.classList.add('oculto');
             seleccionarHerramienta('SELECCIONAR');
         }
         else if (k === 'h') seleccionarHerramienta('PAN');
+        else if (k === 'z') seleccionarHerramienta('TERRENO');
         else if (k === 'r') seleccionarHerramienta('AMBIENTE');
         else if (k === 'm') seleccionarHerramienta('MURO');
         else if (k === 'p') seleccionarHerramienta('PUERTA');
@@ -2046,10 +2420,10 @@ function inicializarAtajosTeclado() {
         else if (k === 's') toggleSnap();
         else if (k === 'f') encuadrarPlano();
         else if (e.key === '?' || e.key === 'F1') { e.preventDefault(); abrirModalGuiaCad(); }
-         else if (e.key === 'Delete' || e.key === 'Backspace') {
+        else if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
             eliminarElementoSeleccionado();
-                }
+        }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -2078,12 +2452,23 @@ function cargarViviendaEjemplo() {
     const inp = document.getElementById('inputNombreProyecto');
     if (inp) inp.value = estadoPlano.nombre;
 
+    estadoPlano.terreno = {
+        activo: true,
+        x: -1.50,
+        y: -2.00,
+        ancho: 13.70,
+        largo: 14.50,
+        frente: 'SUR'
+    };
+
     estadoPlano.ambientes = [];
     estadoPlano.muros = [];
     estadoPlano.aberturas = [];
     estadoPlano.cotas = [];
     estadoPlano.elementosElectricos = [];
     estadoPlano.tramosElectricos = [];
+    estadoPlano.materialesEditados = null;
+    estadoPlano.computoDesactualizado = false;
 
     cadUI.espesorMuroActivo = 0.30;
     crearAmbienteRectangular(0, 0, 3.20, 5.50, 'Garage');
@@ -2151,6 +2536,9 @@ function cargarEstadoLocalPlano() {
         if (raw) {
             const parsed = JSON.parse(raw);
             estadoPlano = { ...estadoPlano, ...parsed };
+            if (!estadoPlano.terreno) {
+                estadoPlano.terreno = { activo: false, x: -1.50, y: -1.50, ancho: 12.00, largo: 20.00, frente: 'SUR' };
+            }
             const inp = document.getElementById('inputNombreProyecto');
             if (inp) inp.value = estadoPlano.nombre || 'Vivienda Unifamiliar';
         }
@@ -2176,12 +2564,15 @@ function confirmarLimpiarPlano() {
     if (!confirm('¿Iniciar un nuevo plano en blanco? Se borrará el dibujo actual.')) return;
     guardarSnapshotUndo();
     estadoPlano.id = null;
+    if (estadoPlano.terreno) estadoPlano.terreno.activo = false;
     estadoPlano.ambientes = [];
     estadoPlano.muros = [];
     estadoPlano.aberturas = [];
     estadoPlano.cotas = [];
     estadoPlano.elementosElectricos = [];
     estadoPlano.tramosElectricos = [];
+    estadoPlano.materialesEditados = null;
+    estadoPlano.computoDesactualizado = false;
     cadUI.seleccion = null;
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
