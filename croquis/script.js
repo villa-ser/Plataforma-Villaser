@@ -2704,8 +2704,8 @@ async function convertirSvgCroquisAImagen() {
 
         const imgFinal = document.createElement('img');
         imgFinal.src = pngDataUrl;
-        imgFinal.alt = 'Croquis de Planta';
-        imgFinal.style.cssText = 'width: 418px; height: 410px; max-width: 100%; display: block; margin: 0 auto;';
+        imgFinal.alt = 'Croquis de Replanteo';
+        imgFinal.style.cssText = 'width: 645px; height: 632px; max-width: 100%; display: block; margin: 0 auto;';
         contenedor.innerHTML = '';
         contenedor.appendChild(imgFinal);
 
@@ -2714,94 +2714,8 @@ async function convertirSvgCroquisAImagen() {
         console.warn('Error rasterizando SVG de croquis:', e);
         return () => { contenedor.innerHTML = svgOriginalHTML; };
     }
-}
-
-async function ejecutarDescargaPDF() {
-    const nombreBase = document.getElementById('nombreArchivoPDF').value.trim() || 'Croquis_Villaser';
-    const btn = document.getElementById('btnConfirmarDescargaPDF');
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generando...';
-    }
-
-    const elemento = document.getElementById('plantilla-pdf');
-    const teniaClaseOculto = elemento ? elemento.classList.contains('oculto') : false;
-    const displayPrevio = elemento ? elemento.style.display : '';
-    const padreOriginal = elemento ? elemento.parentNode : null;
-    let movidoAlBody = false;
-
-    if (elemento) {
-        elemento.classList.remove('oculto');
-        elemento.style.display = 'block';
-        elemento.style.width = '794px';
-        elemento.style.height = '1115px';
-        elemento.style.overflow = 'hidden';
-        if (window.innerWidth < 992 && padreOriginal !== document.body) {
-            document.body.appendChild(elemento);
-            movidoAlBody = true;
-        }
-    }
-
-    let restaurarSvg = () => {};
-
-    const opt = {
-        margin: 0,
-        filename: `${nombreBase}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-            scale: 2,
-            useCORS: false,
-            allowTaint: false,
-            logging: false,
-            scrollX: 0,
-            scrollY: 0,
-            windowWidth: 794,
-            windowHeight: 1115,
-            ignoreElements: el => el.tagName === 'IMG' && !(el.getAttribute('src') || '').startsWith('data:image')
-        },
-        jsPDF: { unit: 'px', format: [794, 1122], orientation: 'portrait' }
-    };
-
-    try {
-        restaurarSvg = await convertirSvgCroquisAImagen();
-        await html2pdf()
-            .set(opt)
-            .from(elemento)
-            .toPdf()
-            .get('pdf')
-            .then(pdf => {
-                const totalPages = pdf.internal.getNumberOfPages();
-                for (let i = totalPages; i > 1; i--) {
-                    pdf.deletePage(i);
-                }
-            })
-            .save();
-        cerrarModalPDF();
-        mostrarToast('PDF Descargado', `${nombreBase}.pdf guardado correctamente.`);
-
-        if (permiteGuardarNube && clienteDesdeAgenda && typeof guardarBorradorFirebase === 'function') {
-            try {
-                guardarBorradorFirebase(false, true);
-            } catch (errNube) {}
-        }
-    } catch (err) {
-        console.error('Error generando PDF:', err);
-        cerrarModalPDF();
-        mostrarAlertaCorp('Error PDF', 'No se pudo generar el archivo PDF.');
-    } finally {
-        restaurarSvg();
-        if (elemento) {
-            elemento.style.width = '';
-            elemento.style.height = '';
-            elemento.style.overflow = '';
-            elemento.style.display = displayPrevio;
-            if (teniaClaseOculto) elemento.classList.add('oculto');
-            if (movidoAlBody && padreOriginal) {
-                padreOriginal.appendChild(elemento);
-            }
-        }
-    }
-}
+                                                  }
+    
 
 function prepararEnvioWhatsApp() {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
