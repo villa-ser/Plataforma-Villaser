@@ -1272,6 +1272,7 @@ function toggleSimulacion() {
     if (estadoSim.simulating) {
         normalizarEmpalmesCables();
         document.body.classList.remove('mobile-edit-open');
+        document.body.classList.add('sim-live-active');
         resetearFallasSim();
         setVelocidadSimulacion(estadoSim.simSpeed || 1);
         speedBar?.classList.remove('oculto');
@@ -1286,6 +1287,7 @@ function toggleSimulacion() {
         registrarEventoCascada('Simulación iniciada');
         actualizarControlesRapidosMovil();
     } else {
+        document.body.classList.remove('sim-live-active');
         speedBar?.classList.add('oculto');
         btn.classList.remove('running');
         btn.innerHTML = '<i class="fa-solid fa-play"></i> <span>SIMULAR</span>';
@@ -1304,10 +1306,19 @@ function toggleSimulacion() {
         estadoSim.live.timers = {};
         estadoSim.live.timerProgress = {};
         document.getElementById('bannerFallaSim')?.classList.add('oculto');
-        const quickCont = document.getElementById('mobilePulsadoresRapidos');
-        if (quickCont) quickCont.innerHTML = '';
+
+        const contPot = document.getElementById('mobileBotonesPotencia');
+        const contCmd = document.getElementById('mobileBotonesComando');
+        if (contPot) contPot.innerHTML = '';
+        if (contCmd) contCmd.innerHTML = '';
+        document.getElementById('mobilePotenciaGroup')?.classList.add('oculto');
+        document.getElementById('mobileComandoGroup')?.classList.add('oculto');
     }
+
     actualizarInspector();
+    if (window.innerWidth < 900) {
+        requestAnimationFrame(() => centrarCamara());
+    }
 }
 
 function resetearFallasSim() {
