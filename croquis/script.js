@@ -3742,9 +3742,13 @@ function abrirCajonCroquis(irAExportar = false) {
 function ajustarAlturaSeleccionado(deltaZ) {
     const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
     if (!el) return;
+    if (el.fijado) {
+        mostrarToast('Elemento Fijado', 'Tocá "Desfijar" para modificar la altura Z.');
+        return;
+    }
     registrarHistorialCroquis();
     const altoMax = estadoCroquis.alto || 2.60;
-    const nuevoZ = Math.max(0, Math.min(altoMax, redondear05((el.z ?? 0) + deltaZ)));
+    const nuevoZ = Math.max(0, Math.min(altoMax, redondearCm((el.z ?? 0) + deltaZ)));
     el.z = nuevoZ;
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
@@ -3752,15 +3756,15 @@ function ajustarAlturaSeleccionado(deltaZ) {
 
 function moverSeleccionadoConTeclado(dx, dy) {
     const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
-    if (!el) return;
+    if (!el || el.fijado) return;
 
     registrarHistorialCroquis();
-    const nx = Math.max(0, Math.min(estadoCroquis.ancho, redondear05(el.x + dx)));
-    const ny = Math.max(0, Math.min(estadoCroquis.largo, redondear05(el.y + dy)));
+    const nx = Math.max(0, Math.min(estadoCroquis.ancho, redondearCm(el.x + dx)));
+    const ny = Math.max(0, Math.min(estadoCroquis.largo, redondearCm(el.y + dy)));
     const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
 
     if (preset.pared) {
-        const snap = ajustarAParedCercana(nx, ny);
+        const snap = ajustarAParedCercana(nx, ny, 0.01);
         el.x = snap.x;
         el.y = snap.y;
         el.muro = snap.muro;
