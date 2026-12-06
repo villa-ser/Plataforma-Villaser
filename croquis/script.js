@@ -634,7 +634,6 @@ function aplicarPlantillaCroquis(tipo) {
     abrirModalEditarNombreAmbiente(true);
 }
 
-
 function abrirModalImportarPotencia() {
     const uid = obtenerUid();
     if (!uid || !db) {
@@ -2172,7 +2171,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         svg += `</g>`;
     });
 
-     // Leyenda compacta inferior centrada
+    // Leyenda compacta inferior centrada
     const modoTexto = modoVista3D ? 'Vista 3D Cubo' : 'Planta 2D';
     const legY1 = oy + roomH + 22;
     const legY2 = oy + roomH + 37;
@@ -2192,7 +2191,6 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     svg += `</svg>`;
     return svg;
 }
-
 
 function dibujarSimboloCroquis(el, x, y) {
     const rot = el.rot || 0;
@@ -2786,7 +2784,7 @@ function actualizarVistaPreviaPDF() {
     const profMatricula = localStorage.getItem('villaser_conf_matricula') || '';
 
     let profEmail = localStorage.getItem('villaser_conf_email') || '';
-    if (!profEmail && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+    if (!profEmail && typeof firebase !== 'undefined' && firebase.auth && typeof firebase.auth === 'function' && firebase.auth().currentUser) {
         profEmail = firebase.auth().currentUser.email || '';
     }
 
@@ -2957,8 +2955,7 @@ function actualizarVistaPreviaPDF() {
 
     setText('pdf-notas-p1', obsTexto || notaDefaultP1);
     setText('pdf-notas-texto', obsTexto || notaDefaultP2);
-        }
-        
+}
 
 async function ejecutarDescargaPDF() {
     const btn = document.getElementById('btnConfirmarDescargaPDF');
@@ -3094,7 +3091,7 @@ async function ejecutarDescargaPDF() {
         }
     }
 }
-    
+
 function prepararEnvioWhatsApp() {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
     const comp = calcularComputo25D();
