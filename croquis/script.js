@@ -2938,35 +2938,34 @@ async function ejecutarDescargaPDF() {
         return;
     }
 
-    // Rescatar temporalmente #plantilla-pdf desde #wrap-plantilla-pdf-oculta (left: -9999px)
-    // o desde #contenedorVistaPreviaMobile para evitar hojas en blanco en móvil
     const padreOriginal = plantilla.parentNode;
     const siguienteOriginal = plantilla.nextSibling;
     const prevTransform = plantilla.style.transform;
     const prevWidth = plantilla.style.width;
 
     const hostCaptura = document.createElement('div');
-    hostCaptura.style.cssText = 'position: fixed; left: 0; top: 0; width: 794px; background: #ffffff; z-index: -1; pointer-events: none;';
+    hostCaptura.style.cssText = 'position: fixed; left: 0; top: 0; width: 794px; height: 1122px; overflow: hidden; background: #ffffff; z-index: -1; pointer-events: none;';
     document.body.appendChild(hostCaptura);
 
     plantilla.style.transform = 'none';
     plantilla.style.width = '794px';
     hostCaptura.appendChild(plantilla);
 
-    const estiloHojaA4 = 'width: 794px; height: 1122px; min-height: 1122px; max-height: 1122px; box-sizing: border-box; background: #ffffff; color: #0f172a; padding: 12mm 14mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif;';
+    const estiloHojaA4 = 'width: 794px; height: 1122px; min-height: 1122px; max-height: 1122px; box-sizing: border-box; background: #ffffff; color: #0f172a; padding: 10mm 12mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif;';
     const prevStyleP1 = pag1.getAttribute('style') || '';
     const prevStyleP2 = pag2.getAttribute('style') || '';
-    pag1.style.cssText = estiloHojaA4;
-    pag2.style.cssText = estiloHojaA4;
 
     let restaurarSvg = () => {};
     try {
+        pag1.style.cssText = estiloHojaA4;
+        pag2.style.cssText = 'display: none;';
+
         if (typeof convertirSvgCroquisAImagen === 'function') {
             restaurarSvg = await convertirSvgCroquisAImagen();
         }
 
         const nombreInput = document.getElementById('nombreArchivoPDF')?.value.trim() || '';
-        const nombreFinal = (nombreInput || `Croquis_${estadoCroquis.ambNombre || 'Ambiente'}`)
+        const nombreFinal = (nombreInput || `Croquis_${estadoCroquis.nombre || 'Ambiente'}`)
             .replace(/\.pdf$/i, '')
             .replace(/[^a-zA-Z0-9_\-\s]/g, '_');
 
@@ -2978,6 +2977,8 @@ async function ejecutarDescargaPDF() {
             backgroundColor: '#ffffff',
             width: 794,
             height: 1122,
+            windowWidth: 794,
+            windowHeight: 1122,
             scrollX: 0,
             scrollY: 0,
             ignoreElements: (el) =>
@@ -2986,29 +2987,35 @@ async function ejecutarDescargaPDF() {
                 !el.getAttribute('src').startsWith('data:image')
         };
 
+        // 1. Capturar Hoja 1 (Croquis + Membrete + Cliente + Cotas) en (0,0)
+        const canvas1 = await html2canvas(pag1, optsCanvas);
+
+        // 2. Ocultar Hoja 1 y mostrar Hoja 2 en (0,0) para capturar Materiales
+        pag1.style.cssText = 'display: none;';
+        pag2.style.cssText = estiloHojaA4;
+        const canvas2 = await html2canvas(pag2, optsCanvas);
+
+        // 3. Instanciar jsPDF (desde global o desde el worker de html2pdf) y armar ambas hojas
         const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-
-        if (typeof html2canvas === 'function' && JsPDFCtor) {
-            const canvas1 = await html2canvas(pag1, optsCanvas);
-            const canvas2 = await html2canvas(pag2, optsCanvas);
-
-            const pdf = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-            pdf.addImage(canvas1.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 210, 297);
-            pdf.addPage('a4', 'portrait');
-            pdf.addImage(canvas2.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 210, 297);
-            pdf.save(`${nombreFinal}.pdf`);
-        } else {
-            await html2pdf()
-                .set({
-                    margin: 0,
-                    filename: `${nombreFinal}.pdf`,
-                    image: { type: 'jpeg', quality: 0.96 },
-                    html2canvas: optsCanvas,
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true }
-                })
-                .from(plantilla)
-                .save();
+        let pdf = null;
+        if (JsPDFCtor) {
+            pdf = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        } else if (typeof html2pdf === 'function') {
+            pdf = await html2pdf()
+                .set({ margin: 0, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true } })
+                .from(document.createElement('div'))
+                .toPdf()
+                .get('pdf');
         }
+
+        if (!pdf) {
+            throw new Error('No se pudo inicializar el motor PDF.');
+        }
+
+        pdf.addImage(canvas1.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+        pdf.addPage('a4', 'portrait');
+        pdf.addImage(canvas2.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+        pdf.save(`${nombreFinal}.pdf`);
 
         if (typeof cerrarModalPDF === 'function') cerrarModalPDF();
         if (typeof mostrarToast === 'function') {
@@ -3043,7 +3050,7 @@ async function ejecutarDescargaPDF() {
             btn.innerHTML = 'Descargar';
         }
     }
-        }
+}
     
 function prepararEnvioWhatsApp() {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
