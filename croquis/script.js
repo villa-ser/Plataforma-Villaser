@@ -113,6 +113,7 @@ function arrancarModuloCroquis() {
                         uidSeguro = user.uid;
                         actualizarBadgeNube();
                         verificarBorradorPendienteDesdeAgenda();
+                        cargarPerfilProfesionalCroquis(user);
                     }
                 });
             }
