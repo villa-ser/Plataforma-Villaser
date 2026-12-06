@@ -1035,7 +1035,8 @@ function duplicarElementoSeleccionado() {
         id: 'el_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         tag,
         x: nx,
-        y: ny
+        y: ny,
+        fijado: false
     };
 
     estadoCroquis.elementos.push(copia);
@@ -1062,6 +1063,7 @@ function abrirModalEditarElemento() {
     const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
     if (!el) return;
 
+    const bloqueado = Boolean(el.fijado);
     document.getElementById('elTag').value = el.tag;
     document.getElementById('elTipo').value = el.tipo;
     document.getElementById('elCircuito').value = el.circ || 'C1';
@@ -1069,6 +1071,11 @@ function abrirModalEditarElemento() {
     document.getElementById('elX').value = el.x.toFixed(2);
     document.getElementById('elY').value = el.y.toFixed(2);
     document.getElementById('elNota').value = el.nota || '';
+
+    document.getElementById('elZ').disabled = bloqueado;
+    document.getElementById('elX').disabled = bloqueado;
+    document.getElementById('elY').disabled = bloqueado;
+
     document.getElementById('modalElemento').classList.remove('oculto');
 }
 
@@ -1096,20 +1103,23 @@ function guardarEdicionElemento() {
     el.tag = document.getElementById('elTag').value.trim() || el.tag;
     el.tipo = nuevoTipo;
     el.circ = document.getElementById('elCircuito').value;
-    el.z = Math.max(0, Math.min(estadoCroquis.alto || 2.60, parseFloat(document.getElementById('elZ').value) || 0));
-    el.x = Math.max(0, Math.min(estadoCroquis.ancho, parseFloat(document.getElementById('elX').value) || 0));
-    el.y = Math.max(0, Math.min(estadoCroquis.largo, parseFloat(document.getElementById('elY').value) || 0));
     el.nota = document.getElementById('elNota').value.trim();
 
-    if (preset.pared) {
-        const snap = ajustarAParedCercana(el.x, el.y);
-        el.x = snap.x;
-        el.y = snap.y;
-        el.muro = snap.muro;
-        el.rot = snap.rot;
-    } else {
-        el.muro = 'TECHO';
-        el.rot = 0;
+    if (!el.fijado) {
+        el.z = Math.max(0, Math.min(estadoCroquis.alto || 2.60, parseFloat(document.getElementById('elZ').value) || 0));
+        el.x = Math.max(0, Math.min(estadoCroquis.ancho, parseFloat(document.getElementById('elX').value) || 0));
+        el.y = Math.max(0, Math.min(estadoCroquis.largo, parseFloat(document.getElementById('elY').value) || 0));
+
+        if (preset.pared) {
+            const snap = ajustarAParedCercana(el.x, el.y, 0.01);
+            el.x = snap.x;
+            el.y = snap.y;
+            el.muro = snap.muro;
+            el.rot = snap.rot;
+        } else {
+            el.muro = 'TECHO';
+            el.rot = 0;
+        }
     }
 
     cerrarModalElemento();
