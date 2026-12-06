@@ -2198,11 +2198,19 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
         svg += `<g style="cursor: pointer;" onpointerdown="alTocarElementoSVG(evt, '${el.id}')">`;
         if (esSel) {
-            const colorSel = el.id === origenConexionId ? '#16a34a' : '#2563eb';
-            svg += `<circle cx="${pos.px}" cy="${pos.py}" r="18" fill="rgba(37,99,235,0.14)" stroke="${colorSel}" stroke-width="1.6" stroke-dasharray="3 2"/>`;
+            const colorSel = el.id === origenConexionId ? '#16a34a' : (el.fijado ? '#d97706' : '#2563eb');
+            const fillSel = el.fijado ? 'rgba(245,158,11,0.16)' : 'rgba(37,99,235,0.14)';
+            svg += `<circle cx="${pos.px}" cy="${pos.py}" r="18" fill="${fillSel}" stroke="${colorSel}" stroke-width="1.6" stroke-dasharray="${el.fijado ? 'none' : '3 2'}"/>`;
         }
         svg += `<circle cx="${pos.px}" cy="${pos.py}" r="20" fill="transparent"/>`;
         svg += dibujarSimboloCroquis(el, pos.px, pos.py);
+
+        // Indicador visual de elemento fijado en el plano
+        if (mostrarSeleccion && el.fijado) {
+            svg += `<circle cx="${pos.px + 12}" cy="${pos.py - 12}" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.2"/>`;
+            svg += `<rect x="${pos.px + 9.8}" y="${pos.py - 12.2}" width="4.4" height="3.4" rx="0.6" fill="#0f172a"/>`;
+            svg += `<path d="M ${pos.px + 10.6} ${pos.py - 12.2} V ${pos.py - 13.7} A 1.4 1.4 0 0 1 ${pos.px + 13.4} ${pos.py - 13.7} V ${pos.py - 12.2}" fill="none" stroke="#0f172a" stroke-width="1"/>`;
+        }
         svg += `</g>`;
     });
 
@@ -2226,7 +2234,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     svg += `</svg>`;
     return svg;
 }
-
+       
 function dibujarSimboloCroquis(el, x, y) {
     const rot = el.rot || 0;
     let g = `<g transform="translate(${x}, ${y})">`;
