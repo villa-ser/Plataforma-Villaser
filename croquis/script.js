@@ -2347,15 +2347,37 @@ function renderizarTodoCroquis() {
         aplicarTransformZoomPlano();
     }
 
-    // Barra contextual de caja seleccionada
+    // Barra contextual de caja seleccionada + Joystick + Fijar/Desfijar
     const barSel = document.getElementById('ui-barra-seleccion');
     const elSel = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
     if (barSel) {
         if (elSel) {
             const pNombre = PRESETS_ELEMENTOS[elSel.tipo]?.nombre || elSel.tipo;
+            const bloqueado = Boolean(elSel.fijado);
             barSel.classList.remove('oculto');
-            document.getElementById('ui-sel-titulo').innerText = `[${elSel.tag}] ${pNombre} (${elSel.circ})`;
+            document.getElementById('ui-sel-titulo').innerText = `[${elSel.tag}] ${pNombre} (${elSel.circ})${bloqueado ? ' • FIJADO' : ''}`;
             document.getElementById('ui-sel-sub').innerText = `Muro ${elSel.muro} • X: ${elSel.x.toFixed(2)} m · Y: ${elSel.y.toFixed(2)} m · Z: ${(elSel.z ?? 0).toFixed(2)} m`;
+
+            const btnFijar = document.getElementById('btnFijarElemento');
+            if (btnFijar) {
+                btnFijar.classList.toggle('is-locked', bloqueado);
+                btnFijar.innerHTML = bloqueado
+                    ? '<i class="fa-solid fa-lock"></i> Desfijar'
+                    : '<i class="fa-solid fa-lock-open"></i> Fijar';
+                btnFijar.title = bloqueado
+                    ? 'Desfijar elemento para volver a moverlo'
+                    : 'Fijar posición para evitar movimientos accidentales';
+            }
+
+            const btnZMenos = document.getElementById('btnZMenos');
+            const btnZMas = document.getElementById('btnZMas');
+            if (btnZMenos) btnZMenos.disabled = bloqueado;
+            if (btnZMas) btnZMas.disabled = bloqueado;
+
+            const joyCluster = document.getElementById('croqJoystickCluster');
+            if (joyCluster) joyCluster.classList.toggle('is-locked', bloqueado);
+
+            cambiarPasoJoystick(pasoJoystick);
         } else {
             barSel.classList.add('oculto');
         }
@@ -2464,9 +2486,9 @@ function renderizarTodoCroquis() {
         }
     }
 
-    actualizarVistaPreviaPDF();
+    actualizarVistaPreviaPDF(); 
 }
-
+                                                                                          
 function actualizarDockCroquis(comp, elSel, trSel) {
     const cantCajas = estadoCroquis.elementos.length;
     const cantTramos = estadoCroquis.tramos.length;
