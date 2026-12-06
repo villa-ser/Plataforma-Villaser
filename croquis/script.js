@@ -631,8 +631,9 @@ function aplicarPlantillaCroquis(tipo) {
 
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
-    mostrarToast('Plantilla Aplicada', `Ambiente "${estadoCroquis.nombre}" cargado.`);
+    abrirModalEditarNombreAmbiente(true);
 }
+
 
 function abrirModalImportarPotencia() {
     const uid = obtenerUid();
