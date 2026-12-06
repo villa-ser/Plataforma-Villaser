@@ -1224,16 +1224,29 @@ function centrarCamara() {
         maxX = Math.max(maxX, b.maxX + 44);
         maxY = Math.max(maxY, b.maxY + 24);
     });
+
     const stage = document.getElementById('canvasStage');
     const w = stage ? stage.clientWidth : 360;
-    const h = (stage ? stage.clientHeight : 600) - (window.innerWidth < 900 ? 110 : 50);
-    const zoom = Math.min(1.3, Math.max(0.4, Math.min(w / (maxX - minX), h / (maxY - minY))));
+    const stageH = stage ? stage.clientHeight : 600;
+
+    const esMovil = window.innerWidth < 900;
+    const mobBar = document.getElementById('mobileSimQuickBar');
+    const topMargin = (esMovil && estadoSim.simulating) ? 44 : 16;
+    const bottomMargin = esMovil
+        ? ((mobBar && mobBar.offsetHeight > 0 ? mobBar.offsetHeight : (estadoSim.simulating ? 156 : 74)) + 22)
+        : 50;
+
+    const hUtil = Math.max(180, stageH - topMargin - bottomMargin);
+    const zoom = Math.min(1.3, Math.max(0.4, Math.min(w / (maxX - minX), hUtil / (maxY - minY))));
+
     estadoSim.camera.zoom = zoom;
     estadoSim.camera.x = (w - (maxX - minX) * zoom) / 2 - minX * zoom;
-    estadoSim.camera.y = (h - (maxY - minY) * zoom) / 2 - minY * zoom + 16;
+    estadoSim.camera.y = topMargin + (hUtil - (maxY - minY) * zoom) / 2 - minY * zoom;
+
     const lbl = document.getElementById('hudZoomPct');
     if (lbl) lbl.textContent = `${Math.round(zoom * 100)}%`;
 }
+
 
 // ==========================================================================
 // 5. MOTOR DE SIMULACIÓN ELÉCTRICA (CA/CD + CONVERTIDORES + TRANSFORMADORES)
