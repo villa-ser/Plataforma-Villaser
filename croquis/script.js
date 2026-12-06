@@ -95,8 +95,16 @@ let panY = 0;
 let paneandoLienzo = false;
 let panInicioX = 0;
 let panInicioY = 0;
-let panelIzquierdoColapsado = localStorage.getItem('croq_left_collapsed') === '1';
-let opcionesMovilColapsadas = localStorage.getItem('croq_mobile_opts_collapsed') === '1';
+let ribbonTabActiva = null;
+let panelesFijados = (() => {
+    try {
+        const raw = JSON.parse(localStorage.getItem('croq_pinned_panels') || '[]');
+        return Array.isArray(raw) ? raw.filter(p => p === 'ambiente' || p === 'puntos') : [];
+    } catch (e) {
+        return [];
+    }
+})();
+
 let modoFoco = false;
 let materialesEditadosDesdeCatalogo = null;
 
