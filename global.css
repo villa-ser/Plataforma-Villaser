@@ -3936,20 +3936,13 @@ html.modo-modal-embebido main.container {
 }
 
 /* ========================================================================== */
-/* ADAPTACIÓN MÓDULO CROQUIS 3D / 2.5D (.croq-*) - MÓVIL, TABLET Y PC         */
+/* ADAPTACIÓN MÓDULO CROQUIS 3D / 2.5D (.croq-*) - RIBBON Y COLUMNAS FIJAS    */
 /* ========================================================================== */
 
-/* En móvil ocultamos el inspector lateral (usa el cajón fullscreen) */
 .croq-inspector-col {
     display: none;
 }
 
-/* Pestaña lateral oculta por defecto en móvil y tablet */
-.croq-left-tab {
-    display: none;
-}
-
-/* Control táctil del lienzo: Explorar permite scroll vertical; Mover bloquea scroll */
 #croquis-canvas-wrap.modo-explorar {
     touch-action: pan-y !important;
 }
@@ -3958,7 +3951,6 @@ html.modo-modal-embebido main.container {
     touch-action: none !important;
 }
 
-/* Colores distintivos de herramienta activa en barra de Croquis */
 #btnModoMover.primary-action {
     background: var(--ngc-warning) !important;
     color: #0f172a !important;
@@ -3976,41 +3968,267 @@ html.modo-modal-embebido main.container {
     color: var(--ngc-neon);
 }
 
-/* MÓVIL Y TABLET (< 992px): Panel plegable y Modo Foco Pantalla Completa */
+/* BARRA SUPERIOR ESTILO WINDOWS RIBBON (3 BOTONES + ACORDEÓN) */
+.croq-ribbon-wrapper {
+    position: relative;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.croq-ribbon-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: var(--ngc-glass);
+    border: var(--ngc-border-glass);
+    border-radius: 10px;
+    padding: 5px;
+    box-shadow: 0 1px 3px var(--card-shadow);
+}
+
+.croq-ribbon-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 8px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ngc-text-main);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.croq-ribbon-tab.active {
+    background: var(--ngc-neon);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(35, 116, 225, 0.35);
+}
+
+.croq-ribbon-tab .croq-tab-chevron {
+    font-size: 0.68rem;
+    opacity: 0.8;
+    transition: transform 0.2s ease;
+}
+
+.croq-ribbon-tab.active .croq-tab-chevron {
+    transform: rotate(180deg);
+}
+
+.croq-ribbon-drawer {
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-neon);
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.croq-ribbon-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--ngc-privacy-border);
+}
+
+.croq-pin-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(35, 116, 225, 0.4);
+    background: rgba(35, 116, 225, 0.12);
+    color: var(--ngc-neon);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.croq-pin-btn.is-pinned {
+    background: var(--ngc-neon);
+    color: #ffffff;
+}
+
+.croq-ribbon-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+@media (min-width: 600px) {
+    .croq-ribbon-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.croq-ribbon-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, transform 0.1s ease;
+}
+
+.croq-ribbon-item:active {
+    transform: scale(0.97);
+}
+
+/* ÁREA DE TRABAJO: COLUMNAS FIJADAS A LA IZQUIERDA + LIENZO */
+.croq-workspace-stage {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.croq-pinned-rail {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.croq-pinned-col {
+    background: var(--ngc-glass);
+    border: var(--ngc-border-glass);
+    border-radius: 10px;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    box-shadow: 0 1px 3px var(--card-shadow);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.croq-pinned-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.croq-pinned-title {
+    font-size: 0.66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--ngc-text-faded);
+    padding: 2px 6px 4px 6px;
+    border-bottom: 1px solid var(--ngc-privacy-border);
+    margin-bottom: 2px;
+    text-align: center;
+}
+
+.croq-pinned-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 7px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.croq-pinned-btn:active {
+    transform: scale(0.95);
+    border-color: var(--ngc-neon);
+}
+
+.croq-pinned-unpin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 36px;
+    height: 34px;
+    margin-top: 4px;
+    padding: 0;
+    border-radius: 7px;
+    border: 1px solid rgba(228, 30, 63, 0.35);
+    background: rgba(228, 30, 63, 0.12);
+    color: var(--error-red);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* MÓVIL Y TABLET (< 992px): SOLO ICONO EN COLUMNA FIJA + MODO FOCO CORREGIDO */
 @media (max-width: 991px) {
-    body.croq-mobile-options-collapsed .croq-collapsible-panel {
+    .croq-pinned-title,
+    .croq-pin-label {
         display: none !important;
+    }
+
+    .croq-canvas-col {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     body.croq-mobile-focus-mode {
         overflow: hidden !important;
         padding: 0 !important;
+        transition: none !important;
     }
 
     body.croq-mobile-focus-mode .corp-top-nav,
     body.croq-mobile-focus-mode .corp-bottom-nav,
     body.croq-mobile-focus-mode #dockCroquisFlotante,
-    body.croq-mobile-focus-mode .croq-left-col {
+    body.croq-mobile-focus-mode #croqRibbonBar,
+    body.croq-mobile-focus-mode #croqPinnedContainer {
         display: none !important;
     }
 
     body.croq-mobile-focus-mode .croq-canvas-col {
         position: fixed !important;
-        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        max-height: none !important;
         z-index: 9998 !important;
-        width: 100vw !important;
-        height: 100dvh !important;
-        max-height: 100dvh !important;
+        transform: none !important;
+        transition: none !important;
         border-radius: 0 !important;
         border: none !important;
         margin: 0 !important;
+        background: var(--ngc-glass) !important;
         padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)) 10px !important;
         display: flex !important;
         flex-direction: column !important;
     }
 
     body.croq-mobile-focus-mode #croquis-canvas-wrap {
-        flex: 1 !important;
+        flex: 1 1 auto !important;
         min-height: 0 !important;
         display: flex !important;
         align-items: center !important;
@@ -4036,81 +4254,23 @@ html.modo-modal-embebido main.container {
         max-width: 820px;
     }
 
-    .croq-layout .croq-top-cards-grid {
-        display: grid;
-        grid-template-columns: 1fr 1.35fr;
-        gap: 12px;
-        align-items: stretch;
-    }
-
     .croq-layout #ui-svg-croquis svg {
-        max-height: 520px !important;
-    }
-
-    .croq-layout .croq-tools-palette {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        overflow-x: visible;
-        gap: 6px;
-    }
-
-    .croq-layout .croq-tools-palette .uni-preset-chip {
-        justify-content: center;
-        padding: 8px 6px;
+        max-height: 540px !important;
     }
 }
 
-/* PC Y TABLET HORIZONTAL (992px en adelante): Workstation CAD 3 Columnas */
+/* PC Y TABLET HORIZONTAL (992px en adelante): RIBBON ARRIBA + LIENZO AMPLIO + INSPECTOR */
 @media (min-width: 992px) {
     body.croq-desktop-workstation {
-        padding: 12px 16px 82px 28px;
+        padding: 12px 16px 82px 16px;
         overflow: hidden;
-        transition: padding-left 0.2s ease;
-    }
-
-    body.croq-desktop-workstation .croq-left-tab {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        position: fixed;
-        left: 0;
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 9500;
-        width: 24px;
-        padding: 14px 0;
-        background: var(--ngc-glass);
-        border: 1px solid var(--ngc-privacy-border);
-        border-left: none;
-        border-radius: 0 10px 10px 0;
-        color: var(--ngc-neon);
-        cursor: pointer;
-        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.25);
-        transition: background 0.18s ease, color 0.18s ease, width 0.18s ease;
-    }
-
-    body.croq-desktop-workstation .croq-left-tab:hover {
-        width: 28px;
-        background: var(--ngc-neon);
-        color: #ffffff;
-    }
-
-    .croq-left-tab-text {
-        writing-mode: vertical-rl;
-        transform: rotate(180deg);
-        font-size: 0.66rem;
-        font-weight: 800;
-        letter-spacing: 0.8px;
-        text-transform: uppercase;
     }
 
     .layout-wrapper.croq-layout {
         max-width: 1840px;
         width: 100%;
         padding: 0;
-        gap: 12px;
+        gap: 10px;
     }
 
     .croq-layout .container {
@@ -4127,69 +4287,48 @@ html.modo-modal-embebido main.container {
     }
 
     .croq-layout #step-trabajo:not(.oculto) {
-        display: grid !important;
-        grid-template-columns: 300px minmax(0, 1fr) 390px;
-        grid-template-rows: minmax(0, 1fr);
-        gap: 14px;
-        height: calc(100dvh - 152px);
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px;
+        height: calc(100dvh - 148px);
         padding-bottom: 0 !important;
-        align-items: stretch;
     }
 
-    body.croq-desktop-workstation.croq-left-collapsed .croq-layout #step-trabajo:not(.oculto) {
-        grid-template-columns: minmax(0, 1fr) 390px;
+    .croq-workspace-stage {
+        flex: 1 1 auto;
+        min-height: 0;
+        gap: 12px;
     }
 
-    body.croq-desktop-workstation.croq-left-collapsed .croq-left-col {
-        display: none !important;
+    /* En PC las columnas fijadas muestran icono + nombre */
+    .croq-pinned-col {
+        width: 148px;
+        padding: 8px 6px;
     }
 
-    body.croq-desktop-workstation.croq-focus-mode .croq-layout #step-trabajo:not(.oculto) {
-        grid-template-columns: minmax(0, 1fr);
+    .croq-pinned-btn {
+        width: 100%;
+        height: auto;
+        justify-content: flex-start;
+        padding: 7px 9px;
+        font-size: 0.76rem;
     }
 
-    body.croq-desktop-workstation.croq-focus-mode .croq-left-col,
+    .croq-pinned-unpin {
+        width: 100%;
+        height: auto;
+        padding: 7px 9px;
+        font-size: 0.75rem;
+    }
+
+    body.croq-desktop-workstation.croq-focus-mode #croqRibbonBar,
+    body.croq-desktop-workstation.croq-focus-mode #croqPinnedContainer,
     body.croq-desktop-workstation.croq-focus-mode .croq-inspector-col {
         display: none !important;
     }
 
-    .croq-layout .croq-left-col {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        height: 100%;
-        min-height: 0;
-        overflow-y: auto;
-        padding-right: 4px;
-        overscroll-behavior: contain;
-    }
-
-    .croq-layout .croq-left-col::-webkit-scrollbar,
-    .croq-layout .croq-inspector-body::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .croq-layout .croq-left-col::-webkit-scrollbar-thumb,
-    .croq-layout .croq-inspector-body::-webkit-scrollbar-thumb {
-        background-color: var(--ngc-privacy-border);
-        border-radius: 99px;
-    }
-
-    .croq-layout .croq-tools-palette {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        overflow-x: visible;
-        gap: 6px;
-        margin-top: 0 !important;
-    }
-
-    .croq-layout .croq-tools-palette .uni-preset-chip {
-        justify-content: flex-start;
-        padding: 8px 9px;
-        font-size: 0.76rem;
-    }
-
     .croq-layout .croq-canvas-col {
+        flex: 1 1 auto;
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -4231,6 +4370,7 @@ html.modo-modal-embebido main.container {
     }
 
     .croq-layout .croq-inspector-col {
+        flex: 0 0 390px;
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -4277,19 +4417,11 @@ html.modo-modal-embebido main.container {
 }
 
 @media (min-width: 1360px) {
-    .croq-layout #step-trabajo:not(.oculto) {
-        grid-template-columns: 330px minmax(0, 1fr) 430px;
+    .croq-layout .croq-inspector-col {
+        flex: 0 0 420px;
     }
-
-    body.croq-desktop-workstation.croq-left-collapsed .croq-layout #step-trabajo:not(.oculto) {
-        grid-template-columns: minmax(0, 1fr) 430px;
     }
-
-    body.croq-desktop-workstation.croq-focus-mode .croq-layout #step-trabajo:not(.oculto) {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
+        
 /* CAJÓN FULLSCREEN DE LISTA DE MATERIALES Y CROQUIS */
 #modalListaCroquis {
     z-index: 10005;
