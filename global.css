@@ -4319,3 +4319,45 @@ html.modo-modal-embebido main.container {
         margin: 0 !important;
     }
 }
+
+/* ========================================================================== */
+/* LÁMINA A4 DE 2 PÁGINAS - MÓDULO CROQUIS (.croq-pdf-doc)                    */
+/* ========================================================================== */
+#plantilla-pdf.croq-pdf-doc {
+    width: 794px !important;
+    min-height: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    transform: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 18px;
+}
+
+#plantilla-pdf.croq-pdf-doc.is-exporting-pdf {
+    gap: 0 !important;
+    background: #ffffff !important;
+}
+
+.croq-pdf-page {
+    width: 794px;
+    height: 1122px;
+    min-height: 1122px;
+    max-height: 1122px;
+    background: #ffffff;
+    color: #0f172a;
+    padding: 24px 32px;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    position: relative;
+}
+
+#plantilla-pdf-preview-clon .croq-pdf-page {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
