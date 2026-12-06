@@ -860,6 +860,48 @@ function guardarConfigAmbiente() {
     mostrarToast('Ambiente Actualizado', `${estadoCroquis.nombre} (${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)} m)`);
 }
 
+function abrirModalEditarNombreAmbiente(desdePlantilla = false) {
+    const modal = document.getElementById('modalNombreAmbiente');
+    const input = document.getElementById('inputNombreAmbienteRapido');
+    if (!modal || !input) return;
+
+    input.value = estadoCroquis.nombre || 'Ambiente';
+    modal.dataset.desdePlantilla = desdePlantilla ? '1' : '0';
+    modal.classList.remove('oculto');
+
+    setTimeout(() => {
+        input.focus();
+        input.select();
+    }, 60);
+}
+
+function cerrarModalNombreAmbiente() {
+    const modal = document.getElementById('modalNombreAmbiente');
+    if (modal) modal.classList.add('oculto');
+}
+
+function guardarNombreAmbienteRapido() {
+    const input = document.getElementById('inputNombreAmbienteRapido');
+    const modal = document.getElementById('modalNombreAmbiente');
+    if (!input) return;
+
+    const nuevoNombre = input.value.trim();
+    if (!nuevoNombre) {
+        mostrarAlertaCorp('Nombre Vacío', 'Ingresá un nombre para identificar el ambiente.');
+        return;
+    }
+
+    if (modal?.dataset.desdePlantilla !== '1' && nuevoNombre !== estadoCroquis.nombre) {
+        registrarHistorialCroquis();
+    }
+
+    estadoCroquis.nombre = nuevoNombre;
+    cerrarModalNombreAmbiente();
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+    mostrarToast('Ambiente Renombrado', `Nombre actualizado a "${estadoCroquis.nombre}".`);
+}
+
 function abrirModalAbertura() {
     renderizarListaAberturasModal();
     document.getElementById('modalAbertura').classList.remove('oculto');
