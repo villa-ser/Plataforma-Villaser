@@ -501,80 +501,167 @@
     </div>
 </div>
 
-<!-- PLANTILLA A4 OCULTA PARA EXPORTACIÓN PDF Y VISTA PREVIA -->
-<div style="position: fixed; left: -9999px; top: 0; pointer-events: none;">
-    <div id="plantilla-pdf" style="width: 794px; min-height: 1122px; background: #ffffff; color: #0f172a; padding: 28px 34px; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; justify-content: space-between;">
-        <div>
-            <!-- Membrete Corporativo -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <img id="pdf-img-logo" src="" alt="Logo" style="max-height: 48px; max-width: 150px; object-fit: contain; display: none;">
-                    <div>
-                        <div id="pdf-text-logo" style="font-size: 18px; font-weight: 900; color: #0f172a; letter-spacing: 0.5px;">VILLASER GESTIÓN</div>
-                        <div id="pdf-header-contacto" style="font-size: 9.5px; color: #475569; line-height: 1.35; margin-top: 2px;"></div>
+<!-- PLANTILLA A4 OCULTA PARA EXPORTACIÓN PDF Y VISTA PREVIA (2 PÁGINAS) -->
+<div id="wrap-plantilla-pdf-oculta" style="position: fixed; left: -9999px; top: 0; pointer-events: none;">
+    <div id="plantilla-pdf" class="croq-pdf-doc">
+
+        <!-- ==================== PÁGINA 1: PLANO DE REPLANTEO GRANDE ==================== -->
+        <div id="pdf-pagina-1" class="croq-pdf-page">
+            <div>
+                <!-- Membrete Corporativo Página 1 -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #0f172a; padding-bottom: 10px; margin-bottom: 10px; gap: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
+                        <img id="pdf-img-logo" src="" alt="Logo" style="max-height: 54px; max-width: 155px; object-fit: contain; display: none; flex-shrink: 0;">
+                        <div style="min-width: 0;">
+                            <div id="pdf-text-logo" style="font-size: 17px; font-weight: 900; color: #0f172a; letter-spacing: 0.4px; line-height: 1.15;">VILLASER GESTIÓN</div>
+                            <div id="pdf-header-slogan" style="font-size: 10px; font-weight: 700; font-style: italic; color: #1d4ed8; margin-top: 2px;">¡Electricidad Segura, Hogar Tranquilo!</div>
+                            <div id="pdf-header-contacto" style="font-size: 9px; color: #475569; line-height: 1.35; margin-top: 2px;"></div>
+                        </div>
+                    </div>
+                    <div style="text-align: right; flex-shrink: 0;">
+                        <div style="display: inline-block; background: #0f172a; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; padding: 4px 10px; border-radius: 4px; text-transform: uppercase;">Croquis de Replanteo 2.5D</div>
+                        <div id="pdf-sub-ambiente" style="font-size: 10px; font-weight: 700; color: #1e293b; margin-top: 4px;">Ambiente</div>
+                        <div style="font-size: 9px; color: #64748b; margin-top: 2px;">Fecha: <strong id="pdf-fecha">-</strong> &nbsp;|&nbsp; <strong>Pág. 1 de 2</strong></div>
                     </div>
                 </div>
-                <div style="text-align: right;">
-                    <div style="font-size: 13px; font-weight: 800; color: #1d4ed8; text-transform: uppercase;">Croquis de Replanteo 2.5D</div>
-                    <div id="pdf-sub-ambiente" style="font-size: 10px; font-weight: 700; color: #334155; margin-top: 2px;">Ambiente</div>
-                    <div style="font-size: 9.5px; color: #64748b; margin-top: 2px;">Fecha: <strong id="pdf-fecha">-</strong></div>
+
+                <!-- Ficha Completa del Cliente y Obra -->
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10px;">
+                    <tr>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; width: 15%; font-weight: 700; color: #334155;">Cliente:</td>
+                        <td id="pdf-cliente" style="padding: 4px 8px; border: 1px solid #cbd5e1; width: 35%; font-weight: 600;">-</td>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; width: 16%; font-weight: 700; color: #334155;">Teléfono:</td>
+                        <td id="pdf-cliente-tel" style="padding: 4px 8px; border: 1px solid #cbd5e1; width: 34%;">-</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #334155;">Dirección:</td>
+                        <td id="pdf-dir" style="padding: 4px 8px; border: 1px solid #cbd5e1;">-</td>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #334155;">Proyecto / Sector:</td>
+                        <td id="pdf-proyecto-sector" style="padding: 4px 8px; border: 1px solid #cbd5e1;">-</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #334155;">Ambiente:</td>
+                        <td id="pdf-proyecto" colspan="3" style="padding: 4px 8px; border: 1px solid #cbd5e1; font-weight: 700; color: #0f172a;">-</td>
+                    </tr>
+                </table>
+
+                <!-- Plano SVG Vectorial Grande (Protagonista Página 1) -->
+                <div style="border: 1.5px solid #94a3b8; border-radius: 8px; padding: 10px; background: #ffffff; margin-bottom: 8px; text-align: center;">
+                    <div id="pdf-svg-container" style="width: 100%; height: 645px; display: flex; justify-content: center; align-items: center;"></div>
+                </div>
+
+                <!-- Referencias Rápidas de Replanteo -->
+                <div style="border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 5px; padding: 6px 10px; font-size: 9px; color: #334155; line-height: 1.35;">
+                    <strong>Cotas y Referencias:</strong> <span id="pdf-notas-p1">Cotas en metros desde ejes interiores. Alturas estándar AEA 90364: llaves 1,10 m, tomas 0,30 m, apliques 2,10 m NPT. Ver cómputo detallado de materiales en Página 2.</span>
                 </div>
             </div>
 
-            <!-- Ficha de Obra -->
-            <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10px;">
-                <tr>
-                    <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; width: 15%; font-weight: 700;">Cliente:</td>
-                    <td id="pdf-cliente" style="padding: 4px 8px; border: 1px solid #cbd5e1; width: 35%;">-</td>
-                    <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; width: 15%; font-weight: 700;">Dirección:</td>
-                    <td id="pdf-dir" style="padding: 4px 8px; border: 1px solid #cbd5e1; width: 35%;">-</td>
-                </tr>
-                <tr>
-                    <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700;">Ambiente:</td>
-                    <td id="pdf-proyecto" colspan="3" style="padding: 4px 8px; border: 1px solid #cbd5e1; font-weight: 600;">-</td>
-                </tr>
-            </table>
-
-            <!-- Plano SVG Vectorial -->
-            <div style="border: 1.5px solid #94a3b8; border-radius: 6px; padding: 6px; background: #ffffff; margin-bottom: 10px; text-align: center;">
-                <div id="pdf-svg-container" style="width: 100%; max-height: 430px; display: flex; justify-content: center; align-items: center;"></div>
-            </div>
-
-            <!-- Tabla de Cómputo de Materiales -->
-            <div style="font-size: 10.5px; font-weight: 800; color: #0f172a; margin-bottom: 4px; text-transform: uppercase;">
-                Cómputo Estimado de Materiales (2.5D con Desperdicio)
-            </div>
-            <table style="width: 100%; border-collapse: collapse; font-size: 9.5px; margin-bottom: 10px;">
-                <thead>
-                    <tr style="background: #0f172a; color: #ffffff;">
-                        <th style="padding: 4px 6px; border: 1px solid #0f172a; text-align: left; width: 18%;">Rubro</th>
-                        <th style="padding: 4px 6px; border: 1px solid #0f172a; text-align: left;">Descripción Técnica</th>
-                        <th style="padding: 4px 6px; border: 1px solid #0f172a; text-align: center; width: 11%;">Cant.</th>
-                        <th style="padding: 4px 6px; border: 1px solid #0f172a; text-align: center; width: 11%;">Unid.</th>
-                    </tr>
-                </thead>
-                <tbody id="pdf-tbody-computo"></tbody>
-            </table>
-
-            <!-- Notas Técnicas -->
-            <div style="border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 4px; padding: 6px 8px; font-size: 9px; color: #334155;">
-                <strong>Referencias y Notas:</strong> <span id="pdf-notas-texto">-</span>
+            <!-- Pie de Lámina Página 1 -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 8px; font-size: 9px; color: #64748b;">
+                <div>
+                    <div id="pdf-slogan" style="font-weight: 700; color: #0f172a;">¡Electricidad Segura, Hogar Tranquilo!</div>
+                    <div id="pdf-tel-footer">villaser.com.ar</div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="border-top: 1px solid #475569; padding-top: 3px; min-width: 190px; text-align: center; font-weight: 700; color: #0f172a;" id="pdf-firma-prof-nombre">PROFESIONAL RESPONSABLE</div>
+                    <div id="pdf-firma-prof-mat" style="text-align: center; font-size: 8.5px;">Firma y Sello</div>
+                </div>
             </div>
         </div>
 
-        <!-- Pie de Lámina -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 10px; font-size: 9px; color: #64748b;">
+        <!-- ==================== PÁGINA 2: CÓMPUTO DE MATERIALES Y NOTAS ==================== -->
+        <div id="pdf-pagina-2" class="croq-pdf-page">
             <div>
-                <div id="pdf-slogan" style="font-weight: 700; color: #0f172a;">¡Electricidad Segura, Hogar Tranquilo!</div>
-                <div id="pdf-tel-footer">villaser.com.ar</div>
+                <!-- Membrete Corporativo Página 2 -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #0f172a; padding-bottom: 10px; margin-bottom: 10px; gap: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
+                        <img id="pdf-img-logo-p2" src="" alt="Logo" style="max-height: 54px; max-width: 155px; object-fit: contain; display: none; flex-shrink: 0;">
+                        <div style="min-width: 0;">
+                            <div id="pdf-text-logo-p2" style="font-size: 17px; font-weight: 900; color: #0f172a; letter-spacing: 0.4px; line-height: 1.15;">VILLASER GESTIÓN</div>
+                            <div id="pdf-header-slogan-p2" style="font-size: 10px; font-weight: 700; font-style: italic; color: #1d4ed8; margin-top: 2px;">¡Electricidad Segura, Hogar Tranquilo!</div>
+                            <div id="pdf-header-contacto-p2" style="font-size: 9px; color: #475569; line-height: 1.35; margin-top: 2px;"></div>
+                        </div>
+                    </div>
+                    <div style="text-align: right; flex-shrink: 0;">
+                        <div style="display: inline-block; background: #0f172a; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; padding: 4px 10px; border-radius: 4px; text-transform: uppercase;">Cómputo de Materiales 2.5D</div>
+                        <div id="pdf-sub-ambiente-p2" style="font-size: 10px; font-weight: 700; color: #1e293b; margin-top: 4px;">Ambiente</div>
+                        <div style="font-size: 9px; color: #64748b; margin-top: 2px;">Fecha: <strong id="pdf-fecha-p2">-</strong> &nbsp;|&nbsp; <strong>Pág. 2 de 2</strong></div>
+                    </div>
+                </div>
+
+                <!-- Ficha Resumida de Obra en Página 2 -->
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9.5px;">
+                    <tr>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; width: 13%; font-weight: 700;">Cliente:</td>
+                        <td id="pdf-cliente-p2" style="padding: 4px 8px; border: 1px solid #cbd5e1; width: 37%; font-weight: 600;">-</td>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; width: 14%; font-weight: 700;">Dirección:</td>
+                        <td id="pdf-dir-p2" style="padding: 4px 8px; border: 1px solid #cbd5e1; width: 36%;">-</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700;">Sector:</td>
+                        <td id="pdf-ambiente-p2" colspan="3" style="padding: 4px 8px; border: 1px solid #cbd5e1; font-weight: 600;">-</td>
+                    </tr>
+                </table>
+
+                <!-- KPIs del Replanteo -->
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;">
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; text-align: center;">
+                        <div style="font-size: 8.5px; color: #64748b; font-weight: 700; text-transform: uppercase;">Bocas / Cajas</div>
+                        <div id="pdf-kpi-cajas" style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">0</div>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; text-align: center;">
+                        <div style="font-size: 8.5px; color: #64748b; font-weight: 700; text-transform: uppercase;">Tramos Cañería</div>
+                        <div id="pdf-kpi-tramos" style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">0</div>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; text-align: center;">
+                        <div style="font-size: 8.5px; color: #64748b; font-weight: 700; text-transform: uppercase;">Caño Total</div>
+                        <div id="pdf-kpi-cano" style="font-size: 13px; font-weight: 800; color: #1d4ed8; margin-top: 2px;">0 m</div>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; text-align: center;">
+                        <div style="font-size: 8.5px; color: #64748b; font-weight: 700; text-transform: uppercase;">Desperdicio</div>
+                        <div id="pdf-kpi-desp" style="font-size: 13px; font-weight: 800; color: #059669; margin-top: 2px;">+10%</div>
+                    </div>
+                </div>
+
+                <!-- Tabla Completa de Cómputo de Materiales -->
+                <div style="font-size: 11px; font-weight: 800; color: #0f172a; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.3px;">
+                    Listado de Materiales Estimados (Cómputo 2.5D con Desperdicio)
+                </div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 12px;">
+                    <thead>
+                        <tr style="background: #0f172a; color: #ffffff;">
+                            <th style="padding: 6px 8px; border: 1px solid #0f172a; text-align: left; width: 18%;">Rubro</th>
+                            <th style="padding: 6px 8px; border: 1px solid #0f172a; text-align: left;">Descripción Técnica</th>
+                            <th style="padding: 6px 8px; border: 1px solid #0f172a; text-align: center; width: 11%;">Cant.</th>
+                            <th style="padding: 6px 8px; border: 1px solid #0f172a; text-align: center; width: 11%;">Unid.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pdf-tbody-computo"></tbody>
+                </table>
+
+                <!-- Notas Técnicas y Observaciones -->
+                <div style="border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 8px 10px; font-size: 9.5px; color: #334155; line-height: 1.4;">
+                    <strong>Observaciones y Notas Técnicas:</strong><br>
+                    <span id="pdf-notas-texto">-</span>
+                </div>
             </div>
-            <div style="text-align: right;">
-                <div style="border-top: 1px solid #475569; padding-top: 3px; min-width: 180px; text-align: center; font-weight: 700; color: #0f172a;" id="pdf-firma-prof-nombre">PROFESIONAL RESPONSABLE</div>
-                <div id="pdf-firma-prof-mat" style="text-align: center; font-size: 8.5px;">Firma y Sello</div>
+
+            <!-- Pie de Lámina Página 2 -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 10px; font-size: 9px; color: #64748b;">
+                <div>
+                    <div id="pdf-slogan-p2" style="font-weight: 700; color: #0f172a;">¡Electricidad Segura, Hogar Tranquilo!</div>
+                    <div id="pdf-tel-footer-p2">villaser.com.ar</div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="border-top: 1px solid #475569; padding-top: 3px; min-width: 190px; text-align: center; font-weight: 700; color: #0f172a;" id="pdf-firma-prof-nombre-p2">PROFESIONAL RESPONSABLE</div>
+                    <div id="pdf-firma-prof-mat-p2" style="text-align: center; font-size: 8.5px;">Firma y Sello</div>
+                </div>
             </div>
         </div>
+
     </div>
 </div>
+    
 
 <!-- MODAL: MEDIDAS DEL AMBIENTE -->
 <div id="modalAmbiente" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
