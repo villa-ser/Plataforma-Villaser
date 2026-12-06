@@ -190,13 +190,27 @@
                 </div>
 
                 <!-- Pulsadores y protecciones en vivo durante simulación móvil -->
-                <div id="mobileLiveControlsWrap" class="oculto">
+                <div id="mobileLiveControlsWrap" class="sim-live-deck oculto">
                     <div id="mobileCascadeUltimoEvento" class="sim-mobile-hint">
                         <i class="fa-solid fa-hand-pointer"></i>
                         <span>Tocá protecciones o pulsadores abajo o directo en el plano:</span>
                     </div>
-                    <div id="mobilePulsadoresRapidos" class="sim-mobile-buttons"></div>
+
+                    <div id="mobilePotenciaGroup" class="sim-live-group oculto">
+                        <div class="sim-live-group-label">
+                            <i class="fa-solid fa-bolt"></i> Potencia y Protecciones
+                        </div>
+                        <div id="mobileBotonesPotencia" class="sim-mobile-buttons-grid"></div>
+                    </div>
+
+                    <div id="mobileComandoGroup" class="sim-live-group oculto">
+                        <div class="sim-live-group-label">
+                            <i class="fa-solid fa-hand-pointer"></i> Mando y Comando
+                        </div>
+                        <div id="mobileBotonesComando" class="sim-mobile-buttons-grid"></div>
+                    </div>
                 </div>
+                
             </div>
         </section>
 
