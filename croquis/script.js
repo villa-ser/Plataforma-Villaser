@@ -2610,7 +2610,7 @@ function abrirVistaPreviaMobile() {
     const clon = plantilla.cloneNode(true);
     clon.id = 'plantilla-pdf-preview-clon';
     clon.classList.remove('oculto');
-    clon.style.display = 'block';
+    clon.classList.remove('is-exporting-pdf');
     cont.appendChild(clon);
 
     const anchoDisp = Math.max(320, window.innerWidth - 32);
