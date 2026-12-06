@@ -2672,10 +2672,13 @@ async function convertirSvgCroquisAImagen() {
     if (!svgEl) return () => {};
 
     const svgClon = svgEl.cloneNode(true);
+    svgClon.removeAttribute('style');
     svgClon.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svgClon.setAttribute('viewBox', '0 0 500 490');
+    svgClon.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svgClon.setAttribute('width', '500');
     svgClon.setAttribute('height', '490');
-    svgClon.style.transform = '';
+    svgClon.style.fontFamily = '"Segoe UI", Arial, sans-serif';
 
     const xml = new XMLSerializer().serializeToString(svgClon);
     const dataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<?xml version="1.0" encoding="UTF-8"?>\n${xml}`);
@@ -2706,7 +2709,7 @@ async function convertirSvgCroquisAImagen() {
         const imgFinal = document.createElement('img');
         imgFinal.src = pngDataUrl;
         imgFinal.alt = 'Croquis de Replanteo';
-        imgFinal.style.cssText = 'width: 645px; height: 632px; max-width: 100%; display: block; margin: 0 auto;';
+        imgFinal.style.cssText = 'width: 592px; height: 580px; max-width: 100%; max-height: 100%; display: block; margin: 0 auto;';
         contenedor.innerHTML = '';
         contenedor.appendChild(imgFinal);
 
@@ -2715,8 +2718,8 @@ async function convertirSvgCroquisAImagen() {
         console.warn('Error rasterizando SVG de croquis:', e);
         return () => { contenedor.innerHTML = svgOriginalHTML; };
     }
-                                                  }
-    
+}
+
 // ==========================================================================
 // SINCRONIZACIÓN DE LÁMINA A4 (2 PÁGINAS) Y EXPORTACIÓN PDF
 // ==========================================================================
