@@ -131,6 +131,7 @@ function arrancarModuloCroquis() {
     }
 
     generarMenuInferiorLocal();
+    inicializarRibbonCroquis();
     inicializarZoomTactilPlano();
     inicializarControlesDesktopCroquis();
     sincronizarControlesModoInteraccion();
