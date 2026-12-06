@@ -714,6 +714,23 @@
     </div>
 </div>
 
+<!-- MODAL: EDITAR NOMBRE DEL AMBIENTE (RÁPIDO AL ELEGIR PLANTILLA O TOCAR TÍTULO) -->
+<div id="modalNombreAmbiente" class="modal-overlay oculto gpu-accel" style="z-index: 10016;">
+    <div class="corp-modal-card" style="border-left: 4px solid var(--ngc-neon);">
+        <h3><i class="fa-solid fa-pen-to-square corp-accent-color"></i> Nombre del Ambiente</h3>
+        <p style="font-size: 0.82rem; margin-bottom: 10px;">Personalizá el nombre del ambiente para identificarlo en el plano y en el PDF:</p>
+        <div class="row-group" style="margin-bottom: 12px;">
+            <label>Nombre en Plano y Lámina PDF</label>
+            <input type="text" id="inputNombreAmbienteRapido" class="corp-input" placeholder="Ej: Dormitorio 2 / Cocina Planta Baja" onkeydown="if(event.key==='Enter'){ event.preventDefault(); guardarNombreAmbienteRapido(); }">
+        </div>
+        <div class="corp-modal-actions" style="flex-direction: row; gap: 10px;">
+            <button type="button" class="corp-btn" style="flex: 1;" onclick="cerrarModalNombreAmbiente()">Mantener</button>
+            <button type="button" class="corp-btn primary-action" style="flex: 1;" onclick="guardarNombreAmbienteRapido()">Aplicar</button>
+        </div>
+    </div>
+</div>
+                
+                
 <!-- MODAL: ABERTURAS (PUERTAS Y VENTANAS) -->
 <div id="modalAbertura" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
     <div class="corp-modal-card" style="max-height: 88vh; overflow-y: auto;">
