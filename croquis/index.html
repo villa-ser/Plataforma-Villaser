@@ -443,26 +443,65 @@
 
                     <!-- Barra contextual de caja seleccionada (DEBAJO del dibujo) -->
                     <div id="ui-barra-seleccion" class="croq-sel-bar oculto">
-                        <div style="min-width: 0; flex: 1;">
-                            <div id="ui-sel-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-neon); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">[B1] Boca</div>
-                            <div id="ui-sel-sub" style="font-size: 0.7rem; color: var(--ngc-text-faded);">X: 0,00 m • Y: 0,00 m</div>
-                        </div>
-                        <div style="display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end;">
-                            <button type="button" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(-0.05)" title="Bajar altura Z (-5 cm)">
-                                Z-
-                            </button>
-                            <button type="button" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(0.05)" title="Subir altura Z (+5 cm)">
-                                Z+
-                            </button>
-                            <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarElemento()" title="Configurar">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button type="button" class="corp-btn-small" onclick="duplicarElementoSeleccionado()" title="Duplicar caja">
-                                <i class="fa-solid fa-copy"></i>
-                            </button>
-                            <button type="button" class="corp-btn-small danger" onclick="eliminarElementoSeleccionado()" title="Eliminar caja (Supr)">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
+                        <div class="croq-sel-bar-layout">
+                            <!-- Columna Izquierda: Datos y Botones de Acción -->
+                            <div class="croq-sel-info-col">
+                                <div style="min-width: 0;">
+                                    <div id="ui-sel-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-neon); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">[B1] Boca</div>
+                                    <div id="ui-sel-sub" style="font-size: 0.7rem; color: var(--ngc-text-faded);">X: 0,00 m • Y: 0,00 m</div>
+                                </div>
+                                <div class="croq-sel-actions-row">
+                                    <button type="button" id="btnZMenos" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(-0.05)" title="Bajar altura Z (-5 cm)">
+                                        Z-
+                                    </button>
+                                    <button type="button" id="btnZMas" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(0.05)" title="Subir altura Z (+5 cm)">
+                                        Z+
+                                    </button>
+                                    <button type="button" id="btnFijarElemento" class="corp-btn-small croq-btn-fijar" onclick="toggleFijarElementoSeleccionado()" title="Fijar posición para evitar movimientos accidentales">
+                                        <i class="fa-solid fa-lock-open"></i> Fijar
+                                    </button>
+                                    <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarElemento()" title="Configurar">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button type="button" class="corp-btn-small" onclick="duplicarElementoSeleccionado()" title="Duplicar caja">
+                                        <i class="fa-solid fa-copy"></i>
+                                    </button>
+                                    <button type="button" class="corp-btn-small danger" onclick="eliminarElementoSeleccionado()" title="Eliminar caja (Supr)">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Columna Derecha: Joystick Direccional + Selector de Paso -->
+                            <div id="croqJoystickCluster" class="croq-joystick-cluster">
+                                <div class="croq-joystick-pad" role="group" aria-label="Mover elemento en el plano">
+                                    <span></span>
+                                    <button type="button" class="croq-joy-btn" onclick="moverElementoJoystick(0, -1)" title="Mover arriba en el plano">
+                                        <i class="fa-solid fa-caret-up"></i>
+                                    </button>
+                                    <span></span>
+
+                                    <button type="button" class="croq-joy-btn" onclick="moverElementoJoystick(-1, 0)" title="Mover a la izquierda en el plano">
+                                        <i class="fa-solid fa-caret-left"></i>
+                                    </button>
+                                    <span class="croq-joy-center" title="Eje analógico"></span>
+                                    <button type="button" class="croq-joy-btn" onclick="moverElementoJoystick(1, 0)" title="Mover a la derecha en el plano">
+                                        <i class="fa-solid fa-caret-right"></i>
+                                    </button>
+
+                                    <span></span>
+                                    <button type="button" class="croq-joy-btn" onclick="moverElementoJoystick(0, 1)" title="Mover abajo en el plano">
+                                        <i class="fa-solid fa-caret-down"></i>
+                                    </button>
+                                    <span></span>
+                                </div>
+
+                                <div class="croq-joy-steps" role="group" aria-label="Paso de desplazamiento">
+                                    <button type="button" id="btnPaso10" class="croq-step-pill" onclick="cambiarPasoJoystick(0.10)">10 cm</button>
+                                    <button type="button" id="btnPaso5" class="croq-step-pill active" onclick="cambiarPasoJoystick(0.05)">5 cm</button>
+                                    <button type="button" id="btnPaso1" class="croq-step-pill" onclick="cambiarPasoJoystick(0.01)">1 cm</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
