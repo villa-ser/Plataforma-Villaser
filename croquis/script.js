@@ -1537,7 +1537,9 @@ function calcularComputo25D() {
         else if (el.tipo === 'APLIQUE') octoChicas++;
         else if (el.tipo === 'CAJA_PASO') cajasPaso++;
         else if (el.tipo === 'TABLERO') gabinetes++;
-        else {
+        else if (el.tipo === 'ALIM_AMBIENTE') {
+            // Punto de acometida / llegada de línea al ambiente: no agrega caja ni bastidor extra
+        } else {
             rect10x5++;
             if (el.tipo === 'LLAVE_1P') modPunto += 1;
             else if (el.tipo === 'LLAVE_2P') modPunto += 2;
@@ -1598,7 +1600,7 @@ function calcularComputo25D() {
     });
 
     return { canoNeto, canoTotal, items };
-}
+        }
 
 // ==========================================================================
 // INTERACCIÓN TÁCTIL Y CONVERSIÓN DE COORDENADAS SVG (2D Y 3D CUBO)
