@@ -3968,6 +3968,23 @@ html.modo-modal-embebido main.container {
     color: var(--ngc-neon);
 }
 
+/* Etiquetas de botones del lienzo: solo icono en móvil, icono + nombre en PC */
+.croq-tool-label {
+    display: none;
+}
+
+@media (min-width: 992px) {
+    .croq-tool-label {
+        display: inline;
+    }
+}
+
+/* Barra contextual debajo del lienzo sin desplazar el dibujo */
+.croq-canvas-col .croq-sel-bar {
+    margin-top: 8px;
+    margin-bottom: 0;
+}
+
 /* BARRA SUPERIOR ESTILO WINDOWS RIBBON (3 BOTONES + ACORDEÓN) */
 .croq-ribbon-wrapper {
     position: relative;
