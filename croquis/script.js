@@ -2783,16 +2783,16 @@ function actualizarVistaPreviaPDF() {
         setText(`pdf-firma-prof-mat${suf}`, profMatricula ? `Mat.: ${profMatricula}` : 'Firma y Sello');
     });
 
-    // 2. Datos del cliente, ambiente y medidas
-    const cliNombre = (estadoCroquis.cliNombre || document.getElementById('cliNombre')?.value || '').trim() || 'Sin especificar';
-    const cliDir = (estadoCroquis.cliDireccion || document.getElementById('cliDireccion')?.value || '').trim() || '-';
-    const cliProy = (estadoCroquis.cliProyecto || document.getElementById('cliProyecto')?.value || '').trim() || '-';
+    // 2. Datos del cliente, ambiente y medidas reales
+    const cliNombre = (document.getElementById('cliNombre')?.value || '').trim() || 'Sin especificar';
+    const cliDir = (document.getElementById('cliDireccion')?.value || '').trim() || '-';
+    const cliProy = (document.getElementById('cliProyecto')?.value || '').trim() || '-';
     const telCli = (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual) ? telefonoClienteActual : '-';
 
-    const ambNombre = (estadoCroquis.ambNombre || document.getElementById('ambNombre')?.value || 'Ambiente').trim();
-    const ancho = parseFloat(estadoCroquis.ambAncho) || 3.50;
-    const largo = parseFloat(estadoCroquis.ambLargo) || 3.20;
-    const alto = parseFloat(estadoCroquis.ambAlto) || 2.60;
+    const ambNombre = (estadoCroquis.nombre || document.getElementById('ambNombre')?.value || 'Ambiente').trim();
+    const ancho = parseFloat(estadoCroquis.ancho) || 3.50;
+    const largo = parseFloat(estadoCroquis.largo) || 3.20;
+    const alto = parseFloat(estadoCroquis.alto) || 2.60;
     const sup = (ancho * largo).toFixed(2);
     const fechaHoy = new Date().toLocaleDateString('es-AR');
 
@@ -2813,7 +2813,7 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-proyecto', detalleAmbiente);
     setText('pdf-ambiente-p2', detalleAmbiente);
 
-    // 3. Clonar/generar el plano SVG limpio dentro de Página 1 (#pdf-svg-container)
+    // 3. Generar el plano SVG limpio dentro de Página 1 (#pdf-svg-container)
     const pdfSvgCont = document.getElementById('pdf-svg-container');
     if (pdfSvgCont) {
         let svgMarkup = '';
@@ -2838,16 +2838,14 @@ function actualizarVistaPreviaPDF() {
         if (svgInsertado) {
             svgInsertado.style.width = '100%';
             svgInsertado.style.height = '100%';
-            svgInsertado.style.maxHeight = '625px';
+            svgInsertado.style.maxHeight = '580px';
             svgInsertado.style.display = 'block';
             svgInsertado.style.margin = '0 auto';
         }
     }
 
     // 4. KPIs y Tabla de Cómputo de Materiales en Página 2
-    const cajas = Array.isArray(estadoCroquis.elementos)
-        ? estadoCroquis.elementos
-        : (Array.isArray(estadoCroquis.nodos) ? estadoCroquis.nodos : []);
+    const cajas = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos : [];
     const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
 
     let itemsComputo = [];
@@ -2859,16 +2857,21 @@ function actualizarVistaPreviaPDF() {
             itemsComputo = resComp;
         } else if (resComp && Array.isArray(resComp.items)) {
             itemsComputo = resComp.items;
-            const mCano = resComp.metrosCanoConDesp ?? resComp.totalCanoConDesp ?? resComp.metrosCano;
-            if (typeof mCano === 'number') metrosCanoTexto = `${mCano.toFixed(1)} m`;
+            const mCano = resComp.canoTotal ?? resComp.metrosCanoConDesp ?? resComp.canoNeto;
+            if (typeof mCano === 'number') metrosCanoTexto = `${mCano} m`;
         }
     }
 
     if (typeof materialesEditadosDesdeCatalogo !== 'undefined' && Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0) {
-        itemsComputo = materialesEditadosDesdeCatalogo;
+        itemsComputo = materialesEditadosDesdeCatalogo.map(it => ({
+            rubro: (it.nota || 'Catálogo').split('•')[0].trim() || 'Catálogo',
+            desc: it.material || '',
+            cant: Number(it.cantidad || 1),
+            unid: it.unidad || 'UNID'
+        }));
     }
 
-    const rawDesp = Number(estadoCroquis.desperdicio ?? estadoCroquis.ambDesperdicio ?? document.getElementById('ambDesperdicio')?.value ?? 10);
+    const rawDesp = Number(estadoCroquis.desperdicio ?? document.getElementById('ambDesperdicio')?.value ?? 10);
     const despPct = rawDesp > 0 && rawDesp < 1 ? Math.round(rawDesp * 100) : Math.round(rawDesp || 10);
 
     setText('pdf-kpi-cajas', String(cajas.length));
@@ -2891,7 +2894,7 @@ function actualizarVistaPreviaPDF() {
                 const rubro = esc(it.rubro || it.categoria || 'Material');
                 const desc = esc(it.desc || it.descripcion || it.material || '-');
                 const cant = esc(it.cant ?? it.cantidad ?? it.neto ?? '-');
-                const unid = esc(it.unid || it.unidad || it.unidadMateriales || 'unid.');
+                const unid = esc(it.unid || it.unidad || it.unidadMateriales || 'UNID');
                 return `
                     <tr style="background: ${bg};">
                         <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-weight: 700; color: #334155;">${rubro}</td>
@@ -2905,13 +2908,14 @@ function actualizarVistaPreviaPDF() {
 
     // 5. Notas Técnicas en ambas hojas
     const obsEl = document.getElementById('obsGenerales');
-    const obsTexto = (obsEl ? obsEl.value : (estadoCroquis.obsGenerales || '')).trim();
+    const obsTexto = (obsEl ? obsEl.value : '').trim();
     const notaDefaultP1 = 'Cotas en metros desde ejes interiores. Alturas estándar AEA 90364: llaves 1,10 m, tomas 0,30 m, apliques 2,10 m NPT. Ver cómputo detallado de materiales en Página 2.';
     const notaDefaultP2 = 'Cotas expresadas en metros desde ejes interiores. Conductores IRAM NM 247-3 y canalizaciones según Reglamentación AEA 90364-7-770.';
 
     setText('pdf-notas-p1', obsTexto || notaDefaultP1);
     setText('pdf-notas-texto', obsTexto || notaDefaultP2);
-}
+        }
+        
 
 async function ejecutarDescargaPDF() {
     const btn = document.getElementById('btnConfirmarDescargaPDF');
