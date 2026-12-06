@@ -15,17 +15,18 @@ const STORAGE_KEY_CLIENTE_GLOBAL = 'villaser_cliente_global';
 const MAX_HISTORIAL_CROQUIS = 25;
 
 const PRESETS_ELEMENTOS = {
-    BOCA_TECHO: { nombre: 'Boca de Centro (Techo)', prefijo: 'B',  zDefault: 2.60, circ: 'C1', pared: false },
-    APLIQUE:    { nombre: 'Aplique de Pared',       prefijo: 'AP', zDefault: 2.10, circ: 'C1', pared: true  },
-    LLAVE_1P:   { nombre: 'Llave 1 Punto',          prefijo: 'LL', zDefault: 1.10, circ: 'C1', pared: true  },
-    LLAVE_2P:   { nombre: 'Llave 2 Puntos',         prefijo: 'LL', zDefault: 1.10, circ: 'C1', pared: true  },
-    LLAVE_3P:   { nombre: 'Llave 3 Puntos',         prefijo: 'LL', zDefault: 1.10, circ: 'C1', pared: true  },
-    LLAVE_COMB: { nombre: 'Llave Combinación',      prefijo: 'LC', zDefault: 1.10, circ: 'C1', pared: true  },
-    TOMA_10A:   { nombre: 'Toma Simple 10A',        prefijo: 'T',  zDefault: 0.30, circ: 'C2', pared: true  },
-    TOMA_DOBLE: { nombre: 'Toma Doble 2×10A',       prefijo: 'T',  zDefault: 0.30, circ: 'C2', pared: true  },
-    TOMA_20A:   { nombre: 'Toma Especial 20A',      prefijo: 'TE', zDefault: 1.10, circ: 'C3', pared: true  },
-    TABLERO:    { nombre: 'Tablero Seccional',      prefijo: 'TS', zDefault: 1.50, circ: 'TS', pared: true  },
-    CAJA_PASO:  { nombre: 'Caja de Paso / Deriv.',  prefijo: 'CP', zDefault: 2.20, circ: 'C1', pared: true  }
+    BOCA_TECHO:    { nombre: 'Boca de Centro (Techo)', prefijo: 'B',  zDefault: 2.60, circ: 'C1', pared: false },
+    APLIQUE:       { nombre: 'Aplique de Pared',       prefijo: 'AP', zDefault: 2.10, circ: 'C1', pared: true  },
+    LLAVE_1P:      { nombre: 'Llave 1 Punto',          prefijo: 'LL', zDefault: 1.10, circ: 'C1', pared: true  },
+    LLAVE_2P:      { nombre: 'Llave 2 Puntos',         prefijo: 'LL', zDefault: 1.10, circ: 'C1', pared: true  },
+    LLAVE_3P:      { nombre: 'Llave 3 Puntos',         prefijo: 'LL', zDefault: 1.10, circ: 'C1', pared: true  },
+    LLAVE_COMB:    { nombre: 'Llave Combinación',      prefijo: 'LC', zDefault: 1.10, circ: 'C1', pared: true  },
+    TOMA_10A:      { nombre: 'Toma Simple 10A',        prefijo: 'T',  zDefault: 0.30, circ: 'C2', pared: true  },
+    TOMA_DOBLE:    { nombre: 'Toma Doble 2×10A',       prefijo: 'T',  zDefault: 0.30, circ: 'C2', pared: true  },
+    TOMA_20A:      { nombre: 'Toma Especial 20A',      prefijo: 'TE', zDefault: 1.10, circ: 'C3', pared: true  },
+    TABLERO:       { nombre: 'Tablero Seccional',      prefijo: 'TS', zDefault: 1.50, circ: 'TS', pared: true  },
+    CAJA_PASO:     { nombre: 'Caja de Paso / Deriv.',  prefijo: 'CP', zDefault: 2.20, circ: 'C1', pared: true  },
+    ALIM_AMBIENTE: { nombre: 'Acometida / Alim. Amb.', prefijo: 'AL', zDefault: 2.40, circ: 'C1', pared: true  }
 };
 
 const ROLES_TRAMO_LABEL = {
