@@ -1362,21 +1362,43 @@ function activarBannerFallaSim(mensaje) {
 }
 
 function actualizarControlesRapidosMovil() {
-    const cont = document.getElementById('mobilePulsadoresRapidos');
-    if (!cont || typeof IEC_CATALOGO === 'undefined') return;
-    cont.innerHTML = '';
-    if (!estadoSim.simulating) return;
+    const contPotencia = document.getElementById('mobileBotonesPotencia');
+    const contComando = document.getElementById('mobileBotonesComando');
+    const grpPotencia = document.getElementById('mobilePotenciaGroup');
+    const grpComando = document.getElementById('mobileComandoGroup');
+
+    if (!contPotencia || !contComando || typeof IEC_CATALOGO === 'undefined') return;
+
+    contPotencia.innerHTML = '';
+    contComando.innerHTML = '';
+
+    if (!estadoSim.simulating) {
+        grpPotencia?.classList.add('oculto');
+        grpComando?.classList.add('oculto');
+        return;
+    }
+
+    let cantPotencia = 0;
+    let cantComando = 0;
 
     estadoSim.components.forEach(comp => {
         const def = IEC_CATALOGO[comp.type];
         if (!def || !def.interactive) return;
 
+        const esPotencia = def.categoria === 'Protecciones'
+            || def.interactive === 'TRIP_TOGGLE'
+            || comp.type.startsWith('TERMICA_')
+            || comp.type.startsWith('GUARDAMOTOR_')
+            || comp.type.startsWith('DIFERENCIAL_')
+            || comp.type === 'RELE_TERMICO_3P';
+
+        const claseGrupo = esPotencia ? 'is-power' : 'is-cmd';
         const btn = document.createElement('button');
         btn.type = 'button';
 
         if (def.interactive === 'TRIP_TOGGLE') {
             const tripped = comp.closed === false;
-            btn.className = `sim-touch-btn ${tripped ? 'is-nc' : 'is-on'}`;
+            btn.className = `sim-touch-btn ${claseGrupo} ${tripped ? 'is-nc' : 'is-on'}`;
             btn.textContent = `${comp.tag} (${tripped ? 'DISPARADO' : 'OK'})`;
             btn.onclick = () => {
                 comp.closed = !comp.closed;
@@ -1384,7 +1406,7 @@ function actualizarControlesRapidosMovil() {
                 actualizarControlesRapidosMovil();
             };
         } else if (def.interactive === 'TOGGLE' || def.interactive === 'LATCH_NC') {
-            btn.className = `sim-touch-btn ${comp.closed ? 'is-on' : ''} ${def.interactive.includes('NC') ? 'is-nc' : ''}`;
+            btn.className = `sim-touch-btn ${claseGrupo} ${comp.closed ? 'is-on' : ''} ${def.interactive.includes('NC') ? 'is-nc' : ''}`;
             btn.textContent = `${comp.tag} (${comp.closed ? 'ON' : 'OFF'})`;
             btn.onclick = () => {
                 comp.closed = !comp.closed;
@@ -1392,14 +1414,14 @@ function actualizarControlesRapidosMovil() {
                 actualizarControlesRapidosMovil();
             };
         } else if (def.interactive === 'MOMENTARY_NA') {
-            btn.className = `sim-touch-btn ${comp.closed ? 'is-on' : ''}`;
+            btn.className = `sim-touch-btn ${claseGrupo} ${comp.closed ? 'is-on' : ''}`;
             btn.textContent = `${comp.tag} (Pulsar)`;
             btn.onpointerdown = () => {
                 comp.closed = true;
                 btn.classList.add('is-on');
                 registrarEventoCascada(`Pulsador ${comp.tag} → PRESIONADO`);
             };
-            btn.onpointerup = btn.onpointerleave = () => {
+            btn.onpointerup = btn.onpointerleave = btn.onpointercancel = () => {
                 if (comp.closed) {
                     comp.closed = false;
                     btn.classList.remove('is-on');
@@ -1407,21 +1429,31 @@ function actualizarControlesRapidosMovil() {
                 }
             };
         } else if (def.interactive === 'MOMENTARY_NC') {
-            btn.className = `sim-touch-btn is-nc`;
+            btn.className = `sim-touch-btn ${claseGrupo} is-nc`;
             btn.textContent = `${comp.tag} (Paro)`;
             btn.onpointerdown = () => {
                 comp.closed = false;
                 registrarEventoCascada(`Pulsador ${comp.tag} → PRESIONADO`);
             };
-            btn.onpointerup = btn.onpointerleave = () => {
+            btn.onpointerup = btn.onpointerleave = btn.onpointercancel = () => {
                 if (!comp.closed) {
                     comp.closed = true;
                     registrarEventoCascada(`Pulsador ${comp.tag} → SOLTADO`);
                 }
             };
         }
-        cont.appendChild(btn);
+
+        if (esPotencia) {
+            contPotencia.appendChild(btn);
+            cantPotencia++;
+        } else {
+            contComando.appendChild(btn);
+            cantComando++;
+        }
     });
+
+    grpPotencia?.classList.toggle('oculto', cantPotencia === 0);
+    grpComando?.classList.toggle('oculto', cantComando === 0);
 }
 
 function evaluarEntradaEquipoConversion(comp, def, pinMap, netPotentials, netVoltages) {
