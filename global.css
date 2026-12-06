@@ -4510,3 +4510,130 @@ html.modo-modal-embebido main.container {
 #plantilla-pdf-preview-clon .croq-pdf-page {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
+
+/* ========================================================================== */
+/* JOYSTICK DIRECCIONAL ANALÓGICO Y BOTÓN FIJAR EN BARRA DE SELECCIÓN         */
+/* ========================================================================== */
+.croq-sel-bar-layout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+}
+
+.croq-sel-info-col {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.croq-sel-actions-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.croq-btn-fijar.is-locked {
+    background: var(--ngc-warning) !important;
+    color: #0f172a !important;
+    border: 1px solid #d97706 !important;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(245, 195, 59, 0.35);
+}
+
+.croq-joystick-cluster {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    transition: opacity 0.2s ease;
+}
+
+.croq-joystick-cluster.is-locked {
+    opacity: 0.38;
+    pointer-events: none;
+}
+
+/* Carcasa circular estilo joystick analógico clásico */
+.croq-joystick-pad {
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, var(--ngc-btn-bg), var(--bg-body));
+    border: 2px solid var(--ngc-privacy-border);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 4px;
+    gap: 2px;
+    align-items: center;
+    justify-items: center;
+}
+
+.croq-joy-btn {
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 6px;
+    background: var(--ngc-glass);
+    color: var(--ngc-text-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    cursor: pointer;
+    padding: 0;
+    touch-action: manipulation;
+    transition: transform 0.08s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.croq-joy-btn:active {
+    transform: scale(0.88);
+    background: var(--ngc-neon);
+    color: #ffffff;
+    border-color: var(--ngc-neon);
+}
+
+/* Eje central tipo palanca analógica */
+.croq-joy-center {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #64748b, #1e293b);
+    border: 1.5px solid var(--ngc-privacy-border);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+
+/* Selector de paso (10 cm / 5 cm / 1 cm) */
+.croq-joy-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.croq-step-pill {
+    padding: 3px 6px;
+    min-width: 42px;
+    border-radius: 5px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-faded);
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    line-height: 1.15;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.croq-step-pill.active {
+    background: var(--ngc-neon);
+    color: #ffffff;
+    border-color: var(--ngc-neon);
+}
