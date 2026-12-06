@@ -3395,54 +3395,157 @@ function escapeJs(str) {
 }
 
 // ==========================================================================
-// ADAPTACIÓN RESPONSIVE (PC + MÓVIL/TABLET), MODO FOCO, OPCIONES Y ATAJOS
+// CONTROL DE MENÚ RIBBON DESPLEGABLE Y COLUMNAS FIJADAS (AMBIENTE / PUNTOS)
 // ==========================================================================
-function toggleColumnaIzquierdaCroquis() {
-    if (modoFoco) {
-        modoFoco = false;
-        panelIzquierdoColapsado = false;
-    } else {
-        panelIzquierdoColapsado = !panelIzquierdoColapsado;
+function toggleAcordeonRibbon(tab) {
+    if (!tab) return;
+    if (ribbonTabActiva === tab) {
+        cerrarAcordeonRibbon();
+        return;
     }
-    localStorage.setItem('croq_left_collapsed', panelIzquierdoColapsado ? '1' : '0');
-    sincronizarLayoutDispositivo();
+
+    ribbonTabActiva = tab;
+    const drawer = document.getElementById('croqRibbonDrawer');
+    if (drawer) drawer.classList.remove('oculto');
+
+    const mapaTabs = [
+        { key: 'cliente',  btnId: 'btnRibbonCliente',  panelId: 'ribbonPanelCliente' },
+        { key: 'ambiente', btnId: 'btnRibbonAmbiente', panelId: 'ribbonPanelAmbiente' },
+        { key: 'puntos',   btnId: 'btnRibbonPuntos',   panelId: 'ribbonPanelPuntos' }
+    ];
+
+    mapaTabs.forEach(item => {
+        const activo = item.key === tab;
+        const btn = document.getElementById(item.btnId);
+        const panel = document.getElementById(item.panelId);
+        if (btn) {
+            btn.classList.toggle('active', activo);
+            btn.setAttribute('aria-expanded', activo ? 'true' : 'false');
+        }
+        if (panel) {
+            panel.classList.toggle('oculto', !activo);
+        }
+    });
+
+    sincronizarPanelesFijados();
 }
 
+function cerrarAcordeonRibbon() {
+    ribbonTabActiva = null;
+    const drawer = document.getElementById('croqRibbonDrawer');
+    if (drawer) drawer.classList.add('oculto');
+
+    ['Cliente', 'Ambiente', 'Puntos'].forEach(nombre => {
+        const btn = document.getElementById(`btnRibbon${nombre}`);
+        const panel = document.getElementById(`ribbonPanel${nombre}`);
+        if (btn) {
+            btn.classList.remove('active');
+            btn.setAttribute('aria-expanded', 'false');
+        }
+        if (panel) panel.classList.add('oculto');
+    });
+}
+
+function accionDesdeRibbon(callback) {
+    cerrarAcordeonRibbon();
+    if (typeof callback === 'function') {
+        callback();
+    }
+}
+
+function fijarPanelLateral(tipo) {
+    if (tipo !== 'ambiente' && tipo !== 'puntos') return;
+
+    if (panelesFijados.includes(tipo)) {
+        quitarPanelLateral(tipo);
+        return;
+    }
+
+    const esDesktop = window.innerWidth >= 992;
+    if (esDesktop) {
+        panelesFijados.push(tipo);
+    } else {
+        // En móvil/tablet se mantiene máximo 1 columna fijada para no reducir el lienzo
+        panelesFijados = [tipo];
+    }
+
+    localStorage.setItem('croq_pinned_panels', JSON.stringify(panelesFijados));
+    cerrarAcordeonRibbon();
+    sincronizarPanelesFijados();
+}
+
+function quitarPanelLateral(tipo) {
+    panelesFijados = panelesFijados.filter(p => p !== tipo);
+    localStorage.setItem('croq_pinned_panels', JSON.stringify(panelesFijados));
+    sincronizarPanelesFijados();
+}
+
+function sincronizarPanelesFijados() {
+    const esDesktop = window.innerWidth >= 992;
+    if (!esDesktop && panelesFijados.length > 1) {
+        panelesFijados = [panelesFijados[panelesFijados.length - 1]];
+        localStorage.setItem('croq_pinned_panels', JSON.stringify(panelesFijados));
+    }
+
+    const tieneAmb = panelesFijados.includes('ambiente');
+    const tienePts = panelesFijados.includes('puntos');
+
+    const rail = document.getElementById('croqPinnedContainer');
+    const colAmb = document.getElementById('pinnedColAmbiente');
+    const colPts = document.getElementById('pinnedColPuntos');
+
+    if (colAmb) colAmb.classList.toggle('oculto', !tieneAmb);
+    if (colPts) colPts.classList.toggle('oculto', !tienePts);
+    if (rail) rail.classList.toggle('oculto', !tieneAmb && !tienePts);
+
+    const btnPinAmb = document.getElementById('btnFijarAmbiente');
+    if (btnPinAmb) {
+        btnPinAmb.classList.toggle('active', tieneAmb);
+        btnPinAmb.innerHTML = tieneAmb
+            ? '<i class="fa-solid fa-thumbtack"></i> Fijado'
+            : '<i class="fa-solid fa-thumbtack"></i> Fijar';
+    }
+
+    const btnPinPts = document.getElementById('btnFijarPuntos');
+    if (btnPinPts) {
+        btnPinPts.classList.toggle('active', tienePts);
+        btnPinPts.innerHTML = tienePts
+            ? '<i class="fa-solid fa-thumbtack"></i> Fijado'
+            : '<i class="fa-solid fa-thumbtack"></i> Fijar';
+    }
+}
+
+function inicializarRibbonCroquis() {
+    sincronizarPanelesFijados();
+
+    if (window._croqRibbonOutsideReady) return;
+    window._croqRibbonOutsideReady = true;
+
+    document.addEventListener('click', e => {
+        if (!ribbonTabActiva) return;
+        const ribbon = document.getElementById('croqRibbonBar');
+        if (ribbon && !ribbon.contains(e.target)) {
+            cerrarAcordeonRibbon();
+        }
+    });
+}
+
+// ==========================================================================
+// ADAPTACIÓN RESPONSIVE (PC + MÓVIL/TABLET), MODO FOCO Y ATAJOS
+// ==========================================================================
 function toggleModoFocoCroquis() {
     modoFoco = !modoFoco;
-    sincronizarLayoutDispositivo();
-}
-
-function toggleOpcionesMovilCroquis() {
-    opcionesMovilColapsadas = !opcionesMovilColapsadas;
-    localStorage.setItem('croq_mobile_opts_collapsed', opcionesMovilColapsadas ? '1' : '0');
+    if (modoFoco) cerrarAcordeonRibbon();
     sincronizarLayoutDispositivo();
 }
 
 function actualizarControlesPanelesResponsive() {
-    const colapsadoPC = panelIzquierdoColapsado || modoFoco;
-    const icon = document.getElementById('iconTabLeftCol');
-    const txt = document.getElementById('txtTabLeftCol');
     const btnFoco = document.getElementById('btnToggleFocusMode');
-    const btnOpc = document.getElementById('btnToggleOpcionesMovil');
-
-    if (icon) {
-        icon.className = colapsadoPC ? 'fa-solid fa-chevron-right' : 'fa-solid fa-chevron-left';
-    }
-    if (txt) {
-        txt.innerText = colapsadoPC ? 'Mostrar' : 'Ocultar';
-    }
     if (btnFoco) {
         btnFoco.classList.toggle('primary-action', modoFoco);
         btnFoco.innerHTML = modoFoco
             ? '<i class="fa-solid fa-compress"></i> Salir Foco'
             : '<i class="fa-solid fa-expand"></i> Foco';
-    }
-    if (btnOpc) {
-        btnOpc.classList.toggle('primary-action', !opcionesMovilColapsadas);
-        btnOpc.innerHTML = opcionesMovilColapsadas
-            ? '<i class="fa-solid fa-sliders"></i> Opciones'
-            : '<i class="fa-solid fa-sliders"></i> Ocultar Opc.';
     }
 }
 
@@ -3453,12 +3556,10 @@ function sincronizarLayoutDispositivo() {
     const activoMovil = !esDesktop && enTrabajo;
 
     document.body.classList.toggle('croq-desktop-workstation', activoPC);
-    document.body.classList.toggle('croq-left-collapsed', activoPC && panelIzquierdoColapsado && !modoFoco);
     document.body.classList.toggle('croq-focus-mode', activoPC && modoFoco);
-
     document.body.classList.toggle('croq-mobile-focus-mode', activoMovil && modoFoco);
-    document.body.classList.toggle('croq-mobile-options-collapsed', activoMovil && opcionesMovilColapsadas && !modoFoco);
 
+    sincronizarPanelesFijados();
     actualizarControlesPanelesResponsive();
 
     const bloqueContenido = document.getElementById('croquis-computo-contenido');
@@ -3489,6 +3590,7 @@ function sincronizarLayoutDispositivo() {
 }
 
 function abrirCajonCroquis(irAExportar = false) {
+    cerrarAcordeonRibbon();
     renderizarTodoCroquis();
 
     if (window.innerWidth >= 992) {
@@ -3583,6 +3685,7 @@ function inicializarControlesDesktopCroquis() {
         const paso = e.shiftKey ? 0.25 : 0.05;
 
         if (e.key === 'Escape') {
+            cerrarAcordeonRibbon();
             elementoSeleccionadoId = null;
             tramoSeleccionadoId = null;
             origenConexionId = null;
@@ -3612,10 +3715,9 @@ function inicializarControlesDesktopCroquis() {
             cambiarModoInteraccion('conectar');
         } else if (e.key === 'v' || e.key === 'V') {
             alternarModoVista3D();
-        } else if (e.key === '[' || e.key === 'b' || e.key === 'B') {
-            toggleColumnaIzquierdaCroquis();
         } else if (e.key === 'f' || e.key === 'F') {
             toggleModoFocoCroquis();
         }
     });
-}
+    }
+                   
