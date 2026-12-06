@@ -1817,7 +1817,8 @@ function alTocarElementoSVG(evt, id) {
     elementoSeleccionadoId = id;
     tramoSeleccionadoId = null;
 
-    if (modoInteraccion === 'mover') {
+    const elTocado = estadoCroquis.elementos.find(e => e.id === id);
+    if (modoInteraccion === 'mover' && elTocado && !elTocado.fijado) {
         arrastrandoId = id;
         arrastreSnapshotPendiente = crearSnapshotCroquis();
         arrastreMovio = false;
