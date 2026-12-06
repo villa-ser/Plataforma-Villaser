@@ -1839,19 +1839,20 @@ function deseleccionarTodoPlano() {
     renderizarTodoCroquis();
 }
 
-function ajustarAParedCercana(rx, ry) {
+function ajustarAParedCercana(rx, ry, precision = 0.05) {
     const W = estadoCroquis.ancho;
     const L = estadoCroquis.largo;
     const dNorte = Math.abs(ry - 0);
     const dSur   = Math.abs(ry - L);
     const dOeste = Math.abs(rx - 0);
     const dEste  = Math.abs(rx - W);
+    const ajustar = precision === 0.01 ? redondearCm : redondear05;
 
     const min = Math.min(dNorte, dSur, dOeste, dEste);
-    if (min === dNorte) return { x: redondear05(rx), y: 0, muro: 'NORTE', rot: 0 };
-    if (min === dSur)   return { x: redondear05(rx), y: L, muro: 'SUR',   rot: 180 };
-    if (min === dOeste) return { x: 0, y: redondear05(ry), muro: 'OESTE', rot: 270 };
-    return { x: W, y: redondear05(ry), muro: 'ESTE', rot: 90 };
+    if (min === dNorte) return { x: ajustar(rx), y: 0, muro: 'NORTE', rot: 0 };
+    if (min === dSur)   return { x: ajustar(rx), y: L, muro: 'SUR',   rot: 180 };
+    if (min === dOeste) return { x: 0, y: ajustar(ry), muro: 'OESTE', rot: 270 };
+    return { x: W, y: ajustar(ry), muro: 'ESTE', rot: 90 };
 }
 
 function calcularGeometriaPlano(vbW, vbH) {
