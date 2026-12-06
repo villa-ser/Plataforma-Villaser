@@ -3564,8 +3564,8 @@ function actualizarControlesPanelesResponsive() {
     if (btnFoco) {
         btnFoco.classList.toggle('primary-action', modoFoco);
         btnFoco.innerHTML = modoFoco
-            ? '<i class="fa-solid fa-compress"></i> Salir Foco'
-            : '<i class="fa-solid fa-expand"></i> Foco';
+            ? '<i class="fa-solid fa-compress"></i><span class="croq-tool-label"> Salir Foco</span>'
+            : '<i class="fa-solid fa-expand"></i><span class="croq-tool-label"> Foco</span>';
     }
 }
 
