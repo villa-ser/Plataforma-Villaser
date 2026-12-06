@@ -561,6 +561,71 @@ body.sim-body {
         border-color: rgba(228, 30, 63, 0.45);
         color: var(--error-red);
     }
+
+        /* Ocultar menú de módulos y liberar área inferior en modo simulación móvil */
+    body.sim-live-active .sim-mobile-nav {
+        display: none !important;
+    }
+
+    body.sim-live-active .sim-workspace {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body.sim-live-active .sim-mobile-bar {
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        padding: 9px 10px;
+        gap: 8px;
+    }
+
+    .sim-live-deck {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .sim-live-group {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding-top: 6px;
+        border-top: 1px solid var(--ngc-privacy-border);
+    }
+
+    .sim-live-group-label {
+        font-size: 0.65rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--ngc-text-faded);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .sim-mobile-buttons-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .sim-mobile-buttons-grid .sim-touch-btn {
+        flex: 1 1 calc(33.333% - 6px);
+        min-width: 82px;
+        min-height: 38px;
+        padding: 8px 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .sim-touch-btn.is-power {
+        border-left: 3px solid var(--ngc-warning);
+    }
+
+    .sim-touch-btn.is-cmd {
+        border-left: 3px solid var(--ngc-neon);
+    }
 }
 
 @media (min-width: 900px) {
