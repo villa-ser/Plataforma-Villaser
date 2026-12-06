@@ -2716,7 +2716,327 @@ async function convertirSvgCroquisAImagen() {
     }
                                                   }
     
+// ==========================================================================
+// SINCRONIZACIÓN DE LÁMINA A4 (2 PÁGINAS) Y EXPORTACIÓN PDF
+// ==========================================================================
+function actualizarVistaPreviaPDF() {
+    const esc = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
 
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+
+    // 1. Datos profesionales desde Configuración (localStorage)
+    const profNombre = localStorage.getItem('villaser_conf_nombre') || 'VILLASER GESTIÓN';
+    const profTel = localStorage.getItem('villaser_conf_telefono') || '';
+    const profSlogan = localStorage.getItem('villaser_conf_slogan') || '¡Electricidad Segura, Hogar Tranquilo!';
+    const profLogo = localStorage.getItem('villaser_conf_logo') || '';
+    const profCuit = localStorage.getItem('villaser_conf_cuit') || '';
+    const profMatricula = localStorage.getItem('villaser_conf_matricula') || '';
+
+    let profEmail = localStorage.getItem('villaser_conf_email') || '';
+    if (!profEmail && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        profEmail = firebase.auth().currentUser.email || '';
+    }
+
+    const lineaRegistro = [
+        profMatricula ? `Mat.: ${profMatricula}` : '',
+        profCuit ? `CUIT: ${profCuit}` : ''
+    ].filter(Boolean).join(' | ');
+
+    const lineaContacto = [
+        profTel ? `Tel: ${profTel}` : '',
+        profEmail ? `Email: ${profEmail}` : ''
+    ].filter(Boolean).join(' • ');
+
+    const htmlContacto = [esc(lineaRegistro), esc(lineaContacto)].filter(Boolean).join('<br>');
+
+    // Aplicar membrete y pie en Página 1 y Página 2
+    ['', '-p2'].forEach(suf => {
+        const imgLogo = document.getElementById(`pdf-img-logo${suf}`);
+        if (imgLogo) {
+            if (profLogo && profLogo.startsWith('data:image')) {
+                imgLogo.src = profLogo;
+                imgLogo.style.display = 'block';
+            } else {
+                imgLogo.removeAttribute('src');
+                imgLogo.style.display = 'none';
+            }
+        }
+        setText(`pdf-text-logo${suf}`, profNombre.toUpperCase());
+        setText(`pdf-header-slogan${suf}`, profSlogan);
+
+        const elContacto = document.getElementById(`pdf-header-contacto${suf}`);
+        if (elContacto) elContacto.innerHTML = htmlContacto;
+
+        setText(`pdf-slogan${suf}`, profSlogan);
+        setText(`pdf-tel-footer${suf}`, [profTel ? `Tel: ${profTel}` : '', profEmail, 'villaser.com.ar'].filter(Boolean).join(' • '));
+        setText(`pdf-firma-prof-nombre${suf}`, profNombre.toUpperCase());
+        setText(`pdf-firma-prof-mat${suf}`, profMatricula ? `Mat.: ${profMatricula}` : 'Firma y Sello');
+    });
+
+    // 2. Datos del cliente, ambiente y medidas
+    const cliNombre = (estadoCroquis.cliNombre || document.getElementById('cliNombre')?.value || '').trim() || 'Sin especificar';
+    const cliDir = (estadoCroquis.cliDireccion || document.getElementById('cliDireccion')?.value || '').trim() || '-';
+    const cliProy = (estadoCroquis.cliProyecto || document.getElementById('cliProyecto')?.value || '').trim() || '-';
+    const telCli = (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual) ? telefonoClienteActual : '-';
+
+    const ambNombre = (estadoCroquis.ambNombre || document.getElementById('ambNombre')?.value || 'Ambiente').trim();
+    const ancho = parseFloat(estadoCroquis.ambAncho) || 3.50;
+    const largo = parseFloat(estadoCroquis.ambLargo) || 3.20;
+    const alto = parseFloat(estadoCroquis.ambAlto) || 2.60;
+    const sup = (ancho * largo).toFixed(2);
+    const fechaHoy = new Date().toLocaleDateString('es-AR');
+
+    const resumenMedidas = `${ambNombre} (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`;
+    const detalleAmbiente = `${ambNombre} — ${ancho.toFixed(2)} m × ${largo.toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`;
+
+    setText('pdf-sub-ambiente', resumenMedidas);
+    setText('pdf-sub-ambiente-p2', resumenMedidas);
+    setText('pdf-fecha', fechaHoy);
+    setText('pdf-fecha-p2', fechaHoy);
+
+    setText('pdf-cliente', cliNombre);
+    setText('pdf-cliente-p2', cliNombre);
+    setText('pdf-cliente-tel', telCli);
+    setText('pdf-dir', cliDir);
+    setText('pdf-dir-p2', cliDir);
+    setText('pdf-proyecto-sector', cliProy);
+    setText('pdf-proyecto', detalleAmbiente);
+    setText('pdf-ambiente-p2', detalleAmbiente);
+
+    // 3. Clonar/generar el plano SVG limpio dentro de Página 1 (#pdf-svg-container)
+    const pdfSvgCont = document.getElementById('pdf-svg-container');
+    if (pdfSvgCont) {
+        let svgMarkup = '';
+        if (typeof generarSVGCroquis === 'function') {
+            const resSvg = generarSVGCroquis(true);
+            if (typeof resSvg === 'string' && resSvg.includes('<svg')) {
+                svgMarkup = resSvg;
+            }
+        }
+        if (svgMarkup) {
+            pdfSvgCont.innerHTML = svgMarkup;
+        } else {
+            const svgVivo = document.querySelector('#ui-svg-croquis svg');
+            pdfSvgCont.innerHTML = '';
+            if (svgVivo) {
+                const clon = svgVivo.cloneNode(true);
+                clon.removeAttribute('id');
+                pdfSvgCont.appendChild(clon);
+            }
+        }
+        const svgInsertado = pdfSvgCont.querySelector('svg');
+        if (svgInsertado) {
+            svgInsertado.style.width = '100%';
+            svgInsertado.style.height = '100%';
+            svgInsertado.style.maxHeight = '625px';
+            svgInsertado.style.display = 'block';
+            svgInsertado.style.margin = '0 auto';
+        }
+    }
+
+    // 4. KPIs y Tabla de Cómputo de Materiales en Página 2
+    const cajas = Array.isArray(estadoCroquis.elementos)
+        ? estadoCroquis.elementos
+        : (Array.isArray(estadoCroquis.nodos) ? estadoCroquis.nodos : []);
+    const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
+
+    let itemsComputo = [];
+    let metrosCanoTexto = document.getElementById('kpiCanoTotal')?.textContent?.trim() || '0 m';
+
+    if (typeof calcularComputo25D === 'function') {
+        const resComp = calcularComputo25D();
+        if (Array.isArray(resComp)) {
+            itemsComputo = resComp;
+        } else if (resComp && Array.isArray(resComp.items)) {
+            itemsComputo = resComp.items;
+            const mCano = resComp.metrosCanoConDesp ?? resComp.totalCanoConDesp ?? resComp.metrosCano;
+            if (typeof mCano === 'number') metrosCanoTexto = `${mCano.toFixed(1)} m`;
+        }
+    }
+
+    if (typeof materialesEditadosDesdeCatalogo !== 'undefined' && Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0) {
+        itemsComputo = materialesEditadosDesdeCatalogo;
+    }
+
+    const rawDesp = Number(estadoCroquis.desperdicio ?? estadoCroquis.ambDesperdicio ?? document.getElementById('ambDesperdicio')?.value ?? 10);
+    const despPct = rawDesp > 0 && rawDesp < 1 ? Math.round(rawDesp * 100) : Math.round(rawDesp || 10);
+
+    setText('pdf-kpi-cajas', String(cajas.length));
+    setText('pdf-kpi-tramos', String(tramos.length));
+    setText('pdf-kpi-cano', metrosCanoTexto);
+    setText('pdf-kpi-desp', `+${despPct}%`);
+
+    const tbody = document.getElementById('pdf-tbody-computo');
+    if (tbody) {
+        if (itemsComputo.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4" style="padding: 10px; border: 1px solid #cbd5e1; text-align: center; color: #64748b;">
+                        Sin materiales calculados. Agregá cajas y tramos de cañería en el plano.
+                    </td>
+                </tr>`;
+        } else {
+            tbody.innerHTML = itemsComputo.map((it, idx) => {
+                const bg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+                const rubro = esc(it.rubro || it.categoria || 'Material');
+                const desc = esc(it.desc || it.descripcion || it.material || '-');
+                const cant = esc(it.cant ?? it.cantidad ?? it.neto ?? '-');
+                const unid = esc(it.unid || it.unidad || it.unidadMateriales || 'unid.');
+                return `
+                    <tr style="background: ${bg};">
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-weight: 700; color: #334155;">${rubro}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; color: #0f172a;">${desc}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800; color: #0f172a;">${cant}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; color: #475569;">${unid}</td>
+                    </tr>`;
+            }).join('');
+        }
+    }
+
+    // 5. Notas Técnicas en ambas hojas
+    const obsEl = document.getElementById('obsGenerales');
+    const obsTexto = (obsEl ? obsEl.value : (estadoCroquis.obsGenerales || '')).trim();
+    const notaDefaultP1 = 'Cotas en metros desde ejes interiores. Alturas estándar AEA 90364: llaves 1,10 m, tomas 0,30 m, apliques 2,10 m NPT. Ver cómputo detallado de materiales en Página 2.';
+    const notaDefaultP2 = 'Cotas expresadas en metros desde ejes interiores. Conductores IRAM NM 247-3 y canalizaciones según Reglamentación AEA 90364-7-770.';
+
+    setText('pdf-notas-p1', obsTexto || notaDefaultP1);
+    setText('pdf-notas-texto', obsTexto || notaDefaultP2);
+}
+
+async function ejecutarDescargaPDF() {
+    const btn = document.getElementById('btnConfirmarDescargaPDF');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generando...';
+    }
+
+    actualizarVistaPreviaPDF();
+
+    const plantilla = document.getElementById('plantilla-pdf');
+    const pag1 = document.getElementById('pdf-pagina-1');
+    const pag2 = document.getElementById('pdf-pagina-2');
+
+    if (!plantilla || !pag1 || !pag2) {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = 'Descargar';
+        }
+        return;
+    }
+
+    // Rescatar temporalmente #plantilla-pdf desde #wrap-plantilla-pdf-oculta (left: -9999px)
+    // o desde #contenedorVistaPreviaMobile para evitar hojas en blanco en móvil
+    const padreOriginal = plantilla.parentNode;
+    const siguienteOriginal = plantilla.nextSibling;
+    const prevTransform = plantilla.style.transform;
+    const prevWidth = plantilla.style.width;
+
+    const hostCaptura = document.createElement('div');
+    hostCaptura.style.cssText = 'position: fixed; left: 0; top: 0; width: 794px; background: #ffffff; z-index: -1; pointer-events: none;';
+    document.body.appendChild(hostCaptura);
+
+    plantilla.style.transform = 'none';
+    plantilla.style.width = '794px';
+    hostCaptura.appendChild(plantilla);
+
+    const estiloHojaA4 = 'width: 794px; height: 1122px; min-height: 1122px; max-height: 1122px; box-sizing: border-box; background: #ffffff; color: #0f172a; padding: 12mm 14mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif;';
+    const prevStyleP1 = pag1.getAttribute('style') || '';
+    const prevStyleP2 = pag2.getAttribute('style') || '';
+    pag1.style.cssText = estiloHojaA4;
+    pag2.style.cssText = estiloHojaA4;
+
+    let restaurarSvg = () => {};
+    try {
+        if (typeof convertirSvgCroquisAImagen === 'function') {
+            restaurarSvg = await convertirSvgCroquisAImagen();
+        }
+
+        const nombreInput = document.getElementById('nombreArchivoPDF')?.value.trim() || '';
+        const nombreFinal = (nombreInput || `Croquis_${estadoCroquis.ambNombre || 'Ambiente'}`)
+            .replace(/\.pdf$/i, '')
+            .replace(/[^a-zA-Z0-9_\-\s]/g, '_');
+
+        const optsCanvas = {
+            scale: 2,
+            useCORS: false,
+            allowTaint: false,
+            logging: false,
+            backgroundColor: '#ffffff',
+            width: 794,
+            height: 1122,
+            scrollX: 0,
+            scrollY: 0,
+            ignoreElements: (el) =>
+                el.tagName === 'IMG' &&
+                el.getAttribute('src') &&
+                !el.getAttribute('src').startsWith('data:image')
+        };
+
+        const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+
+        if (typeof html2canvas === 'function' && JsPDFCtor) {
+            const canvas1 = await html2canvas(pag1, optsCanvas);
+            const canvas2 = await html2canvas(pag2, optsCanvas);
+
+            const pdf = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+            pdf.addImage(canvas1.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 210, 297);
+            pdf.addPage('a4', 'portrait');
+            pdf.addImage(canvas2.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 210, 297);
+            pdf.save(`${nombreFinal}.pdf`);
+        } else {
+            await html2pdf()
+                .set({
+                    margin: 0,
+                    filename: `${nombreFinal}.pdf`,
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: optsCanvas,
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true }
+                })
+                .from(plantilla)
+                .save();
+        }
+
+        if (typeof cerrarModalPDF === 'function') cerrarModalPDF();
+        if (typeof mostrarToast === 'function') {
+            mostrarToast('PDF Descargado', 'Lámina técnica exportada en 2 hojas A4.');
+        }
+        if (typeof permiteGuardarNube !== 'undefined' && permiteGuardarNube && typeof guardarBorradorFirebase === 'function') {
+            guardarBorradorFirebase(false, true);
+        }
+    } catch (error) {
+        console.error('Error al exportar PDF de Croquis:', error);
+        if (typeof mostrarAlertaCorp === 'function') {
+            mostrarAlertaCorp('Error al Exportar', `No se pudo generar el PDF (${error.message || 'error interno'}).`);
+        }
+    } finally {
+        restaurarSvg();
+        pag1.setAttribute('style', prevStyleP1);
+        pag2.setAttribute('style', prevStyleP2);
+        plantilla.style.transform = prevTransform;
+        plantilla.style.width = prevWidth;
+
+        if (padreOriginal) {
+            if (siguienteOriginal && siguienteOriginal.parentNode === padreOriginal) {
+                padreOriginal.insertBefore(plantilla, siguienteOriginal);
+            } else {
+                padreOriginal.appendChild(plantilla);
+            }
+        }
+        hostCaptura.remove();
+
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = 'Descargar';
+        }
+    }
+        }
+    
 function prepararEnvioWhatsApp() {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
     const comp = calcularComputo25D();
