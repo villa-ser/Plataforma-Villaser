@@ -402,8 +402,8 @@ function actualizarBotonVista3D() {
     if (!btn) return;
     btn.classList.toggle('primary-action', modoVista3D);
     btn.innerHTML = modoVista3D
-        ? '<i class="fa-solid fa-cube"></i> 3D Cubo'
-        : '<i class="fa-solid fa-vector-square"></i> Planta 2D';
+        ? '<i class="fa-solid fa-cube"></i><span class="croq-tool-label"> 3D Cubo</span>'
+        : '<i class="fa-solid fa-vector-square"></i><span class="croq-tool-label"> Planta 2D</span>';
 }
 
 function factorEscalaPerspectiva3D(z) {
