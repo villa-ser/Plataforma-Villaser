@@ -1716,7 +1716,10 @@ function inicializarZoomTactilPlano() {
             if (!svg) return;
 
             const el = estadoCroquis.elementos.find(item => item.id === arrastrandoId);
-            if (!el) return;
+            if (!el || el.fijado) {
+                arrastrandoId = null;
+                return;
+            }
 
             const rect = svg.getBoundingClientRect();
             const vbW = 500;
