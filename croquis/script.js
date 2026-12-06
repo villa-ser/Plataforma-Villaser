@@ -1149,12 +1149,13 @@ function conectarDosCajas(idA, idB) {
         tramoSeleccionadoId = existente.id;
         elementoSeleccionadoId = null;
         renderizarTodoCroquis();
-        mostrarToast('Tramo Seleccionado', `El tramo ${a.tag} → ${b.tag} ya existe. Podés configurarlo arriba.`);
+        mostrarToast('Tramo Seleccionado', `El tramo ${a.tag} → ${b.tag} ya existe. Podés configurarlo abajo.`);
         return;
     }
 
     registrarHistorialCroquis();
 
+    const elAlim = a.tipo === 'ALIM_AMBIENTE' ? a : (b.tipo === 'ALIM_AMBIENTE' ? b : null);
     let rol = 'ALIM_TUG';
     const tipos = [a.tipo, b.tipo];
     if (tipos.includes('LLAVE_3P')) rol = 'BAJADA_3P';
@@ -1163,6 +1164,11 @@ function conectarDosCajas(idA, idB) {
     else if (tipos.includes('LLAVE_COMB')) rol = 'COMBINACION';
     else if (tipos.includes('BOCA_TECHO') || tipos.includes('APLIQUE')) rol = 'ALIM_IUG';
     else if (tipos.includes('TOMA_20A')) rol = 'ALIM_TUE';
+    else if (elAlim) {
+        if (elAlim.circ === 'C1') rol = 'ALIM_IUG';
+        else if (elAlim.circ === 'C3' || elAlim.circ === 'C4') rol = 'ALIM_TUE';
+        else rol = 'ALIM_TUG';
+    }
 
     const cfgRol = CONFIG_DEFAULT_POR_ROL[rol] || { seccion: '2.5', circuito: 'C2' };
     const via = inferirViaTramo(a, b);
@@ -1172,7 +1178,7 @@ function conectarDosCajas(idA, idB) {
         hasta: idB,
         via,
         rol,
-        circuito: a.circ || b.circ || cfgRol.circuito,
+        circuito: elAlim?.circ || a.circ || b.circ || cfgRol.circuito,
         seccion: cfgRol.seccion,
         nota: ''
     };
@@ -1185,6 +1191,7 @@ function conectarDosCajas(idA, idB) {
     renderizarTodoCroquis();
     mostrarToast('Tramo Conectado', `${a.tag} → ${b.tag} (${via} • ${nuevoTramo.seccion} mm²)`);
 }
+
 
 function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length < 2) {
