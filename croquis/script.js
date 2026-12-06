@@ -2533,7 +2533,7 @@ function verificarRetornoDesdeMateriales() {
 function actualizarPDFHeaders() {
     const profNombre = localStorage.getItem('villaser_conf_nombre') || 'PROFESIONAL INDEPENDIENTE';
     const profTel = localStorage.getItem('villaser_conf_telefono') || '';
-    const profSlogan = localStorage.getItem('villaser_conf_slogan') || '';
+    const profSlogan = localStorage.getItem('villaser_conf_slogan') || '¡Electricidad Segura, Hogar Tranquilo!';
     const profLogo = localStorage.getItem('villaser_conf_logo') || '';
     const profCuit = localStorage.getItem('villaser_conf_cuit') || '';
     const profMatricula = localStorage.getItem('villaser_conf_matricula') || '';
@@ -2543,81 +2543,60 @@ function actualizarPDFHeaders() {
         profEmail = firebase.auth().currentUser.email || '';
     }
 
-    const imgPdf = document.getElementById('pdf-img-logo');
-    const txtPdf = document.getElementById('pdf-text-logo');
-    if (imgPdf && txtPdf) {
-        if (profLogo && profLogo.startsWith('data:image')) {
-            imgPdf.src = profLogo;
-            imgPdf.style.display = 'block';
-            txtPdf.style.display = 'none';
-        } else {
-            imgPdf.style.display = 'none';
-            txtPdf.innerText = profNombre.toUpperCase();
-            txtPdf.style.display = 'block';
+    const tieneLogo = Boolean(profLogo && profLogo.startsWith('data:image'));
+
+    ['', '-p2'].forEach(suf => {
+        const imgPdf = document.getElementById(`pdf-img-logo${suf}`);
+        const txtPdf = document.getElementById(`pdf-text-logo${suf}`);
+        if (imgPdf && txtPdf) {
+            if (tieneLogo) {
+                imgPdf.src = profLogo;
+                imgPdf.style.display = 'block';
+                txtPdf.innerText = profNombre.toUpperCase();
+                txtPdf.style.fontSize = '13px';
+                txtPdf.style.display = 'block';
+            } else {
+                imgPdf.style.display = 'none';
+                txtPdf.innerText = profNombre.toUpperCase();
+                txtPdf.style.fontSize = '17px';
+                txtPdf.style.display = 'block';
+            }
         }
-    }
 
-    const lineaRegistro = [
-        profMatricula ? `Mat.: ${escapeHtml(profMatricula)}` : '',
-        profCuit ? `CUIT: ${escapeHtml(profCuit)}` : ''
-    ].filter(Boolean).join(' | ');
+        const elHeaderSlogan = document.getElementById(`pdf-header-slogan${suf}`);
+        if (elHeaderSlogan) elHeaderSlogan.innerText = profSlogan;
 
-    const lineaContacto = [
-        profTel ? `Tel: ${escapeHtml(profTel)}` : '',
-        profEmail ? `Email: ${escapeHtml(profEmail)}` : ''
-    ].filter(Boolean).join('  |  ');
+        const lineaRegistro = [
+            profMatricula ? `Mat.: ${escapeHtml(profMatricula)}` : '',
+            profCuit ? `CUIT: ${escapeHtml(profCuit)}` : ''
+        ].filter(Boolean).join('  |  ');
 
-    const elHeaderContacto = document.getElementById('pdf-header-contacto');
-    if (elHeaderContacto) {
-        elHeaderContacto.innerHTML = [lineaRegistro, lineaContacto].filter(Boolean).join('<br>');
-    }
+        const lineaContacto = [
+            profTel ? `Tel: ${escapeHtml(profTel)}` : '',
+            profEmail ? `Email: ${escapeHtml(profEmail)}` : ''
+        ].filter(Boolean).join('  |  ');
 
-    const elFirmaProfNombre = document.getElementById('pdf-firma-prof-nombre');
-    if (elFirmaProfNombre) elFirmaProfNombre.innerText = profNombre.toUpperCase();
+        const elHeaderContacto = document.getElementById(`pdf-header-contacto${suf}`);
+        if (elHeaderContacto) {
+            elHeaderContacto.innerHTML = [lineaRegistro, lineaContacto].filter(Boolean).join('<br>');
+        }
 
-    const elFirmaProfMat = document.getElementById('pdf-firma-prof-mat');
-    if (elFirmaProfMat) {
-        elFirmaProfMat.innerText = profMatricula ? `Mat.: ${profMatricula}` : 'Firma y Sello Profesional';
-    }
+        const elFirmaProfNombre = document.getElementById(`pdf-firma-prof-nombre${suf}`);
+        if (elFirmaProfNombre) elFirmaProfNombre.innerText = profNombre.toUpperCase();
 
-    const elSlogan = document.getElementById('pdf-slogan');
-    if (elSlogan) elSlogan.innerText = profSlogan || '¡Electricidad Segura, Hogar Tranquilo!';
+        const elFirmaProfMat = document.getElementById(`pdf-firma-prof-mat${suf}`);
+        if (elFirmaProfMat) {
+            elFirmaProfMat.innerText = profMatricula ? `Mat.: ${profMatricula}` : 'Firma y Sello Profesional';
+        }
 
-    const elTelFooter = document.getElementById('pdf-tel-footer');
-    if (elTelFooter) elTelFooter.innerText = 'villaser.com.ar';
-}
+        const elSlogan = document.getElementById(`pdf-slogan${suf}`);
+        if (elSlogan) elSlogan.innerText = profSlogan;
 
-function actualizarVistaPreviaPDF() {
-    const hoy = new Date().toLocaleDateString('es-AR');
-    const comp = calcularComputo25D();
-
-    document.getElementById('pdf-fecha').innerText = hoy;
-    document.getElementById('pdf-cliente').innerText = document.getElementById('cliNombre').value.trim() || '-';
-    document.getElementById('pdf-dir').innerText = document.getElementById('cliDireccion').value.trim() || '-';
-    document.getElementById('pdf-proyecto').innerText = `${estadoCroquis.nombre} (${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)} m • Altura ${estadoCroquis.alto.toFixed(2)} m)`;
-    document.getElementById('pdf-sub-ambiente').innerText = `${estadoCroquis.nombre} • Desperdicio +${estadoCroquis.desperdicio}%`;
-
-    const svgCont = document.getElementById('pdf-svg-container');
-    if (svgCont) svgCont.innerHTML = generarSVGCroquis(false);
-
-    const tbody = document.getElementById('pdf-tbody-computo');
-    if (comp.items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" style="padding:8px; text-align:center; border:1px solid #cbd5e1; color:#64748b;">Sin elementos o canalizaciones cargadas en el croquis.</td></tr>';
-    } else {
-        tbody.innerHTML = comp.items.slice(0, 16).map((it, idx) => `
-            <tr style="background: ${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
-                <td style="padding: 3.5px 6px; border: 1px solid #cbd5e1; font-weight: 700;">${escapeHtml(it.rubro)}</td>
-                <td style="padding: 3.5px 6px; border: 1px solid #cbd5e1;">${escapeHtml(it.desc)}</td>
-                <td style="padding: 3.5px 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800;">${it.cant}</td>
-                <td style="padding: 3.5px 6px; border: 1px solid #cbd5e1; text-align: center;">${it.unid}</td>
-            </tr>
-        `).join('');
-    }
-
-    const notas = document.getElementById('obsGenerales').value.trim();
-    document.getElementById('pdf-notas-texto').innerText = notas || 'Cotas expresadas en metros desde ejes interiores. Alturas estándar AEA: llaves 1,10 m, tomas 0,30 m, apliques 2,10 m NPT.';
-
-    actualizarPDFHeaders();
+        const elTelFooter = document.getElementById(`pdf-tel-footer${suf}`);
+        if (elTelFooter) {
+            elTelFooter.innerText = profTel ? `villaser.com.ar  •  Tel: ${profTel}` : 'villaser.com.ar';
+        }
+    });
 }
 
 function abrirVistaPreviaMobile() {
