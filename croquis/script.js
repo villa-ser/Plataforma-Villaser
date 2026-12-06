@@ -2259,6 +2259,11 @@ function dibujarSimboloCroquis(el, x, y) {
             g += `<rect x="-12" y="2" width="24" height="10" fill="#0f172a" stroke="#0f172a" stroke-width="1.4"/>`;
             g += `<line x1="-12" y1="2" x2="12" y2="12" stroke="#ffffff" stroke-width="1.2"/>`;
             break;
+        case 'ALIM_AMBIENTE':
+            g += `<circle cx="0" cy="4" r="3.5" fill="#dc2626" stroke="#ffffff" stroke-width="1"/>`;
+            g += `<line x1="0" y1="4" x2="0" y2="16" stroke="#dc2626" stroke-width="2.2"/>`;
+            g += `<polygon points="-4.5,13 4.5,13 0,20" fill="#dc2626"/>`;
+            break;
         default:
             g += `<rect x="-6" y="3" width="12" height="12" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
             break;
@@ -2266,17 +2271,22 @@ function dibujarSimboloCroquis(el, x, y) {
 
     g += `</g>`;
 
-    let lx = 0, ly = -13;
-    if (rot === 0) ly = 26;
-    else if (rot === 180) ly = -16;
-    else if (rot === 270) { lx = 22; ly = 4; }
-    else if (rot === 90) { lx = -22; ly = 4; }
+    const esAlim = el.tipo === 'ALIM_AMBIENTE';
+    const textoTag = esAlim ? `${el.tag}·${el.circ || 'C1'}` : el.tag;
+    const pillW = Math.max(26, textoTag.length * 5.6 + 8);
 
-    g += `<rect x="${lx - 13}" y="${ly - 8}" width="26" height="11" rx="2" fill="rgba(255,255,255,0.92)"/>`;
-    g += `<text x="${lx}" y="${ly}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="middle">${escapeXml(el.tag)}</text>`;
+    let lx = 0, ly = -13;
+    if (rot === 0) ly = esAlim ? 30 : 26;
+    else if (rot === 180) ly = -16;
+    else if (rot === 270) { lx = esAlim ? 28 : 22; ly = 4; }
+    else if (rot === 90) { lx = esAlim ? -28 : -22; ly = 4; }
+
+    g += `<rect x="${lx - pillW / 2}" y="${ly - 8}" width="${pillW}" height="11" rx="2" fill="${esAlim ? '#fef2f2' : 'rgba(255,255,255,0.92)'}" ${esAlim ? 'stroke="#fca5a5" stroke-width="0.8"' : ''}/>`;
+    g += `<text x="${lx}" y="${ly}" fill="${esAlim ? '#b91c1c' : '#0f172a'}" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(textoTag)}</text>`;
     g += `</g>`;
     return g;
-}
+    }
+
 
 // ==========================================================================
 // RENDERIZADO GENERAL DE INTERFAZ, DOCK Y CAJÓN FULLSCREEN
