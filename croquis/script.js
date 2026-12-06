@@ -3373,6 +3373,91 @@ function redondear05(val) {
     return Math.round(val * 20) / 20;
 }
 
+function redondearCm(val) {
+    return Math.round(val * 100) / 100;
+}
+
+function cambiarPasoJoystick(nuevoPaso) {
+    pasoJoystick = nuevoPaso;
+    const btn10 = document.getElementById('btnPaso10');
+    const btn5 = document.getElementById('btnPaso5');
+    const btn1 = document.getElementById('btnPaso1');
+    if (btn10) btn10.classList.toggle('active', Math.abs(nuevoPaso - 0.10) < 0.001);
+    if (btn5) btn5.classList.toggle('active', Math.abs(nuevoPaso - 0.05) < 0.001);
+    if (btn1) btn1.classList.toggle('active', Math.abs(nuevoPaso - 0.01) < 0.001);
+}
+
+function moverElementoJoystick(dirX, dirY) {
+    const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
+    if (!el) return;
+
+    if (el.fijado) {
+        mostrarToast('Elemento Fijado', 'Tocá "Desfijar" para poder mover este elemento.');
+        return;
+    }
+
+    registrarHistorialCroquis();
+
+    const W = estadoCroquis.ancho;
+    const L = estadoCroquis.largo;
+    const dx = dirX * pasoJoystick;
+    const dy = dirY * pasoJoystick;
+    const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+
+    if (!preset.pared) {
+        el.x = Math.max(0, Math.min(W, redondearCm(el.x + dx)));
+        el.y = Math.max(0, Math.min(L, redondearCm(el.y + dy)));
+    } else {
+        // Si el elemento está en un muro y se presiona perpendicular hacia el interior, salta al muro opuesto
+        if (el.muro === 'NORTE' && dirX === 0 && dirY > 0) {
+            el.y = L;
+            el.muro = 'SUR';
+            el.rot = 180;
+        } else if (el.muro === 'SUR' && dirX === 0 && dirY < 0) {
+            el.y = 0;
+            el.muro = 'NORTE';
+            el.rot = 0;
+        } else if (el.muro === 'OESTE' && dirY === 0 && dirX > 0) {
+            el.x = W;
+            el.muro = 'ESTE';
+            el.rot = 90;
+        } else if (el.muro === 'ESTE' && dirY === 0 && dirX < 0) {
+            el.x = 0;
+            el.muro = 'OESTE';
+            el.rot = 270;
+        } else {
+            const nx = Math.max(0, Math.min(W, redondearCm(el.x + dx)));
+            const ny = Math.max(0, Math.min(L, redondearCm(el.y + dy)));
+            const snap = ajustarAParedCercana(nx, ny, 0.01);
+            el.x = snap.x;
+            el.y = snap.y;
+            el.muro = snap.muro;
+            el.rot = snap.rot;
+        }
+    }
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function toggleFijarElementoSeleccionado() {
+    const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
+    if (!el) return;
+
+    registrarHistorialCroquis();
+    el.fijado = !el.fijado;
+    arrastrandoId = null;
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+
+    if (el.fijado) {
+        mostrarToast('Elemento Fijado', `[${el.tag}] bloqueado. Tocá "Desfijar" para moverlo.`);
+    } else {
+        mostrarToast('Elemento Desfijado', `[${el.tag}] habilitado para mover nuevamente.`);
+    }
+}
+
 function mostrarAlertaCorp(titulo, mensaje) {
     document.getElementById('modalAlertaTitulo').innerText = titulo;
     document.getElementById('modalAlertaMensaje').innerText = mensaje;
