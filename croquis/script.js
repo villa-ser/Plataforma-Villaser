@@ -1822,7 +1822,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     const L = estadoCroquis.largo;
     const H = estadoCroquis.alto || 2.60;
 
-    let svg = `<svg viewBox="0 0 ${vbW} ${vbH}" width="100%" style="display: block; user-select: none;" onclick="deseleccionarTodoPlano()">`;
+    let svg = `<svg viewBox="0 0 ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet" width="100%" style="display: block; user-select: none; font-family: 'Segoe UI', Arial, sans-serif;" onclick="deseleccionarTodoPlano()">`;
 
     svg += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
@@ -1962,7 +1962,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     svg += `<line x1="${cotaLeftX - 4}" y1="${oy + roomH}" x2="${cotaLeftX + 4}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
     svg += `<text x="${cotaLeftX - 6}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${cotaLeftX - 6} ${oy + roomH / 2})">${L.toFixed(2).replace('.', ',')} m</text>`;
 
-    // Tramos de cañería interactivos (seleccionables al tocar)
+    // Tramos de cañería interactivos
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
         const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
@@ -2129,7 +2129,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         svg += `</g>`;
     });
 
-    // Leyenda compacta inferior centrada
+     // Leyenda compacta inferior centrada
     const modoTexto = modoVista3D ? 'Vista 3D Cubo' : 'Planta 2D';
     const legY1 = oy + roomH + 22;
     const legY2 = oy + roomH + 37;
@@ -2149,6 +2149,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     svg += `</svg>`;
     return svg;
 }
+
 
 function dibujarSimboloCroquis(el, x, y) {
     const rot = el.rot || 0;
