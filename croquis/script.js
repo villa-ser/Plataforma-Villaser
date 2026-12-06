@@ -132,6 +132,28 @@ function arrancarModuloCroquis() {
     actualizarPDFHeaders();
 }
 
+function cargarPerfilProfesionalCroquis(user) {
+    if (!user || !db) return;
+    if (user.email && !localStorage.getItem('villaser_conf_email')) {
+        localStorage.setItem('villaser_conf_email', user.email);
+    }
+
+    db.collection('perfiles').doc(user.uid).get()
+        .then(doc => {
+            if (!doc.exists) return;
+            const p = doc.data() || {};
+            if (p.nombre || p.empresa) localStorage.setItem('villaser_conf_nombre', p.empresa || p.nombre);
+            if (p.telefono) localStorage.setItem('villaser_conf_telefono', p.telefono);
+            if (p.slogan) localStorage.setItem('villaser_conf_slogan', p.slogan);
+            if (p.logo && String(p.logo).startsWith('data:image')) localStorage.setItem('villaser_conf_logo', p.logo);
+            if (p.cuit) localStorage.setItem('villaser_conf_cuit', p.cuit);
+            if (p.matricula) localStorage.setItem('villaser_conf_matricula', p.matricula);
+            if (p.email || user.email) localStorage.setItem('villaser_conf_email', p.email || user.email);
+            actualizarPDFHeaders();
+        })
+        .catch(() => {});
+}
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', arrancarModuloCroquis);
 } else {
