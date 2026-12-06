@@ -161,11 +161,15 @@
                     <!-- TARJETA COMPACTA: AMBIENTE, ABERTURAS Y PLANTILLAS (PLEGABLE EN MÓVIL) -->
                     <div class="corp-card gpu-accel croq-collapsible-panel" style="padding: 10px 12px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
-                            <div style="min-width: 0; flex: 1;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                            <div onclick="abrirModalEditarNombreAmbiente()" title="Tocar para cambiar el nombre del ambiente" style="min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 3px 6px; margin-left: -6px; border-radius: 6px;">
                                 <div id="ui-amb-resumen" style="font-size: 0.82rem; font-weight: 700; color: var(--ngc-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                     Dormitorio • 3,50 × 3,20 m (H: 2,60 m)
                                 </div>
+                                <i class="fa-solid fa-pen" style="font-size: 0.72rem; color: var(--ngc-neon); flex-shrink: 0;"></i>
                             </div>
+                            <div style="display: flex; gap: 5px; flex-shrink: 0;">
+                                
                             <div style="display: flex; gap: 5px; flex-shrink: 0;">
                                 <button type="button" class="corp-btn-small primary-action" onclick="abrirModalAmbiente()">
                                     <i class="fa-solid fa-ruler-combined"></i> Medidas
