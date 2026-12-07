@@ -4723,3 +4723,63 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     color: #ffffff;
     border-color: var(--ngc-neon);
 }
+
+/* ========================================================================== */
+/* SELECTOR DE FORMA DE AMBIENTE (RECTANGULAR / EN L) EN MODAL MEDIDAS        */
+/* ========================================================================== */
+.croq-shape-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.croq-shape-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-faded);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+.croq-shape-btn.active {
+    background: rgba(35, 116, 225, 0.14);
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+}
+
+.croq-l-panel {
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 12px;
+}
+
+.croq-l-preview-wrap {
+    width: 100%;
+    height: 125px;
+    background: #ffffff;
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    overflow: hidden;
+}
+
+.croq-l-invert-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+}
