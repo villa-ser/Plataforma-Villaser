@@ -1353,3 +1353,34 @@ body.sim-body {
     gap: 5px;
     margin-top: 4px;
 }
+
+/* ========================================================================== */
+/* TARJETAS KPI DE PLACA CALCULADA EN INSPECTOR DE MOTOR                      */
+/* ========================================================================== */
+.sim-motor-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.sim-motor-kpi-item {
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sim-motor-kpi-item span {
+    font-size: 0.67rem;
+    color: var(--ngc-text-faded);
+    font-weight: 600;
+}
+
+.sim-motor-kpi-item strong {
+    font-size: 0.8rem;
+    color: var(--ngc-neon);
+    font-weight: 800;
+}
