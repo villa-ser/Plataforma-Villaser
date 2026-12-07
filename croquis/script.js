@@ -3767,37 +3767,53 @@ function moverElementoJoystick(dirX, dirY) {
 
     registrarHistorialCroquis();
 
-    const W = estadoCroquis.ancho;
-    const L = estadoCroquis.largo;
+    const pol = obtenerGeometriaPoligonoAmbiente();
     const dx = dirX * pasoJoystick;
     const dy = dirY * pasoJoystick;
     const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
 
     if (!preset.pared) {
-        el.x = Math.max(0, Math.min(W, redondearCm(el.x + dx)));
-        el.y = Math.max(0, Math.min(L, redondearCm(el.y + dy)));
+        const pt = clampPuntoEnAmbiente(el.x + dx, el.y + dy, 0.01);
+        el.x = pt.x;
+        el.y = pt.y;
     } else {
-        // Si el elemento está en un muro y se presiona perpendicular hacia el interior, salta al muro opuesto
-        if (el.muro === 'NORTE' && dirX === 0 && dirY > 0) {
-            el.y = L;
-            el.muro = 'SUR';
-            el.rot = 180;
-        } else if (el.muro === 'SUR' && dirX === 0 && dirY < 0) {
-            el.y = 0;
-            el.muro = 'NORTE';
-            el.rot = 0;
-        } else if (el.muro === 'OESTE' && dirY === 0 && dirX > 0) {
-            el.x = W;
-            el.muro = 'ESTE';
-            el.rot = 90;
-        } else if (el.muro === 'ESTE' && dirY === 0 && dirX < 0) {
-            el.x = 0;
-            el.muro = 'OESTE';
-            el.rot = 270;
+        const muroActual = pol.muros.find(m => m.id === el.muro);
+        const esPerpAlInterior = muroActual && ((dirX !== 0 && dirX === muroActual.nx) || (dirY !== 0 && dirY === muroActual.ny));
+
+        if (esPerpAlInterior) {
+            // Lanzar rayo perpendicular hacia el interior para saltar a la pared opuesta de la L
+            let mejorMuro = null;
+            let minDist = Infinity;
+
+            pol.muros.forEach(m => {
+                if (m.id === muroActual.id) return;
+                if (dirX !== 0 && Math.abs(m.x1 - m.x2) < 0.001) {
+                    const dist = (m.x1 - el.x) * dirX;
+                    const yMin = Math.min(m.y1, m.y2) - 0.01;
+                    const yMax = Math.max(m.y1, m.y2) + 0.01;
+                    if (dist > 0.05 && el.y >= yMin && el.y <= yMax && dist < minDist) {
+                        minDist = dist;
+                        mejorMuro = m;
+                    }
+                } else if (dirY !== 0 && Math.abs(m.y1 - m.y2) < 0.001) {
+                    const dist = (m.y1 - el.y) * dirY;
+                    const xMin = Math.min(m.x1, m.x2) - 0.01;
+                    const xMax = Math.max(m.x1, m.x2) + 0.01;
+                    if (dist > 0.05 && el.x >= xMin && el.x <= xMax && dist < minDist) {
+                        minDist = dist;
+                        mejorMuro = m;
+                    }
+                }
+            });
+
+            if (mejorMuro) {
+                if (dirX !== 0) el.x = mejorMuro.x1;
+                if (dirY !== 0) el.y = mejorMuro.y1;
+                el.muro = mejorMuro.id;
+                el.rot = mejorMuro.rot;
+            }
         } else {
-            const nx = Math.max(0, Math.min(W, redondearCm(el.x + dx)));
-            const ny = Math.max(0, Math.min(L, redondearCm(el.y + dy)));
-            const snap = ajustarAParedCercana(nx, ny, 0.01);
+            const snap = ajustarAParedCercana(el.x + dx, el.y + dy, 0.01);
             el.x = snap.x;
             el.y = snap.y;
             el.muro = snap.muro;
