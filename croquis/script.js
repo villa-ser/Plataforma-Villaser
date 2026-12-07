@@ -3495,10 +3495,14 @@ function prepararEnvioWhatsApp() {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
     const comp = calcularComputo25D();
     const resumenItems = comp.items.slice(0, 12).map(it => `• ${it.cant} ${it.unid} — ${it.desc}`).join('\n');
+    const sup = calcularSuperficieAmbiente().toFixed(2).replace('.', ',');
+    const infoForma = estadoCroquis.forma === 'L'
+        ? `En L (${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)} m | Brazo ${(estadoCroquis.anchoAla || 0).toFixed(2)}×${(estadoCroquis.largoAla || 0).toFixed(2)} m • ${sup} m²)`
+        : `${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)}×${estadoCroquis.alto.toFixed(2)} m (${sup} m²)`;
 
     const msg = `*VILLASER GESTIÓN — REPLANTEO Y CÓMPUTO 2.5D*\n\n` +
         `👤 *Cliente:* ${cli}\n` +
-        `📐 *Ambiente:* ${estadoCroquis.nombre} (${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)}×${estadoCroquis.alto.toFixed(2)} m)\n` +
+        `📐 *Ambiente:* ${estadoCroquis.nombre} — ${infoForma}\n` +
         `🔌 *Puntos / Cajas:* ${estadoCroquis.elementos.length} | *Tramos:* ${estadoCroquis.tramos.length}\n\n` +
         `*Materiales Estimados (+${estadoCroquis.desperdicio}% desp.):*\n` +
         `${resumenItems || '• Sin materiales calculados aún'}`;
