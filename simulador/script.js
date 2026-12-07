@@ -4752,9 +4752,9 @@ function actualizarMonitorTiempoReal() {
         if (st.fault) {
             filas.push(`<div class="sim-diag-pill" style="border-color:var(--error-red); color:var(--error-red);"><span>Motor <b>${comp.tag}</b></span><span>${st.fault}</span></div>`);
         } else if (st.running) {
-            const giro = st.dir > 0 ? 'HORARIO (CW)' : 'ANTIHORARIO (CCW)';
+            const giro = st.dir > 0 ? 'CW' : 'CCW';
             const mod = st.mode ? ` [${st.mode}]` : '';
-            filas.push(`<div class="sim-diag-pill active"><span>Motor <b>${comp.tag}</b>${mod}</span><span>${giro}</span></div>`);
+            filas.push(`<div class="sim-diag-pill active"><span>Motor <b>${comp.tag}</b>${mod} (${st.iReal}A • ${st.rpm}RPM)</span><span>${giro}</span></div>`);
         }
     });
 
@@ -4795,6 +4795,18 @@ function exportarBOMAMateriales() {
             const cl = c.tripClass || '10A';
             const rst = c.resetMode === 'AUTO' ? 'Rearme Auto' : 'Rearme Manual';
             desc += ` ${rMin}-${rMax}A (Ajuste ${ir}A, Clase ${cl}, ${rst})`;
+        } else if (c.type === 'MOTOR_1F' || c.type === 'MOTOR_3F' || c.type === 'MOTOR_3F_6B') {
+            const pot = typeof obtenerEtiquetaPotenciaMotor === 'function'
+                ? obtenerEtiquetaPotenciaMotor(c.powerKw ?? def.defaultPowerKw).texto
+                : `${c.powerKw || 2.2}kW`;
+            const tens = typeof obtenerTensionesMotor === 'function'
+                ? obtenerTensionesMotor(c).label
+                : `${c.nominalVoltage || 380}V`;
+            const poles = c.poles ?? (c.type === 'MOTOR_1F' ? 2 : 4);
+            const ie = c.efficiencyClass || 'IE3';
+            const mnt = c.mounting || 'B3';
+            const ip = c.ipRating || 'IP55';
+            desc += ` ${pot} ${tens} ${poles}P ${ie} ${mnt} ${ip}`;
         }
         conteo[desc] = (conteo[desc] || 0) + 1;
     });
@@ -4824,6 +4836,7 @@ function exportarBOMAMateriales() {
         window.location.href = '../materiales/index.html?import=croquis';
     }, 400);
 }
+
 
 // ==========================================================================
 // 9. PLANTILLAS Y PERSISTENCIA EN FIREBASE FIRESTORE
