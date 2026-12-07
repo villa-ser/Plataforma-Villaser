@@ -216,6 +216,279 @@ function dibujarReleTermico3PCompleto(ctx, c, st, sim) {
     dibujarVarillaUnion(ctx, -20, maxX, !tripped, col);
 }
 
+const TABLA_POTENCIAS_MOTOR = [
+    { kw: 0.37, cv: '0.5' },
+    { kw: 0.55, cv: '0.75' },
+    { kw: 0.75, cv: '1' },
+    { kw: 1.1,  cv: '1.5' },
+    { kw: 1.5,  cv: '2' },
+    { kw: 2.2,  cv: '3' },
+    { kw: 3.0,  cv: '4' },
+    { kw: 4.0,  cv: '5.5' },
+    { kw: 5.5,  cv: '7.5' },
+    { kw: 7.5,  cv: '10' },
+    { kw: 11.0, cv: '15' },
+    { kw: 15.0, cv: '20' },
+    { kw: 18.5, cv: '25' },
+    { kw: 22.0, cv: '30' },
+    { kw: 30.0, cv: '40' },
+    { kw: 37.0, cv: '50' },
+    { kw: 45.0, cv: '60' },
+    { kw: 55.0, cv: '75' }
+];
+
+function obtenerEtiquetaPotenciaMotor(kw) {
+    const val = Number(kw ?? 2.2);
+    const encontrado = TABLA_POTENCIAS_MOTOR.find(p => Math.abs(p.kw - val) < 0.02);
+    const cvTxt = encontrado ? encontrado.cv : (val / 0.7355).toFixed(1);
+    return { kw: val, cv: cvTxt, texto: `${val}kW (${cvTxt}CV)` };
+}
+
+function obtenerEficienciaIE(ieClass) {
+    const mapa = { IE1: 0.81, IE2: 0.85, IE3: 0.89, IE4: 0.92 };
+    return mapa[ieClass || 'IE3'] || 0.89;
+}
+
+function obtenerTensionesMotor(c) {
+    if (!c) return { isDual: false, vDelta: 380, vStar: 380, vLineNominal: 380, label: '380V' };
+
+    if (c.type === 'MOTOR_1F') {
+        const v1 = Number(c.nominalVoltage ?? 220);
+        return { isDual: false, vDelta: v1, vStar: v1, vLineNominal: v1, label: `${v1}V` };
+    }
+
+    if (c.type === 'MOTOR_3F_6B') {
+        const dual = c.dualVoltage || '380/660';
+        const partes = dual.split('/').map(Number);
+        const vDelta = partes[0] || 380;
+        const vStar = partes[1] || 660;
+        const bridge = c.terminalBridge || 'EXTERNO';
+        const vRef = bridge === 'PUENTE_Y' ? vStar : vDelta;
+        return { isDual: true, vDelta, vStar, vLineNominal: vRef, label: `${vDelta}/${vStar}V` };
+    }
+
+    const v3 = Number(c.nominalVoltage ?? 380);
+    return { isDual: false, vDelta: v3, vStar: v3, vLineNominal: v3, label: `${v3}V` };
+}
+
+function calcularCorrienteNominalMotor(c) {
+    if (c && c.manualRatedCurrent && Number(c.ratedCurrent) > 0) {
+        return Number(Number(c.ratedCurrent).toFixed(2));
+    }
+    const kw = Number(c?.powerKw ?? (c?.type === 'MOTOR_1F' ? 1.1 : (c?.type === 'MOTOR_3F_6B' ? 4.0 : 2.2)));
+    const cosPhi = Math.max(0.5, Math.min(0.99, Number(c?.cosPhi ?? 0.84)));
+    const eta = obtenerEficienciaIE(c?.efficiencyClass || 'IE3');
+    const tens = obtenerTensionesMotor(c);
+    const vRef = Math.max(24, tens.vLineNominal);
+
+    if (c?.type === 'MOTOR_1F') {
+        return Number(((kw * 1000) / (vRef * cosPhi * eta)).toFixed(2));
+    }
+    return Number(((kw * 1000) / (Math.sqrt(3) * vRef * cosPhi * eta)).toFixed(2));
+}
+
+function calcularRpmNominalMotor(c) {
+    const freq = Number(c?.frequency ?? 50);
+    const poles = Math.max(2, Number(c?.poles ?? 4));
+    const slipPct = Math.max(0, Math.min(20, Number(c?.slipPct ?? 3.5)));
+    const rpmSync = Math.round((120 * freq) / poles);
+    const rpmNominal = Math.round(rpmSync * (1 - slipPct / 100));
+    return { rpmSync, rpmNominal };
+}
+
+function obtenerPinesMotor(c) {
+    let pines = [];
+    if (c.type === 'MOTOR_1F') {
+        pines = [
+            { id: 'U1', label: 'U1', dx: -20, dy: -40 },
+            { id: 'U2', label: 'U2', dx: 0,   dy: -40 },
+            { id: 'PE', label: 'PE', dx: 20,  dy: -40 }
+        ];
+    } else if (c.type === 'MOTOR_3F_6B') {
+        pines = [
+            { id: 'U1', label: 'U1', dx: -20, dy: -40 },
+            { id: 'V1', label: 'V1', dx: 0,   dy: -40 },
+            { id: 'W1', label: 'W1', dx: 20,  dy: -40 },
+            { id: 'PE', label: 'PE', dx: 40,  dy: -40 },
+            { id: 'W2', label: 'W2', dx: -20, dy: 40 },
+            { id: 'U2', label: 'U2', dx: 0,   dy: 40 },
+            { id: 'V2', label: 'V2', dx: 20,  dy: 40 }
+        ];
+    } else {
+        pines = [
+            { id: 'U1', label: 'U',  dx: -20, dy: -40 },
+            { id: 'V1', label: 'V',  dx: 0,   dy: -40 },
+            { id: 'W1', label: 'W',  dx: 20,  dy: -40 },
+            { id: 'PE', label: 'PE', dx: 40,  dy: -40 }
+        ];
+    }
+
+    const sensor = c.thermalSensor || 'NINGUNA';
+    if (sensor !== 'NINGUNA' && c.hasThermalProbePins) {
+        pines.unshift(
+            { id: 'T1', label: 'T1', dx: -40, dy: -40 },
+            { id: 'T2', label: 'T2', dx: -40, dy: 40 }
+        );
+    }
+
+    return pines;
+}
+
+function obtenerEnlacesInternosMotor(c, sim) {
+    const enlaces = [];
+
+    if (c.type === 'MOTOR_3F_6B') {
+        const bridge = c.terminalBridge || 'EXTERNO';
+        if (bridge === 'PUENTE_Y') {
+            enlaces.push(['W2', 'U2'], ['U2', 'V2']);
+        } else if (bridge === 'PUENTE_D') {
+            enlaces.push(['W2', 'U1'], ['U2', 'V1'], ['V2', 'W1']);
+        }
+    }
+
+    const sensor = c.thermalSensor || 'NINGUNA';
+    if (sensor !== 'NINGUNA' && c.hasThermalProbePins) {
+        const tripped = Boolean(sim && sim.motorTrippedTags && sim.motorTrippedTags.has(c.id));
+        if (!tripped) {
+            enlaces.push(['T1', 'T2']);
+        }
+    }
+
+    return enlaces;
+}
+
+function dibujarExtrasMotorIEC(ctx, c, st, sim, yCentro, radio) {
+    const sensor = c.thermalSensor || 'NINGUNA';
+    if (sensor !== 'NINGUNA' && c.hasThermalProbePins) {
+        const tripped = Boolean(sim && sim.motorTrippedTags && sim.motorTrippedTags.has(c.id));
+        const colProbe = tripped ? '#ef4444' : st.stroke;
+        ctx.save();
+        ctx.strokeStyle = colProbe;
+        ctx.beginPath();
+        ctx.moveTo(-40, -40); ctx.lineTo(-40, -10);
+        ctx.moveTo(-40, 10);  ctx.lineTo(-40, 40);
+        ctx.moveTo(-40, 10);
+        if (!tripped) ctx.lineTo(-43, -10);
+        else ctx.lineTo(-31, -8);
+        ctx.stroke();
+
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(-38, 0);
+        ctx.lineTo(-radio, yCentro);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    if (c.hasBrake) {
+        ctx.save();
+        ctx.strokeStyle = st.stroke;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.fillRect(-10, yCentro + radio - 3, 20, 7);
+        ctx.strokeRect(-10, yCentro + radio - 3, 20, 7);
+        ctx.restore();
+    }
+
+    if (c.type === 'MOTOR_3F_6B') {
+        const bridge = c.terminalBridge || 'EXTERNO';
+        if (bridge === 'PUENTE_Y' || bridge === 'PUENTE_D') {
+            ctx.save();
+            ctx.font = 'bold 8px sans-serif';
+            ctx.fillStyle = '#06b6d4';
+            ctx.textAlign = 'center';
+            ctx.fillText(bridge === 'PUENTE_Y' ? '[Y]' : '[Δ]', 0, yCentro + 14);
+            ctx.restore();
+        }
+    }
+}
+
+function dibujarMotor1FCompleto(ctx, c, st, sim) {
+    const mState = sim && sim.motorStates && sim.motorStates[c.id];
+    const running = Boolean(mState && mState.running);
+    const fault = Boolean(mState && mState.fault);
+
+    ctx.strokeStyle = st.stroke;
+    [-20, 0].forEach(x => {
+        ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -18); ctx.stroke();
+    });
+    ctx.strokeStyle = '#22c55e';
+    ctx.beginPath(); ctx.moveTo(20, -40); ctx.lineTo(20, -12); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 6, 22, 0, Math.PI * 2);
+    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.2)' : 'transparent');
+    ctx.fill();
+    ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
+    ctx.stroke();
+
+    ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('M 1~', 0, 10);
+
+    dibujarExtrasMotorIEC(ctx, c, st, sim, 6, 22);
+    if (running) dibujarFlechaGiro(ctx, 0, 6, 28, mState.dir || 1);
+}
+
+function dibujarMotor3FCompleto(ctx, c, st, sim) {
+    const mState = sim && sim.motorStates && sim.motorStates[c.id];
+    const running = Boolean(mState && mState.running);
+    const fault = Boolean(mState && mState.fault);
+
+    ctx.strokeStyle = st.stroke;
+    [-20, 0, 20].forEach(x => {
+        ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -18); ctx.stroke();
+    });
+    ctx.strokeStyle = '#22c55e';
+    ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(40, -10); ctx.lineTo(22, 6); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 6, 24, 0, Math.PI * 2);
+    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
+    ctx.fill();
+    ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
+    ctx.stroke();
+
+    ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('M 3~', 0, 10);
+
+    dibujarExtrasMotorIEC(ctx, c, st, sim, 6, 24);
+    if (running && mState.dir) dibujarFlechaGiro(ctx, 0, 6, 30, mState.dir);
+}
+
+function dibujarMotor3F6BCompleto(ctx, c, st, sim) {
+    const mState = sim && sim.motorStates && sim.motorStates[c.id];
+    const running = Boolean(mState && mState.running);
+    const fault = Boolean(mState && mState.fault);
+
+    ctx.strokeStyle = st.stroke;
+    [-20, 0, 20].forEach(x => {
+        ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -22); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, 22);  ctx.lineTo(x, 40);  ctx.stroke();
+    });
+    ctx.strokeStyle = '#22c55e';
+    ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(40, -10); ctx.lineTo(22, 0); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
+    ctx.fill();
+    ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
+    ctx.stroke();
+
+    ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    const modeTxt = mState && mState.mode ? `M3~ ${mState.mode}` : 'M 3~';
+    ctx.fillText(modeTxt, 0, 4);
+
+    dibujarExtrasMotorIEC(ctx, c, st, sim, 0, 23);
+    if (running && mState.dir) dibujarFlechaGiro(ctx, 0, 0, 29, mState.dir);
+    }
+                               
+
 const IEC_CATALOGO = {
     // --- 1. ALIMENTACIÓN (CA Y CD) ---
     ALIM_1F_PE: {
@@ -882,39 +1155,41 @@ const IEC_CATALOGO = {
             ctx.stroke();
         }
     },
-    MOTOR_1F: {
+        MOTOR_1F: {
         categoria: 'Cargas y Pilotos',
         nombre: 'Motor Monofásico 1~',
         prefijo: 'M',
         defaultTag: 'M1',
         isMotor1F: true,
+        defaultPowerKw: 1.1,
+        defaultNominalVoltage: 220,
+        defaultFrequency: 50,
+        defaultPoles: 2,
+        defaultSlipPct: 4.0,
+        defaultCosPhi: 0.85,
+        defaultEfficiencyClass: 'IE2',
+        defaultStartCurrentMult: 5.5,
+        defaultStartType1F: 'PSC',
+        defaultDutyType: 'S1',
+        defaultInsulationClass: 'F',
+        defaultThermalSensor: 'NINGUNA',
+        defaultMounting: 'B3',
+        defaultIpRating: 'IP55',
+        defaultCooling: 'IC411',
+        defaultMechanicalLoadPct: 85,
         pins: [
             { id: 'U1', label: 'U1', dx: -20, dy: -40 },
             { id: 'U2', label: 'U2', dx: 0,   dy: -40 },
             { id: 'PE', label: 'PE', dx: 20,  dy: -40 }
         ],
+        getPins(c) {
+            return obtenerPinesMotor(c);
+        },
+        links(c, sim) {
+            return obtenerEnlacesInternosMotor(c, sim);
+        },
         draw(ctx, c, st, sim) {
-            const mState = sim && sim.motorStates[c.id];
-            const running = mState && mState.running;
-            ctx.strokeStyle = st.stroke;
-            [-20, 0].forEach(x => {
-                ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -18); ctx.stroke();
-            });
-            ctx.strokeStyle = '#22c55e';
-            ctx.beginPath(); ctx.moveTo(20, -40); ctx.lineTo(20, -12); ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(0, 6, 22, 0, Math.PI * 2);
-            ctx.fillStyle = running ? 'rgba(34, 197, 94, 0.2)' : 'transparent';
-            ctx.fill();
-            ctx.strokeStyle = running ? '#22c55e' : st.stroke;
-            ctx.stroke();
-
-            ctx.fillStyle = running ? '#22c55e' : st.text;
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('M 1~', 0, 10);
-            if (running) dibujarFlechaGiro(ctx, 0, 6, 28, 1);
+            dibujarMotor1FCompleto(ctx, c, st, sim);
         }
     },
     MOTOR_3F: {
@@ -923,35 +1198,36 @@ const IEC_CATALOGO = {
         prefijo: 'M',
         defaultTag: 'M1',
         isMotor3F: true,
+        defaultPowerKw: 2.2,
+        defaultNominalVoltage: 380,
+        defaultFrequency: 50,
+        defaultPoles: 4,
+        defaultSlipPct: 3.5,
+        defaultCosPhi: 0.84,
+        defaultEfficiencyClass: 'IE3',
+        defaultStartCurrentMult: 6.5,
+        defaultInternalConn: 'Y',
+        defaultDutyType: 'S1',
+        defaultInsulationClass: 'F',
+        defaultThermalSensor: 'NINGUNA',
+        defaultMounting: 'B3',
+        defaultIpRating: 'IP55',
+        defaultCooling: 'IC411',
+        defaultMechanicalLoadPct: 85,
         pins: [
             { id: 'U1', label: 'U',  dx: -20, dy: -40 },
             { id: 'V1', label: 'V',  dx: 0,   dy: -40 },
             { id: 'W1', label: 'W',  dx: 20,  dy: -40 },
             { id: 'PE', label: 'PE', dx: 40,  dy: -40 }
         ],
+        getPins(c) {
+            return obtenerPinesMotor(c);
+        },
+        links(c, sim) {
+            return obtenerEnlacesInternosMotor(c, sim);
+        },
         draw(ctx, c, st, sim) {
-            const mState = sim && sim.motorStates[c.id];
-            const running = mState && mState.running;
-            const fault = mState && mState.fault;
-            ctx.strokeStyle = st.stroke;
-            [-20, 0, 20].forEach(x => {
-                ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -18); ctx.stroke();
-            });
-            ctx.strokeStyle = '#22c55e';
-            ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(40, -10); ctx.lineTo(22, 6); ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(0, 6, 24, 0, Math.PI * 2);
-            ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
-            ctx.fill();
-            ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
-            ctx.stroke();
-
-            ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('M 3~', 0, 10);
-            if (running && mState.dir) dibujarFlechaGiro(ctx, 0, 6, 30, mState.dir);
+            dibujarMotor3FCompleto(ctx, c, st, sim);
         }
     },
     MOTOR_3F_6B: {
@@ -960,6 +1236,22 @@ const IEC_CATALOGO = {
         prefijo: 'M',
         defaultTag: 'M1',
         isMotor3F6B: true,
+        defaultPowerKw: 4.0,
+        defaultDualVoltage: '380/660',
+        defaultFrequency: 50,
+        defaultPoles: 4,
+        defaultSlipPct: 3.2,
+        defaultCosPhi: 0.85,
+        defaultEfficiencyClass: 'IE3',
+        defaultStartCurrentMult: 6.8,
+        defaultTerminalBridge: 'EXTERNO',
+        defaultDutyType: 'S1',
+        defaultInsulationClass: 'F',
+        defaultThermalSensor: 'NINGUNA',
+        defaultMounting: 'B3',
+        defaultIpRating: 'IP55',
+        defaultCooling: 'IC411',
+        defaultMechanicalLoadPct: 85,
         pins: [
             { id: 'U1', label: 'U1', dx: -20, dy: -40 },
             { id: 'V1', label: 'V1', dx: 0,   dy: -40 },
@@ -969,33 +1261,17 @@ const IEC_CATALOGO = {
             { id: 'U2', label: 'U2', dx: 0,   dy: 40 },
             { id: 'V2', label: 'V2', dx: 20,  dy: 40 }
         ],
+        getPins(c) {
+            return obtenerPinesMotor(c);
+        },
+        links(c, sim) {
+            return obtenerEnlacesInternosMotor(c, sim);
+        },
         draw(ctx, c, st, sim) {
-            const mState = sim && sim.motorStates[c.id];
-            const running = mState && mState.running;
-            const fault = mState && mState.fault;
-            ctx.strokeStyle = st.stroke;
-            [-20, 0, 20].forEach(x => {
-                ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -22); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, 22);  ctx.lineTo(x, 40);  ctx.stroke();
-            });
-            ctx.strokeStyle = '#22c55e';
-            ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(40, -10); ctx.lineTo(22, 0); ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(0, 0, 23, 0, Math.PI * 2);
-            ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
-            ctx.fill();
-            ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
-            ctx.stroke();
-
-            ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            const modeTxt = mState && mState.mode ? `M3~ ${mState.mode}` : 'M 3~';
-            ctx.fillText(modeTxt, 0, 4);
-            if (running && mState.dir) dibujarFlechaGiro(ctx, 0, 0, 29, mState.dir);
+            dibujarMotor3F6BCompleto(ctx, c, st, sim);
         }
     }
+    
 };
 
 // ==========================================================================
