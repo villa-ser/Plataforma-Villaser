@@ -384,11 +384,19 @@ function normalizarEstadoCroquis(raw) {
     if (!raw || typeof raw !== 'object') return base;
     const elementos = Array.isArray(raw.elementos) ? raw.elementos : [];
     const tramos = Array.isArray(raw.tramos) ? raw.tramos.map(t => normalizarTramo(t, elementos)) : [];
+    const ancho = Math.max(1, parseFloat(raw.ancho) || base.ancho);
+    const largo = Math.max(1, parseFloat(raw.largo) || base.largo);
+    const forma = raw.forma === 'L' ? 'L' : 'RECT';
 
     return {
         nombre: String(raw.nombre || base.nombre),
-        ancho: Math.max(1, parseFloat(raw.ancho) || base.ancho),
-        largo: Math.max(1, parseFloat(raw.largo) || base.largo),
+        forma,
+        ancho,
+        largo,
+        anchoAla: Math.max(0.60, Math.min(+(ancho - 0.50).toFixed(2), parseFloat(raw.anchoAla) || +(ancho * 0.5).toFixed(2))),
+        largoAla: Math.max(0.60, Math.min(+(largo - 0.50).toFixed(2), parseFloat(raw.largoAla) || +(largo * 0.5).toFixed(2))),
+        invX: Boolean(raw.invX),
+        invY: Boolean(raw.invY),
         alto: Math.max(2, parseFloat(raw.alto) || base.alto),
         desperdicio: raw.desperdicio !== undefined ? parseFloat(raw.desperdicio) : 10,
         canoDiam: raw.canoDiam || base.canoDiam,
