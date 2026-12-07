@@ -1661,8 +1661,6 @@ function accionEditarSeleccionActual() {
 }
 
 function obtenerPuntosRecorridoPared(a, b) {
-    const W = estadoCroquis.ancho || 3.50;
-    const L = estadoCroquis.largo || 3.20;
     const H = estadoCroquis.alto || 2.60;
     const zA = a.z ?? 0;
     const zB = b.z ?? 0;
@@ -1673,62 +1671,56 @@ function obtenerPuntosRecorridoPared(a, b) {
         return [{ x: a.x, y: a.y, z: zA }, { x: b.x, y: b.y, z: zB }];
     }
     if (mA === 'TECHO') {
-        return [
-            { x: a.x, y: a.y, z: zA },
-            { x: b.x, y: b.y, z: H },
-            { x: b.x, y: b.y, z: zB }
-        ];
+        return [{ x: a.x, y: a.y, z: zA }, { x: b.x, y: b.y, z: H }, { x: b.x, y: b.y, z: zB }];
     }
     if (mB === 'TECHO') {
-        return [
-            { x: a.x, y: a.y, z: zA },
-            { x: a.x, y: a.y, z: H },
-            { x: b.x, y: b.y, z: zB }
-        ];
+        return [{ x: a.x, y: a.y, z: zA }, { x: a.x, y: a.y, z: H }, { x: b.x, y: b.y, z: zB }];
     }
+
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const N = pol.muros.length;
+    const idxA = pol.muros.findIndex(m => m.id === mA);
+    const idxB = pol.muros.findIndex(m => m.id === mB);
 
     const pts = [{ x: a.x, y: a.y, z: zA }];
 
-    if (mA === mB) {
-        if (Math.abs(zB - zA) > 0.01) {
-            pts.push({ x: b.x, y: b.y, z: zA });
-        }
+    if (idxA === -1 || idxB === -1 || idxA === idxB) {
+        if (Math.abs(zB - zA) > 0.01) pts.push({ x: b.x, y: b.y, z: zA });
         pts.push({ x: b.x, y: b.y, z: zB });
         return pts;
     }
 
-    if ((mA === 'OESTE' && mB === 'ESTE') || (mA === 'ESTE' && mB === 'OESTE')) {
-        const distNorte = a.y + W + b.y;
-        const distSur = (L - a.y) + W + (L - b.y);
-        const yEsquina = distNorte <= distSur ? 0 : L;
-        pts.push({ x: a.x, y: yEsquina, z: zA });
-        pts.push({ x: b.x, y: yEsquina, z: zA });
-        if (Math.abs(zB - zA) > 0.01) {
-            pts.push({ x: b.x, y: b.y, z: zA });
-        }
-        pts.push({ x: b.x, y: b.y, z: zB });
-        return pts;
+    // Camino 1: sentido horario a lo largo del perímetro
+    const cwCorners = [];
+    let distCW = 0;
+    let cur = { x: a.x, y: a.y };
+    let idx = idxA;
+    while (idx !== idxB) {
+        const vNext = pol.vertices[(idx + 1) % N];
+        distCW += Math.hypot(vNext.x - cur.x, vNext.y - cur.y);
+        cwCorners.push({ x: vNext.x, y: vNext.y, z: zA });
+        cur = vNext;
+        idx = (idx + 1) % N;
     }
+    distCW += Math.hypot(b.x - cur.x, b.y - cur.y);
 
-    if ((mA === 'NORTE' && mB === 'SUR') || (mA === 'SUR' && mB === 'NORTE')) {
-        const distOeste = a.x + L + b.x;
-        const distEste = (W - a.x) + L + (W - b.x);
-        const xEsquina = distOeste <= distEste ? 0 : W;
-        pts.push({ x: xEsquina, y: a.y, z: zA });
-        pts.push({ x: xEsquina, y: b.y, z: zA });
-        if (Math.abs(zB - zA) > 0.01) {
-            pts.push({ x: b.x, y: b.y, z: zA });
-        }
-        pts.push({ x: b.x, y: b.y, z: zB });
-        return pts;
+    // Camino 2: sentido antihorario a lo largo del perímetro
+    const ccwCorners = [];
+    let distCCW = 0;
+    cur = { x: a.x, y: a.y };
+    idx = idxA;
+    while (idx !== idxB) {
+        const vPrev = pol.vertices[idx];
+        distCCW += Math.hypot(vPrev.x - cur.x, vPrev.y - cur.y);
+        ccwCorners.push({ x: vPrev.x, y: vPrev.y, z: zA });
+        cur = vPrev;
+        idx = (idx - 1 + N) % N;
     }
+    distCCW += Math.hypot(b.x - cur.x, b.y - cur.y);
 
-    const esNorte = mA === 'NORTE' || mB === 'NORTE';
-    const esOeste = mA === 'OESTE' || mB === 'OESTE';
-    const cx = esOeste ? 0 : W;
-    const cy = esNorte ? 0 : L;
+    const mejoresEsquinas = distCW <= distCCW ? cwCorners : ccwCorners;
+    mejoresEsquinas.forEach(c => pts.push(c));
 
-    pts.push({ x: cx, y: cy, z: zA });
     if (Math.abs(zB - zA) > 0.01) {
         pts.push({ x: b.x, y: b.y, z: zA });
     }
