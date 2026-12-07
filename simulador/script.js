@@ -859,23 +859,7 @@ function inicializarEventosCanvas() {
         // MODO EDICIÓN: Insertar símbolo nuevo
         if (estadoSim.tool === 'PLACE' && estadoSim.placingType && typeof IEC_CATALOGO !== 'undefined') {
             guardarSnapshotUndo();
-            const def = IEC_CATALOGO[estadoSim.placingType];
-            const count = estadoSim.components.filter(c => def.prefijo && c.tag.startsWith(def.prefijo)).length + 1;
-            const defaultTag = (def.prefijo === 'X' || def.prefijo === 'G') ? def.defaultTag : `${def.prefijo}${count}`;
-            const nuevo = {
-                id: 'comp_' + Date.now(),
-                type: estadoSim.placingType,
-                tag: defaultTag,
-                x: gx,
-                y: gy,
-                rot: 0,
-                closed: def.defaultClosed ?? true,
-                delayMs: def.defaultDelayMs || 3000,
-                color: def.defaultColor || '#22c55e',
-                voltage: def.defaultVoltage ?? undefined,
-                voltageIn: def.defaultVoltageIn ?? undefined,
-                voltageOut: def.defaultVoltageOut ?? undefined
-            };
+            const nuevo = crearComponenteDesdeDefinicion(estadoSim.placingType, gx, gy);
             estadoSim.components.push(nuevo);
             normalizarEmpalmesCables();
             estadoSim.selected = { kind: 'COMP', id: nuevo.id };
@@ -1143,7 +1127,248 @@ function inicializarEventosCanvas() {
             duplicarSeleccion();
         }
     });
-}
+    }
+
+function calcularAlimentacionEntrePines(keyA, keyB, netPotentials, netVoltages, netIs3Phase) {
+    const setA = netPotentials.get(keyA);
+    const setB = netPotentials.get(keyB);
+    if (!setA || !setB) return { powered: false, type: null, voltage: 0 };
+
+    const acVivas = ['L1', 'L2', 'L3', 'N'];
+    const dcVivas = ['DC+', 'DC-'];
+
+    const aTieneAC = [...setA].some(p => acVivas.includes(p));
+    const bTieneAC = [...setB].some(p => acVivas.includes(p));
+    const aTieneDC = [...setA].some(p => dcVivas.includes(p));
+    const bTieneDC = [...setB].some(p => dcVivas.includes(p));
+
+    // Mezcla directa de AC y DC en extremos distintos
+    if ((aTieneAC && bTieneDC) || (aTieneDC && bTieneAC)) {
+        const vMax = Math.max(netVoltages.get(keyA) || 0, netVoltages.get(keyB) || 0);
+        return { powered: true, type: 'MIXED', voltage: vMax };
+    }
+
+    // Alimentación Corriente Continua (DC+ y DC-)
+    if ((setA.has('DC+') && setB.has('DC-')) || (setA.has('DC-') && setB.has('DC+'))) {
+        const vDC = Math.max(netVoltages.get(keyA) || 0, netVoltages.get(keyB) || 0);
+        return { powered: true, type: 'DC', voltage: vDC };
+    }
+
+    // Alimentación Corriente Alterna (AC)
+    for (const a of setA) {
+        if (!acVivas.includes(a)) continue;
+        for (const b of setB) {
+            if (!acVivas.includes(b) || a === b) continue;
+            const vLine = Math.max(netVoltages.get(keyA) || 0, netVoltages.get(keyB) || 0);
+            const es3F = Boolean(netIs3Phase.get(keyA) || netIs3Phase.get(keyB));
+            const conNeutro = a === 'N' || b === 'N';
+            const vAplicada = (es3F && conNeutro && vLine > 0)
+                ? Math.round(vLine / Math.sqrt(3))
+                : vLine;
+            return { powered: true, type: 'AC', voltage: vAplicada };
+        }
+    }
+
+    return { powered: false, type: null, voltage: 0 };
+                             }
+
+function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, compPinKeys) {
+    const contactoresPorTag = new Map();
+    estadoSim.components.forEach(c => {
+        if (c.type === 'CONTACTOR_3P' && c.tag) {
+            contactoresPorTag.set(c.tag, c);
+        }
+    });
+
+    // 1. Validar cantidad de auxiliares externos vinculados vs configurados en cada contactor
+    for (const [tag, km] of contactoresPorTag.entries()) {
+        const maxAux = Number(km.maxAuxContacts ?? 6);
+        const confNA = Number(km.auxNA ?? 1);
+        const confNC = Number(km.auxNC ?? 1);
+
+        const extNA = estadoSim.components.filter(c => c.type === 'CONTACTO_NA' && c.tag === tag).length;
+        const extNC = estadoSim.components.filter(c => c.type === 'CONTACTO_NC' && c.tag === tag).length;
+
+        if (extNA > confNA) {
+            return {
+                fault: `¡FALLA EN ${tag}: El esquema usa ${extNA} aux. NA y el contactor solo tiene ${confNA} NA configurados!`
+            };
+        }
+        if (extNC > confNC) {
+            return {
+                fault: `¡FALLA EN ${tag}: El esquema usa ${extNC} aux. NC y el contactor solo tiene ${confNC} NC configurados!`
+            };
+        }
+        if ((extNA + extNC) > maxAux) {
+            return {
+                fault: `¡FALLA EN ${tag}: Se superó el máximo de ${maxAux} auxiliares acoplables!`
+            };
+        }
+    }
+
+    // 2. Validar circuito de fuerza, bobina y auxiliares de cada contactor
+    for (const comp of estadoSim.components) {
+        const pinMap = compPinKeys.get(comp.id) || {};
+
+        if (comp.type === 'CONTACTOR_3P') {
+            const pwrType = comp.powerCurrentType || 'AC';
+            const pwrMaxV = Number(comp.powerVoltageMax ?? 400);
+            const polosFuerza = ['1', '2', '3', '4', '5', '6'];
+
+            for (const pid of polosFuerza) {
+                const k = pinMap[pid];
+                const pots = netPotentials.get(k);
+                if (!pots || pots.size === 0) continue;
+
+                const tieneDC = pots.has('DC+') || pots.has('DC-');
+                const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
+
+                if (pwrType === 'AC' && tieneDC) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para AC y reciben alimentación DC — Arco eléctrico / Rearmar!`
+                    };
+                }
+                if (pwrType === 'DC' && tieneAC) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para DC y reciben alimentación AC — Rearmar!`
+                    };
+                }
+            }
+
+            // Verificar tensión aplicada entre polos de entrada (1-3, 3-5, 1-5)
+            const paresFuerza = [['1', '3'], ['3', '5'], ['1', '5'], ['2', '4'], ['4', '6']];
+            for (const [pA, pB] of paresFuerza) {
+                if (!pinMap[pA] || !pinMap[pB]) continue;
+                const alimF = calcularAlimentacionEntrePines(pinMap[pA], pinMap[pB], netPotentials, netVoltages, netIs3Phase);
+                if (alimF.powered && alimF.voltage > pwrMaxV * 1.15) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Recibe ${alimF.voltage}V y soporta máx. ${pwrMaxV}V!`
+                    };
+                }
+            }
+
+            // Validar bobina integrada (A1-A2) si hasCoilPins está activo
+            if (comp.hasCoilPins && pinMap.A1 && pinMap.A2) {
+                const alimBob = calcularAlimentacionEntrePines(pinMap.A1, pinMap.A2, netPotentials, netVoltages, netIs3Phase);
+                if (alimBob.powered) {
+                    const reqType = comp.coilCurrentType || 'AC';
+                    const reqVolt = Number(comp.coilVoltage ?? 220);
+
+                    if (alimBob.type === 'MIXED' || alimBob.type !== reqType) {
+                        return {
+                            fault: `¡FALLA EN ${comp.tag} (Bobina): Configurada para ${reqType} (${reqVolt}V) y recibe entrada ${alimBob.type} (${alimBob.voltage}V) — Rearmar!`
+                        };
+                    }
+                    if (alimBob.voltage > reqVolt * 1.15) {
+                        return {
+                            fault: `¡FALLA EN ${comp.tag} (Bobina): Recibe ${alimBob.voltage}V ${alimBob.type} y soporta ${reqVolt}V (Sobretensión / Quemada)!`
+                        };
+                    }
+                }
+            }
+
+            // Validar auxiliares integrados si showAuxPins está activo
+            if (comp.showAuxPins && typeof generarListaAuxiliaresContactor === 'function') {
+                const auxType = comp.auxCurrentType || 'AC_DC';
+                const auxMaxV = Number(comp.auxVoltageMax ?? 250);
+                const auxiliares = generarListaAuxiliaresContactor(comp);
+
+                for (const aux of auxiliares) {
+                    const kTop = pinMap[aux.pinTop];
+                    const kBot = pinMap[aux.pinBot];
+                    if (!kTop || !kBot) continue;
+
+                    for (const kAux of [kTop, kBot]) {
+                        const pots = netPotentials.get(kAux);
+                        if (!pots || pots.size === 0) continue;
+                        const tieneDC = pots.has('DC+') || pots.has('DC-');
+                        const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
+
+                        if (auxType === 'AC' && tieneDC) {
+                            return {
+                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para AC y recibe DC!`
+                            };
+                        }
+                        if (auxType === 'DC' && tieneAC) {
+                            return {
+                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para DC y recibe AC!`
+                            };
+                        }
+                    }
+
+                    const alimAux = calcularAlimentacionEntrePines(kTop, kBot, netPotentials, netVoltages, netIs3Phase);
+                    if (alimAux.powered && alimAux.voltage > auxMaxV * 1.15) {
+                        return {
+                            fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Recibe ${alimAux.voltage}V y soporta máx. ${auxMaxV}V!`
+                        };
+                    }
+                }
+            }
+        }
+
+        // 3. Validar BOBINA_KM separada vinculada por tag al contactor KM
+        if (comp.type === 'BOBINA_KM' && pinMap.A1 && pinMap.A2) {
+            const kmVinculado = contactoresPorTag.get(comp.tag);
+            if (kmVinculado) {
+                const alimBob = calcularAlimentacionEntrePines(pinMap.A1, pinMap.A2, netPotentials, netVoltages, netIs3Phase);
+                if (alimBob.powered) {
+                    const reqType = kmVinculado.coilCurrentType || 'AC';
+                    const reqVolt = Number(kmVinculado.coilVoltage ?? 220);
+
+                    if (alimBob.type === 'MIXED' || alimBob.type !== reqType) {
+                        return {
+                            fault: `¡FALLA EN ${comp.tag} (Bobina): Configurada para ${reqType} (${reqVolt}V) y recibe entrada ${alimBob.type} (${alimBob.voltage}V) — Rearmar!`
+                        };
+                    }
+                    if (alimBob.voltage > reqVolt * 1.15) {
+                        return {
+                            fault: `¡FALLA EN ${comp.tag} (Bobina): Recibe ${alimBob.voltage}V ${alimBob.type} y soporta ${reqVolt}V (Sobretensión / Quemada)!`
+                        };
+                    }
+                }
+            }
+        }
+
+        // 4. Validar CONTACTO_NA / CONTACTO_NC separados vinculados por tag al contactor KM
+        if ((comp.type === 'CONTACTO_NA' || comp.type === 'CONTACTO_NC') && contactoresPorTag.has(comp.tag)) {
+            const kmVinculado = contactoresPorTag.get(comp.tag);
+            const auxType = kmVinculado.auxCurrentType || 'AC_DC';
+            const auxMaxV = Number(kmVinculado.auxVoltageMax ?? 250);
+            const keysAux = Object.values(pinMap);
+
+            for (const kAux of keysAux) {
+                const pots = netPotentials.get(kAux);
+                if (!pots || pots.size === 0) continue;
+                const tieneDC = pots.has('DC+') || pots.has('DC-');
+                const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
+
+                if (auxType === 'AC' && tieneDC) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Auxiliares): Configurados para AC y reciben DC!`
+                    };
+                }
+                if (auxType === 'DC' && tieneAC) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Auxiliares): Configurados para DC y reciben AC!`
+                    };
+                }
+            }
+
+            if (keysAux.length >= 2) {
+                const alimAux = calcularAlimentacionEntrePines(keysAux[0], keysAux[1], netPotentials, netVoltages, netIs3Phase);
+                if (alimAux.powered && alimAux.voltage > auxMaxV * 1.15) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Auxiliares): Reciben ${alimAux.voltage}V y soportan máx. ${auxMaxV}V!`
+                    };
+                }
+            }
+        }
+    }
+
+    return { fault: null };
+                    }
+
+
 
 function detectarComponenteEnPunto(wx, wy) {
     for (let i = estadoSim.components.length - 1; i >= 0; i--) {
@@ -1594,6 +1819,7 @@ function evaluarEntradaEquipoConversion(comp, def, pinMap, netPotentials, netVol
 
 function ejecutarPasoSimulacion(dtMs) {
     if (!estadoSim.simulating || typeof IEC_CATALOGO === 'undefined') return;
+    if (estadoSim.live.shortCircuit) return;
 
     const effectiveDt = dtMs * (estadoSim.simSpeed || 1);
     estadoSim.live.simElapsedMs += effectiveDt;
@@ -1637,7 +1863,12 @@ function ejecutarPasoSimulacion(dtMs) {
             if (!adj.has(k)) adj.set(k, []);
             if (p.source) {
                 const vVal = comp.voltage ?? def.defaultVoltage ?? (p.source === 'L1' || p.source === 'L2' || p.source === 'L3' ? 220 : 0);
-                sourceSeeds.push({ key: k, potential: p.source, voltage: vVal });
+                sourceSeeds.push({
+                    key: k,
+                    potential: p.source,
+                    voltage: vVal,
+                    is3Phase: comp.type === 'ALIM_3F_PE'
+                });
             }
         });
         compPinKeys.set(comp.id, pinMap);
@@ -1674,14 +1905,16 @@ function ejecutarPasoSimulacion(dtMs) {
     // Propagación iterativa con validación de tensión en convertidores y transformadores
     let netPotentials = new Map();
     let netVoltages = new Map();
+    let netIs3Phase = new Map();
     const activeConverters = new Set();
     let fallaEquipo = null;
 
     for (let pass = 0; pass < 5; pass++) {
         netPotentials = new Map();
         netVoltages = new Map();
+        netIs3Phase = new Map();
 
-        sourceSeeds.forEach(({ key, potential, voltage }) => {
+        sourceSeeds.forEach(({ key, potential, voltage, is3Phase }) => {
             const visited = new Set([key]);
             const queue = [key];
             while (queue.length > 0) {
@@ -1690,6 +1923,9 @@ function ejecutarPasoSimulacion(dtMs) {
                 netPotentials.get(curr).add(potential);
                 if (voltage && ['L1', 'L2', 'L3', 'DC+'].includes(potential)) {
                     netVoltages.set(curr, voltage);
+                }
+                if (is3Phase) {
+                    netIs3Phase.set(curr, true);
                 }
 
                 const neighbors = adj.get(curr) || [];
@@ -1726,24 +1962,24 @@ function ejecutarPasoSimulacion(dtMs) {
                 activeConverters.add(comp.id);
                 const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? 24;
                 if (!sourceSeeds.some(s => s.key === pinMap.POS && s.potential === 'DC+')) {
-                    sourceSeeds.push({ key: pinMap.POS, potential: 'DC+', voltage: vOut });
-                    sourceSeeds.push({ key: pinMap.NEG, potential: 'DC-', voltage: 0 });
+                    sourceSeeds.push({ key: pinMap.POS, potential: 'DC+', voltage: vOut, is3Phase: false });
+                    sourceSeeds.push({ key: pinMap.NEG, potential: 'DC-', voltage: 0, is3Phase: false });
                     nuevosSeedsAgregados = true;
                 }
             } else if (def.isConverter === 'DC_AC') {
                 activeConverters.add(comp.id);
                 const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? 220;
                 if (!sourceSeeds.some(s => s.key === pinMap.L1 && s.potential === 'L1')) {
-                    sourceSeeds.push({ key: pinMap.L1, potential: 'L1', voltage: vOut });
-                    sourceSeeds.push({ key: pinMap.N,  potential: 'N',  voltage: 0 });
+                    sourceSeeds.push({ key: pinMap.L1, potential: 'L1', voltage: vOut, is3Phase: false });
+                    sourceSeeds.push({ key: pinMap.N,  potential: 'N',  voltage: 0, is3Phase: false });
                     nuevosSeedsAgregados = true;
                 }
             } else if (def.isTransformer) {
                 activeConverters.add(comp.id);
                 const vOut = comp.voltageOut ?? def.defaultVoltageOut ?? (def.isTransformer === 'STEP_DOWN' ? 24 : 380);
                 if (!sourceSeeds.some(s => s.key === pinMap.S1 && s.potential === 'L1')) {
-                    sourceSeeds.push({ key: pinMap.S1, potential: 'L1', voltage: vOut });
-                    sourceSeeds.push({ key: pinMap.S2, potential: 'N',  voltage: 0 });
+                    sourceSeeds.push({ key: pinMap.S1, potential: 'L1', voltage: vOut, is3Phase: false });
+                    sourceSeeds.push({ key: pinMap.S2, potential: 'N',  voltage: 0, is3Phase: false });
                     nuevosSeedsAgregados = true;
                 }
             }
@@ -1755,7 +1991,7 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.netPotentials = netPotentials;
     estadoSim.live.netVoltages = netVoltages;
 
-    // Verificación de cortocircuitos (entre fases/neutro CA, entre + y - CD, o mezcla CA/CD)
+    // Verificación de cortocircuitos
     let cortoDetectado = null;
     netPotentials.forEach((pots) => {
         const activas = [...pots].filter(p => ['L1', 'L2', 'L3', 'N', 'DC+', 'DC-'].includes(p));
@@ -1773,6 +2009,18 @@ function ejecutarPasoSimulacion(dtMs) {
         activarBannerFallaSim(fallaEquipo);
         return;
     }
+
+    // Validación de compatibilidad AC/DC, tensiones y auxiliares en Contactores
+    const evalContactor = validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, compPinKeys);
+    if (evalContactor.fault) {
+        activarBannerFallaSim(evalContactor.fault);
+        return;
+    }
+
+    const contactoresPorTag = new Map();
+    estadoSim.components.forEach(c => {
+        if (c.type === 'CONTACTOR_3P' && c.tag) contactoresPorTag.set(c.tag, c);
+    });
 
     const prevEnergized = estadoSim.live.energizedTags;
     const prevConverters = estadoSim.live.activeConverters;
@@ -1794,8 +2042,40 @@ function ejecutarPasoSimulacion(dtMs) {
             pots[p.id] = netPotentials.get(k) || new Set();
         });
 
+        // Bobina integrada directamente en CONTACTOR_3P (cuando hasCoilPins está activo)
+        if (comp.type === 'CONTACTOR_3P' && comp.hasCoilPins && keys.A1 && keys.A2) {
+            const alimBob = calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase);
+            const reqType = comp.coilCurrentType || 'AC';
+            const reqVolt = Number(comp.coilVoltage ?? 220);
+            const voltOk = alimBob.powered
+                && alimBob.type === reqType
+                && alimBob.voltage >= reqVolt * 0.80
+                && alimBob.voltage <= reqVolt * 1.15;
+
+            const curArm = estadoSim.live.armatureTimers[comp.tag] || 0;
+            const nxtArm = voltOk
+                ? Math.min(armaturePullMs, curArm + effectiveDt)
+                : Math.max(0, curArm - effectiveDt);
+            estadoSim.live.armatureTimers[comp.tag] = nxtArm;
+            if (nxtArm >= armaturePullMs) nextEnergizedTags.add(comp.tag);
+        }
+
         if (def.isCoil) {
-            const powered = tieneDiferenciaPotencial(pots.A1, pots.A2);
+            let powered = tieneDiferenciaPotencial(pots.A1, pots.A2);
+
+            if (powered && comp.type === 'BOBINA_KM' && keys.A1 && keys.A2) {
+                const kmVinculado = contactoresPorTag.get(comp.tag);
+                if (kmVinculado) {
+                    const alimBob = calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase);
+                    const reqType = kmVinculado.coilCurrentType || 'AC';
+                    const reqVolt = Number(kmVinculado.coilVoltage ?? 220);
+                    powered = alimBob.powered
+                        && alimBob.type === reqType
+                        && alimBob.voltage >= reqVolt * 0.80
+                        && alimBob.voltage <= reqVolt * 1.15;
+                }
+            }
+
             const delay = comp.delayMs || 3000;
             if (!estadoSim.live.timers[comp.id]) {
                 estadoSim.live.timers[comp.id] = { elapsedMs: 0, offRemainingMs: 0 };
@@ -1905,10 +2185,10 @@ function ejecutarPasoSimulacion(dtMs) {
         }
     });
     nextEnergizedTags.forEach(tag => {
-        if (!prevEnergized.has(tag)) registrarEventoCascada(`Bobina ${tag} → ENERGIZADA`);
+        if (!prevEnergized.has(tag)) registrarEventoCascada(`Contactor / Bobina ${tag} → ENERGIZADO`);
     });
     prevEnergized.forEach(tag => {
-        if (!nextEnergizedTags.has(tag)) registrarEventoCascada(`Bobina ${tag} → DESENERGIZADA`);
+        if (!nextEnergizedTags.has(tag)) registrarEventoCascada(`Contactor / Bobina ${tag} → DESENERGIZADO`);
     });
     Object.entries(nextMotors).forEach(([id, st]) => {
         const prev = prevMotors[id];
@@ -1928,8 +2208,8 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.motorStates = nextMotors;
 
     actualizarMonitorTiempoReal();
-            }
-    
+        }
+            
 
 // ==========================================================================
 // 6. RENDERIZADO CANVAS 2D
@@ -2137,7 +2417,7 @@ function dibujarEscenaCanvas() {
         ctx.restore();
     }
 
-    // 6. Componentes IEC con rótulo inteligente + relación de tensión en convertidores/trafos
+    // 6. Componentes IEC con rótulo inteligente + datos técnicos del contactor/trafo
     if (typeof IEC_CATALOGO !== 'undefined') {
         const themeColors = {
             stroke: isLight ? '#0f172a' : '#e4e6eb',
@@ -2172,16 +2452,24 @@ function dibujarEscenaCanvas() {
             }
 
             if (comp.tag) {
-                const subVolt = (def.isConverter || def.isTransformer)
-                    ? `${comp.voltageIn ?? def.defaultVoltageIn}→${comp.voltageOut ?? def.defaultVoltageOut}V`
-                    : '';
+                let subInfo = '';
+                if (def.isConverter || def.isTransformer) {
+                    subInfo = `${comp.voltageIn ?? def.defaultVoltageIn}→${comp.voltageOut ?? def.defaultVoltageOut}V`;
+                } else if (comp.type === 'CONTACTOR_3P') {
+                    const pType = comp.powerCurrentType || 'AC';
+                    const bType = comp.coilCurrentType || 'AC';
+                    const bVolt = comp.coilVoltage ?? 220;
+                    const na = comp.auxNA ?? 1;
+                    const nc = comp.auxNC ?? 1;
+                    subInfo = `${pType} • Bob:${bVolt}V ${bType} • ${na}NA+${nc}NC`;
+                }
 
                 ctx.save();
                 ctx.font = 'bold 11px sans-serif';
                 if (bounds.esHoriz) {
                     const cx = (bounds.minX + bounds.maxX) / 2;
                     const ty = bounds.minY - 8;
-                    const fullTxt = subVolt ? `${comp.tag} (${subVolt})` : comp.tag;
+                    const fullTxt = subInfo ? `${comp.tag} (${subInfo})` : comp.tag;
                     const tw = ctx.measureText(fullTxt).width + 8;
                     ctx.fillStyle = isLight ? 'rgba(240, 242, 245, 0.92)' : 'rgba(24, 25, 26, 0.92)';
                     ctx.fillRect(cx - tw / 2, ty - 10, tw, 13);
@@ -2191,11 +2479,11 @@ function dibujarEscenaCanvas() {
                 } else {
                     ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
                     ctx.textAlign = 'left';
-                    ctx.fillText(comp.tag, bounds.maxX + 6, subVolt ? comp.y - 1 : comp.y + 4);
-                    if (subVolt) {
-                        ctx.font = 'bold 9.5px sans-serif';
+                    ctx.fillText(comp.tag, bounds.maxX + 6, subInfo ? comp.y - 1 : comp.y + 4);
+                    if (subInfo) {
+                        ctx.font = 'bold 9px sans-serif';
                         ctx.fillStyle = '#06b6d4';
-                        ctx.fillText(subVolt, bounds.maxX + 6, comp.y + 11);
+                        ctx.fillText(subInfo, bounds.maxX + 6, comp.y + 11);
                     }
                 }
                 ctx.restore();
@@ -2221,8 +2509,8 @@ function dibujarEscenaCanvas() {
     }
 
     ctx.restore();
-                                                                             }
-            
+            }
+                
 // ==========================================================================
 // 7. INSPECTOR DE PROPIEDADES (SELECTORES DE VOLTAJE CA/CD + TRAFOS)
 // ==========================================================================
