@@ -68,12 +68,13 @@ const estadoSim = {
     wires: [],
     undoStack: [],
 
-    // Opciones de pintado de conductores y pestaña activa del acordeón de contactor
+    // Opciones de pintado de conductores y pestaña activa de acordeones
     pintarCableEmpalmado: true,
     editingCustomSlot: null,
     customWireColors: cargarColoresCustomSim(),
     contactorAccordionTab: 'IDENT',
     releTermicoAccordionTab: 'IDENT',
+    motorAccordionTab: 'IDENT',
 
     // Cámara, zoom y gestos táctiles
     camera: { x: 40, y: 20, zoom: 1 },
@@ -110,6 +111,8 @@ const estadoSim = {
         thermalAutoResetTimers: {},
         litComponents: new Set(),
         motorStates: {},
+        motorHeat: {},
+        motorTrippedTags: new Set(),
         timers: {},
         timerProgress: {},
         simElapsedMs: 0,
