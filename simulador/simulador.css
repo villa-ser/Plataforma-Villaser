@@ -1132,3 +1132,108 @@ body.sim-body {
     border-color: var(--ngc-neon);
     color: var(--ngc-neon);
 }
+
+/* ========================================================================== */
+/* PANEL DE CONFIGURACIÓN AVANZADA DE CONTACTOR EN INSPECTOR                  */
+/* ========================================================================== */
+.sim-sec-card {
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 9px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sim-sec-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--ngc-neon);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px dashed var(--ngc-privacy-border);
+    margin-bottom: 2px;
+}
+
+.sim-pill-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.sim-stepper-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 7px;
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.sim-mini-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sim-mini-stepper button {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-glass);
+    color: var(--ngc-text-main);
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.sim-mini-stepper button:active {
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+}
+
+.sim-aux-summary {
+    font-size: 0.71rem;
+    color: var(--ngc-text-faded);
+    text-align: center;
+    background: rgba(35, 116, 225, 0.08);
+    border: 1px solid rgba(35, 116, 225, 0.28);
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+
+.sim-toggle-row {
+    margin-top: 4px;
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main);
+    font-size: 0.72rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.sim-toggle-row.active {
+    border-color: var(--ngc-neon);
+    background: rgba(35, 116, 225, 0.14);
+}
+
+.sim-toggle-row strong {
+    color: var(--ngc-neon);
+    font-size: 0.72rem;
+    flex-shrink: 0;
+}
