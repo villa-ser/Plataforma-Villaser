@@ -1001,6 +1001,10 @@ function abrirModalAmbiente() {
     document.getElementById('modalAmbiente').classList.remove('oculto');
 }
 
+function cerrarModalAmbiente() {
+    document.getElementById('modalAmbiente').classList.add('oculto');
+}
+
 function seleccionarFormaAmbiente(forma) {
     draftFormaModal = forma === 'L' ? 'L' : 'RECT';
     const esL = draftFormaModal === 'L';
@@ -1123,11 +1127,6 @@ function guardarConfigAmbiente() {
     mostrarToast('Ambiente Actualizado', `${estadoCroquis.nombre} (${descForma} • ${nuevoW.toFixed(2)}×${nuevoL.toFixed(2)} m)`);
 }
 
-
-function cerrarModalAmbiente() {
-    document.getElementById('modalAmbiente').classList.add('oculto');
-}
-
 function abrirModalEditarNombreAmbiente(desdePlantilla = false) {
     const modal = document.getElementById('modalNombreAmbiente');
     const input = document.getElementById('inputNombreAmbienteRapido');
@@ -1171,6 +1170,13 @@ function guardarNombreAmbienteRapido() {
 }
 
 function abrirModalAbertura() {
+    const selPared = document.getElementById('abPared');
+    if (selPared) {
+        const pol = obtenerGeometriaPoligonoAmbiente();
+        selPared.innerHTML = pol.muros.map(m =>
+            `<option value="${m.id}">${escapeHtml(m.nombre)} — ${m.longitud.toFixed(2).replace('.', ',')} m</option>`
+        ).join('');
+    }
     renderizarListaAberturasModal();
     document.getElementById('modalAbertura').classList.remove('oculto');
 }
@@ -1185,23 +1191,32 @@ function renderizarListaAberturasModal() {
         cont.innerHTML = '<small style="color:var(--ngc-text-faded); text-align:center;">Sin aberturas cargadas.</small>';
         return;
     }
-    cont.innerHTML = estadoCroquis.aberturas.map((ab, idx) => `
-        <div class="modal-list-item">
-            <div>
-                <h4 style="font-size:0.85rem;">${escapeHtml(ab.tipo)} • Pared ${escapeHtml(ab.pared)}</h4>
-                <small>A ${ab.offset.toFixed(2)} m de esquina • Ancho ${ab.ancho.toFixed(2)} m</small>
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    cont.innerHTML = estadoCroquis.aberturas.map((ab, idx) => {
+        const mInfo = pol.muros.find(m => m.id === ab.pared);
+        const nombrePared = mInfo ? mInfo.nombre : ab.pared;
+        return `
+            <div class="modal-list-item">
+                <div>
+                    <h4 style="font-size:0.85rem;">${escapeHtml(ab.tipo)} • ${escapeHtml(nombrePared)}</h4>
+                    <small>A ${ab.offset.toFixed(2)} m de esquina • Ancho ${ab.ancho.toFixed(2)} m</small>
+                </div>
+                <button type="button" class="corp-btn-small danger" onclick="eliminarAbertura(${idx})"><i class="fa-solid fa-trash"></i></button>
             </div>
-            <button type="button" class="corp-btn-small danger" onclick="eliminarAbertura(${idx})"><i class="fa-solid fa-trash"></i></button>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 function agregarAbertura() {
     registrarHistorialCroquis();
     const tipo = document.getElementById('abTipo').value;
     const pared = document.getElementById('abPared').value;
-    const offset = Math.max(0, parseFloat(document.getElementById('abOffset').value) || 0.20);
-    const ancho = Math.max(0.40, parseFloat(document.getElementById('abAncho').value) || 0.80);
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const muroObj = pol.muros.find(m => m.id === pared) || pol.muros[0];
+    const maxLen = muroObj ? muroObj.longitud : 3.0;
+
+    const ancho = Math.max(0.40, Math.min(maxLen, parseFloat(document.getElementById('abAncho').value) || 0.80));
+    const offset = Math.max(0, Math.min(Math.max(0, maxLen - ancho), parseFloat(document.getElementById('abOffset').value) || 0.20));
 
     if (!estadoCroquis.aberturas) estadoCroquis.aberturas = [];
     estadoCroquis.aberturas.push({ id: 'ab_' + Date.now(), tipo, pared, offset, ancho });
@@ -1224,31 +1239,24 @@ function agregarElementoRapido(tipo) {
     const preset = PRESETS_ELEMENTOS[tipo] || PRESETS_ELEMENTOS.TOMA_10A;
     const tag = generarSiguienteTag(preset.prefijo);
     const z = tipo === 'BOCA_TECHO' ? estadoCroquis.alto : preset.zDefault;
+    const pol = obtenerGeometriaPoligonoAmbiente();
 
-    let x = redondear05(estadoCroquis.ancho / 2);
-    let y = redondear05(estadoCroquis.largo / 2);
+    let x = redondear05(pol.W / 2);
+    let y = redondear05(pol.L / 2);
     let muro = 'TECHO';
     let rot = 0;
 
     if (preset.pared) {
-        const muros = [
-            { muro: 'NORTE', x: redondear05(estadoCroquis.ancho * 0.5), y: 0, rot: 0 },
-            { muro: 'ESTE',  x: estadoCroquis.ancho, y: redondear05(estadoCroquis.largo * 0.5), rot: 90 },
-            { muro: 'SUR',   x: redondear05(estadoCroquis.ancho * 0.5), y: estadoCroquis.largo, rot: 180 },
-            { muro: 'OESTE', x: 0, y: redondear05(estadoCroquis.largo * 0.5), rot: 270 }
-        ];
-        const idxMuro = estadoCroquis.elementos.length % muros.length;
-        const m = muros[idxMuro];
-        muro = m.muro;
+        const m = pol.muros[estadoCroquis.elementos.length % pol.muros.length];
+        const frac = 0.35 + ((estadoCroquis.elementos.length % 3) * 0.15);
+        x = redondear05(m.x1 + (m.x2 - m.x1) * frac);
+        y = redondear05(m.y1 + (m.y2 - m.y1) * frac);
+        muro = m.id;
         rot = m.rot;
-        const offsetN = ((estadoCroquis.elementos.length % 4) - 1.5) * 0.35;
-        if (muro === 'NORTE' || muro === 'SUR') {
-            x = redondear05(Math.max(0.25, Math.min(estadoCroquis.ancho - 0.25, m.x + offsetN)));
-            y = m.y;
-        } else {
-            x = m.x;
-            y = redondear05(Math.max(0.25, Math.min(estadoCroquis.largo - 0.25, m.y + offsetN)));
-        }
+    } else {
+        const pt = clampPuntoEnAmbiente(x, y, 0.05);
+        x = pt.x;
+        y = pt.y;
     }
 
     const nuevo = {
@@ -1281,11 +1289,25 @@ function duplicarElementoSeleccionado() {
     const tag = generarSiguienteTag(preset.prefijo);
     let nx = orig.x;
     let ny = orig.y;
+    let muro = orig.muro;
+    let rot = orig.rot;
 
-    if (orig.muro === 'NORTE' || orig.muro === 'SUR' || orig.muro === 'TECHO') {
-        nx = redondear05(orig.x + 0.40 <= estadoCroquis.ancho - 0.15 ? orig.x + 0.40 : Math.max(0.15, orig.x - 0.40));
+    if (preset.pared) {
+        const pol = obtenerGeometriaPoligonoAmbiente();
+        const mObj = pol.muros.find(m => m.id === orig.muro);
+        if (mObj && mObj.longitud > 0) {
+            const ux = (mObj.x2 - mObj.x1) / mObj.longitud;
+            const uy = (mObj.y2 - mObj.y1) / mObj.longitud;
+            const snap = ajustarAParedCercana(orig.x + ux * 0.40, orig.y + uy * 0.40, 0.05);
+            nx = snap.x;
+            ny = snap.y;
+            muro = snap.muro;
+            rot = snap.rot;
+        }
     } else {
-        ny = redondear05(orig.y + 0.40 <= estadoCroquis.largo - 0.15 ? orig.y + 0.40 : Math.max(0.15, orig.y - 0.40));
+        const pt = clampPuntoEnAmbiente(orig.x + 0.40, orig.y, 0.05);
+        nx = pt.x;
+        ny = pt.y;
     }
 
     const copia = {
@@ -1294,6 +1316,8 @@ function duplicarElementoSeleccionado() {
         tag,
         x: nx,
         y: ny,
+        muro,
+        rot,
         fijado: false
     };
 
@@ -1365,16 +1389,19 @@ function guardarEdicionElemento() {
 
     if (!el.fijado) {
         el.z = Math.max(0, Math.min(estadoCroquis.alto || 2.60, parseFloat(document.getElementById('elZ').value) || 0));
-        el.x = Math.max(0, Math.min(estadoCroquis.ancho, parseFloat(document.getElementById('elX').value) || 0));
-        el.y = Math.max(0, Math.min(estadoCroquis.largo, parseFloat(document.getElementById('elY').value) || 0));
+        const rawX = Math.max(0, Math.min(estadoCroquis.ancho, parseFloat(document.getElementById('elX').value) || 0));
+        const rawY = Math.max(0, Math.min(estadoCroquis.largo, parseFloat(document.getElementById('elY').value) || 0));
 
         if (preset.pared) {
-            const snap = ajustarAParedCercana(el.x, el.y, 0.01);
+            const snap = ajustarAParedCercana(rawX, rawY, 0.01);
             el.x = snap.x;
             el.y = snap.y;
             el.muro = snap.muro;
             el.rot = snap.rot;
         } else {
+            const pt = clampPuntoEnAmbiente(rawX, rawY, 0.01);
+            el.x = pt.x;
+            el.y = pt.y;
             el.muro = 'TECHO';
             el.rot = 0;
         }
