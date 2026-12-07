@@ -143,6 +143,79 @@ function dibujarContactor3PCompleto(ctx, c, st, sim) {
     dibujarVarillaUnion(ctx, minX, maxX, on, colPolos);
 }
 
+function generarListaAuxiliaresReleTermico(c) {
+    const cfg = c && c.auxConfig ? c.auxConfig : 'NC_NA';
+    const lista = [
+        { tipo: 'NC', pinTop: '95', pinBot: '96' }
+    ];
+    if (cfg !== 'ONLY_NC') {
+        lista.push({ tipo: 'NA', pinTop: '97', pinBot: '98' });
+    }
+    return lista;
+}
+
+function obtenerPinesReleTermico3P(c) {
+    const pines = [
+        { id: '1', label: '1', dx: -20, dy: -40 },
+        { id: '2', label: '2', dx: -20, dy: 40 },
+        { id: '3', label: '3', dx: 0,   dy: -40 },
+        { id: '4', label: '4', dx: 0,   dy: 40 },
+        { id: '5', label: '5', dx: 20,  dy: -40 },
+        { id: '6', label: '6', dx: 20,  dy: 40 }
+    ];
+
+    if (c && c.showAuxPins) {
+        const auxiliares = generarListaAuxiliaresReleTermico(c);
+        auxiliares.forEach((aux, idx) => {
+            const colX = 40 + idx * 20;
+            pines.push(
+                { id: aux.pinTop, label: aux.pinTop, dx: colX, dy: -40 },
+                { id: aux.pinBot, label: aux.pinBot, dx: colX, dy: 40 }
+            );
+        });
+    }
+
+    return pines;
+}
+
+function dibujarReleTermico3PCompleto(ctx, c, st, sim) {
+    const tripped = c.closed === false;
+    const heatPct = (sim && sim.thermalHeat && sim.thermalHeat[c.id]) ? sim.thermalHeat[c.id] : 0;
+
+    let col = st.stroke;
+    if (tripped) col = '#ef4444';
+    else if (heatPct >= 75) col = '#f97316';
+    else if (heatPct >= 45) col = '#f59e0b';
+
+    ctx.strokeStyle = col;
+    [-20, 0, 20].forEach(x => {
+        ctx.beginPath();
+        ctx.moveTo(x, -40); ctx.lineTo(x, -8);
+        ctx.lineTo(x - 6, -8); ctx.lineTo(x - 6, 8); ctx.lineTo(x + 6, 8);
+        ctx.lineTo(x, 8); ctx.lineTo(x, 40);
+        ctx.stroke();
+    });
+
+    let maxX = 20;
+    if (c.showAuxPins) {
+        const auxiliares = generarListaAuxiliaresReleTermico(c);
+        auxiliares.forEach((aux, idx) => {
+            const colX = 40 + idx * 20;
+            maxX = colX;
+            ctx.save();
+            ctx.translate(colX, 0);
+            if (aux.tipo === 'NC') {
+                dibujarContactoAuxiliar(ctx, !tripped, true, !tripped ? st.stroke : '#ef4444');
+            } else {
+                dibujarContactoAuxiliar(ctx, tripped, false, tripped ? '#ef4444' : st.stroke);
+            }
+            ctx.restore();
+        });
+    }
+
+    dibujarVarillaUnion(ctx, -20, maxX, !tripped, col);
+}
+
 const IEC_CATALOGO = {
     // --- 1. ALIMENTACIÓN (CA Y CD) ---
     ALIM_1F_PE: {
@@ -434,13 +507,28 @@ const IEC_CATALOGO = {
             dibujarVarillaUnion(ctx, -20, 20, c.closed, st.stroke);
         }
     },
-    RELE_TERMICO_3P: {
+        RELE_TERMICO_3P: {
         categoria: 'Protecciones',
         nombre: 'Relé Térmico 3P (F)',
         prefijo: 'F',
         defaultTag: 'F1',
         interactive: 'TRIP_TOGGLE',
         defaultClosed: true,
+        relayTech: 'BIMETAL_DIF',
+        rangeMin: 9,
+        rangeMax: 13,
+        settingIr: 12,
+        simLoadCurrent: 10.5,
+        tripClass: '10A',
+        phaseLossSens: true,
+        resetMode: 'MANUAL',
+        autoResetSec: 5,
+        powerCurrentType: 'AC',
+        powerVoltageMax: 690,
+        auxConfig: 'NC_NA',
+        auxCurrentType: 'AC_DC',
+        auxVoltageMax: 250,
+        showAuxPins: false,
         pins: [
             { id: '1', label: '1', dx: -20, dy: -40 },
             { id: '2', label: '2', dx: -20, dy: 40 },
@@ -449,22 +537,30 @@ const IEC_CATALOGO = {
             { id: '5', label: '5', dx: 20,  dy: -40 },
             { id: '6', label: '6', dx: 20,  dy: 40 }
         ],
-        links: () => [['1', '2'], ['3', '4'], ['5', '6']],
-        draw(ctx, c, st) {
+        getPins(c) {
+            return obtenerPinesReleTermico3P(c);
+        },
+        links(c) {
             const tripped = c.closed === false;
-            const col = tripped ? '#ef4444' : st.stroke;
-            ctx.strokeStyle = col;
-            [-20, 0, 20].forEach(x => {
-                ctx.beginPath();
-                ctx.moveTo(x, -40); ctx.lineTo(x, -8);
-                ctx.lineTo(x - 6, -8); ctx.lineTo(x - 6, 8); ctx.lineTo(x + 6, 8);
-                ctx.lineTo(x, 8); ctx.lineTo(x, 40);
-                ctx.stroke();
-            });
-            dibujarVarillaUnion(ctx, -20, 20, !tripped, col);
+            const enlaces = [['1', '2'], ['3', '4'], ['5', '6']];
+
+            if (c.showAuxPins) {
+                const auxiliares = generarListaAuxiliaresReleTermico(c);
+                auxiliares.forEach(aux => {
+                    if (aux.tipo === 'NC' && !tripped) {
+                        enlaces.push([aux.pinTop, aux.pinBot]);
+                    } else if (aux.tipo === 'NA' && tripped) {
+                        enlaces.push([aux.pinTop, aux.pinBot]);
+                    }
+                });
+            }
+            return enlaces;
+        },
+        draw(ctx, c, st, sim) {
+            dibujarReleTermico3PCompleto(ctx, c, st, sim);
         }
     },
-
+    
     // --- 4. CONTACTORES Y CONTACTOS AUXILIARES ---
         CONTACTOR_3P: {
         categoria: 'Contactores y Relés',
