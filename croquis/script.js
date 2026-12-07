@@ -979,18 +979,86 @@ async function importarAmbientePotencia(docId, ambIndex) {
 // ==========================================================================
 // CONFIGURACIÓN DE AMBIENTE, ABERTURAS Y ELEMENTOS
 // ==========================================================================
+let draftFormaModal = 'RECT';
+let draftInvXModal = false;
+let draftInvYModal = false;
+
 function abrirModalAmbiente() {
+    draftFormaModal = estadoCroquis.forma === 'L' ? 'L' : 'RECT';
+    draftInvXModal = Boolean(estadoCroquis.invX);
+    draftInvYModal = Boolean(estadoCroquis.invY);
+
     document.getElementById('ambNombre').value = estadoCroquis.nombre || 'Ambiente';
     document.getElementById('ambAncho').value = estadoCroquis.ancho || 3.50;
     document.getElementById('ambLargo').value = estadoCroquis.largo || 3.20;
+    document.getElementById('ambAnchoAla').value = estadoCroquis.anchoAla || +(estadoCroquis.ancho * 0.5).toFixed(2);
+    document.getElementById('ambLargoAla').value = estadoCroquis.largoAla || +(estadoCroquis.largo * 0.5).toFixed(2);
     document.getElementById('ambAlto').value = estadoCroquis.alto || 2.60;
     document.getElementById('ambDesperdicio').value = String(estadoCroquis.desperdicio || 10);
     document.getElementById('ambCanoDiam').value = estadoCroquis.canoDiam || '3/4" (Ø 20mm)';
+
+    seleccionarFormaAmbiente(draftFormaModal);
     document.getElementById('modalAmbiente').classList.remove('oculto');
 }
 
-function cerrarModalAmbiente() {
-    document.getElementById('modalAmbiente').classList.add('oculto');
+function seleccionarFormaAmbiente(forma) {
+    draftFormaModal = forma === 'L' ? 'L' : 'RECT';
+    const esL = draftFormaModal === 'L';
+
+    document.getElementById('btnFormaRect')?.classList.toggle('active', !esL);
+    document.getElementById('btnFormaL')?.classList.toggle('active', esL);
+    document.getElementById('panelConfigFormaL')?.classList.toggle('oculto', !esL);
+
+    const lblW = document.getElementById('lblAmbAncho');
+    const lblL = document.getElementById('lblAmbLargo');
+    if (lblW) lblW.innerText = esL ? 'Ancho Total X (m)' : 'Ancho X (m)';
+    if (lblL) lblL.innerText = esL ? 'Largo Total Y (m)' : 'Largo Y (m)';
+
+    if (esL) actualizarPreviewModalAmbiente();
+}
+
+function invertirFormaL(eje) {
+    if (eje === 'X') draftInvXModal = !draftInvXModal;
+    if (eje === 'Y') draftInvYModal = !draftInvYModal;
+    actualizarPreviewModalAmbiente();
+}
+
+function actualizarPreviewModalAmbiente() {
+    if (draftFormaModal !== 'L') return;
+    const W = Math.max(1.2, parseFloat(document.getElementById('ambAncho')?.value) || 3.50);
+    const L = Math.max(1.2, parseFloat(document.getElementById('ambLargo')?.value) || 3.20);
+    const w2 = Math.max(0.60, Math.min(+(W - 0.50).toFixed(2), parseFloat(document.getElementById('ambAnchoAla')?.value) || +(W * 0.5).toFixed(2)));
+    const l2 = Math.max(0.60, Math.min(+(L - 0.50).toFixed(2), parseFloat(document.getElementById('ambLargoAla')?.value) || +(L * 0.5).toFixed(2)));
+
+    const pol = obtenerGeometriaPoligonoAmbiente({
+        forma: 'L', ancho: W, largo: L, anchoAla: w2, largoAla: l2, invX: draftInvXModal, invY: draftInvYModal
+    });
+
+    const resEl = document.getElementById('txtResumenQuiebreL');
+    if (resEl) {
+        const remX = Math.max(0.5, W - w2).toFixed(2).replace('.', ',');
+        const remY = Math.max(0.5, L - l2).toFixed(2).replace('.', ',');
+        resEl.innerText = `Quiebre interior: ${remX} m × ${remY} m • Sup: ${calcularSuperficieAmbiente({ forma: 'L', ancho: W, largo: L, anchoAla: w2, largoAla: l2 }).toFixed(2).replace('.', ',')} m²`;
+    }
+
+    const wrap = document.getElementById('previewFormaLModal');
+    if (!wrap) return;
+
+    const vbW = 240, vbH = 120, pad = 22;
+    const sc = Math.min((vbW - pad * 2) / W, (vbH - pad * 2) / L);
+    const ox = (vbW - W * sc) / 2;
+    const oy = (vbH - L * sc) / 2;
+
+    const pts = pol.vertices.map(v => `${(ox + v.x * sc).toFixed(1)},${(oy + v.y * sc).toFixed(1)}`).join(' ');
+    let svg = `<svg viewBox="0 0 ${vbW} ${vbH}" width="100%" height="100%">`;
+    svg += `<polygon points="${pts}" fill="rgba(35,116,225,0.14)" stroke="#2374E1" stroke-width="2.2" stroke-linejoin="round"/>`;
+    pol.muros.forEach(m => {
+        const mx = ox + ((m.x1 + m.x2) / 2) * sc + m.nx * 10;
+        const my = oy + ((m.y1 + m.y2) / 2) * sc + m.ny * 10 + 3;
+        svg += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="middle">${m.longitud.toFixed(2)}</text>`;
+    });
+    svg += `</svg>`;
+    wrap.innerHTML = svg;
 }
 
 function guardarConfigAmbiente() {
@@ -998,30 +1066,66 @@ function guardarConfigAmbiente() {
     const oldW = estadoCroquis.ancho;
     const oldL = estadoCroquis.largo;
 
+    const nuevoW = Math.max(1.2, Math.min(25, parseFloat(document.getElementById('ambAncho').value) || 3.50));
+    const nuevoL = Math.max(1.2, Math.min(25, parseFloat(document.getElementById('ambLargo').value) || 3.20));
+
     estadoCroquis.nombre = document.getElementById('ambNombre').value.trim() || 'Ambiente';
-    estadoCroquis.ancho = Math.max(1, Math.min(25, parseFloat(document.getElementById('ambAncho').value) || 3.50));
-    estadoCroquis.largo = Math.max(1, Math.min(25, parseFloat(document.getElementById('ambLargo').value) || 3.20));
+    estadoCroquis.forma = draftFormaModal;
+    estadoCroquis.ancho = nuevoW;
+    estadoCroquis.largo = nuevoL;
     estadoCroquis.alto = Math.max(2, Math.min(6, parseFloat(document.getElementById('ambAlto').value) || 2.60));
     estadoCroquis.desperdicio = parseFloat(document.getElementById('ambDesperdicio').value) || 10;
     estadoCroquis.canoDiam = document.getElementById('ambCanoDiam').value;
 
-    estadoCroquis.elementos.forEach(el => {
-        if (el.muro === 'ESTE') el.x = estadoCroquis.ancho;
-        else if (el.muro === 'OESTE') el.x = 0;
-        else el.x = redondear05((el.x / oldW) * estadoCroquis.ancho);
+    if (estadoCroquis.forma === 'L') {
+        estadoCroquis.anchoAla = Math.max(0.60, Math.min(+(nuevoW - 0.50).toFixed(2), parseFloat(document.getElementById('ambAnchoAla').value) || +(nuevoW * 0.5).toFixed(2)));
+        estadoCroquis.largoAla = Math.max(0.60, Math.min(+(nuevoL - 0.50).toFixed(2), parseFloat(document.getElementById('ambLargoAla').value) || +(nuevoL * 0.5).toFixed(2)));
+        estadoCroquis.invX = draftInvXModal;
+        estadoCroquis.invY = draftInvYModal;
+    } else {
+        estadoCroquis.invX = false;
+        estadoCroquis.invY = false;
+    }
 
-        if (el.muro === 'SUR') el.y = estadoCroquis.largo;
-        else if (el.muro === 'NORTE') el.y = 0;
-        else el.y = redondear05((el.y / oldL) * estadoCroquis.largo);
+    const polNuevo = obtenerGeometriaPoligonoAmbiente(estadoCroquis);
+    const idsMurosValidos = new Set(polNuevo.muros.map(m => m.id));
+
+    estadoCroquis.elementos.forEach(el => {
+        const escX = (el.x / oldW) * nuevoW;
+        const escY = (el.y / oldL) * nuevoL;
+        const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+
+        if (preset.pared) {
+            const snap = ajustarAParedCercana(escX, escY, 0.05);
+            el.x = snap.x;
+            el.y = snap.y;
+            el.muro = snap.muro;
+            el.rot = snap.rot;
+        } else {
+            const pt = clampPuntoEnAmbiente(escX, escY, 0.05);
+            el.x = pt.x;
+            el.y = pt.y;
+            el.muro = 'TECHO';
+            el.rot = 0;
+        }
 
         if (el.tipo === 'BOCA_TECHO') el.z = estadoCroquis.alto;
         else el.z = Math.min(estadoCroquis.alto, Math.max(0, el.z ?? 1.10));
     });
 
+    // Mantener solo aberturas que sigan existiendo en los muros activos
+    estadoCroquis.aberturas = (estadoCroquis.aberturas || []).filter(ab => idsMurosValidos.has(ab.pared));
+
     cerrarModalAmbiente();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
-    mostrarToast('Ambiente Actualizado', `${estadoCroquis.nombre} (${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)} m)`);
+    const descForma = estadoCroquis.forma === 'L' ? 'en L' : 'Rectangular';
+    mostrarToast('Ambiente Actualizado', `${estadoCroquis.nombre} (${descForma} • ${nuevoW.toFixed(2)}×${nuevoL.toFixed(2)} m)`);
+}
+
+
+function cerrarModalAmbiente() {
+    document.getElementById('modalAmbiente').classList.add('oculto');
 }
 
 function abrirModalEditarNombreAmbiente(desdePlantilla = false) {
