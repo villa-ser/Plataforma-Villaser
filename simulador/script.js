@@ -2821,6 +2821,10 @@ function dibujarEscenaCanvas() {
     cablesOrdenados.forEach(wire => {
         const k1 = `${wire.x1},${wire.y1}`;
         const isSelected = estadoSim.selected?.kind === 'WIRE' && estadoSim.selected?.id === wire.id;
+        const isUnlockedMove = isSelected && (
+            Boolean(estadoSim.draggingWire && estadoSim.draggingWire.wireId === wire.id) ||
+            Boolean(estadoSim.touchHoldCandidate?.readyToDrag && estadoSim.touchHoldCandidate?.target?.wire?.id === wire.id)
+        );
         let strokeColor = obtenerColorManualCable(wire) || (isLight ? '#334155' : '#94a3b8');
         let isEnergized = false;
 
@@ -2836,7 +2840,8 @@ function dibujarEscenaCanvas() {
                 else if (pots.has('PE')) strokeColor = '#22c55e';
             }
         }
-        if (isSelected) strokeColor = '#2374E1';
+        if (isUnlockedMove) strokeColor = '#06b6d4';
+        else if (isSelected) strokeColor = '#2374E1';
 
         const secNum = parseFloat(wire.section || '1.5');
         const baseWidth = secNum >= 4 ? 3.2 : (secNum >= 2.5 ? 2.7 : 2.2);
@@ -2860,7 +2865,7 @@ function dibujarEscenaCanvas() {
         if (isSelected && !estadoSim.simulating) {
             [{ x: wire.x1, y: wire.y1 }, { x: wire.x2, y: wire.y2 }].forEach(pt => {
                 ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#2374E1';
+                ctx.strokeStyle = isUnlockedMove ? '#06b6d4' : '#2374E1';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
@@ -2943,6 +2948,10 @@ function dibujarEscenaCanvas() {
             const def = IEC_CATALOGO[comp.type];
             if (!def) return;
             const isSel = estadoSim.selected?.kind === 'COMP' && estadoSim.selected?.id === comp.id;
+            const isUnlockedMove = isSel && (
+                Boolean(estadoSim.draggingComp && estadoSim.draggingComp.id === comp.id) ||
+                Boolean(estadoSim.touchHoldCandidate?.readyToDrag && estadoSim.touchHoldCandidate?.target?.comp?.id === comp.id)
+            );
             const bounds = obtenerLimitesComponente(comp);
 
             ctx.save();
@@ -2954,9 +2963,21 @@ function dibujarEscenaCanvas() {
 
             if (isSel) {
                 ctx.save();
-                ctx.strokeStyle = 'rgba(35, 116, 225, 0.85)';
-                ctx.setLineDash([4, 3]);
-                ctx.lineWidth = 1.6;
+                if (isUnlockedMove) {
+                    ctx.fillStyle = 'rgba(6, 182, 212, 0.14)';
+                    ctx.fillRect(
+                        bounds.minX - 5,
+                        bounds.minY - 5,
+                        (bounds.maxX - bounds.minX) + 10,
+                        (bounds.maxY - bounds.minY) + 10
+                    );
+                    ctx.strokeStyle = '#06b6d4';
+                    ctx.lineWidth = 2;
+                } else {
+                    ctx.strokeStyle = 'rgba(35, 116, 225, 0.85)';
+                    ctx.setLineDash([4, 3]);
+                    ctx.lineWidth = 1.6;
+                }
                 ctx.strokeRect(
                     bounds.minX - 4,
                     bounds.minY - 4,
@@ -3061,7 +3082,8 @@ function dibujarEscenaCanvas() {
     }
 
     ctx.restore();
-}
+        }
+                         
     
 
 function ajustarAuxiliarContactor(id, tipo, delta) {
