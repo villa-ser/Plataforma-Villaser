@@ -3640,6 +3640,7 @@ function sincronizarPanelesFijados() {
 
     const tieneAmb = panelesFijados.includes('ambiente');
     const tienePts = panelesFijados.includes('puntos');
+    const hayFijados = tieneAmb || tienePts;
 
     const rail = document.getElementById('croqPinnedContainer');
     const colAmb = document.getElementById('pinnedColAmbiente');
@@ -3647,7 +3648,9 @@ function sincronizarPanelesFijados() {
 
     if (colAmb) colAmb.classList.toggle('oculto', !tieneAmb);
     if (colPts) colPts.classList.toggle('oculto', !tienePts);
-    if (rail) rail.classList.toggle('oculto', !tieneAmb && !tienePts);
+    if (rail) rail.classList.toggle('oculto', !hayFijados);
+
+    document.body.classList.toggle('croq-has-pinned', hayFijados);
 
     const btnPinAmb = document.getElementById('btnFijarAmbiente');
     if (btnPinAmb) {
