@@ -51,6 +51,152 @@ const CONFIG_DEFAULT_POR_ROL = {
     BIFILAR:     { seccion: '2.5', circuito: 'C2' }
 };
 
+// ==========================================================================
+// MOTOR GEOMÉTRICO DE AMBIENTES (RECTANGULAR Y EN FORMA DE L)
+// ==========================================================================
+function obtenerGeometriaPoligonoAmbiente(cfg = estadoCroquis) {
+    const W = Math.max(1, parseFloat(cfg?.ancho) || 3.50);
+    const L = Math.max(1, parseFloat(cfg?.largo) || 3.20);
+    const forma = cfg?.forma === 'L' ? 'L' : 'RECT';
+
+    if (forma === 'RECT') {
+        const vertices = [
+            { x: 0, y: 0 },
+            { x: W, y: 0 },
+            { x: W, y: L },
+            { x: 0, y: L }
+        ];
+        const muros = [
+            { id: 'NORTE', nombre: 'Pared Superior (Norte)',  x1: 0, y1: 0, x2: W, y2: 0, nx: 0,  ny: 1,  rot: 0,   longitud: W },
+            { id: 'ESTE',  nombre: 'Pared Derecha (Este)',    x1: W, y1: 0, x2: W, y2: L, nx: -1, ny: 0,  rot: 90,  longitud: L },
+            { id: 'SUR',   nombre: 'Pared Inferior (Sur)',    x1: W, y1: L, x2: 0, y2: L, nx: 0,  ny: -1, rot: 180, longitud: W },
+            { id: 'OESTE', nombre: 'Pared Izquierda (Oeste)', x1: 0, y1: L, x2: 0, y2: 0, nx: 1,  ny: 0,  rot: 270, longitud: L }
+        ];
+        return { forma: 'RECT', W, L, w2: W, l2: L, invX: false, invY: false, vertices, muros, hueco: null };
+    }
+
+    const w2 = Math.max(0.60, Math.min(+(W - 0.50).toFixed(2), parseFloat(cfg?.anchoAla) || +(W * 0.5).toFixed(2)));
+    const l2 = Math.max(0.60, Math.min(+(L - 0.50).toFixed(2), parseFloat(cfg?.largoAla) || +(L * 0.5).toFixed(2)));
+    const invX = Boolean(cfg?.invX);
+    const invY = Boolean(cfg?.invY);
+
+    let vertices = [];
+    let hueco = null;
+
+    if (!invX && !invY) {
+        // L estándar: brazo vertical a la izquierda, brazo horizontal abajo (hueco arriba-derecha)
+        vertices = [
+            { x: 0,  y: 0 },
+            { x: w2, y: 0 },
+            { x: w2, y: +(L - l2).toFixed(2) },
+            { x: W,  y: +(L - l2).toFixed(2) },
+            { x: W,  y: L },
+            { x: 0,  y: L }
+        ];
+        hueco = { x1: w2, y1: 0, x2: W, y2: +(L - l2).toFixed(2) };
+    } else if (invX && !invY) {
+        // Invertida Izq <-> Der: brazo vertical a la derecha, brazo horizontal abajo (hueco arriba-izquierda)
+        vertices = [
+            { x: +(W - w2).toFixed(2), y: 0 },
+            { x: W,                    y: 0 },
+            { x: W,                    y: L },
+            { x: 0,                    y: L },
+            { x: 0,                    y: +(L - l2).toFixed(2) },
+            { x: +(W - w2).toFixed(2), y: +(L - l2).toFixed(2) }
+        ];
+        hueco = { x1: 0, y1: 0, x2: +(W - w2).toFixed(2), y2: +(L - l2).toFixed(2) };
+    } else if (!invX && invY) {
+        // Invertida Arriba <-> Abajo: brazo vertical a la izquierda, brazo horizontal arriba (hueco abajo-derecha)
+        vertices = [
+            { x: 0,  y: 0 },
+            { x: W,  y: 0 },
+            { x: W,  y: l2 },
+            { x: w2, y: l2 },
+            { x: w2, y: L },
+            { x: 0,  y: L }
+        ];
+        hueco = { x1: w2, y1: l2, x2: W, y2: L };
+    } else {
+        // Invertida en ambos ejes: brazo vertical a la derecha, brazo horizontal arriba (hueco abajo-izquierda)
+        vertices = [
+            { x: 0,                    y: 0 },
+            { x: W,                    y: 0 },
+            { x: W,                    y: L },
+            { x: +(W - w2).toFixed(2), y: L },
+            { x: +(W - w2).toFixed(2), y: l2 },
+            { x: 0,                    y: l2 }
+        ];
+        hueco = { x1: 0, y1: l2, x2: +(W - w2).toFixed(2), y2: L };
+    }
+
+    const muros = vertices.map((v1, i) => {
+        const v2 = vertices[(i + 1) % vertices.length];
+        const dx = v2.x - v1.x;
+        const dy = v2.y - v1.y;
+        const longitud = Math.hypot(dx, dy);
+        const esHoriz = Math.abs(dy) < 0.001;
+
+        let nx = 0, ny = 0, rot = 0;
+        if (esHoriz) {
+            if (dx > 0) { nx = 0; ny = 1; rot = 0; }
+            else        { nx = 0; ny = -1; rot = 180; }
+        } else {
+            if (dy > 0) { nx = -1; ny = 0; rot = 90; }
+            else        { nx = 1;  ny = 0; rot = 270; }
+        }
+
+        let id = `M${i + 1}`;
+        let nombre = `Pared ${i + 1}`;
+        if (esHoriz && Math.abs(v1.y - 0) < 0.001) {
+            id = 'NORTE'; nombre = 'Pared Superior (Norte)';
+        } else if (esHoriz && Math.abs(v1.y - L) < 0.001) {
+            id = 'SUR'; nombre = 'Pared Inferior (Sur)';
+        } else if (!esHoriz && Math.abs(v1.x - 0) < 0.001) {
+            id = 'OESTE'; nombre = 'Pared Izquierda (Oeste)';
+        } else if (!esHoriz && Math.abs(v1.x - W) < 0.001) {
+            id = 'ESTE'; nombre = 'Pared Derecha (Este)';
+        } else if (esHoriz) {
+            id = 'QUIEBRE_H'; nombre = 'Pared Quiebre Horizontal';
+        } else {
+            id = 'QUIEBRE_V'; nombre = 'Pared Quiebre Vertical';
+        }
+
+        return { id, nombre, x1: v1.x, y1: v1.y, x2: v2.x, y2: v2.y, nx, ny, rot, longitud };
+    });
+
+    return { forma: 'L', W, L, w2, l2, invX, invY, vertices, muros, hueco };
+}
+
+function calcularSuperficieAmbiente(cfg = estadoCroquis) {
+    const pol = obtenerGeometriaPoligonoAmbiente(cfg);
+    if (pol.forma === 'RECT') return pol.W * pol.L;
+    const areaHueco = (pol.W - pol.w2) * (pol.L - pol.l2);
+    return Math.max(0.5, (pol.W * pol.L) - areaHueco);
+}
+
+function clampPuntoEnAmbiente(x, y, precision = 0.05, cfg = estadoCroquis) {
+    const pol = obtenerGeometriaPoligonoAmbiente(cfg);
+    const ajustar = precision === 0.01 ? redondearCm : redondear05;
+    let cx = Math.max(0, Math.min(pol.W, x));
+    let cy = Math.max(0, Math.min(pol.L, y));
+
+    if (pol.forma === 'L' && pol.hueco) {
+        const h = pol.hueco;
+        const eps = 0.001;
+        if (cx > h.x1 + eps && cx < h.x2 - eps && cy > h.y1 + eps && cy < h.y2 - eps) {
+            const bordeX = pol.invX ? h.x2 : h.x1;
+            const bordeY = pol.invY ? h.y1 : h.y2;
+            if (Math.abs(cx - bordeX) <= Math.abs(cy - bordeY)) {
+                cx = bordeX;
+            } else {
+                cy = bordeY;
+            }
+        }
+    }
+    return { x: ajustar(cx), y: ajustar(cy) };
+            }
+
+
 function crearPlantillaDormitorio() {
     return {
         nombre: 'Dormitorio Principal',
