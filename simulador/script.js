@@ -867,15 +867,58 @@ function alternarEmpalmeSeleccionado() {
 function inicializarEventosCanvas() {
     if (!canvas) return;
 
+    const cancelarTouchHold = () => {
+        if (estadoSim.touchHoldCandidate?.timerId) {
+            clearTimeout(estadoSim.touchHoldCandidate.timerId);
+        }
+        estadoSim.touchHoldCandidate = null;
+    };
+
+    const armarArrastreDesdeTarget = (target, sx, sy, gx, gy) => {
+        if (target.kind === 'COMP') {
+            estadoSim.pendingDrag = {
+                kind: 'COMP',
+                comp: target.comp,
+                startScreen: { x: sx, y: sy },
+                offset: { x: gx - target.comp.x, y: gy - target.comp.y }
+            };
+        } else if (target.kind === 'WIRE') {
+            estadoSim.pendingDrag = {
+                kind: 'WIRE',
+                wire: target.wire,
+                startScreen: { x: sx, y: sy },
+                startGrid: { x: gx, y: gy }
+            };
+        }
+    };
+
+    const seleccionarTarget = (target) => {
+        if (target.kind === 'CROSSING') {
+            estadoSim.selected = {
+                kind: 'CROSSING',
+                x: target.cross.x,
+                y: target.cross.y,
+                spliced: target.cross.spliced
+            };
+        } else if (target.kind === 'WIRE') {
+            estadoSim.selected = { kind: 'WIRE', id: target.wire.id };
+        } else if (target.kind === 'COMP') {
+            estadoSim.selected = { kind: 'COMP', id: target.comp.id };
+        }
+        actualizarInspector();
+    };
+
     canvas.addEventListener('pointerdown', (e) => {
         canvas.setPointerCapture(e.pointerId);
         const rect = canvas.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
+        const esTactil = e.pointerType === 'touch' || e.pointerType === 'pen';
 
         estadoSim.activePointers.set(e.pointerId, { x: sx, y: sy });
 
         if (estadoSim.activePointers.size === 2) {
+            cancelarTouchHold();
             estadoSim.pendingDrag = null;
             estadoSim.draggingComp = null;
             estadoSim.draggingWire = null;
@@ -891,6 +934,7 @@ function inicializarEventosCanvas() {
         const gy = snapGrid(wPos.y);
 
         if (e.button === 1 || e.altKey) {
+            cancelarTouchHold();
             estadoSim.panning = true;
             estadoSim.panStart = { x: sx - estadoSim.camera.x, y: sy - estadoSim.camera.y };
             return;
@@ -957,7 +1001,7 @@ function inicializarEventosCanvas() {
         if (estadoSim.selected?.kind === 'WIRE') {
             const selWire = estadoSim.wires.find(w => w.id === estadoSim.selected.id);
             if (selWire) {
-                const tolEnd = 14 / estadoSim.camera.zoom;
+                const tolEnd = (esTactil ? 18 : 14) / estadoSim.camera.zoom;
                 if (Math.hypot(wPos.x - selWire.x1, wPos.y - selWire.y1) <= tolEnd) {
                     guardarSnapshotUndo();
                     estadoSim.draggingWire = { wireId: selWire.id, mode: 'P1', origWire: { ...selWire } };
@@ -971,39 +1015,98 @@ function inicializarEventosCanvas() {
             }
         }
 
-        // 2. Seleccionar cruce / empalme de cables
+        // Detectar elemento bajo el puntero
+        let target = null;
         const hitCross = detectarInterseccionEnPunto(wPos.x, wPos.y);
         if (hitCross) {
-            estadoSim.selected = { kind: 'CROSSING', x: hitCross.x, y: hitCross.y, spliced: hitCross.spliced };
-            actualizarInspector();
+            target = { kind: 'CROSSING', cross: hitCross, targetKey: `CROSS_${hitCross.x}_${hitCross.y}` };
+        } else {
+            const hitWire = detectarCableEnPunto(wPos.x, wPos.y);
+            if (hitWire) {
+                target = { kind: 'WIRE', wire: hitWire, targetKey: `WIRE_${hitWire.id}` };
+            } else {
+                const hitComp = detectarComponenteEnPunto(wPos.x, wPos.y);
+                if (hitComp) {
+                    target = { kind: 'COMP', comp: hitComp, targetKey: `COMP_${hitComp.id}` };
+                }
+            }
+        }
+
+        // FLUJO TÁCTIL MÓVIL: Evita arrastrar elementos al querer mover el lienzo con 1 dedo
+        if (esTactil) {
+            cancelarTouchHold();
+
+            if (!target) {
+                estadoSim.selected = null;
+                estadoSim.lastTapInfo = null;
+                actualizarInspector();
+                estadoSim.panning = true;
+                estadoSim.panStart = { x: sx - estadoSim.camera.x, y: sy - estadoSim.camera.y };
+                return;
+            }
+
+            const yaSeleccionado =
+                (target.kind === 'COMP' && estadoSim.selected?.kind === 'COMP' && estadoSim.selected.id === target.comp.id) ||
+                (target.kind === 'WIRE' && estadoSim.selected?.kind === 'WIRE' && estadoSim.selected.id === target.wire.id);
+
+            // Si el elemento YA estaba seleccionado, permitir arrastrarlo directamente
+            if (yaSeleccionado) {
+                armarArrastreDesdeTarget(target, sx, sy, gx, gy);
+                return;
+            }
+
+            // Verificar si es doble toque sobre el mismo elemento
+            const ahora = performance.now();
+            const prevTap = estadoSim.lastTapInfo;
+            const esDobleToque = Boolean(
+                prevTap &&
+                prevTap.targetKey === target.targetKey &&
+                (ahora - prevTap.time) <= 340 &&
+                Math.hypot(sx - prevTap.x, sy - prevTap.y) <= 28
+            );
+
+            if (esDobleToque && target.kind !== 'CROSSING') {
+                estadoSim.lastTapInfo = null;
+                seleccionarTarget(target);
+                if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(25);
+                estadoSim.touchHoldCandidate = {
+                    target,
+                    startScreen: { x: sx, y: sy },
+                    readyToDrag: true,
+                    timerId: null
+                };
+                armarArrastreDesdeTarget(target, sx, sy, gx, gy);
+                return;
+            }
+
+            // Toque inicial sobre elemento no seleccionado:
+            // - Si desliza antes de 280ms -> cancela y mueve el lienzo.
+            // - Si suelta antes de 280ms -> selecciona y abre opciones abajo.
+            // - Si sostiene 280ms quieto -> vibra, selecciona, abre opciones abajo y habilita arrastre.
+            const candidate = {
+                target,
+                startScreen: { x: sx, y: sy },
+                readyToDrag: false,
+                timerId: setTimeout(() => {
+                    if (estadoSim.touchHoldCandidate !== candidate) return;
+                    candidate.readyToDrag = true;
+                    seleccionarTarget(target);
+                    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(25);
+                    if (target.kind !== 'CROSSING') {
+                        armarArrastreDesdeTarget(target, sx, sy, gx, gy);
+                    }
+                }, 280)
+            };
+            estadoSim.touchHoldCandidate = candidate;
             return;
         }
 
-        // 3. Seleccionar tramo de cable
-        const hitWire = detectarCableEnPunto(wPos.x, wPos.y);
-        if (hitWire) {
-            estadoSim.selected = { kind: 'WIRE', id: hitWire.id };
-            estadoSim.pendingDrag = {
-                kind: 'WIRE',
-                wire: hitWire,
-                startScreen: { x: sx, y: sy },
-                startGrid: { x: gx, y: gy }
-            };
-            actualizarInspector();
-            return;
-        }
-
-        // 4. Seleccionar componente
-        const hitComp = detectarComponenteEnPunto(wPos.x, wPos.y);
-        if (hitComp) {
-            estadoSim.selected = { kind: 'COMP', id: hitComp.id };
-            estadoSim.pendingDrag = {
-                kind: 'COMP',
-                comp: hitComp,
-                startScreen: { x: sx, y: sy },
-                offset: { x: gx - hitComp.x, y: gy - hitComp.y }
-            };
-            actualizarInspector();
+        // FLUJO PC / RATÓN: Selección y arrastre directo inmediato
+        if (target) {
+            seleccionarTarget(target);
+            if (target.kind !== 'CROSSING') {
+                armarArrastreDesdeTarget(target, sx, sy, gx, gy);
+            }
             return;
         }
 
@@ -1040,6 +1143,22 @@ function inicializarEventosCanvas() {
             const lbl = document.getElementById('hudZoomPct');
             if (lbl) lbl.textContent = `${Math.round(newZoom * 100)}%`;
             return;
+        }
+
+        // Si en móvil tocó un elemento pero empieza a deslizar antes de 280ms -> mover el lienzo
+        if (estadoSim.touchHoldCandidate && !estadoSim.touchHoldCandidate.readyToDrag) {
+            const dMove = Math.hypot(
+                sx - estadoSim.touchHoldCandidate.startScreen.x,
+                sy - estadoSim.touchHoldCandidate.startScreen.y
+            );
+            if (dMove >= 8) {
+                cancelarTouchHold();
+                estadoSim.pendingDrag = null;
+                estadoSim.panning = true;
+                estadoSim.panStart = { x: sx - estadoSim.camera.x, y: sy - estadoSim.camera.y };
+            } else {
+                return;
+            }
         }
 
         const wPos = screenToWorld(sx, sy);
@@ -1137,6 +1256,21 @@ function inicializarEventosCanvas() {
             estadoSim.lastPinchMid = null;
         }
 
+        // Si levantó el dedo antes de 280ms sin mover -> fue un toque corto para seleccionar
+        if (estadoSim.touchHoldCandidate) {
+            const cand = estadoSim.touchHoldCandidate;
+            if (!cand.readyToDrag) {
+                seleccionarTarget(cand.target);
+                estadoSim.lastTapInfo = {
+                    time: performance.now(),
+                    x: cand.startScreen.x,
+                    y: cand.startScreen.y,
+                    targetKey: cand.target.targetKey
+                };
+            }
+            cancelarTouchHold();
+        }
+
         if (estadoSim.draggingComp || estadoSim.draggingWire) {
             normalizarEmpalmesCables();
             guardarEstadoLocalSim();
@@ -1192,7 +1326,8 @@ function inicializarEventosCanvas() {
             duplicarSeleccion();
         }
     });
-    }
+                }
+                                              
 
 function calcularAlimentacionEntrePines(keyA, keyB, netPotentials, netVoltages, netIs3Phase) {
     const setA = netPotentials.get(keyA);
