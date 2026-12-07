@@ -28,6 +28,121 @@ function dibujarBadgeTensionFuente(ctx, texto, color) {
     ctx.restore();
 }
 
+function generarListaAuxiliaresContactor(c) {
+    const maxTotal = Math.max(2, Math.min(8, Number(c.maxAuxContacts ?? 6)));
+    let cantNA = Math.max(0, Math.min(maxTotal, Number(c.auxNA ?? 1)));
+    let cantNC = Math.max(0, Math.min(maxTotal - cantNA, Number(c.auxNC ?? 1)));
+
+    const lista = [];
+    let indice = 1;
+
+    for (let i = 0; i < cantNA; i++) {
+        lista.push({
+            tipo: 'NA',
+            pinTop: `${indice}3`,
+            pinBot: `${indice}4`
+        });
+        indice++;
+    }
+
+    for (let i = 0; i < cantNC; i++) {
+        lista.push({
+            tipo: 'NC',
+            pinTop: `${indice}1`,
+            pinBot: `${indice}2`
+        });
+        indice++;
+    }
+
+    return lista;
+}
+
+function obtenerPinesContactor3P(c) {
+    const pines = [
+        { id: '1', label: '1', dx: -20, dy: -40 },
+        { id: '2', label: '2', dx: -20, dy: 40 },
+        { id: '3', label: '3', dx: 0,   dy: -40 },
+        { id: '4', label: '4', dx: 0,   dy: 40 },
+        { id: '5', label: '5', dx: 20,  dy: -40 },
+        { id: '6', label: '6', dx: 20,  dy: 40 }
+    ];
+
+    if (c && c.hasCoilPins) {
+        pines.unshift(
+            { id: 'A1', label: 'A1', dx: -40, dy: -40 },
+            { id: 'A2', label: 'A2', dx: -40, dy: 40 }
+        );
+    }
+
+    if (c && c.showAuxPins) {
+        const auxiliares = generarListaAuxiliaresContactor(c);
+        auxiliares.forEach((aux, idx) => {
+            const colX = 40 + idx * 20;
+            pines.push(
+                { id: aux.pinTop, label: aux.pinTop, dx: colX, dy: -40 },
+                { id: aux.pinBot, label: aux.pinBot, dx: colX, dy: 40 }
+            );
+        });
+    }
+
+    return pines;
+}
+
+function dibujarContactor3PCompleto(ctx, c, st, sim) {
+    const on = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
+    const colPolos = on ? '#22c55e' : st.stroke;
+
+    let minX = -20;
+    let maxX = 20;
+
+    // 1. Bobina integrada A1-A2 (si está habilitada en el bloque)
+    if (c.hasCoilPins) {
+        minX = -40;
+        ctx.save();
+        ctx.strokeStyle = colPolos;
+        ctx.beginPath();
+        ctx.moveTo(-40, -40); ctx.lineTo(-40, -12);
+        ctx.moveTo(-40, 12);  ctx.lineTo(-40, 40);
+        ctx.stroke();
+
+        ctx.fillStyle = on ? 'rgba(34, 197, 94, 0.22)' : 'transparent';
+        ctx.fillRect(-51, -12, 22, 24);
+        ctx.strokeRect(-51, -12, 22, 24);
+
+        ctx.fillStyle = on ? '#22c55e' : st.text;
+        ctx.font = 'bold 7.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(c.coilCurrentType || 'AC', -40, -1);
+        ctx.fillText(`${c.coilVoltage || 220}V`, -40, 8);
+        ctx.restore();
+    }
+
+    // 2. Tres polos principales de fuerza (1-2, 3-4, 5-6)
+    [-20, 0, 20].forEach(x => {
+        dibujarInterruptorPolo(ctx, x, on, colPolos, 'KM');
+    });
+
+    // 3. Contactos auxiliares acoplados (si se muestran en el bloque)
+    if (c.showAuxPins) {
+        const auxiliares = generarListaAuxiliaresContactor(c);
+        auxiliares.forEach((aux, idx) => {
+            const colX = 40 + idx * 20;
+            maxX = colX;
+            ctx.save();
+            ctx.translate(colX, 0);
+            if (aux.tipo === 'NA') {
+                dibujarContactoAuxiliar(ctx, on, false, on ? '#22c55e' : st.stroke);
+            } else {
+                dibujarContactoAuxiliar(ctx, !on, true, !on ? st.stroke : '#f59e0b');
+            }
+            ctx.restore();
+        });
+    }
+
+    // 4. Varilla mecánica de arrastre común (IEC 60617)
+    dibujarVarillaUnion(ctx, minX, maxX, on, colPolos);
+}
+
 const IEC_CATALOGO = {
     // --- 1. ALIMENTACIÓN (CA Y CD) ---
     ALIM_1F_PE: {
@@ -351,11 +466,24 @@ const IEC_CATALOGO = {
     },
 
     // --- 4. CONTACTORES Y CONTACTOS AUXILIARES ---
-    CONTACTOR_3P: {
+        CONTACTOR_3P: {
         categoria: 'Contactores y Relés',
         nombre: 'Contactor Fuerza 3P',
         prefijo: 'KM',
         defaultTag: 'KM1',
+        powerCurrentType: 'AC',
+        powerVoltageMax: 400,
+        ratedCurrent: 18,
+        utilCategory: 'AC-3',
+        coilCurrentType: 'AC',
+        coilVoltage: 220,
+        hasCoilPins: false,
+        maxAuxContacts: 6,
+        auxNA: 1,
+        auxNC: 1,
+        auxCurrentType: 'AC_DC',
+        auxVoltageMax: 250,
+        showAuxPins: false,
         pins: [
             { id: '1', label: '1', dx: -20, dy: -40 },
             { id: '2', label: '2', dx: -20, dy: 40 },
@@ -364,13 +492,30 @@ const IEC_CATALOGO = {
             { id: '5', label: '5', dx: 20,  dy: -40 },
             { id: '6', label: '6', dx: 20,  dy: 40 }
         ],
-        links: (c, sim) => (sim.energizedTags.has(c.tag) ? [['1', '2'], ['3', '4'], ['5', '6']] : []),
+        getPins(c) {
+            return obtenerPinesContactor3P(c);
+        },
+        links(c, sim) {
+            const on = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
+            const enlaces = on ? [['1', '2'], ['3', '4'], ['5', '6']] : [];
+
+            if (c.showAuxPins) {
+                const auxiliares = generarListaAuxiliaresContactor(c);
+                auxiliares.forEach(aux => {
+                    if (aux.tipo === 'NA' && on) {
+                        enlaces.push([aux.pinTop, aux.pinBot]);
+                    } else if (aux.tipo === 'NC' && !on) {
+                        enlaces.push([aux.pinTop, aux.pinBot]);
+                    }
+                });
+            }
+            return enlaces;
+        },
         draw(ctx, c, st, sim) {
-            const on = sim && sim.energizedTags.has(c.tag);
-            [-20, 0, 20].forEach(x => dibujarInterruptorPolo(ctx, x, on, on ? '#22c55e' : st.stroke, 'KM'));
-            dibujarVarillaUnion(ctx, -20, 20, on, on ? '#22c55e' : st.stroke);
+            dibujarContactor3PCompleto(ctx, c, st, sim);
         }
     },
+    
     CONTACTO_NA: {
         categoria: 'Contactores y Relés',
         nombre: 'Contacto Aux. NA (13-14)',
