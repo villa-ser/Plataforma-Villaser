@@ -4132,19 +4132,18 @@ function moverSeleccionadoConTeclado(dx, dy) {
     if (!el || el.fijado) return;
 
     registrarHistorialCroquis();
-    const nx = Math.max(0, Math.min(estadoCroquis.ancho, redondearCm(el.x + dx)));
-    const ny = Math.max(0, Math.min(estadoCroquis.largo, redondearCm(el.y + dy)));
     const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
 
     if (preset.pared) {
-        const snap = ajustarAParedCercana(nx, ny, 0.01);
+        const snap = ajustarAParedCercana(el.x + dx, el.y + dy, 0.01);
         el.x = snap.x;
         el.y = snap.y;
         el.muro = snap.muro;
         el.rot = snap.rot;
     } else {
-        el.x = nx;
-        el.y = ny;
+        const pt = clampPuntoEnAmbiente(el.x + dx, el.y + dy, 0.01);
+        el.x = pt.x;
+        el.y = pt.y;
     }
 
     guardarEstadoLocal(true);
