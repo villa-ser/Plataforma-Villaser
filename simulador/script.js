@@ -68,10 +68,11 @@ const estadoSim = {
     wires: [],
     undoStack: [],
 
-    // Opciones de pintado de conductores
+    // Opciones de pintado de conductores y pestaña activa del acordeón de contactor
     pintarCableEmpalmado: true,
     editingCustomSlot: null,
     customWireColors: cargarColoresCustomSim(),
+    contactorAccordionTab: 'IDENT',
 
     // Cámara, zoom y gestos táctiles
     camera: { x: 40, y: 20, zoom: 1 },
@@ -505,11 +506,12 @@ function crearComponenteDesdeDefinicion(type, gx, gy) {
         nuevo.auxCurrentType = def.auxCurrentType || 'AC_DC';
         nuevo.auxVoltageMax = def.auxVoltageMax ?? 250;
         nuevo.showAuxPins = Boolean(def.showAuxPins);
+        nuevo.showTagOnCanvas = true;
+        nuevo.showDetailsOnCanvas = false;
     }
 
     return nuevo;
 }
-
 
 function guardarSnapshotUndo() {
     estadoSim.undoStack.push(JSON.stringify({
