@@ -3233,11 +3233,16 @@ function actualizarVistaPreviaPDF() {
     const ancho = parseFloat(estadoCroquis.ancho) || 3.50;
     const largo = parseFloat(estadoCroquis.largo) || 3.20;
     const alto = parseFloat(estadoCroquis.alto) || 2.60;
-    const sup = (ancho * largo).toFixed(2);
+    const sup = calcularSuperficieAmbiente().toFixed(2);
     const fechaHoy = new Date().toLocaleDateString('es-AR');
 
-    const resumenMedidas = `${ambNombre} (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`;
-    const detalleAmbiente = `${ambNombre} — ${ancho.toFixed(2)} m × ${largo.toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`;
+    const resumenMedidas = estadoCroquis.forma === 'L'
+    ? `${ambNombre} en L (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`
+    : `${ambNombre} (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`;
+
+    const detalleAmbiente = estadoCroquis.forma === 'L'
+    ? `${ambNombre} [En L] — Total: ${ancho.toFixed(2)} × ${largo.toFixed(2)} m | Brazo: ${(estadoCroquis.anchoAla || 0).toFixed(2)} × ${(estadoCroquis.largoAla || 0).toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`
+    : `${ambNombre} — ${ancho.toFixed(2)} m × ${largo.toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`;
 
     setText('pdf-sub-ambiente', resumenMedidas);
     setText('pdf-sub-ambiente-p2', resumenMedidas);
