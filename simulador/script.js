@@ -1696,6 +1696,8 @@ function toggleSimulacion() {
         estadoSim.live.armatureTimers = {};
         estadoSim.live.thermalHeat = {};
         estadoSim.live.thermalAutoResetTimers = {};
+        estadoSim.live.motorHeat = {};
+        estadoSim.live.motorTrippedTags.clear();
         estadoSim.live.eventLog = [];
         registrarEventoCascada('Simulación iniciada');
         actualizarControlesRapidosMovil();
@@ -1718,6 +1720,8 @@ function toggleSimulacion() {
         estadoSim.live.thermalAutoResetTimers = {};
         estadoSim.live.litComponents.clear();
         estadoSim.live.motorStates = {};
+        estadoSim.live.motorHeat = {};
+        estadoSim.live.motorTrippedTags.clear();
         estadoSim.live.timers = {};
         estadoSim.live.timerProgress = {};
         document.getElementById('bannerFallaSim')?.classList.add('oculto');
@@ -2162,7 +2166,7 @@ function ejecutarPasoSimulacion(dtMs) {
         return;
     }
 
-    // Construir mapa de nodos conectados a cargas aguas abajo (para saber si circula corriente por relés térmicos)
+    // Construir mapa de nodos conectados a cargas aguas abajo
     const nodosConCarga = new Set();
     estadoSim.components.forEach(c => {
         const d = IEC_CATALOGO[c.type];
@@ -2170,7 +2174,7 @@ function ejecutarPasoSimulacion(dtMs) {
         if (d.isMotor3F || d.isMotor3F6B || d.isMotor1F || d.isPilot || d.isCoil || d.isConverter || d.isTransformer) {
             const pm = compPinKeys.get(c.id) || {};
             Object.entries(pm).forEach(([pid, nodeKey]) => {
-                if (pid === 'PE') return;
+                if (pid === 'PE' || pid === 'T1' || pid === 'T2') return;
                 const vis = new Set([nodeKey]);
                 const q = [nodeKey];
                 while (q.length) {
@@ -2200,6 +2204,196 @@ function ejecutarPasoSimulacion(dtMs) {
     const nextMotors = {};
     const armaturePullMs = 65;
 
+    // 1. Evaluar motores primero para calcular consumo real (A), RPM y temperatura
+    estadoSim.components.forEach(comp => {
+        const def = IEC_CATALOGO[comp.type];
+        if (!def || (!def.isMotor1F && !def.isMotor3F && !def.isMotor3F6B)) return;
+
+        const wPins = getWorldPins(comp);
+        const pots = {};
+        const keys = {};
+        wPins.forEach(p => {
+            const k = `${p.wx},${p.wy}`;
+            keys[p.id] = k;
+            pots[p.id] = netPotentials.get(k) || new Set();
+        });
+
+        const iNominal = typeof calcularCorrienteNominalMotor === 'function' ? calcularCorrienteNominalMotor(comp) : 4.8;
+        const { rpmSync, rpmNominal } = typeof calcularRpmNominalMotor === 'function' ? calcularRpmNominalMotor(comp) : { rpmSync: 1500, rpmNominal: 1445 };
+        const tens = typeof obtenerTensionesMotor === 'function' ? obtenerTensionesMotor(comp) : { vDelta: 380, vStar: 660, vLineNominal: 380 };
+        const loadPct = Math.max(0, Math.min(250, Number(comp.mechanicalLoadPct ?? 85)));
+        const startMult = Number(comp.startCurrentMult ?? 6.5);
+        const dtSec = effectiveDt / 1000;
+        let mHeat = estadoSim.live.motorHeat[comp.id] || 0;
+
+        let running = false;
+        let dir = 0;
+        let mode = null;
+        let fault = null;
+        let vApplied = 0;
+        let iReal = 0;
+        let rpmActual = 0;
+
+        if (def.isMotor1F) {
+            const pU1 = pots.U1 || new Set();
+            const pU2 = pots.U2 || new Set();
+            const tieneDC = pU1.has('DC+') || pU1.has('DC-') || pU2.has('DC+') || pU2.has('DC-');
+            if (tieneDC) {
+                fault = 'ALIMENTACIÓN DC EN MOTOR CA';
+            } else if (tieneDiferenciaPotencialAC(pU1, pU2)) {
+                vApplied = Math.max(netVoltages.get(keys.U1) || 0, netVoltages.get(keys.U2) || 0) || tens.vLineNominal;
+                if (vApplied > tens.vLineNominal * 1.15) {
+                    fault = `SOBRETENSIÓN (${vApplied}V > ${tens.vLineNominal}V)`;
+                } else if (vApplied < tens.vLineNominal * 0.75) {
+                    fault = `SUBTENSIÓN (${vApplied}V)`;
+                } else {
+                    running = true;
+                    dir = 1;
+                }
+            }
+        } else if (def.isMotor3F) {
+            const pU = [...(pots.U1 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pV = [...(pots.V1 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pW = [...(pots.W1 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const unicas = new Set([pU, pV, pW].filter(Boolean));
+            const tieneDC = ['U1', 'V1', 'W1'].some(id => (pots[id]?.has('DC+') || pots[id]?.has('DC-')));
+
+            if (tieneDC) {
+                fault = 'ALIMENTACIÓN DC EN MOTOR CA';
+            } else if (unicas.size === 3) {
+                vApplied = Math.max(netVoltages.get(keys.U1) || 0, netVoltages.get(keys.V1) || 0, netVoltages.get(keys.W1) || 0) || tens.vLineNominal;
+                if (vApplied > tens.vLineNominal * 1.15) {
+                    fault = `SOBRETENSIÓN (${vApplied}V > ${tens.vLineNominal}V)`;
+                } else if (vApplied < tens.vLineNominal * 0.75) {
+                    fault = `SUBTENSIÓN (${vApplied}V)`;
+                } else {
+                    const horarias = ['L1-L2-L3', 'L2-L3-L1', 'L3-L1-L2'];
+                    dir = horarias.includes(`${pU}-${pV}-${pW}`) ? 1 : -1;
+                    running = true;
+                }
+            } else if (unicas.size > 0) {
+                fault = 'FALTA DE FASE';
+            }
+        } else if (def.isMotor3F6B) {
+            const pU1 = [...(pots.U1 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pV1 = [...(pots.V1 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const pW1 = [...(pots.W1 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+            const topSet = new Set([pU1, pV1, pW1].filter(Boolean));
+            const tieneDC = ['U1', 'V1', 'W1'].some(id => (pots[id]?.has('DC+') || pots[id]?.has('DC-')));
+
+            if (tieneDC) {
+                fault = 'ALIMENTACIÓN DC EN MOTOR CA';
+            } else if (topSet.size === 3) {
+                vApplied = Math.max(netVoltages.get(keys.U1) || 0, netVoltages.get(keys.V1) || 0, netVoltages.get(keys.W1) || 0) || tens.vDelta;
+                const horarias = ['L1-L2-L3', 'L2-L3-L1', 'L3-L1-L2'];
+                const calcDir = horarias.includes(`${pU1}-${pV1}-${pW1}`) ? 1 : -1;
+
+                const areConnected = (kStart, kTarget) => {
+                    if (!kStart || !kTarget) return false;
+                    const vis = new Set([kStart]);
+                    const q = [kStart];
+                    while (q.length) {
+                        const cur = q.shift();
+                        if (cur === kTarget) return true;
+                        for (const n of (adj.get(cur) || [])) {
+                            if (!vis.has(n)) { vis.add(n); q.push(n); }
+                        }
+                    }
+                    return false;
+                };
+
+                const isStar = areConnected(keys.W2, keys.U2) && areConnected(keys.U2, keys.V2);
+                const pW2 = [...(pots.W2 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+                const pU2 = [...(pots.U2 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+                const pV2 = [...(pots.V2 || [])].find(x => ['L1', 'L2', 'L3'].includes(x));
+                const isDelta = !isStar && pW2 && pU2 && pV2 && pW2 !== pU1 && pU2 !== pV1 && pV2 !== pW1;
+
+                if (!isStar && !isDelta) {
+                    fault = 'DEVANADOS ABIERTOS';
+                } else {
+                    mode = isStar ? 'Y' : 'Δ';
+                    const vWinding = isStar ? Math.round(vApplied / Math.sqrt(3)) : vApplied;
+                    if (vWinding > tens.vDelta * 1.15) {
+                        fault = `SOBRETENSIÓN ${mode} (${vWinding}V/fase > ${tens.vDelta}V)`;
+                    } else {
+                        running = true;
+                        dir = calcDir;
+                    }
+                }
+            } else if (topSet.size > 0) {
+                fault = 'FALTA DE FASE';
+            }
+        }
+
+        if (running) {
+            const factorStar = (mode === 'Y' && tens.vDelta >= 380) ? 0.34 : 1.0;
+            if (loadPct >= 200) {
+                rpmActual = 0;
+                iReal = Number((iNominal * startMult * factorStar).toFixed(2));
+                mHeat = Math.min(100, mHeat + 26 * dtSec);
+            } else {
+                const factorCarga = 0.32 + 0.68 * (loadPct / 100);
+                iReal = Number((iNominal * factorCarga * factorStar).toFixed(2));
+                const slipReal = ((rpmSync - rpmNominal) / Math.max(1, rpmSync)) * (loadPct / 100);
+                rpmActual = Math.max(0, Math.round(rpmSync * (1 - Math.min(0.35, slipReal))));
+
+                if (iReal > iNominal * 1.05) {
+                    const sob = Math.max(0.2, (iReal / iNominal) ** 2 - 1.1);
+                    mHeat = Math.min(100, mHeat + sob * 11 * dtSec);
+                } else {
+                    const eq = Math.min(48, (iReal / Math.max(0.1, iNominal)) * 48);
+                    mHeat = mHeat < eq ? Math.min(eq, mHeat + 7 * dtSec) : Math.max(eq, mHeat - 8 * dtSec);
+                }
+            }
+        } else {
+            mHeat = Math.max(0, mHeat - 10 * dtSec);
+        }
+
+        estadoSim.live.motorHeat[comp.id] = mHeat;
+
+        const sensor = comp.thermalSensor || 'NINGUNA';
+        if (sensor !== 'NINGUNA' && mHeat >= 100 && !estadoSim.live.motorTrippedTags.has(comp.id)) {
+            estadoSim.live.motorTrippedTags.add(comp.id);
+            registrarEventoCascada(`Motor ${comp.tag} → DISPARO SONDA ${sensor} (Sobretemperatura)`);
+        }
+
+        // Sincronizar corriente real con el Relé Térmico conectado aguas arriba
+        if (comp.syncThermalRelay !== false && running && iReal > 0) {
+            const kTop = keys.U1;
+            if (kTop) {
+                const vis = new Set([kTop]);
+                const q = [kTop];
+                while (q.length) {
+                    const cur = q.shift();
+                    for (const rt of estadoSim.components) {
+                        if (rt.type !== 'RELE_TERMICO_3P') continue;
+                        const rtPins = compPinKeys.get(rt.id) || {};
+                        if (rtPins['2'] === cur || rtPins['4'] === cur || rtPins['6'] === cur) {
+                            rt.simLoadCurrent = Number(iReal.toFixed(1));
+                        }
+                    }
+                    for (const nxt of (adj.get(cur) || [])) {
+                        if (!vis.has(nxt)) { vis.add(nxt); q.push(nxt); }
+                    }
+                }
+            }
+        }
+
+        nextMotors[comp.id] = {
+            running,
+            dir,
+            mode,
+            fault,
+            vApplied,
+            iReal,
+            iNominal,
+            rpm: rpmActual,
+            loadPct,
+            tempPct: Math.round(mHeat)
+        };
+    });
+
+    // 2. Evaluar Relés Térmicos, Contactores, Bobinas y Pilotos
     estadoSim.components.forEach(comp => {
         const def = IEC_CATALOGO[comp.type];
         if (!def) return;
@@ -2212,7 +2406,6 @@ function ejecutarPasoSimulacion(dtMs) {
             pots[p.id] = netPotentials.get(k) || new Set();
         });
 
-        // Simulación térmica real del Relé Térmico 3P (Curva IEC 10A/10/20/30, Ir, falta de fase y rearme)
         if (comp.type === 'RELE_TERMICO_3P') {
             let heat = estadoSim.live.thermalHeat[comp.id] || 0;
             const dtSec = effectiveDt / 1000;
@@ -2246,7 +2439,6 @@ function ejecutarPasoSimulacion(dtMs) {
                     const classMult = classMultMap[comp.tripClass || '10A'] || 1.0;
 
                     if (hayFaltaFase && comp.phaseLossSens !== false) {
-                        // Disparo diferencial acelerado por pérdida de fase (IEC 60947-4-1)
                         const tasaDif = 38 / Math.sqrt(classMult);
                         heat = Math.min(100, heat + tasaDif * dtSec);
                         if (heat >= 100) {
@@ -2255,7 +2447,6 @@ function ejecutarPasoSimulacion(dtMs) {
                             actualizarControlesRapidosMovil();
                         }
                     } else if (kRatio > 1.05) {
-                        // Sobrecarga térmica según curva IEC
                         const sobrecarga = Math.max(0.25, kRatio * kRatio - 1.05 * 1.05);
                         const tasaCalor = (sobrecarga * 14) / classMult;
                         heat = Math.min(100, heat + tasaCalor * dtSec);
@@ -2265,7 +2456,6 @@ function ejecutarPasoSimulacion(dtMs) {
                             actualizarControlesRapidosMovil();
                         }
                     } else {
-                        // Régimen normal <= 1.05 x Ir: equilibrio térmico sin disparo
                         const eqTemp = Math.min(45, (kRatio / 1.05) * 45);
                         if (heat < eqTemp) heat = Math.min(eqTemp, heat + 8 * dtSec);
                         else heat = Math.max(eqTemp, heat - 10 * dtSec);
@@ -2274,7 +2464,6 @@ function ejecutarPasoSimulacion(dtMs) {
                     heat = Math.max(0, heat - 12 * dtSec);
                 }
             } else {
-                // Relé disparado: enfriamiento y evaluación de rearme automático
                 heat = Math.max(0, heat - 14 * dtSec);
                 if (comp.resetMode === 'AUTO') {
                     const resetDelayMs = Math.max(1000, Number(comp.autoResetSec ?? 5) * 1000);
@@ -2363,67 +2552,6 @@ function ejecutarPasoSimulacion(dtMs) {
         if (def.isPilot && tieneDiferenciaPotencial(pots.X1, pots.X2)) {
             nextLit.add(comp.id);
         }
-
-        if (def.isMotor1F) {
-            const run1F = tieneDiferenciaPotencialAC(pots.U1, pots.U2);
-            nextMotors[comp.id] = { running: run1F, dir: 1, fault: null };
-        }
-
-        if (def.isMotor3F) {
-            const pU = [...pots.U1].find(x => ['L1', 'L2', 'L3'].includes(x));
-            const pV = [...pots.V1].find(x => ['L1', 'L2', 'L3'].includes(x));
-            const pW = [...pots.W1].find(x => ['L1', 'L2', 'L3'].includes(x));
-            const unicas = new Set([pU, pV, pW].filter(Boolean));
-
-            if (unicas.size === 3) {
-                const horarias = ['L1-L2-L3', 'L2-L3-L1', 'L3-L1-L2'];
-                const dir = horarias.includes(`${pU}-${pV}-${pW}`) ? 1 : -1;
-                nextMotors[comp.id] = { running: true, dir, fault: null };
-            } else if (unicas.size > 0) {
-                nextMotors[comp.id] = { running: false, dir: 0, fault: 'FALTA DE FASE' };
-            } else {
-                nextMotors[comp.id] = { running: false, dir: 0, fault: null };
-            }
-        }
-
-        if (def.isMotor3F6B) {
-            const pU1 = [...pots.U1].find(x => ['L1', 'L2', 'L3'].includes(x));
-            const pV1 = [...pots.V1].find(x => ['L1', 'L2', 'L3'].includes(x));
-            const pW1 = [...pots.W1].find(x => ['L1', 'L2', 'L3'].includes(x));
-            const topSet = new Set([pU1, pV1, pW1].filter(Boolean));
-
-            if (topSet.size === 3) {
-                const horarias = ['L1-L2-L3', 'L2-L3-L1', 'L3-L1-L2'];
-                const dir = horarias.includes(`${pU1}-${pV1}-${pW1}`) ? 1 : -1;
-
-                const areConnected = (kStart, kTarget) => {
-                    const vis = new Set([kStart]);
-                    const q = [kStart];
-                    while (q.length) {
-                        const cur = q.shift();
-                        if (cur === kTarget) return true;
-                        for (const n of (adj.get(cur) || [])) {
-                            if (!vis.has(n)) { vis.add(n); q.push(n); }
-                        }
-                    }
-                    return false;
-                };
-
-                const isStar = areConnected(keys.W2, keys.U2) && areConnected(keys.U2, keys.V2);
-                const pW2 = [...pots.W2].find(x => ['L1', 'L2', 'L3'].includes(x));
-                const pU2 = [...pots.U2].find(x => ['L1', 'L2', 'L3'].includes(x));
-                const pV2 = [...pots.V2].find(x => ['L1', 'L2', 'L3'].includes(x));
-                const isDelta = !isStar && pW2 && pU2 && pV2 && pW2 !== pU1 && pU2 !== pV1 && pV2 !== pW1;
-
-                if (isStar) nextMotors[comp.id] = { running: true, dir, mode: 'Y', fault: null };
-                else if (isDelta) nextMotors[comp.id] = { running: true, dir, mode: 'Δ', fault: null };
-                else nextMotors[comp.id] = { running: false, dir: 0, fault: 'DEVANADOS ABIERTOS' };
-            } else if (topSet.size > 0) {
-                nextMotors[comp.id] = { running: false, dir: 0, fault: 'FALTA DE FASE' };
-            } else {
-                nextMotors[comp.id] = { running: false, dir: 0, fault: null };
-            }
-        }
     });
 
     activeConverters.forEach(id => {
@@ -2442,9 +2570,11 @@ function ejecutarPasoSimulacion(dtMs) {
         const prev = prevMotors[id];
         const comp = estadoSim.components.find(c => c.id === id);
         if (!comp) return;
-        if (st.running && (!prev || !prev.running || prev.mode !== st.mode || prev.dir !== st.dir)) {
+        if (st.fault && (!prev || prev.fault !== st.fault)) {
+            registrarEventoCascada(`Motor ${comp.tag} → FALLA: ${st.fault}`);
+        } else if (st.running && (!prev || !prev.running || prev.mode !== st.mode || prev.dir !== st.dir)) {
             const mod = st.mode ? ` [${st.mode}]` : '';
-            registrarEventoCascada(`Motor ${comp.tag}${mod} → EN MARCHA`);
+            registrarEventoCascada(`Motor ${comp.tag}${mod} → EN MARCHA (${st.rpm} RPM • ${st.iReal}A)`);
         } else if (!st.running && prev && prev.running) {
             registrarEventoCascada(`Motor ${comp.tag} → DETENIDO`);
         }
@@ -2456,7 +2586,7 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.motorStates = nextMotors;
 
     actualizarMonitorTiempoReal();
-}
+    }
 
 // ==========================================================================
 // 6. RENDERIZADO CANVAS 2D
@@ -2664,7 +2794,7 @@ function dibujarEscenaCanvas() {
         ctx.restore();
     }
 
-    // 6. Componentes IEC con rótulo configurable en el contactor
+    // 6. Componentes IEC con rótulo configurable
     if (typeof IEC_CATALOGO !== 'undefined') {
         const themeColors = {
             stroke: isLight ? '#0f172a' : '#e4e6eb',
@@ -2698,8 +2828,9 @@ function dibujarEscenaCanvas() {
                 ctx.restore();
             }
 
-                        if (comp.tag) {
-                const esConfigurableCanvas = comp.type === 'CONTACTOR_3P' || comp.type === 'RELE_TERMICO_3P';
+            if (comp.tag) {
+                const esMotor = comp.type === 'MOTOR_1F' || comp.type === 'MOTOR_3F' || comp.type === 'MOTOR_3F_6B';
+                const esConfigurableCanvas = comp.type === 'CONTACTOR_3P' || comp.type === 'RELE_TERMICO_3P' || esMotor;
                 const mostrarNombre = esConfigurableCanvas
                     ? (comp.showTagOnCanvas !== false)
                     : true;
@@ -2724,6 +2855,20 @@ function dibujarEscenaCanvas() {
                         const cl = comp.tripClass || '10A';
                         const rst = comp.resetMode === 'AUTO' ? 'Auto' : 'Man';
                         subInfo = `Ir:${ir}A • Cl.${cl} • ${rst}`;
+                    } else if (esMotor) {
+                        const pot = typeof obtenerEtiquetaPotenciaMotor === 'function'
+                            ? obtenerEtiquetaPotenciaMotor(comp.powerKw ?? def.defaultPowerKw).texto
+                            : `${comp.powerKw || 2.2}kW`;
+                        const tens = typeof obtenerTensionesMotor === 'function'
+                            ? obtenerTensionesMotor(comp).label
+                            : `${comp.nominalVoltage || 380}V`;
+                        const rpm = typeof calcularRpmNominalMotor === 'function'
+                            ? calcularRpmNominalMotor(comp).rpmNominal
+                            : 1445;
+                        const inVal = typeof calcularCorrienteNominalMotor === 'function'
+                            ? calcularCorrienteNominalMotor(comp)
+                            : 4.8;
+                        subInfo = `${pot} • ${tens} • ${rpm}RPM • ${inVal}A`;
                     }
                 }
 
@@ -2756,8 +2901,7 @@ function dibujarEscenaCanvas() {
                     }
                     ctx.restore();
                 }
-                        }
-            
+            }
 
             if (!estadoSim.simulating) {
                 getWorldPins(comp).forEach(p => {
@@ -2779,8 +2923,8 @@ function dibujarEscenaCanvas() {
     }
 
     ctx.restore();
-            }
-        
+}
+    
 
 function ajustarAuxiliarContactor(id, tipo, delta) {
     const comp = estadoSim.components.find(c => c.id === id);
@@ -2968,6 +3112,134 @@ function dispararORearmarReleManual(id) {
     actualizarInspector();
 }
     
+function esComponenteMotor(comp) {
+    return Boolean(comp && (comp.type === 'MOTOR_1F' || comp.type === 'MOTOR_3F' || comp.type === 'MOTOR_3F_6B'));
+}
+
+function toggleSeccionMotor(seccion) {
+    estadoSim.motorAccordionTab = (estadoSim.motorAccordionTab === seccion) ? null : seccion;
+    actualizarInspector();
+}
+
+function aplicarPresetMotor(id, presetKey) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    const presets = {
+        M3F_075_4P: { powerKw: 0.75, nominalVoltage: 380, frequency: 50, poles: 4, slipPct: 4.5, cosPhi: 0.80, efficiencyClass: 'IE3', internalConn: 'Y', startCurrentMult: 6.0, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M3F_22_4P:  { powerKw: 2.2,  nominalVoltage: 380, frequency: 50, poles: 4, slipPct: 3.5, cosPhi: 0.84, efficiencyClass: 'IE3', internalConn: 'Y', startCurrentMult: 6.5, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M3F_55_4P:  { powerKw: 5.5,  nominalVoltage: 380, frequency: 50, poles: 4, slipPct: 3.0, cosPhi: 0.86, efficiencyClass: 'IE3', internalConn: 'D', startCurrentMult: 7.0, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M3F_75_2P:  { powerKw: 7.5,  nominalVoltage: 380, frequency: 50, poles: 2, slipPct: 2.5, cosPhi: 0.88, efficiencyClass: 'IE3', internalConn: 'D', startCurrentMult: 7.5, dutyType: 'S1', insulationClass: 'F', mounting: 'B35', ipRating: 'IP55', cooling: 'IC411' },
+
+        M6B_40_YD:  { powerKw: 4.0,  dualVoltage: '380/660', frequency: 50, poles: 4, slipPct: 3.2, cosPhi: 0.85, efficiencyClass: 'IE3', terminalBridge: 'EXTERNO', startCurrentMult: 6.8, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M6B_75_YD:  { powerKw: 7.5,  dualVoltage: '380/660', frequency: 50, poles: 4, slipPct: 2.8, cosPhi: 0.86, efficiencyClass: 'IE3', terminalBridge: 'EXTERNO', startCurrentMult: 7.2, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M6B_11_YD:  { powerKw: 11.0, dualVoltage: '380/660', frequency: 50, poles: 4, slipPct: 2.5, cosPhi: 0.87, efficiencyClass: 'IE3', terminalBridge: 'EXTERNO', startCurrentMult: 7.5, dutyType: 'S1', insulationClass: 'F', mounting: 'B35', ipRating: 'IP55', cooling: 'IC411' },
+        M6B_22_220: { powerKw: 2.2,  dualVoltage: '220/380', frequency: 50, poles: 4, slipPct: 3.5, cosPhi: 0.84, efficiencyClass: 'IE3', terminalBridge: 'PUENTE_Y', startCurrentMult: 6.5, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+
+        M1F_055_2P: { powerKw: 0.55, nominalVoltage: 220, frequency: 50, poles: 2, slipPct: 4.5, cosPhi: 0.82, efficiencyClass: 'IE2', startType1F: 'PSC',  startCurrentMult: 4.8, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP54', cooling: 'IC411' },
+        M1F_11_4P:  { powerKw: 1.1,  nominalVoltage: 220, frequency: 50, poles: 4, slipPct: 4.0, cosPhi: 0.85, efficiencyClass: 'IE2', startType1F: 'PSC',  startCurrentMult: 5.5, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M1F_15_2P:  { powerKw: 1.5,  nominalVoltage: 220, frequency: 50, poles: 2, slipPct: 3.8, cosPhi: 0.87, efficiencyClass: 'IE2', startType1F: 'CSIR', startCurrentMult: 6.0, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' },
+        M1F_22_2P:  { powerKw: 2.2,  nominalVoltage: 220, frequency: 50, poles: 2, slipPct: 3.5, cosPhi: 0.88, efficiencyClass: 'IE3', startType1F: 'CSR',  startCurrentMult: 6.2, dutyType: 'S1', insulationClass: 'F', mounting: 'B3', ipRating: 'IP55', cooling: 'IC411' }
+    };
+
+    const p = presets[presetKey];
+    if (!p) return;
+
+    guardarSnapshotUndo();
+    Object.assign(comp, p);
+    comp.manualRatedCurrent = false;
+    if (typeof calcularCorrienteNominalMotor === 'function') {
+        comp.ratedCurrent = calcularCorrienteNominalMotor(comp);
+    }
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+    mostrarToastSim('Motor Configurado', `Placa aplicada en ${comp.tag}`);
+}
+
+function cambiarPotenciaMotor(id, kwVal) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    guardarSnapshotUndo();
+    comp.powerKw = Number(kwVal);
+    comp.manualRatedCurrent = false;
+    if (typeof calcularCorrienteNominalMotor === 'function') {
+        comp.ratedCurrent = calcularCorrienteNominalMotor(comp);
+    }
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function cambiarTensionMotor(id, val) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    guardarSnapshotUndo();
+    if (comp.type === 'MOTOR_3F_6B') {
+        comp.dualVoltage = String(val);
+    } else {
+        comp.nominalVoltage = Number(val);
+    }
+    comp.manualRatedCurrent = false;
+    if (typeof calcularCorrienteNominalMotor === 'function') {
+        comp.ratedCurrent = calcularCorrienteNominalMotor(comp);
+    }
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function cambiarPolosMotor(id, polesVal) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    guardarSnapshotUndo();
+    comp.poles = Number(polesVal);
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function ajustarCargaMecanicaMotor(id, loadPct, desdeInput = false) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    const clamped = Math.max(0, Math.min(250, Number(loadPct) || 0));
+    comp.mechanicalLoadPct = clamped;
+    guardarEstadoLocalSim();
+    if (!desdeInput) actualizarInspector();
+}
+
+function toggleOpcionMotor(id, prop) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    guardarSnapshotUndo();
+    comp[prop] = !comp[prop];
+    if (prop === 'manualRatedCurrent' && !comp.manualRatedCurrent && typeof calcularCorrienteNominalMotor === 'function') {
+        comp.ratedCurrent = calcularCorrienteNominalMotor(comp);
+    }
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function rearmarSondaMotor(id) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteMotor(comp)) return;
+
+    if (estadoSim.live && estadoSim.live.motorTrippedTags) {
+        if (estadoSim.live.motorTrippedTags.has(comp.id)) {
+            estadoSim.live.motorTrippedTags.delete(comp.id);
+            estadoSim.live.motorHeat[comp.id] = 0;
+            if (estadoSim.simulating) registrarEventoCascada(`Motor ${comp.tag} → SONDA TÉRMICA REARMADA`);
+        } else {
+            estadoSim.live.motorTrippedTags.add(comp.id);
+            estadoSim.live.motorHeat[comp.id] = 100;
+            if (estadoSim.simulating) registrarEventoCascada(`Motor ${comp.tag} → TEST DISPARO SONDA`);
+        }
+    }
+    actualizarInspector();
+}
 
 function actualizarInspector() {
     const html = generarHtmlInspector();
@@ -3254,7 +3526,6 @@ function generarHtmlInspector() {
                     <i class="fa-solid fa-microchip"></i> ${def.nombre} (IEC 60947-4-1)
                 </strong>
 
-                <!-- 1. IDENTIFICACIÓN Y VISTA EN LIENZO -->
                 <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('IDENT')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
@@ -3290,7 +3561,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 2. CIRCUITO DE FUERZA -->
                 <div class="sim-acc-card ${tab === 'FUERZA' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('FUERZA')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 2. Circuito de Fuerza</span>
@@ -3340,7 +3610,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 3. BOBINA DE MANDO (A1 - A2) -->
                 <div class="sim-acc-card ${tab === 'BOBINA' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('BOBINA')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-magnet"></i> 3. Bobina (A1-A2)</span>
@@ -3381,7 +3650,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 4. CONTACTOS AUXILIARES Y BLOQUES ACOPLABLES -->
                 <div class="sim-acc-card ${tab === 'AUX' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('AUX')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-puzzle-piece"></i> 4. Auxiliares</span>
@@ -3467,7 +3735,7 @@ function generarHtmlInspector() {
         `;
     }
 
-        // Panel con acordeón mutuamente excluyente para Relé Térmico 3P (IEC 60947-4-1)
+    // Panel con acordeón mutuamente excluyente para Relé Térmico 3P (IEC 60947-4-1)
     if (comp.type === 'RELE_TERMICO_3P') {
         const tab = estadoSim.releTermicoAccordionTab;
         const showTag = comp.showTagOnCanvas !== false;
@@ -3532,7 +3800,6 @@ function generarHtmlInspector() {
                     ${tripped ? `REARMAR RELÉ ${comp.tag} (Estado: DISPARADO)` : `TEST / DISPARO MANUAL (${comp.tag})`}
                 </button>
 
-                <!-- 1. ETIQUETA, TECNOLOGÍA Y LIENZO -->
                 <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('IDENT')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
@@ -3584,7 +3851,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 2. REGULACIÓN TÉRMICA Y CURVA IEC -->
                 <div class="sim-acc-card ${tab === 'AJUSTE' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('AJUSTE')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-sliders"></i> 2. Ajuste Térmico (Ir)</span>
@@ -3656,7 +3922,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 3. CIRCUITO DE FUERZA Y CARGA SIMULADA -->
                 <div class="sim-acc-card ${tab === 'FUERZA' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('FUERZA')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 3. Circuito de Fuerza</span>
@@ -3706,7 +3971,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 4. CONTACTOS AUXILIARES (95-96 / 97-98) -->
                 <div class="sim-acc-card ${tab === 'AUX' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('AUX')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-puzzle-piece"></i> 4. Auxiliares</span>
@@ -3758,6 +4022,479 @@ function generarHtmlInspector() {
                                 onclick="toggleOpcionReleTermico('${comp.id}', 'showAuxPins')">
                             <span>Mostrar bornes 95-96 / 97-98 en el bloque</span>
                             <strong>${showAux ? 'SÍ' : 'NO'}</strong>
+                        </button>
+                    </div>` : ''}
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px;">
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
+                        <i class="fa-solid fa-rotate-right"></i> Rotar
+                    </button>
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="duplicarSeleccion()">
+                        <i class="fa-solid fa-clone"></i> Duplicar
+                    </button>
+                    <button type="button" class="corp-btn danger-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="eliminarSeleccion(); cerrarModal('modalInspectorMovil');">
+                        <i class="fa-solid fa-trash-can"></i> Borrar
+                    </button>
+                </div>
+            </div>
+        `;
+                      }
+
+    // Panel con acordeón mutuamente excluyente para Motores Eléctricos (IEC 60034)
+    if (comp.type === 'MOTOR_1F' || comp.type === 'MOTOR_3F' || comp.type === 'MOTOR_3F_6B') {
+        const tab = estadoSim.motorAccordionTab;
+        const showTag = comp.showTagOnCanvas !== false;
+        const showDetails = Boolean(comp.showDetailsOnCanvas);
+
+        const potObj = typeof obtenerEtiquetaPotenciaMotor === 'function'
+            ? obtenerEtiquetaPotenciaMotor(comp.powerKw ?? def.defaultPowerKw)
+            : { kw: 2.2, cv: '3', texto: '2.2kW (3CV)' };
+        const tensObj = typeof obtenerTensionesMotor === 'function'
+            ? obtenerTensionesMotor(comp)
+            : { label: '380V', vLineNominal: 380 };
+        const freq = Number(comp.frequency ?? 50);
+        const poles = Number(comp.poles ?? (comp.type === 'MOTOR_1F' ? 2 : 4));
+        const slipPct = Number(comp.slipPct ?? 3.5);
+        const { rpmSync, rpmNominal } = typeof calcularRpmNominalMotor === 'function'
+            ? calcularRpmNominalMotor(comp)
+            : { rpmSync: 1500, rpmNominal: 1445 };
+
+        const cosPhi = Number(comp.cosPhi ?? 0.84);
+        const effClass = comp.efficiencyClass || 'IE3';
+        const etaPct = typeof obtenerEficienciaIE === 'function' ? Math.round(obtenerEficienciaIE(effClass) * 100) : 89;
+        const iNom = typeof calcularCorrienteNominalMotor === 'function' ? calcularCorrienteNominalMotor(comp) : 4.8;
+        const startMult = Number(comp.startCurrentMult ?? 6.5);
+
+        const terminalBridge = comp.terminalBridge || 'EXTERNO';
+        const internalConn = comp.internalConn || 'Y';
+        const startType1F = comp.startType1F || 'PSC';
+
+        const dutyType = comp.dutyType || 'S1';
+        const insClass = comp.insulationClass || 'F';
+        const thermalSensor = comp.thermalSensor || 'NINGUNA';
+        const hasProbePins = Boolean(comp.hasThermalProbePins);
+        const mounting = comp.mounting || 'B3';
+        const ipRating = comp.ipRating || 'IP55';
+        const cooling = comp.cooling || 'IC411';
+        const hasBrake = Boolean(comp.hasBrake);
+        const loadPct = Number(comp.mechanicalLoadPct ?? 85);
+        const syncThermal = comp.syncThermalRelay !== false;
+        const probeTripped = Boolean(estadoSim.live && estadoSim.live.motorTrippedTags && estadoSim.live.motorTrippedTags.has(comp.id));
+
+        const listaPotencias = typeof TABLA_POTENCIAS_MOTOR !== 'undefined'
+            ? TABLA_POTENCIAS_MOTOR
+            : [{ kw: 0.75, cv: '1' }, { kw: 1.5, cv: '2' }, { kw: 2.2, cv: '3' }, { kw: 4.0, cv: '5.5' }, { kw: 7.5, cv: '10' }];
+
+        let presetsHtml = '';
+        if (comp.type === 'MOTOR_3F') {
+            presetsHtml = `
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M3F_075_4P')">0.75kW (1CV) 4P</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M3F_22_4P')">2.2kW (3CV) 4P</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M3F_55_4P')">5.5kW (7.5CV) 4P</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M3F_75_2P')">7.5kW (10CV) 2P</button>
+            `;
+        } else if (comp.type === 'MOTOR_3F_6B') {
+            presetsHtml = `
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M6B_40_YD')">4kW • 380/660V</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M6B_75_YD')">7.5kW • 380/660V</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M6B_11_YD')">11kW • 380/660V</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M6B_22_220')">2.2kW • 220/380V</button>
+            `;
+        } else {
+            presetsHtml = `
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M1F_055_2P')">0.55kW (0.75CV) 2P</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M1F_11_4P')">1.1kW (1.5CV) 4P</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M1F_15_2P')">1.5kW (2CV) CSIR</button>
+                <button type="button" class="sim-volt-btn" onclick="aplicarPresetMotor('${comp.id}', 'M1F_22_2P')">2.2kW (3CV) CSR</button>
+            `;
+        }
+
+        let selectorTensionMotorHtml = '';
+        if (comp.type === 'MOTOR_3F_6B') {
+            selectorTensionMotorHtml = `
+                <label style="margin-top:4px;">Bitensión de Placa (Δ / Y)</label>
+                <div class="sim-preset-grid">
+                    ${['220/380', '230/400', '380/660', '400/690'].map(dv => `
+                        <button type="button" class="sim-volt-btn ${(comp.dualVoltage || '380/660') === dv ? 'active' : ''}"
+                                onclick="cambiarTensionMotor('${comp.id}', '${dv}')">
+                            ${dv}V (Δ/Y)
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+        } else if (comp.type === 'MOTOR_3F') {
+            selectorTensionMotorHtml = `
+                <label style="margin-top:4px;">Tensión Nominal de Línea (Un)</label>
+                <div class="sim-volt-grid">
+                    ${[220, 380, 400, 440, 480, 660].map(v => `
+                        <button type="button" class="sim-volt-btn ${Number(comp.nominalVoltage ?? 380) === v ? 'active' : ''}"
+                                onclick="cambiarTensionMotor('${comp.id}', ${v})">
+                            ${v}V
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            selectorTensionMotorHtml = `
+                <label style="margin-top:4px;">Tensión Nominal Monofásica (Un)</label>
+                <div class="sim-volt-grid">
+                    ${[110, 120, 220, 230, 240].map(v => `
+                        <button type="button" class="sim-volt-btn ${Number(comp.nominalVoltage ?? 220) === v ? 'active' : ''}"
+                                onclick="cambiarTensionMotor('${comp.id}', ${v})">
+                            ${v}V
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        let conexionadoBorneraHtml = '';
+        if (comp.type === 'MOTOR_3F_6B') {
+            conexionadoBorneraHtml = `
+                <label style="margin-top:4px;">Puentes en Caja de Bornes (U1-V1-W1 / W2-U2-V2)</label>
+                <div class="sim-pill-row">
+                    <button type="button" class="sim-volt-btn ${terminalBridge === 'EXTERNO' ? 'active' : ''}"
+                            onclick="editarPropComp('${comp.id}', 'terminalBridge', 'EXTERNO'); normalizarEmpalmesCables(); actualizarInspector();">
+                        Externo Y-Δ
+                    </button>
+                    <button type="button" class="sim-volt-btn ${terminalBridge === 'PUENTE_Y' ? 'active' : ''}"
+                            onclick="editarPropComp('${comp.id}', 'terminalBridge', 'PUENTE_Y'); normalizarEmpalmesCables(); actualizarInspector();">
+                        Puente Y
+                    </button>
+                    <button type="button" class="sim-volt-btn ${terminalBridge === 'PUENTE_D' ? 'active' : ''}"
+                            onclick="editarPropComp('${comp.id}', 'terminalBridge', 'PUENTE_D'); normalizarEmpalmesCables(); actualizarInspector();">
+                        Puente Δ
+                    </button>
+                </div>
+                <div class="sim-aux-summary">
+                    ${terminalBridge === 'EXTERNO'
+                        ? '<b>Sin puentes fijos:</b> Controlado por contactores de arranque Estrella-Triángulo.'
+                        : (terminalBridge === 'PUENTE_Y'
+                            ? '<b>Puente Estrella (Y):</b> Une W2-U2-V2 internamente (tensión alta de placa).'
+                            : '<b>Puente Triángulo (Δ):</b> Une W2-U1, U2-V1 y V2-W1 (tensión baja de placa).')}
+                </div>
+            `;
+        } else if (comp.type === 'MOTOR_3F') {
+            conexionadoBorneraHtml = `
+                <label style="margin-top:4px;">Conexionado Interno de Estator</label>
+                <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                    <button type="button" class="sim-volt-btn ${internalConn === 'Y' ? 'active' : ''}"
+                            onclick="editarPropComp('${comp.id}', 'internalConn', 'Y'); actualizarInspector();">
+                        Estrella (Y)
+                    </button>
+                    <button type="button" class="sim-volt-btn ${internalConn === 'D' ? 'active' : ''}"
+                            onclick="editarPropComp('${comp.id}', 'internalConn', 'D'); actualizarInspector();">
+                        Triángulo (Δ)
+                    </button>
+                </div>
+            `;
+        } else {
+            conexionadoBorneraHtml = `
+                <label style="margin-top:4px;">Sistema de Arranque Monofásico</label>
+                <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                        onchange="editarPropComp('${comp.id}', 'startType1F', this.value); actualizarInspector();">
+                    <option value="PSC"  ${startType1F === 'PSC'  ? 'selected' : ''}>PSC — Capacitor Permanente</option>
+                    <option value="CSIR" ${startType1F === 'CSIR' ? 'selected' : ''}>CSIR — Capacitor Arranque + Centrífugo</option>
+                    <option value="CSR"  ${startType1F === 'CSR'  ? 'selected' : ''}>CSR — Doble Capacitor (Arranque + Marcha)</option>
+                    <option value="RSIR" ${startType1F === 'RSIR' ? 'selected' : ''}>RSIR — Fase Partida Resistiva</option>
+                </select>
+            `;
+        }
+
+        return `
+            <div class="sim-prop-grid">
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">
+                    <i class="fa-solid fa-gear"></i> ${def.nombre} (IEC 60034)
+                </strong>
+
+                ${thermalSensor !== 'NINGUNA' ? `
+                <button type="button" class="corp-btn ${probeTripped ? 'primary-action' : 'danger-btn'}"
+                        style="padding: 8px; font-size: 0.76rem; font-weight: 700;"
+                        onclick="rearmarSondaMotor('${comp.id}')">
+                    <i class="fa-solid ${probeTripped ? 'fa-rotate-left' : 'fa-temperature-arrow-up'}"></i>
+                    ${probeTripped ? `REARMAR SONDA ${thermalSensor} (${comp.tag})` : `TEST / DISPARO SONDA ${thermalSensor} (${comp.tag})`}
+                </button>` : ''}
+
+                <!-- 1. ETIQUETA, PRESETS Y LIENZO -->
+                <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('IDENT')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${comp.tag || 'S/N'} • ${showDetails ? 'Con detalles' : 'Compacto'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'IDENT' ? `
+                    <div class="sim-acc-body">
+                        <label>Designador del Motor (ej. M1, M2)</label>
+                        <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
+
+                        <button type="button" class="sim-toggle-row ${showTag ? 'active' : ''}"
+                                onclick="toggleOpcionMotor('${comp.id}', 'showTagOnCanvas')">
+                            <span>Mostrar nombre (${comp.tag || 'M1'}) en el lienzo</span>
+                            <strong>${showTag ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <button type="button" class="sim-toggle-row ${showDetails ? 'active' : ''}"
+                                onclick="toggleOpcionMotor('${comp.id}', 'showDetailsOnCanvas')">
+                            <span>Mostrar placa resumida en el lienzo</span>
+                            <strong>${showDetails ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Configuración Rápida (Estándar IEC)</label>
+                        <div class="sim-preset-grid">
+                            ${presetsHtml}
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <!-- 2. PLACA ELÉCTRICA (POTENCIA, TENSIÓN, IN, COS PHI, IE) -->
+                <div class="sim-acc-card ${tab === 'ELEC' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('ELEC')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 2. Placa Eléctrica</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${potObj.texto} • ${tensObj.label} • ${iNom}A</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'ELEC' ? `
+                    <div class="sim-acc-body">
+                        <label>Potencia Nominal en el Eje (Pn)</label>
+                        <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                onchange="cambiarPotenciaMotor('${comp.id}', this.value)">
+                            ${listaPotencias.map(p => `
+                                <option value="${p.kw}" ${Math.abs(potObj.kw - p.kw) < 0.02 ? 'selected' : ''}>
+                                    ${p.kw} kW / ${p.cv} CV
+                                </option>
+                            `).join('')}
+                        </select>
+
+                        ${selectorTensionMotorHtml}
+
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:4px;">
+                            <div>
+                                <label>Frecuencia (fn)</label>
+                                <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                                    ${[50, 60].map(hz => `
+                                        <button type="button" class="sim-volt-btn ${freq === hz ? 'active' : ''}"
+                                                onclick="editarPropComp('${comp.id}', 'frequency', ${hz}); actualizarInspector();">
+                                            ${hz} Hz
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label>Eficiencia (IEC)</label>
+                                <div class="sim-pill-row" style="grid-template-columns: repeat(4, 1fr);">
+                                    ${['IE1', 'IE2', 'IE3', 'IE4'].map(ie => `
+                                        <button type="button" class="sim-volt-btn ${effClass === ie ? 'active' : ''}"
+                                                onclick="editarPropComp('${comp.id}', 'efficiencyClass', '${ie}'); actualizarInspector();">
+                                            ${ie}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>Factor de Potencia (cos φ)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'cosPhi', Math.max(0.65, Number((${cosPhi} - 0.02).toFixed(2)))); actualizarInspector();">-</button>
+                                <strong>${cosPhi.toFixed(2)}</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'cosPhi', Math.min(0.96, Number((${cosPhi} + 0.02).toFixed(2)))); actualizarInspector();">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-motor-kpi-grid">
+                            <div class="sim-motor-kpi-item">
+                                <span>Corriente In</span>
+                                <strong>${iNom} A</strong>
+                            </div>
+                            <div class="sim-motor-kpi-item">
+                                <span>Rendimiento η</span>
+                                <strong>${etaPct}% (${effClass})</strong>
+                            </div>
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${comp.manualRatedCurrent ? 'active' : ''}"
+                                onclick="toggleOpcionMotor('${comp.id}', 'manualRatedCurrent')">
+                            <span>Ajustar Corriente Nominal (In) manualmente</span>
+                            <strong>${comp.manualRatedCurrent ? 'SÍ' : 'AUTO'}</strong>
+                        </button>
+                        ${comp.manualRatedCurrent ? `
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <input type="number" min="0.1" max="1000" step="0.1" class="corp-input"
+                                   value="${iNom}"
+                                   onchange="editarPropComp('${comp.id}', 'ratedCurrent', Math.max(0.1, parseFloat(this.value) || 1)); actualizarInspector();">
+                            <span style="font-size:0.78rem; font-weight:700; color:var(--ngc-text-faded);">A</span>
+                        </div>` : ''}
+                    </div>` : ''}
+                </div>
+
+                <!-- 3. POLOS, VELOCIDAD Y CONEXIONADO -->
+                <div class="sim-acc-card ${tab === 'MECH_CONN' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('MECH_CONN')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-arrows-spin"></i> 3. Polos y Bornera</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${poles}P • ${rpmNominal} RPM</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'MECH_CONN' ? `
+                    <div class="sim-acc-body">
+                        <label>Número de Polos (Velocidad Síncrona @ ${freq}Hz)</label>
+                        <div class="sim-pill-row" style="grid-template-columns: repeat(4, 1fr);">
+                            ${[2, 4, 6, 8].map(p => `
+                                <button type="button" class="sim-volt-btn ${poles === p ? 'active' : ''}"
+                                        onclick="cambiarPolosMotor('${comp.id}', ${p})">
+                                    ${p} Polos
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="sim-motor-kpi-grid" style="margin-top:4px;">
+                            <div class="sim-motor-kpi-item">
+                                <span>Vel. Síncrona</span>
+                                <strong>${rpmSync} RPM</strong>
+                            </div>
+                            <div class="sim-motor-kpi-item">
+                                <span>Vel. Nominal</span>
+                                <strong>${rpmNominal} RPM</strong>
+                            </div>
+                        </div>
+
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>Deslizamiento Nominal (s%)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'slipPct', Math.max(0.5, Number((${slipPct} - 0.5).toFixed(1)))); actualizarInspector();">-</button>
+                                <strong>${slipPct}%</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'slipPct', Math.min(12, Number((${slipPct} + 0.5).toFixed(1)))); actualizarInspector();">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-stepper-row">
+                            <span>Pico de Arranque (Ia / In)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'startCurrentMult', Math.max(3, Number((${startMult} - 0.5).toFixed(1)))); actualizarInspector();">-</button>
+                                <strong>${startMult}×In</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'startCurrentMult', Math.min(10, Number((${startMult} + 0.5).toFixed(1)))); actualizarInspector();">+</button>
+                            </div>
+                        </div>
+
+                        ${conexionadoBorneraHtml}
+                    </div>` : ''}
+                </div>
+
+                <!-- 4. PROTECCIÓN TÉRMICA, CONSTRUCTIVO Y CARGA -->
+                <div class="sim-acc-card ${tab === 'THERM_LOAD' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('THERM_LOAD')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-gauge-high"></i> 4. Térmico y Carga</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">Carga ${loadPct}% • ${dutyType} • ${ipRating}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'THERM_LOAD' ? `
+                    <div class="sim-acc-body">
+                        <div class="sim-stepper-row">
+                            <span>Carga Mecánica Eje: <b>${loadPct}%</b></span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="ajustarCargaMecanicaMotor('${comp.id}', ${loadPct - 10})">-</button>
+                                <strong>${loadPct}%</strong>
+                                <button type="button" onclick="ajustarCargaMecanicaMotor('${comp.id}', ${loadPct + 10})">+</button>
+                            </div>
+                        </div>
+                        <input type="range" min="0" max="220" step="5" value="${loadPct}"
+                               style="width:100%; accent-color: var(--ngc-neon);"
+                               oninput="ajustarCargaMecanicaMotor('${comp.id}', parseInt(this.value, 10), true)"
+                               onchange="actualizarInspector()">
+
+                        <div class="sim-preset-grid">
+                            <button type="button" class="sim-volt-btn" onclick="ajustarCargaMecanicaMotor('${comp.id}', 0)">Vacío (0%)</button>
+                            <button type="button" class="sim-volt-btn" onclick="ajustarCargaMecanicaMotor('${comp.id}', 85)">Normal (85%)</button>
+                            <button type="button" class="sim-volt-btn" onclick="ajustarCargaMecanicaMotor('${comp.id}', 135)">Sobrecarga (135%)</button>
+                            <button type="button" class="sim-volt-btn" onclick="ajustarCargaMecanicaMotor('${comp.id}', 220)">Rotor Bloq. (220%)</button>
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${syncThermal ? 'active' : ''}"
+                                onclick="toggleOpcionMotor('${comp.id}', 'syncThermalRelay')">
+                            <span>Acoplar corriente real al Relé Térmico</span>
+                            <strong>${syncThermal ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:4px;">
+                            <div>
+                                <label>Régimen Servicio</label>
+                                <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                        onchange="editarPropComp('${comp.id}', 'dutyType', this.value); actualizarInspector();">
+                                    <option value="S1" ${dutyType === 'S1' ? 'selected' : ''}>S1 (Continuo)</option>
+                                    <option value="S2" ${dutyType === 'S2' ? 'selected' : ''}>S2 (Temporal)</option>
+                                    <option value="S3" ${dutyType === 'S3' ? 'selected' : ''}>S3 (Intermitente)</option>
+                                    <option value="S4" ${dutyType === 'S4' ? 'selected' : ''}>S4 (Arranques)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Aislamiento</label>
+                                <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                        onchange="editarPropComp('${comp.id}', 'insulationClass', this.value); actualizarInspector();">
+                                    <option value="B" ${insClass === 'B' ? 'selected' : ''}>Clase B (130°C)</option>
+                                    <option value="F" ${insClass === 'F' ? 'selected' : ''}>Clase F (155°C)</option>
+                                    <option value="H" ${insClass === 'H' ? 'selected' : ''}>Clase H (180°C)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <label style="margin-top:4px;">Sonda Térmica Interna en Devanados</label>
+                        <div class="sim-pill-row" style="grid-template-columns: repeat(4, 1fr);">
+                            ${[
+                                { val: 'NINGUNA', lbl: 'Ninguna' },
+                                { val: 'PTC', lbl: 'PTC' },
+                                { val: 'KLIXON', lbl: 'Klixon' },
+                                { val: 'PT100', lbl: 'PT100' }
+                            ].map(s => `
+                                <button type="button" class="sim-volt-btn ${thermalSensor === s.val ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'thermalSensor', '${s.val}'); normalizarEmpalmesCables(); actualizarInspector();">
+                                    ${s.lbl}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        ${thermalSensor !== 'NINGUNA' ? `
+                        <button type="button" class="sim-toggle-row ${hasProbePins ? 'active' : ''}"
+                                onclick="toggleOpcionMotor('${comp.id}', 'hasThermalProbePins')">
+                            <span>Mostrar bornes T1-T2 de sonda en el motor</span>
+                            <strong>${hasProbePins ? 'SÍ' : 'NO'}</strong>
+                        </button>` : ''}
+
+                        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:5px; margin-top:4px;">
+                            <div>
+                                <label>Montaje</label>
+                                <select class="corp-input native-select" style="padding:6px; font-size:0.74rem;"
+                                        onchange="editarPropComp('${comp.id}', 'mounting', this.value); actualizarInspector();">
+                                    ${['B3', 'B5', 'B14', 'B35', 'B34'].map(m => `<option value="${m}" ${mounting === m ? 'selected' : ''}>${m}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label>Grado IP</label>
+                                <select class="corp-input native-select" style="padding:6px; font-size:0.74rem;"
+                                        onchange="editarPropComp('${comp.id}', 'ipRating', this.value); actualizarInspector();">
+                                    ${['IP23', 'IP54', 'IP55', 'IP56', 'IP65', 'IP66'].map(ip => `<option value="${ip}" ${ipRating === ip ? 'selected' : ''}>${ip}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label>Enfriam.</label>
+                                <select class="corp-input native-select" style="padding:6px; font-size:0.74rem;"
+                                        onchange="editarPropComp('${comp.id}', 'cooling', this.value); actualizarInspector();">
+                                    ${['IC411', 'IC416', 'IC410'].map(ic => `<option value="${ic}" ${cooling === ic ? 'selected' : ''}>${ic}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${hasBrake ? 'active' : ''}"
+                                onclick="toggleOpcionMotor('${comp.id}', 'hasBrake')">
+                            <span>Freno electromagnético integrado</span>
+                            <strong>${hasBrake ? 'SÍ' : 'NO'}</strong>
                         </button>
                     </div>` : ''}
                 </div>
@@ -3844,7 +4581,7 @@ function generarHtmlInspector() {
             </div>
         </div>
     `;
-}
+                         }
 
 function editarPropComp(id, prop, val) {
     const comp = estadoSim.components.find(c => c.id === id);
