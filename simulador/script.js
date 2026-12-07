@@ -468,7 +468,7 @@ function obtenerLimitesComponente(comp) {
     let maxY = comp.y + halfH;
 
     getWorldPins(comp).forEach(p => {
-        const extraX = (comp.type === 'CONTACTOR_3P' && p.id === 'A1') ? 14 : 6;
+        const extraX = ((comp.type === 'CONTACTOR_3P' && p.id === 'A1') || (comp.type.startsWith('MOTOR_') && (p.id === 'T1' || p.id === 'T2'))) ? 14 : 6;
         minX = Math.min(minX, p.wx - extraX);
         maxX = Math.max(maxX, p.wx + 6);
         minY = Math.min(minY, p.wy - 4);
@@ -532,6 +532,40 @@ function crearComponenteDesdeDefinicion(type, gx, gy) {
         nuevo.auxCurrentType = def.auxCurrentType || 'AC_DC';
         nuevo.auxVoltageMax = def.auxVoltageMax ?? 250;
         nuevo.showAuxPins = Boolean(def.showAuxPins);
+        nuevo.showTagOnCanvas = true;
+        nuevo.showDetailsOnCanvas = false;
+    }
+
+    if (type === 'MOTOR_1F' || type === 'MOTOR_3F' || type === 'MOTOR_3F_6B') {
+        nuevo.powerKw = def.defaultPowerKw ?? (type === 'MOTOR_1F' ? 1.1 : (type === 'MOTOR_3F_6B' ? 4.0 : 2.2));
+        if (type === 'MOTOR_3F_6B') {
+            nuevo.dualVoltage = def.defaultDualVoltage || '380/660';
+            nuevo.terminalBridge = def.defaultTerminalBridge || 'EXTERNO';
+        } else {
+            nuevo.nominalVoltage = def.defaultNominalVoltage ?? (type === 'MOTOR_1F' ? 220 : 380);
+            if (type === 'MOTOR_3F') nuevo.internalConn = def.defaultInternalConn || 'Y';
+            if (type === 'MOTOR_1F') nuevo.startType1F = def.defaultStartType1F || 'PSC';
+        }
+        nuevo.frequency = def.defaultFrequency ?? 50;
+        nuevo.poles = def.defaultPoles ?? (type === 'MOTOR_1F' ? 2 : 4);
+        nuevo.slipPct = def.defaultSlipPct ?? 3.5;
+        nuevo.cosPhi = def.defaultCosPhi ?? 0.84;
+        nuevo.efficiencyClass = def.defaultEfficiencyClass || 'IE3';
+        nuevo.manualRatedCurrent = false;
+        nuevo.ratedCurrent = typeof calcularCorrienteNominalMotor === 'function'
+            ? calcularCorrienteNominalMotor(nuevo)
+            : 4.8;
+        nuevo.startCurrentMult = def.defaultStartCurrentMult ?? 6.5;
+        nuevo.dutyType = def.defaultDutyType || 'S1';
+        nuevo.insulationClass = def.defaultInsulationClass || 'F';
+        nuevo.thermalSensor = def.defaultThermalSensor || 'NINGUNA';
+        nuevo.hasThermalProbePins = false;
+        nuevo.mounting = def.defaultMounting || 'B3';
+        nuevo.ipRating = def.defaultIpRating || 'IP55';
+        nuevo.cooling = def.defaultCooling || 'IC411';
+        nuevo.hasBrake = false;
+        nuevo.mechanicalLoadPct = def.defaultMechanicalLoadPct ?? 85;
+        nuevo.syncThermalRelay = true;
         nuevo.showTagOnCanvas = true;
         nuevo.showDetailsOnCanvas = false;
     }
