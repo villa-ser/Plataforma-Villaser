@@ -3260,6 +3260,14 @@ function exportarBOMAMateriales() {
         let desc = def.nombre;
         if (def.isConverter || def.isTransformer) {
             desc += ` (${c.voltageIn ?? def.defaultVoltageIn}V → ${c.voltageOut ?? def.defaultVoltageOut}V)`;
+        } else if (c.type === 'CONTACTOR_3P') {
+            const ie = c.ratedCurrent ?? 18;
+            const cat = c.utilCategory || 'AC-3';
+            const bV = c.coilVoltage ?? 220;
+            const bT = c.coilCurrentType || 'AC';
+            const na = c.auxNA ?? 1;
+            const nc = c.auxNC ?? 1;
+            desc += ` ${ie}A ${cat} (Bobina ${bV}V ${bT}, ${na}NA+${nc}NC)`;
         }
         conteo[desc] = (conteo[desc] || 0) + 1;
     });
