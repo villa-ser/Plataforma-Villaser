@@ -73,6 +73,7 @@ const estadoSim = {
     editingCustomSlot: null,
     customWireColors: cargarColoresCustomSim(),
     contactorAccordionTab: 'IDENT',
+    releTermicoAccordionTab: 'IDENT',
 
     // Cámara, zoom y gestos táctiles
     camera: { x: 40, y: 20, zoom: 1 },
@@ -105,6 +106,8 @@ const estadoSim = {
         armatureTimers: {},
         breakerClosedTags: new Set(),
         thermalTrippedTags: new Set(),
+        thermalHeat: {},
+        thermalAutoResetTimers: {},
         litComponents: new Set(),
         motorStates: {},
         timers: {},
