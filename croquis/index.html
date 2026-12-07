@@ -390,14 +390,14 @@
                                 <i class="fa-regular fa-square"></i>
                                 <span class="croq-pin-label">Caja Paso</span>
                             </button>
+                            <button type="button" class="croq-pinned-btn" onclick="agregarElementoRapido('ALIM_AMBIENTE')" title="+ Acometida / Alim. Ambiente">
+                                <i class="fa-solid fa-right-to-bracket" style="color: var(--error-red);"></i>
+                                <span class="croq-pin-label">Alim. Amb.</span>
+                            </button>
                         </div>
                         <button type="button" class="croq-pinned-unpin" onclick="quitarPanelLateral('puntos')" title="Quitar columna Puntos">
                             <i class="fa-solid fa-xmark"></i>
                             <span class="croq-pin-label">Quitar</span>
-                        </button>
-                        <button type="button" class="croq-pinned-btn" onclick="agregarElementoRapido('ALIM_AMBIENTE')" title="+ Acometida / Alim. Ambiente">
-                                <i class="fa-solid fa-right-to-bracket" style="color: var(--error-red);"></i>
-                                <span class="croq-pin-label">Alim. Amb.</span>
                         </button>
                         
                     </div>
@@ -407,8 +407,8 @@
                 <!-- COLUMNA CENTRAL: PLANO INTERACTIVO 3D CUBO / PLANTA 2D -->
                 <div class="corp-card gpu-accel croq-canvas-col" style="padding: 10px 12px;">
                     <!-- Barra superior del lienzo: solo icono en móvil / icono + nombre en PC -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
-                        <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                    <div class="croq-canvas-toolbar" style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
+                        <div class="croq-canvas-tools-left" style="display: flex; gap: 5px; flex-wrap: wrap;">
                             <button type="button" id="btnModoExplorar" class="corp-btn-small primary-action croq-mobile-only-btn" onclick="cambiarModoInteraccion('explorar')" title="Explorar: navegar sin mover cajas por error">
                                 <i class="fa-solid fa-hand"></i><span class="croq-tool-label"> Explorar</span>
                             </button>
@@ -428,13 +428,14 @@
                                 <i class="fa-solid fa-expand"></i><span class="croq-tool-label"> Foco</span>
                             </button>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 4px;">
+                        <div class="croq-canvas-zoom-right" style="display: flex; align-items: center; gap: 4px;">
                             <button type="button" class="corp-btn-small" onclick="zoomPlano(-0.2)" title="Alejar"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
                             <span id="txtZoomPlano" style="font-size: 0.72rem; font-weight: 700; min-width: 38px; text-align: center; color: var(--ngc-text-faded);">100%</span>
                             <button type="button" class="corp-btn-small" onclick="zoomPlano(0.2)" title="Acercar"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
                             <button type="button" class="corp-btn-small" onclick="resetZoomPlano()" title="Centrar"><i class="fa-solid fa-compress"></i></button>
                         </div>
                     </div>
+                    
 
                     <!-- Contenedor SVG Interactivo (fijo arriba, sin saltos) -->
                     <div id="croquis-canvas-wrap" class="modo-explorar" style="width: 100%; background: #ffffff; border: 1px solid var(--ngc-privacy-border); border-radius: 10px; overflow: hidden; position: relative;">
@@ -448,8 +449,9 @@
                             <div class="croq-sel-info-col">
                                 <div style="min-width: 0;">
                                     <div id="ui-sel-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-neon); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">[B1] Boca</div>
-                                    <div id="ui-sel-sub" style="font-size: 0.7rem; color: var(--ngc-text-faded);">X: 0,00 m • Y: 0,00 m</div>
+                                    <div id="ui-sel-sub" class="croq-ubicacion-badge">X: 0,00 m • Y: 0,00 m</div>
                                 </div>
+                                
                                 <div class="croq-sel-actions-row">
                                     <button type="button" id="btnZMenos" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(-0.05)" title="Bajar altura Z (-5 cm)">
                                         Z-
@@ -510,8 +512,9 @@
                     <div id="ui-barra-tramo" class="croq-sel-bar tramo-bar oculto">
                         <div style="min-width: 0; flex: 1;">
                             <div id="ui-tramo-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tramo B1 → LL1</div>
-                            <div id="ui-tramo-sub" style="font-size: 0.7rem; color: var(--ngc-text-faded);">Techo • C1 • 1,5 mm²</div>
+                            <div id="ui-tramo-sub" class="croq-tramo-badge">Techo • C1 • 1,5 mm²</div>
                         </div>
+                        
                         <div style="display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end;">
                             <button type="button" class="corp-btn-small" onclick="ciclarViaTramoSeleccionado()" title="Cambiar trazado (Techo / Pared / Piso)">
                                 <i class="fa-solid fa-route"></i> Vía
