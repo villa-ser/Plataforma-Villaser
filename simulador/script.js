@@ -83,6 +83,8 @@ const estadoSim = {
     activePointers: new Map(),
     lastPinchDist: null,
     lastPinchMid: null,
+    touchHoldCandidate: null,
+    lastTapInfo: null,
 
     // Arrastre de componentes con cables elásticos
     pendingDrag: null,
@@ -119,6 +121,7 @@ const estadoSim = {
         eventLog: []
     }
 };
+
         
 let canvas, ctx;
 let lastTickTime = performance.now();
