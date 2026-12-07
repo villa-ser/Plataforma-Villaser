@@ -427,8 +427,9 @@ function getWorldPins(comp) {
     if (typeof IEC_CATALOGO === 'undefined') return [];
     const def = IEC_CATALOGO[comp.type];
     if (!def) return [];
+    const rawPins = typeof def.getPins === 'function' ? def.getPins(comp) : (def.pins || []);
     const rot = ((comp.rot || 0) % 360 + 360) % 360;
-    return def.pins.map(p => {
+    return rawPins.map(p => {
         let rx = p.dx, ry = p.dy;
         if (rot === 90)  { rx = -p.dy; ry = p.dx; }
         if (rot === 180) { rx = -p.dx; ry = -p.dy; }
@@ -460,14 +461,55 @@ function obtenerLimitesComponente(comp) {
     let maxY = comp.y + halfH;
 
     getWorldPins(comp).forEach(p => {
-        minX = Math.min(minX, p.wx - 4);
-        maxX = Math.max(maxX, p.wx + 4);
+        const extraX = (comp.type === 'CONTACTOR_3P' && p.id === 'A1') ? 14 : 6;
+        minX = Math.min(minX, p.wx - extraX);
+        maxX = Math.max(maxX, p.wx + 6);
         minY = Math.min(minY, p.wy - 4);
         maxY = Math.max(maxY, p.wy + 4);
     });
 
     return { minX, maxX, minY, maxY, esHoriz };
 }
+
+function crearComponenteDesdeDefinicion(type, gx, gy) {
+    const def = IEC_CATALOGO[type];
+    const count = estadoSim.components.filter(c => def.prefijo && c.tag.startsWith(def.prefijo)).length + 1;
+    const defaultTag = (def.prefijo === 'X' || def.prefijo === 'G') ? def.defaultTag : `${def.prefijo}${count}`;
+
+    const nuevo = {
+        id: 'comp_' + Date.now(),
+        type,
+        tag: defaultTag,
+        x: gx,
+        y: gy,
+        rot: 0,
+        closed: def.defaultClosed ?? true,
+        delayMs: def.defaultDelayMs || 3000,
+        color: def.defaultColor || '#22c55e',
+        voltage: def.defaultVoltage ?? undefined,
+        voltageIn: def.defaultVoltageIn ?? undefined,
+        voltageOut: def.defaultVoltageOut ?? undefined
+    };
+
+    if (type === 'CONTACTOR_3P') {
+        nuevo.powerCurrentType = def.powerCurrentType || 'AC';
+        nuevo.powerVoltageMax = def.powerVoltageMax ?? 400;
+        nuevo.ratedCurrent = def.ratedCurrent ?? 18;
+        nuevo.utilCategory = def.utilCategory || 'AC-3';
+        nuevo.coilCurrentType = def.coilCurrentType || 'AC';
+        nuevo.coilVoltage = def.coilVoltage ?? 220;
+        nuevo.hasCoilPins = Boolean(def.hasCoilPins);
+        nuevo.maxAuxContacts = def.maxAuxContacts ?? 6;
+        nuevo.auxNA = def.auxNA ?? 1;
+        nuevo.auxNC = def.auxNC ?? 1;
+        nuevo.auxCurrentType = def.auxCurrentType || 'AC_DC';
+        nuevo.auxVoltageMax = def.auxVoltageMax ?? 250;
+        nuevo.showAuxPins = Boolean(def.showAuxPins);
+    }
+
+    return nuevo;
+}
+
 
 function guardarSnapshotUndo() {
     estadoSim.undoStack.push(JSON.stringify({
