@@ -2644,7 +2644,7 @@ function renderizarTodoCroquis() {
     actualizarBotonDeshacer();
     sincronizarControlesModoInteraccion();
 
-    const sup = (estadoCroquis.ancho * estadoCroquis.largo).toFixed(2).replace('.', ',');
+    const sup = calcularSuperficieAmbiente().toFixed(2).replace('.', ',');
     const comp = calcularComputo25D();
     const cantCajas = estadoCroquis.elementos.length;
     const cantTramos = estadoCroquis.tramos.length;
