@@ -4558,19 +4558,12 @@ html.modo-modal-embebido main.container {
     pointer-events: none;
 }
 
-/* Carcasa circular estilo joystick analógico clásico */
+/* Cruceta direccional con estilo plano corporativo */
 .croq-joystick-pad {
-    width: 82px;
-    height: 82px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, var(--ngc-btn-bg), var(--bg-body));
-    border: 2px solid var(--ngc-privacy-border);
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    padding: 4px;
-    gap: 2px;
+    grid-template-columns: repeat(3, 28px);
+    grid-template-rows: repeat(3, 26px);
+    gap: 3px;
     align-items: center;
     justify-items: center;
 }
@@ -4578,36 +4571,18 @@ html.modo-modal-embebido main.container {
 .croq-joy-btn {
     width: 100%;
     height: 100%;
-    border: 1px solid var(--ngc-privacy-border);
-    border-radius: 6px;
-    background: var(--ngc-glass);
-    color: var(--ngc-text-main);
+    padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.72rem;
-    cursor: pointer;
-    padding: 0;
+    font-size: 0.78rem;
     touch-action: manipulation;
-    transition: transform 0.08s ease, background-color 0.12s ease, color 0.12s ease;
+    transition: transform 0.08s ease, filter 0.12s ease;
 }
 
 .croq-joy-btn:active {
-    transform: scale(0.88);
-    background: var(--ngc-neon);
-    color: #ffffff;
-    border-color: var(--ngc-neon);
-}
-
-/* Eje central tipo palanca analógica */
-.croq-joy-center {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, #64748b, #1e293b);
-    border: 1.5px solid var(--ngc-privacy-border);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    pointer-events: none;
+    transform: scale(0.92);
+    filter: brightness(1.1);
 }
 
 /* Selector de paso (10 cm / 5 cm / 1 cm) */
