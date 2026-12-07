@@ -862,22 +862,65 @@
 
 <!-- MODAL: MEDIDAS DEL AMBIENTE -->
 <div id="modalAmbiente" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
-    <div class="corp-modal-card" style="max-height: 88vh; overflow-y: auto;">
+    <div class="corp-modal-card" style="max-height: 90vh; overflow-y: auto;">
         <h3><i class="fa-solid fa-ruler-combined corp-accent-color"></i> Medidas del Ambiente</h3>
+
         <div class="row-group">
             <label>Nombre del Ambiente</label>
             <input type="text" id="ambNombre" class="corp-input" placeholder="Ej: Dormitorio Principal">
         </div>
-        <div class="row-group-stretch">
-            <div class="flex-1">
-                <label>Ancho X (m)</label>
-                <input type="number" id="ambAncho" class="corp-input" step="0.05" min="1" max="25" value="3.50">
-            </div>
-            <div class="flex-1">
-                <label>Largo Y (m)</label>
-                <input type="number" id="ambLargo" class="corp-input" step="0.05" min="1" max="25" value="3.20">
+
+        <div class="row-group" style="margin-bottom: 8px;">
+            <label>Forma del Ambiente</label>
+            <div class="croq-shape-toggle">
+                <button type="button" id="btnFormaRect" class="croq-shape-btn active" onclick="seleccionarFormaAmbiente('RECT')">
+                    <i class="fa-regular fa-square"></i> Rectangular
+                </button>
+                <button type="button" id="btnFormaL" class="croq-shape-btn" onclick="seleccionarFormaAmbiente('L')">
+                    <i class="fa-solid fa-draw-polygon"></i> En Forma de L
+                </button>
             </div>
         </div>
+
+        <div class="row-group-stretch">
+            <div class="flex-1">
+                <label id="lblAmbAncho">Ancho X (m)</label>
+                <input type="number" id="ambAncho" class="corp-input" step="0.05" min="1" max="25" value="3.50" oninput="actualizarPreviewModalAmbiente()">
+            </div>
+            <div class="flex-1">
+                <label id="lblAmbLargo">Largo Y (m)</label>
+                <input type="number" id="ambLargo" class="corp-input" step="0.05" min="1" max="25" value="3.20" oninput="actualizarPreviewModalAmbiente()">
+            </div>
+        </div>
+
+        <!-- CONFIGURACIÓN EXCLUSIVA PARA AMBIENTE EN L -->
+        <div id="panelConfigFormaL" class="croq-l-panel oculto">
+            <div id="previewFormaLModal" class="croq-l-preview-wrap"></div>
+
+            <div class="croq-l-invert-grid">
+                <button type="button" id="btnInvLHorizontal" class="corp-btn-small" onclick="invertirFormaL('X')">
+                    <i class="fa-solid fa-left-right"></i> Invertir Izq ↔ Der
+                </button>
+                <button type="button" id="btnInvLVertical" class="corp-btn-small" onclick="invertirFormaL('Y')">
+                    <i class="fa-solid fa-up-down"></i> Invertir Arriba ↕ Abajo
+                </button>
+            </div>
+
+            <div class="row-group-stretch" style="margin-bottom: 4px;">
+                <div class="flex-1">
+                    <label>Ancho Brazo X2 (m)</label>
+                    <input type="number" id="ambAnchoAla" class="corp-input" step="0.05" min="0.60" max="24" value="1.80" oninput="actualizarPreviewModalAmbiente()">
+                </div>
+                <div class="flex-1">
+                    <label>Largo Brazo Y2 (m)</label>
+                    <input type="number" id="ambLargoAla" class="corp-input" step="0.05" min="0.60" max="24" value="1.60" oninput="actualizarPreviewModalAmbiente()">
+                </div>
+            </div>
+            <div id="txtResumenQuiebreL" style="font-size: 0.72rem; color: var(--ngc-text-faded); text-align: center; margin-top: 4px;">
+                Tramos restantes: 1,70 m × 1,60 m
+            </div>
+        </div>
+
         <div class="row-group-stretch">
             <div class="flex-1">
                 <label>Altura Techo Z (m)</label>
@@ -892,6 +935,7 @@
                 </select>
             </div>
         </div>
+
         <div class="row-group">
             <label>Diámetro Cañería Principal</label>
             <select id="ambCanoDiam" class="corp-input">
@@ -900,12 +944,14 @@
                 <option value='1" (Ø 25mm)'>1" (Ø 25 mm) - Montantes</option>
             </select>
         </div>
+
         <div class="corp-modal-actions" style="flex-direction: row; gap: 10px; margin-top: 12px;">
             <button type="button" class="corp-btn" style="flex: 1;" onclick="cerrarModalAmbiente()">Cancelar</button>
             <button type="button" class="corp-btn primary-action" style="flex: 1;" onclick="guardarConfigAmbiente()">Aplicar</button>
         </div>
     </div>
 </div>
+    
 
 <!-- MODAL: EDITAR NOMBRE DEL AMBIENTE -->
 <div id="modalNombreAmbiente" class="modal-overlay oculto gpu-accel" style="z-index: 10016;">
