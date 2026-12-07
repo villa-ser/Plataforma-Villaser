@@ -2419,7 +2419,7 @@ function dibujarEscenaCanvas() {
         ctx.restore();
     }
 
-    // 6. Componentes IEC con rótulo inteligente + datos técnicos del contactor/trafo
+    // 6. Componentes IEC con rótulo configurable en el contactor
     if (typeof IEC_CATALOGO !== 'undefined') {
         const themeColors = {
             stroke: isLight ? '#0f172a' : '#e4e6eb',
@@ -2454,41 +2454,57 @@ function dibujarEscenaCanvas() {
             }
 
             if (comp.tag) {
-                let subInfo = '';
-                if (def.isConverter || def.isTransformer) {
-                    subInfo = `${comp.voltageIn ?? def.defaultVoltageIn}→${comp.voltageOut ?? def.defaultVoltageOut}V`;
-                } else if (comp.type === 'CONTACTOR_3P') {
-                    const pType = comp.powerCurrentType || 'AC';
-                    const bType = comp.coilCurrentType || 'AC';
-                    const bVolt = comp.coilVoltage ?? 220;
-                    const na = comp.auxNA ?? 1;
-                    const nc = comp.auxNC ?? 1;
-                    subInfo = `${pType} • Bob:${bVolt}V ${bType} • ${na}NA+${nc}NC`;
-                }
+                const mostrarNombre = comp.type === 'CONTACTOR_3P'
+                    ? (comp.showTagOnCanvas !== false)
+                    : true;
+                const mostrarDetalles = comp.type === 'CONTACTOR_3P'
+                    ? Boolean(comp.showDetailsOnCanvas)
+                    : true;
 
-                ctx.save();
-                ctx.font = 'bold 11px sans-serif';
-                if (bounds.esHoriz) {
-                    const cx = (bounds.minX + bounds.maxX) / 2;
-                    const ty = bounds.minY - 8;
-                    const fullTxt = subInfo ? `${comp.tag} (${subInfo})` : comp.tag;
-                    const tw = ctx.measureText(fullTxt).width + 8;
-                    ctx.fillStyle = isLight ? 'rgba(240, 242, 245, 0.92)' : 'rgba(24, 25, 26, 0.92)';
-                    ctx.fillRect(cx - tw / 2, ty - 10, tw, 13);
-                    ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
-                    ctx.textAlign = 'center';
-                    ctx.fillText(fullTxt, cx, ty);
-                } else {
-                    ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
-                    ctx.textAlign = 'left';
-                    ctx.fillText(comp.tag, bounds.maxX + 6, subInfo ? comp.y - 1 : comp.y + 4);
-                    if (subInfo) {
-                        ctx.font = 'bold 9px sans-serif';
-                        ctx.fillStyle = '#06b6d4';
-                        ctx.fillText(subInfo, bounds.maxX + 6, comp.y + 11);
+                let subInfo = '';
+                if (mostrarDetalles) {
+                    if (def.isConverter || def.isTransformer) {
+                        subInfo = `${comp.voltageIn ?? def.defaultVoltageIn}→${comp.voltageOut ?? def.defaultVoltageOut}V`;
+                    } else if (comp.type === 'CONTACTOR_3P') {
+                        const pType = comp.powerCurrentType || 'AC';
+                        const ratedI = comp.ratedCurrent ?? 18;
+                        const bType = comp.coilCurrentType || 'AC';
+                        const bVolt = comp.coilVoltage ?? 220;
+                        const na = comp.auxNA ?? 1;
+                        const nc = comp.auxNC ?? 1;
+                        subInfo = `${pType} ${ratedI}A • Bob:${bVolt}V ${bType} • ${na}NA+${nc}NC`;
                     }
                 }
-                ctx.restore();
+
+                if (mostrarNombre || subInfo) {
+                    ctx.save();
+                    ctx.font = 'bold 11px sans-serif';
+                    if (bounds.esHoriz) {
+                        const cx = (bounds.minX + bounds.maxX) / 2;
+                        const ty = bounds.minY - 8;
+                        const fullTxt = (mostrarNombre && subInfo)
+                            ? `${comp.tag} (${subInfo})`
+                            : (mostrarNombre ? comp.tag : subInfo);
+                        const tw = ctx.measureText(fullTxt).width + 8;
+                        ctx.fillStyle = isLight ? 'rgba(240, 242, 245, 0.92)' : 'rgba(24, 25, 26, 0.92)';
+                        ctx.fillRect(cx - tw / 2, ty - 10, tw, 13);
+                        ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
+                        ctx.textAlign = 'center';
+                        ctx.fillText(fullTxt, cx, ty);
+                    } else {
+                        ctx.fillStyle = isSel ? '#2374E1' : themeColors.text;
+                        ctx.textAlign = 'left';
+                        if (mostrarNombre) {
+                            ctx.fillText(comp.tag, bounds.maxX + 6, subInfo ? comp.y - 1 : comp.y + 4);
+                        }
+                        if (subInfo) {
+                            ctx.font = 'bold 9px sans-serif';
+                            ctx.fillStyle = '#06b6d4';
+                            ctx.fillText(subInfo, bounds.maxX + 6, mostrarNombre ? comp.y + 11 : comp.y + 4);
+                        }
+                    }
+                    ctx.restore();
+                }
             }
 
             if (!estadoSim.simulating) {
@@ -2512,6 +2528,7 @@ function dibujarEscenaCanvas() {
 
     ctx.restore();
             }
+        
 
 function ajustarAuxiliarContactor(id, tipo, delta) {
     const comp = estadoSim.components.find(c => c.id === id);
@@ -2575,6 +2592,33 @@ function toggleOpcionContactor(id, prop) {
 // ==========================================================================
 // 7. INSPECTOR DE PROPIEDADES (SELECTORES DE VOLTAJE CA/CD + TRAFOS)
 // ==========================================================================
+function toggleSeccionContactor(seccion) {
+    estadoSim.contactorAccordionTab = (estadoSim.contactorAccordionTab === seccion) ? null : seccion;
+    actualizarInspector();
+}
+
+function aplicarPresetContactor(id, presetKey) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'CONTACTOR_3P') return;
+
+    const presets = {
+        AC3_220AC: { powerCurrentType: 'AC', powerVoltageMax: 400, ratedCurrent: 18, utilCategory: 'AC-3', coilCurrentType: 'AC', coilVoltage: 220, auxNA: 1, auxNC: 1, auxCurrentType: 'AC_DC', auxVoltageMax: 250 },
+        AC3_24DC:  { powerCurrentType: 'AC', powerVoltageMax: 400, ratedCurrent: 18, utilCategory: 'AC-3', coilCurrentType: 'DC', coilVoltage: 24,  auxNA: 1, auxNC: 1, auxCurrentType: 'AC_DC', auxVoltageMax: 250 },
+        AC3_24AC:  { powerCurrentType: 'AC', powerVoltageMax: 400, ratedCurrent: 18, utilCategory: 'AC-3', coilCurrentType: 'AC', coilVoltage: 24,  auxNA: 1, auxNC: 1, auxCurrentType: 'AC_DC', auxVoltageMax: 250 },
+        AC1_220AC: { powerCurrentType: 'AC', powerVoltageMax: 400, ratedCurrent: 25, utilCategory: 'AC-1', coilCurrentType: 'AC', coilVoltage: 220, auxNA: 2, auxNC: 0, auxCurrentType: 'AC_DC', auxVoltageMax: 250 }
+    };
+
+    const p = presets[presetKey];
+    if (!p) return;
+
+    guardarSnapshotUndo();
+    Object.assign(comp, p);
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+    mostrarToastSim('Contactor Configurado', `Preset aplicado en ${comp.tag}`);
+}
+
 function actualizarInspector() {
     const html = generarHtmlInspector();
     const box = document.getElementById('inspectorContenido');
@@ -2822,8 +2866,12 @@ function generarHtmlInspector() {
     if (!comp) return '';
     const def = IEC_CATALOGO[comp.type];
 
-    // Panel completo para Contactor de Fuerza 3P (TeSys / IEC 60947-4-1)
+    // Panel con acordeón mutuamente excluyente para Contactor de Fuerza 3P
     if (comp.type === 'CONTACTOR_3P') {
+        const tab = estadoSim.contactorAccordionTab;
+        const showTag = comp.showTagOnCanvas !== false;
+        const showDetails = Boolean(comp.showDetailsOnCanvas);
+
         const pwrType = comp.powerCurrentType || 'AC';
         const pwrMaxV = comp.powerVoltageMax ?? 400;
         const ratedI = comp.ratedCurrent ?? 18;
@@ -2855,148 +2903,206 @@ function generarHtmlInspector() {
                 <strong style="color: var(--ngc-neon); font-size: 0.82rem;">
                     <i class="fa-solid fa-microchip"></i> ${def.nombre} (IEC 60947-4-1)
                 </strong>
-                <div>
-                    <label>Etiqueta / Vinculación (ej. KM1, KM2)</label>
-                    <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
-                </div>
 
-                <!-- 1. CIRCUITO DE FUERZA -->
-                <div class="sim-sec-card">
-                    <div class="sim-sec-title"><i class="fa-solid fa-bolt"></i> Circuito de Fuerza (1-2 / 3-4 / 5-6)</div>
-                    <label>Corriente Admitida en Polos de Fuerza</label>
-                    <div class="sim-pill-row">
-                        ${['AC', 'DC', 'AC_DC'].map(t => `
-                            <button type="button" class="sim-volt-btn ${pwrType === t ? 'active' : ''}"
-                                    onclick="editarPropComp('${comp.id}', 'powerCurrentType', '${t}'); actualizarInspector();">
-                                ${t === 'AC_DC' ? 'AC/DC' : t}
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <label style="margin-top:6px;">Tensión Máxima de Fuerza (Ue)</label>
-                    <div class="sim-volt-grid">
-                        ${[220, 380, 440, 500, 690, 1000].map(v => `
-                            <button type="button" class="sim-volt-btn ${Number(pwrMaxV) === v ? 'active' : ''}"
-                                    onclick="editarPropComp('${comp.id}', 'powerVoltageMax', ${v}); actualizarInspector();">
-                                ${v}V
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <div style="display:grid; grid-template-columns: 1fr 1.25fr; gap:6px; margin-top:6px;">
-                        <div>
-                            <label>Corriente (Ie)</label>
-                            <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
-                                    onchange="editarPropComp('${comp.id}', 'ratedCurrent', parseInt(this.value, 10))">
-                                ${calibres.map(a => `<option value="${a}" ${Number(ratedI) === a ? 'selected' : ''}>${a} A</option>`).join('')}
-                            </select>
-                        </div>
-                        <div>
-                            <label>Categoría Empleo</label>
-                            <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
-                                    onchange="editarPropComp('${comp.id}', 'utilCategory', this.value)">
-                                ${categorias.map(cat => `<option value="${cat.val}" ${utilCat === cat.val ? 'selected' : ''}>${cat.lbl}</option>`).join('')}
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. BOBINA DE MANDO (A1 - A2) -->
-                <div class="sim-sec-card">
-                    <div class="sim-sec-title"><i class="fa-solid fa-magnet"></i> Bobina de Mando (A1 - A2)</div>
-                    <label>Tipo de Alimentación de Bobina</label>
-                    <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
-                        <button type="button" class="sim-volt-btn ${coilType === 'AC' ? 'active' : ''}"
-                                onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'AC'); actualizarInspector();">
-                            AC (Alterna ~)
-                        </button>
-                        <button type="button" class="sim-volt-btn ${coilType === 'DC' ? 'active' : ''}"
-                                onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'DC'); actualizarInspector();">
-                            DC (Continua =)
-                        </button>
-                    </div>
-
-                    <label style="margin-top:6px;">Tensión Nominal de Bobina (Uc)</label>
-                    <div class="sim-volt-grid">
-                        ${[12, 24, 48, 110, 220, 380].map(v => `
-                            <button type="button" class="sim-volt-btn ${Number(coilV) === v ? 'active' : ''}"
-                                    onclick="editarPropComp('${comp.id}', 'coilVoltage', ${v}); actualizarInspector();">
-                                ${v}V
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <button type="button" class="sim-toggle-row ${hasCoil ? 'active' : ''}"
-                            onclick="toggleOpcionContactor('${comp.id}', 'hasCoilPins')">
-                        <span>Bornes A1-A2 integrados en este bloque</span>
-                        <strong>${hasCoil ? 'SÍ' : 'NO'}</strong>
+                <!-- 1. IDENTIFICACIÓN Y VISTA EN LIENZO -->
+                <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('IDENT')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${comp.tag || 'S/N'} • ${showDetails ? 'Con detalles' : 'Compacto'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
                     </button>
+                    ${tab === 'IDENT' ? `
+                    <div class="sim-acc-body">
+                        <label>Designador / Vinculación (ej. KM1, KM2)</label>
+                        <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
+
+                        <button type="button" class="sim-toggle-row ${showTag ? 'active' : ''}"
+                                onclick="toggleOpcionContactor('${comp.id}', 'showTagOnCanvas')">
+                            <span>Mostrar nombre (${comp.tag || 'KM'}) en el lienzo</span>
+                            <strong>${showTag ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <button type="button" class="sim-toggle-row ${showDetails ? 'active' : ''}"
+                                onclick="toggleOpcionContactor('${comp.id}', 'showDetailsOnCanvas')">
+                            <span>Mostrar detalles técnicos en el lienzo</span>
+                            <strong>${showDetails ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Configuración Rápida (Estándar)</label>
+                        <div class="sim-preset-grid">
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetContactor('${comp.id}', 'AC3_220AC')">220V AC (1NA+1NC)</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetContactor('${comp.id}', 'AC3_24DC')">24V DC (1NA+1NC)</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetContactor('${comp.id}', 'AC3_24AC')">24V AC (1NA+1NC)</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetContactor('${comp.id}', 'AC1_220AC')">AC-1 25A (2NA)</button>
+                        </div>
+                    </div>` : ''}
                 </div>
 
-                <!-- 3. CONTACTOS AUXILIARES Y BLOQUES ACOPLABLES -->
-                <div class="sim-sec-card">
-                    <div class="sim-sec-title"><i class="fa-solid fa-puzzle-piece"></i> Auxiliares y Bloques Acoplables</div>
-
-                    <label>Límite Máximo Acoplable (Base + Bloques LADN)</label>
-                    <div class="sim-pill-row" style="grid-template-columns: repeat(4, 1fr);">
-                        ${[2, 4, 6, 8].map(m => `
-                            <button type="button" class="sim-volt-btn ${maxAux === m ? 'active' : ''}"
-                                    onclick="cambiarTopeAuxiliaresContactor('${comp.id}', ${m})">
-                                Máx ${m}
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <div class="sim-stepper-row" style="margin-top:6px;">
-                        <span>Contactos NA (Cierre)</span>
-                        <div class="sim-mini-stepper">
-                            <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NA', -1)">-</button>
-                            <strong>${auxNA}</strong>
-                            <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NA', 1)">+</button>
-                        </div>
-                    </div>
-
-                    <div class="sim-stepper-row">
-                        <span>Contactos NC (Apertura)</span>
-                        <div class="sim-mini-stepper">
-                            <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NC', -1)">-</button>
-                            <strong>${auxNC}</strong>
-                            <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NC', 1)">+</button>
-                        </div>
-                    </div>
-
-                    <div class="sim-aux-summary">
-                        Acoplados: <b>${auxTotal} / ${maxAux} máx.</b> (${auxNA} NA + ${auxNC} NC)
-                    </div>
-
-                    <label style="margin-top:6px;">Corriente Admitida en Auxiliares</label>
-                    <div class="sim-pill-row">
-                        ${['AC_DC', 'AC', 'DC'].map(t => `
-                            <button type="button" class="sim-volt-btn ${auxType === t ? 'active' : ''}"
-                                    onclick="editarPropComp('${comp.id}', 'auxCurrentType', '${t}'); actualizarInspector();">
-                                ${t === 'AC_DC' ? 'AC/DC' : `Solo ${t}`}
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <label style="margin-top:6px;">Tensión Máxima en Auxiliares</label>
-                    <div class="sim-volt-grid">
-                        ${[24, 48, 110, 220, 250, 400].map(v => `
-                            <button type="button" class="sim-volt-btn ${Number(auxMaxV) === v ? 'active' : ''}"
-                                    onclick="editarPropComp('${comp.id}', 'auxVoltageMax', ${v}); actualizarInspector();">
-                                ${v}V
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <button type="button" class="sim-toggle-row ${showAux ? 'active' : ''}"
-                            onclick="toggleOpcionContactor('${comp.id}', 'showAuxPins')">
-                        <span>Mostrar bornes auxiliares en el contactor</span>
-                        <strong>${showAux ? 'SÍ' : 'NO'}</strong>
+                <!-- 2. CIRCUITO DE FUERZA -->
+                <div class="sim-acc-card ${tab === 'FUERZA' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('FUERZA')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 2. Circuito de Fuerza</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${pwrType === 'AC_DC' ? 'AC/DC' : pwrType} • ${ratedI}A • ${pwrMaxV}V</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
                     </button>
+                    ${tab === 'FUERZA' ? `
+                    <div class="sim-acc-body">
+                        <label>Corriente Admitida en Polos (1-2 / 3-4 / 5-6)</label>
+                        <div class="sim-pill-row">
+                            ${['AC', 'DC', 'AC_DC'].map(t => `
+                                <button type="button" class="sim-volt-btn ${pwrType === t ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'powerCurrentType', '${t}'); actualizarInspector();">
+                                    ${t === 'AC_DC' ? 'AC/DC' : t}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Tensión Máxima de Fuerza (Ue)</label>
+                        <div class="sim-volt-grid">
+                            ${[220, 380, 440, 500, 690, 1000].map(v => `
+                                <button type="button" class="sim-volt-btn ${Number(pwrMaxV) === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'powerVoltageMax', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div style="display:grid; grid-template-columns: 1fr 1.25fr; gap:6px; margin-top:4px;">
+                            <div>
+                                <label>Corriente (Ie)</label>
+                                <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                        onchange="editarPropComp('${comp.id}', 'ratedCurrent', parseInt(this.value, 10)); actualizarInspector();">
+                                    ${calibres.map(a => `<option value="${a}" ${Number(ratedI) === a ? 'selected' : ''}>${a} A</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label>Categoría Empleo</label>
+                                <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                        onchange="editarPropComp('${comp.id}', 'utilCategory', this.value); actualizarInspector();">
+                                    ${categorias.map(cat => `<option value="${cat.val}" ${utilCat === cat.val ? 'selected' : ''}>${cat.lbl}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                    </div>` : ''}
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px;">
+                <!-- 3. BOBINA DE MANDO (A1 - A2) -->
+                <div class="sim-acc-card ${tab === 'BOBINA' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('BOBINA')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-magnet"></i> 3. Bobina (A1-A2)</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${coilV}V ${coilType}${hasCoil ? ' • Integrada' : ''}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'BOBINA' ? `
+                    <div class="sim-acc-body">
+                        <label>Tipo de Alimentación de Bobina</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${coilType === 'AC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'AC'); actualizarInspector();">
+                                AC (Alterna ~)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${coilType === 'DC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'DC'); actualizarInspector();">
+                                DC (Continua =)
+                            </button>
+                        </div>
+
+                        <label style="margin-top:4px;">Tensión Nominal de Bobina (Uc)</label>
+                        <div class="sim-volt-grid">
+                            ${[12, 24, 48, 110, 220, 380].map(v => `
+                                <button type="button" class="sim-volt-btn ${Number(coilV) === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'coilVoltage', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${hasCoil ? 'active' : ''}"
+                                onclick="toggleOpcionContactor('${comp.id}', 'hasCoilPins')">
+                            <span>Bornes A1-A2 integrados en este bloque</span>
+                            <strong>${hasCoil ? 'SÍ' : 'NO'}</strong>
+                        </button>
+                    </div>` : ''}
+                </div>
+
+                <!-- 4. CONTACTOS AUXILIARES Y BLOQUES ACOPLABLES -->
+                <div class="sim-acc-card ${tab === 'AUX' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionContactor('AUX')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-puzzle-piece"></i> 4. Auxiliares</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${auxNA}NA + ${auxNC}NC (Máx ${maxAux})</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'AUX' ? `
+                    <div class="sim-acc-body">
+                        <label>Límite Máximo Acoplable (Base + Bloques LADN)</label>
+                        <div class="sim-pill-row" style="grid-template-columns: repeat(4, 1fr);">
+                            ${[2, 4, 6, 8].map(m => `
+                                <button type="button" class="sim-volt-btn ${maxAux === m ? 'active' : ''}"
+                                        onclick="cambiarTopeAuxiliaresContactor('${comp.id}', ${m})">
+                                    Máx ${m}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>Contactos NA (Cierre)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NA', -1)">-</button>
+                                <strong>${auxNA}</strong>
+                                <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NA', 1)">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-stepper-row">
+                            <span>Contactos NC (Apertura)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NC', -1)">-</button>
+                                <strong>${auxNC}</strong>
+                                <button type="button" onclick="ajustarAuxiliarContactor('${comp.id}', 'NC', 1)">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-aux-summary">
+                            Acoplados: <b>${auxTotal} / ${maxAux} máx.</b> (${auxNA} NA + ${auxNC} NC)
+                        </div>
+
+                        <label style="margin-top:4px;">Corriente Admitida en Auxiliares</label>
+                        <div class="sim-pill-row">
+                            ${['AC_DC', 'AC', 'DC'].map(t => `
+                                <button type="button" class="sim-volt-btn ${auxType === t ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'auxCurrentType', '${t}'); actualizarInspector();">
+                                    ${t === 'AC_DC' ? 'AC/DC' : `Solo ${t}`}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Tensión Máxima en Auxiliares</label>
+                        <div class="sim-volt-grid">
+                            ${[24, 48, 110, 220, 250, 400].map(v => `
+                                <button type="button" class="sim-volt-btn ${Number(auxMaxV) === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'auxVoltageMax', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${showAux ? 'active' : ''}"
+                                onclick="toggleOpcionContactor('${comp.id}', 'showAuxPins')">
+                            <span>Mostrar bornes auxiliares en el contactor</span>
+                            <strong>${showAux ? 'SÍ' : 'NO'}</strong>
+                        </button>
+                    </div>` : ''}
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px;">
                     <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
                         <i class="fa-solid fa-rotate-right"></i> Rotar
                     </button>
