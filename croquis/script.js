@@ -2034,8 +2034,9 @@ function inicializarZoomTactilPlano() {
                 el.muro = snap.muro;
                 el.rot = snap.rot;
             } else {
-                el.x = redondear05(rx);
-                el.y = redondear05(ry);
+                const pt = clampPuntoEnAmbiente(rx, ry, 0.05);
+                el.x = pt.x;
+                el.y = pt.y;
                 el.muro = 'TECHO';
                 el.rot = 0;
             }
@@ -2131,19 +2132,44 @@ function deseleccionarTodoPlano() {
 }
 
 function ajustarAParedCercana(rx, ry, precision = 0.05) {
-    const W = estadoCroquis.ancho;
-    const L = estadoCroquis.largo;
-    const dNorte = Math.abs(ry - 0);
-    const dSur   = Math.abs(ry - L);
-    const dOeste = Math.abs(rx - 0);
-    const dEste  = Math.abs(rx - W);
+    const pol = obtenerGeometriaPoligonoAmbiente();
     const ajustar = precision === 0.01 ? redondearCm : redondear05;
 
-    const min = Math.min(dNorte, dSur, dOeste, dEste);
-    if (min === dNorte) return { x: ajustar(rx), y: 0, muro: 'NORTE', rot: 0 };
-    if (min === dSur)   return { x: ajustar(rx), y: L, muro: 'SUR',   rot: 180 };
-    if (min === dOeste) return { x: 0, y: ajustar(ry), muro: 'OESTE', rot: 270 };
-    return { x: W, y: ajustar(ry), muro: 'ESTE', rot: 90 };
+    let mejorMuro = pol.muros[0];
+    let mejorX = pol.muros[0].x1;
+    let mejorY = pol.muros[0].y1;
+    let mejorDist = Infinity;
+
+    pol.muros.forEach(m => {
+        const dx = m.x2 - m.x1;
+        const dy = m.y2 - m.y1;
+        const lenSq = dx * dx + dy * dy;
+        let t = lenSq > 0 ? ((rx - m.x1) * dx + (ry - m.y1) * dy) / lenSq : 0;
+        t = Math.max(0, Math.min(1, t));
+
+        const px = m.x1 + t * dx;
+        const py = m.y1 + t * dy;
+        const dist = Math.hypot(rx - px, ry - py);
+
+        if (dist < mejorDist) {
+            mejorDist = dist;
+            mejorMuro = m;
+            mejorX = px;
+            mejorY = py;
+        }
+    });
+
+    const minX = Math.min(mejorMuro.x1, mejorMuro.x2);
+    const maxX = Math.max(mejorMuro.x1, mejorMuro.x2);
+    const minY = Math.min(mejorMuro.y1, mejorMuro.y2);
+    const maxY = Math.max(mejorMuro.y1, mejorMuro.y2);
+
+    return {
+        x: Math.max(minX, Math.min(maxX, ajustar(mejorX))),
+        y: Math.max(minY, Math.min(maxY, ajustar(mejorY))),
+        muro: mejorMuro.id,
+        rot: mejorMuro.rot
+    };
 }
 
 function calcularGeometriaPlano(vbW, vbH) {
