@@ -2510,7 +2510,66 @@ function dibujarEscenaCanvas() {
 
     ctx.restore();
             }
-                
+
+function ajustarAuxiliarContactor(id, tipo, delta) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'CONTACTOR_3P') return;
+
+    guardarSnapshotUndo();
+    const maxAux = Number(comp.maxAuxContacts ?? 6);
+    let na = Number(comp.auxNA ?? 1);
+    let nc = Number(comp.auxNC ?? 1);
+
+    if (tipo === 'NA') {
+        na = Math.max(0, Math.min(maxAux - nc, na + delta));
+        comp.auxNA = na;
+    } else if (tipo === 'NC') {
+        nc = Math.max(0, Math.min(maxAux - na, nc + delta));
+        comp.auxNC = nc;
+    }
+
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function cambiarTopeAuxiliaresContactor(id, nuevoMax) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'CONTACTOR_3P') return;
+
+    guardarSnapshotUndo();
+    const tope = Math.max(2, Math.min(8, Number(nuevoMax) || 6));
+    comp.maxAuxContacts = tope;
+
+    let na = Number(comp.auxNA ?? 1);
+    let nc = Number(comp.auxNC ?? 1);
+    if (na + nc > tope) {
+        if (nc > 0 && na + nc > tope) {
+            nc = Math.max(0, tope - na);
+            comp.auxNC = nc;
+        }
+        if (na + nc > tope) {
+            na = Math.max(0, tope - nc);
+            comp.auxNA = na;
+        }
+    }
+
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function toggleOpcionContactor(id, prop) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'CONTACTOR_3P') return;
+
+    guardarSnapshotUndo();
+    comp[prop] = !comp[prop];
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
 // ==========================================================================
 // 7. INSPECTOR DE PROPIEDADES (SELECTORES DE VOLTAJE CA/CD + TRAFOS)
 // ==========================================================================
