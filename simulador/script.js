@@ -513,6 +513,26 @@ function crearComponenteDesdeDefinicion(type, gx, gy) {
         nuevo.showDetailsOnCanvas = false;
     }
 
+    if (type === 'RELE_TERMICO_3P') {
+        nuevo.relayTech = def.relayTech || 'BIMETAL_DIF';
+        nuevo.rangeMin = def.rangeMin ?? 9;
+        nuevo.rangeMax = def.rangeMax ?? 13;
+        nuevo.settingIr = def.settingIr ?? 12;
+        nuevo.simLoadCurrent = def.simLoadCurrent ?? 10.5;
+        nuevo.tripClass = def.tripClass || '10A';
+        nuevo.phaseLossSens = def.phaseLossSens !== false;
+        nuevo.resetMode = def.resetMode || 'MANUAL';
+        nuevo.autoResetSec = def.autoResetSec ?? 5;
+        nuevo.powerCurrentType = def.powerCurrentType || 'AC';
+        nuevo.powerVoltageMax = def.powerVoltageMax ?? 690;
+        nuevo.auxConfig = def.auxConfig || 'NC_NA';
+        nuevo.auxCurrentType = def.auxCurrentType || 'AC_DC';
+        nuevo.auxVoltageMax = def.auxVoltageMax ?? 250;
+        nuevo.showAuxPins = Boolean(def.showAuxPins);
+        nuevo.showTagOnCanvas = true;
+        nuevo.showDetailsOnCanvas = false;
+    }
+
     return nuevo;
 }
 
@@ -1179,10 +1199,11 @@ function calcularAlimentacionEntrePines(keyA, keyB, netPotentials, netVoltages, 
 
 function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, compPinKeys) {
     const contactoresPorTag = new Map();
+    const relesTermicosPorTag = new Map();
+
     estadoSim.components.forEach(c => {
-        if (c.type === 'CONTACTOR_3P' && c.tag) {
-            contactoresPorTag.set(c.tag, c);
-        }
+        if (c.type === 'CONTACTOR_3P' && c.tag) contactoresPorTag.set(c.tag, c);
+        if (c.type === 'RELE_TERMICO_3P' && c.tag) relesTermicosPorTag.set(c.tag, c);
     });
 
     // 1. Validar cantidad de auxiliares externos vinculados vs configurados en cada contactor
@@ -1211,9 +1232,95 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
         }
     }
 
-    // 2. Validar circuito de fuerza, bobina y auxiliares de cada contactor
+    // 1b. Validar auxiliares externos vinculados a un Relé Térmico si está configurado como Solo NC (95-96)
+    for (const [tag, rt] of relesTermicosPorTag.entries()) {
+        if ((rt.auxConfig || 'NC_NA') === 'ONLY_NC') {
+            const extNA = estadoSim.components.filter(c => c.type === 'CONTACTO_NA' && c.tag === tag).length;
+            if (extNA > 0) {
+                return {
+                    fault: `¡FALLA EN ${tag}: El relé térmico está configurado solo con 95-96 (NC) y el esquema usa contacto NA (97-98)!`
+                };
+            }
+        }
+    }
+
+    // 2. Validar circuito de fuerza, bobina y auxiliares de cada dispositivo
     for (const comp of estadoSim.components) {
         const pinMap = compPinKeys.get(comp.id) || {};
+
+        if (comp.type === 'RELE_TERMICO_3P') {
+            const pwrType = comp.powerCurrentType || 'AC';
+            const pwrMaxV = Number(comp.powerVoltageMax ?? 690);
+            const polosFuerza = ['1', '2', '3', '4', '5', '6'];
+
+            for (const pid of polosFuerza) {
+                const k = pinMap[pid];
+                const pots = netPotentials.get(k);
+                if (!pots || pots.size === 0) continue;
+
+                const tieneDC = pots.has('DC+') || pots.has('DC-');
+                const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
+
+                if (pwrType === 'AC' && tieneDC) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para AC y reciben alimentación DC — Rearmar!`
+                    };
+                }
+                if (pwrType === 'DC' && tieneAC) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para DC y reciben alimentación AC — Rearmar!`
+                    };
+                }
+            }
+
+            const paresFuerza = [['1', '3'], ['3', '5'], ['1', '5'], ['2', '4'], ['4', '6']];
+            for (const [pA, pB] of paresFuerza) {
+                if (!pinMap[pA] || !pinMap[pB]) continue;
+                const alimF = calcularAlimentacionEntrePines(pinMap[pA], pinMap[pB], netPotentials, netVoltages, netIs3Phase);
+                if (alimF.powered && alimF.voltage > pwrMaxV * 1.15) {
+                    return {
+                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Recibe ${alimF.voltage}V y soporta máx. ${pwrMaxV}V!`
+                    };
+                }
+            }
+
+            if (comp.showAuxPins && typeof generarListaAuxiliaresReleTermico === 'function') {
+                const auxType = comp.auxCurrentType || 'AC_DC';
+                const auxMaxV = Number(comp.auxVoltageMax ?? 250);
+                const auxiliares = generarListaAuxiliaresReleTermico(comp);
+
+                for (const aux of auxiliares) {
+                    const kTop = pinMap[aux.pinTop];
+                    const kBot = pinMap[aux.pinBot];
+                    if (!kTop || !kBot) continue;
+
+                    for (const kAux of [kTop, kBot]) {
+                        const pots = netPotentials.get(kAux);
+                        if (!pots || pots.size === 0) continue;
+                        const tieneDC = pots.has('DC+') || pots.has('DC-');
+                        const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
+
+                        if (auxType === 'AC' && tieneDC) {
+                            return {
+                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para AC y recibe DC!`
+                            };
+                        }
+                        if (auxType === 'DC' && tieneAC) {
+                            return {
+                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para DC y recibe AC!`
+                            };
+                        }
+                    }
+
+                    const alimAux = calcularAlimentacionEntrePines(kTop, kBot, netPotentials, netVoltages, netIs3Phase);
+                    if (alimAux.powered && alimAux.voltage > auxMaxV * 1.15) {
+                        return {
+                            fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Recibe ${alimAux.voltage}V y soporta máx. ${auxMaxV}V!`
+                        };
+                    }
+                }
+            }
+        }
 
         if (comp.type === 'CONTACTOR_3P') {
             const pwrType = comp.powerCurrentType || 'AC';
@@ -1240,7 +1347,6 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 }
             }
 
-            // Verificar tensión aplicada entre polos de entrada (1-3, 3-5, 1-5)
             const paresFuerza = [['1', '3'], ['3', '5'], ['1', '5'], ['2', '4'], ['4', '6']];
             for (const [pA, pB] of paresFuerza) {
                 if (!pinMap[pA] || !pinMap[pB]) continue;
@@ -1252,7 +1358,6 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 }
             }
 
-            // Validar bobina integrada (A1-A2) si hasCoilPins está activo
             if (comp.hasCoilPins && pinMap.A1 && pinMap.A2) {
                 const alimBob = calcularAlimentacionEntrePines(pinMap.A1, pinMap.A2, netPotentials, netVoltages, netIs3Phase);
                 if (alimBob.powered) {
@@ -1272,7 +1377,6 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 }
             }
 
-            // Validar auxiliares integrados si showAuxPins está activo
             if (comp.showAuxPins && typeof generarListaAuxiliaresContactor === 'function') {
                 const auxType = comp.auxCurrentType || 'AC_DC';
                 const auxMaxV = Number(comp.auxVoltageMax ?? 250);
@@ -1311,7 +1415,6 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
             }
         }
 
-        // 3. Validar BOBINA_KM separada vinculada por tag al contactor KM
         if (comp.type === 'BOBINA_KM' && pinMap.A1 && pinMap.A2) {
             const kmVinculado = contactoresPorTag.get(comp.tag);
             if (kmVinculado) {
@@ -1334,11 +1437,10 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
             }
         }
 
-        // 4. Validar CONTACTO_NA / CONTACTO_NC separados vinculados por tag al contactor KM
-        if ((comp.type === 'CONTACTO_NA' || comp.type === 'CONTACTO_NC') && contactoresPorTag.has(comp.tag)) {
-            const kmVinculado = contactoresPorTag.get(comp.tag);
-            const auxType = kmVinculado.auxCurrentType || 'AC_DC';
-            const auxMaxV = Number(kmVinculado.auxVoltageMax ?? 250);
+        if ((comp.type === 'CONTACTO_NA' || comp.type === 'CONTACTO_NC') && (contactoresPorTag.has(comp.tag) || relesTermicosPorTag.has(comp.tag))) {
+            const devVinculado = contactoresPorTag.get(comp.tag) || relesTermicosPorTag.get(comp.tag);
+            const auxType = devVinculado.auxCurrentType || 'AC_DC';
+            const auxMaxV = Number(devVinculado.auxVoltageMax ?? 250);
             const keysAux = Object.values(pinMap);
 
             for (const kAux of keysAux) {
@@ -1371,7 +1473,7 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
     }
 
     return { fault: null };
-                    }
+            }
 
 
 
@@ -1555,6 +1657,8 @@ function toggleSimulacion() {
         mobLive?.classList.remove('oculto');
         estadoSim.live.simElapsedMs = 0;
         estadoSim.live.armatureTimers = {};
+        estadoSim.live.thermalHeat = {};
+        estadoSim.live.thermalAutoResetTimers = {};
         estadoSim.live.eventLog = [];
         registrarEventoCascada('Simulación iniciada');
         actualizarControlesRapidosMovil();
@@ -1573,6 +1677,8 @@ function toggleSimulacion() {
         estadoSim.live.armatureTimers = {};
         estadoSim.live.breakerClosedTags.clear();
         estadoSim.live.thermalTrippedTags.clear();
+        estadoSim.live.thermalHeat = {};
+        estadoSim.live.thermalAutoResetTimers = {};
         estadoSim.live.litComponents.clear();
         estadoSim.live.motorStates = {};
         estadoSim.live.timers = {};
@@ -1907,7 +2013,6 @@ function ejecutarPasoSimulacion(dtMs) {
         return tieneDiferenciaPotencialAC(setA, setB) || tieneDiferenciaPotencialDC(setA, setB);
     };
 
-    // Propagación iterativa con validación de tensión en convertidores y transformadores
     let netPotentials = new Map();
     let netVoltages = new Map();
     let netIs3Phase = new Map();
@@ -1996,7 +2101,6 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.netPotentials = netPotentials;
     estadoSim.live.netVoltages = netVoltages;
 
-    // Verificación de cortocircuitos
     let cortoDetectado = null;
     netPotentials.forEach((pots) => {
         const activas = [...pots].filter(p => ['L1', 'L2', 'L3', 'N', 'DC+', 'DC-'].includes(p));
@@ -2015,12 +2119,36 @@ function ejecutarPasoSimulacion(dtMs) {
         return;
     }
 
-    // Validación de compatibilidad AC/DC, tensiones y auxiliares en Contactores
     const evalContactor = validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, compPinKeys);
     if (evalContactor.fault) {
         activarBannerFallaSim(evalContactor.fault);
         return;
     }
+
+    // Construir mapa de nodos conectados a cargas aguas abajo (para saber si circula corriente por relés térmicos)
+    const nodosConCarga = new Set();
+    estadoSim.components.forEach(c => {
+        const d = IEC_CATALOGO[c.type];
+        if (!d) return;
+        if (d.isMotor3F || d.isMotor3F6B || d.isMotor1F || d.isPilot || d.isCoil || d.isConverter || d.isTransformer) {
+            const pm = compPinKeys.get(c.id) || {};
+            Object.entries(pm).forEach(([pid, nodeKey]) => {
+                if (pid === 'PE') return;
+                const vis = new Set([nodeKey]);
+                const q = [nodeKey];
+                while (q.length) {
+                    const cur = q.shift();
+                    nodosConCarga.add(cur);
+                    for (const nxt of (adj.get(cur) || [])) {
+                        if (!vis.has(nxt)) {
+                            vis.add(nxt);
+                            q.push(nxt);
+                        }
+                    }
+                }
+            });
+        }
+    });
 
     const contactoresPorTag = new Map();
     estadoSim.components.forEach(c => {
@@ -2047,7 +2175,86 @@ function ejecutarPasoSimulacion(dtMs) {
             pots[p.id] = netPotentials.get(k) || new Set();
         });
 
-        // Bobina integrada directamente en CONTACTOR_3P (cuando hasCoilPins está activo)
+        // Simulación térmica real del Relé Térmico 3P (Curva IEC 10A/10/20/30, Ir, falta de fase y rearme)
+        if (comp.type === 'RELE_TERMICO_3P') {
+            let heat = estadoSim.live.thermalHeat[comp.id] || 0;
+            const dtSec = effectiveDt / 1000;
+
+            const v2 = [...pots['2']].find(x => ['L1', 'L2', 'L3', 'N', 'DC+', 'DC-'].includes(x));
+            const v4 = [...pots['4']].find(x => ['L1', 'L2', 'L3', 'N', 'DC+', 'DC-'].includes(x));
+            const v6 = [...pots['6']].find(x => ['L1', 'L2', 'L3', 'N', 'DC+', 'DC-'].includes(x));
+
+            const polosVivos = [
+                { p: v2, k: keys['2'] },
+                { p: v4, k: keys['4'] },
+                { p: v6, k: keys['6'] }
+            ].filter(item => item.p && nodosConCarga.has(item.k));
+
+            const distintasVivas = new Set(polosVivos.map(item => item.p));
+            const hayCirculacion = distintasVivas.size >= 2;
+            const fasesAC = [...distintasVivas].filter(x => ['L1', 'L2', 'L3'].includes(x));
+            const hayFaltaFase = (comp.powerCurrentType || 'AC') === 'AC'
+                && fasesAC.length === 2
+                && !distintasVivas.has('N');
+
+            if (comp.closed !== false) {
+                estadoSim.live.thermalAutoResetTimers[comp.id] = 0;
+
+                if (hayCirculacion) {
+                    const ir = Math.max(0.1, Number(comp.settingIr ?? 12));
+                    const iLoad = Math.max(0, Number(comp.simLoadCurrent ?? 10.5));
+                    const kRatio = iLoad / ir;
+
+                    const classMultMap = { '10A': 1.0, '10': 1.25, '20': 2.0, '30': 3.0 };
+                    const classMult = classMultMap[comp.tripClass || '10A'] || 1.0;
+
+                    if (hayFaltaFase && comp.phaseLossSens !== false) {
+                        // Disparo diferencial acelerado por pérdida de fase (IEC 60947-4-1)
+                        const tasaDif = 38 / Math.sqrt(classMult);
+                        heat = Math.min(100, heat + tasaDif * dtSec);
+                        if (heat >= 100) {
+                            comp.closed = false;
+                            registrarEventoCascada(`Relé ${comp.tag} → DISPARO DIFERENCIAL (Pérdida de fase)`);
+                            actualizarControlesRapidosMovil();
+                        }
+                    } else if (kRatio > 1.05) {
+                        // Sobrecarga térmica según curva IEC
+                        const sobrecarga = Math.max(0.25, kRatio * kRatio - 1.05 * 1.05);
+                        const tasaCalor = (sobrecarga * 14) / classMult;
+                        heat = Math.min(100, heat + tasaCalor * dtSec);
+                        if (heat >= 100) {
+                            comp.closed = false;
+                            registrarEventoCascada(`Relé ${comp.tag} → DISPARO TÉRMICO (${iLoad.toFixed(1)}A > Ir ${ir.toFixed(1)}A • Cl.${comp.tripClass || '10A'})`);
+                            actualizarControlesRapidosMovil();
+                        }
+                    } else {
+                        // Régimen normal <= 1.05 x Ir: equilibrio térmico sin disparo
+                        const eqTemp = Math.min(45, (kRatio / 1.05) * 45);
+                        if (heat < eqTemp) heat = Math.min(eqTemp, heat + 8 * dtSec);
+                        else heat = Math.max(eqTemp, heat - 10 * dtSec);
+                    }
+                } else {
+                    heat = Math.max(0, heat - 12 * dtSec);
+                }
+            } else {
+                // Relé disparado: enfriamiento y evaluación de rearme automático
+                heat = Math.max(0, heat - 14 * dtSec);
+                if (comp.resetMode === 'AUTO') {
+                    const resetDelayMs = Math.max(1000, Number(comp.autoResetSec ?? 5) * 1000);
+                    const curAuto = (estadoSim.live.thermalAutoResetTimers[comp.id] || 0) + effectiveDt;
+                    estadoSim.live.thermalAutoResetTimers[comp.id] = curAuto;
+                    if (curAuto >= resetDelayMs) {
+                        comp.closed = true;
+                        estadoSim.live.thermalAutoResetTimers[comp.id] = 0;
+                        registrarEventoCascada(`Relé ${comp.tag} → REARME AUTOMÁTICO`);
+                        actualizarControlesRapidosMovil();
+                    }
+                }
+            }
+
+            estadoSim.live.thermalHeat[comp.id] = heat;
+        }
+
         if (comp.type === 'CONTACTOR_3P' && comp.hasCoilPins && keys.A1 && keys.A2) {
             const alimBob = calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase);
             const reqType = comp.coilCurrentType || 'AC';
@@ -2182,7 +2389,6 @@ function ejecutarPasoSimulacion(dtMs) {
         }
     });
 
-    // Registrar eventos de cascada
     activeConverters.forEach(id => {
         if (!prevConverters.has(id)) {
             const c = estadoSim.components.find(item => item.id === id);
@@ -2213,8 +2419,7 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.motorStates = nextMotors;
 
     actualizarMonitorTiempoReal();
-        }
-            
+}
 
 // ==========================================================================
 // 6. RENDERIZADO CANVAS 2D
@@ -2456,11 +2661,12 @@ function dibujarEscenaCanvas() {
                 ctx.restore();
             }
 
-            if (comp.tag) {
-                const mostrarNombre = comp.type === 'CONTACTOR_3P'
+                        if (comp.tag) {
+                const esConfigurableCanvas = comp.type === 'CONTACTOR_3P' || comp.type === 'RELE_TERMICO_3P';
+                const mostrarNombre = esConfigurableCanvas
                     ? (comp.showTagOnCanvas !== false)
                     : true;
-                const mostrarDetalles = comp.type === 'CONTACTOR_3P'
+                const mostrarDetalles = esConfigurableCanvas
                     ? Boolean(comp.showDetailsOnCanvas)
                     : true;
 
@@ -2476,6 +2682,11 @@ function dibujarEscenaCanvas() {
                         const na = comp.auxNA ?? 1;
                         const nc = comp.auxNC ?? 1;
                         subInfo = `${pType} ${ratedI}A • Bob:${bVolt}V ${bType} • ${na}NA+${nc}NC`;
+                    } else if (comp.type === 'RELE_TERMICO_3P') {
+                        const ir = comp.settingIr ?? 12;
+                        const cl = comp.tripClass || '10A';
+                        const rst = comp.resetMode === 'AUTO' ? 'Auto' : 'Man';
+                        subInfo = `Ir:${ir}A • Cl.${cl} • ${rst}`;
                     }
                 }
 
@@ -2508,7 +2719,8 @@ function dibujarEscenaCanvas() {
                     }
                     ctx.restore();
                 }
-            }
+                        }
+            
 
             if (!estadoSim.simulating) {
                 getWorldPins(comp).forEach(p => {
@@ -2621,6 +2833,104 @@ function aplicarPresetContactor(id, presetKey) {
     actualizarInspector();
     mostrarToastSim('Contactor Configurado', `Preset aplicado en ${comp.tag}`);
 }
+
+function toggleSeccionReleTermico(seccion) {
+    estadoSim.releTermicoAccordionTab = (estadoSim.releTermicoAccordionTab === seccion) ? null : seccion;
+    actualizarInspector();
+}
+
+function aplicarPresetReleTermico(id, presetKey) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'RELE_TERMICO_3P') return;
+
+    const presets = {
+        M55_10A:  { relayTech: 'BIMETAL_DIF', rangeMin: 9,  rangeMax: 13, settingIr: 11, simLoadCurrent: 9.5,  tripClass: '10A', phaseLossSens: true,  resetMode: 'MANUAL', powerCurrentType: 'AC', powerVoltageMax: 690, auxConfig: 'NC_NA' },
+        M75_10A:  { relayTech: 'BIMETAL_DIF', rangeMin: 12, rangeMax: 18, settingIr: 15, simLoadCurrent: 13.0, tripClass: '10A', phaseLossSens: true,  resetMode: 'MANUAL', powerCurrentType: 'AC', powerVoltageMax: 690, auxConfig: 'NC_NA' },
+        PES_CL20: { relayTech: 'BIMETAL_DIF', rangeMin: 17, rangeMax: 25, settingIr: 21, simLoadCurrent: 18.0, tripClass: '20',  phaseLossSens: true,  resetMode: 'MANUAL', powerCurrentType: 'AC', powerVoltageMax: 690, auxConfig: 'NC_NA' },
+        AUTO_CL10:{ relayTech: 'ELECTRONICO', rangeMin: 4,  rangeMax: 6,  settingIr: 5,  simLoadCurrent: 4.2,  tripClass: '10',  phaseLossSens: true,  resetMode: 'AUTO',   autoResetSec: 5, powerCurrentType: 'AC', powerVoltageMax: 690, auxConfig: 'NC_NA' }
+    };
+
+    const p = presets[presetKey];
+    if (!p) return;
+
+    guardarSnapshotUndo();
+    Object.assign(comp, p);
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+    mostrarToastSim('Relé Térmico Configurado', `Preset aplicado en ${comp.tag}`);
+}
+
+function cambiarRangoReleTermico(id, minVal, maxVal) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'RELE_TERMICO_3P') return;
+
+    guardarSnapshotUndo();
+    const rMin = Number(minVal);
+    const rMax = Number(maxVal);
+    comp.rangeMin = rMin;
+    comp.rangeMax = rMax;
+
+    const actualIr = Number(comp.settingIr ?? rMin);
+    if (actualIr < rMin || actualIr > rMax) {
+        comp.settingIr = Number(((rMin + rMax) / 2).toFixed(1));
+    }
+    comp.simLoadCurrent = Number((comp.settingIr * 0.88).toFixed(1));
+
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function ajustarCorrienteIrRele(id, nuevoIr, desdeInput = false) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'RELE_TERMICO_3P') return;
+
+    const rMin = Number(comp.rangeMin ?? 9);
+    const rMax = Number(comp.rangeMax ?? 13);
+    const valClamped = Math.max(rMin, Math.min(rMax, Number(Number(nuevoIr).toFixed(1))));
+    comp.settingIr = valClamped;
+
+    guardarEstadoLocalSim();
+    if (!desdeInput) actualizarInspector();
+}
+
+function setCargaSimuladaRele(id, factorIr) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'RELE_TERMICO_3P') return;
+
+    const ir = Number(comp.settingIr ?? 12);
+    comp.simLoadCurrent = Number((ir * factorIr).toFixed(1));
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function toggleOpcionReleTermico(id, prop) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'RELE_TERMICO_3P') return;
+
+    guardarSnapshotUndo();
+    comp[prop] = !comp[prop];
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function dispararORearmarReleManual(id) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'RELE_TERMICO_3P') return;
+
+    comp.closed = comp.closed === false ? true : false;
+    if (estadoSim.live && estadoSim.live.thermalHeat) {
+        estadoSim.live.thermalHeat[comp.id] = comp.closed ? 0 : 100;
+    }
+    if (estadoSim.simulating) {
+        registrarEventoCascada(`Relé ${comp.tag} → ${comp.closed ? 'REARMADO (OK)' : 'DISPARO TEST'}`);
+        actualizarControlesRapidosMovil();
+    }
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+    
 
 function actualizarInspector() {
     const html = generarHtmlInspector();
@@ -3120,6 +3430,316 @@ function generarHtmlInspector() {
         `;
     }
 
+        // Panel con acordeón mutuamente excluyente para Relé Térmico 3P (IEC 60947-4-1)
+    if (comp.type === 'RELE_TERMICO_3P') {
+        const tab = estadoSim.releTermicoAccordionTab;
+        const showTag = comp.showTagOnCanvas !== false;
+        const showDetails = Boolean(comp.showDetailsOnCanvas);
+        const tripped = comp.closed === false;
+
+        const relayTech = comp.relayTech || 'BIMETAL_DIF';
+        const rMin = Number(comp.rangeMin ?? 9);
+        const rMax = Number(comp.rangeMax ?? 13);
+        const ir = Number(comp.settingIr ?? 12);
+        const iLoad = Number(comp.simLoadCurrent ?? 10.5);
+        const tripClass = comp.tripClass || '10A';
+        const phaseLoss = comp.phaseLossSens !== false;
+        const resetMode = comp.resetMode || 'MANUAL';
+        const autoResetSec = Number(comp.autoResetSec ?? 5);
+
+        const pwrType = comp.powerCurrentType || 'AC';
+        const pwrMaxV = Number(comp.powerVoltageMax ?? 690);
+
+        const auxConfig = comp.auxConfig || 'NC_NA';
+        const auxType = comp.auxCurrentType || 'AC_DC';
+        const auxMaxV = Number(comp.auxVoltageMax ?? 250);
+        const showAux = Boolean(comp.showAuxPins);
+
+        const rangosComerciales = [
+            { min: 1.0,  max: 1.6  },
+            { min: 1.6,  max: 2.5  },
+            { min: 2.5,  max: 4.0  },
+            { min: 4.0,  max: 6.0  },
+            { min: 5.5,  max: 8.0  },
+            { min: 7.0,  max: 10.0 },
+            { min: 9.0,  max: 13.0 },
+            { min: 12.0, max: 18.0 },
+            { min: 17.0, max: 25.0 },
+            { min: 23.0, max: 32.0 },
+            { min: 30.0, max: 40.0 },
+            { min: 37.0, max: 50.0 },
+            { min: 48.0, max: 65.0 },
+            { min: 63.0, max: 80.0 }
+        ];
+
+        const clasesIEC = [
+            { val: '10A', lbl: 'Cl. 10A', desc: 'Estándar (2-10s)' },
+            { val: '10',  lbl: 'Cl. 10',  desc: 'Rápida (4-10s)' },
+            { val: '20',  lbl: 'Cl. 20',  desc: 'Semi-pesada (6-20s)' },
+            { val: '30',  lbl: 'Cl. 30',  desc: 'Pesada (9-30s)' }
+        ];
+
+        const ratioCarga = (iLoad / Math.max(0.1, ir)).toFixed(2);
+        const esSobrecarga = iLoad > ir * 1.05;
+
+        return `
+            <div class="sim-prop-grid">
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">
+                    <i class="fa-solid fa-temperature-half"></i> ${def.nombre} (IEC 60947-4-1)
+                </strong>
+
+                <button type="button" class="corp-btn ${tripped ? 'primary-action' : 'danger-btn'}"
+                        style="padding: 8px; font-size: 0.76rem; font-weight: 700;"
+                        onclick="dispararORearmarReleManual('${comp.id}')">
+                    <i class="fa-solid ${tripped ? 'fa-rotate-left' : 'fa-bolt'}"></i>
+                    ${tripped ? `REARMAR RELÉ ${comp.tag} (Estado: DISPARADO)` : `TEST / DISPARO MANUAL (${comp.tag})`}
+                </button>
+
+                <!-- 1. ETIQUETA, TECNOLOGÍA Y LIENZO -->
+                <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('IDENT')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${comp.tag || 'S/N'} • ${showDetails ? 'Con detalles' : 'Compacto'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'IDENT' ? `
+                    <div class="sim-acc-body">
+                        <label>Designador / Vinculación (ej. F1, F2)</label>
+                        <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
+
+                        <label style="margin-top:4px;">Tecnología del Relé Térmico</label>
+                        <div class="sim-pill-row">
+                            <button type="button" class="sim-volt-btn ${relayTech === 'BIMETAL_DIF' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'relayTech', 'BIMETAL_DIF'); editarPropComp('${comp.id}', 'phaseLossSens', true); actualizarInspector();">
+                                Diferencial
+                            </button>
+                            <button type="button" class="sim-volt-btn ${relayTech === 'BIMETAL_STD' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'relayTech', 'BIMETAL_STD'); editarPropComp('${comp.id}', 'phaseLossSens', false); actualizarInspector();">
+                                Bimetálico
+                            </button>
+                            <button type="button" class="sim-volt-btn ${relayTech === 'ELECTRONICO' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'relayTech', 'ELECTRONICO'); actualizarInspector();">
+                                Electrónico
+                            </button>
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${showTag ? 'active' : ''}"
+                                onclick="toggleOpcionReleTermico('${comp.id}', 'showTagOnCanvas')">
+                            <span>Mostrar nombre (${comp.tag || 'F1'}) en el lienzo</span>
+                            <strong>${showTag ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <button type="button" class="sim-toggle-row ${showDetails ? 'active' : ''}"
+                                onclick="toggleOpcionReleTermico('${comp.id}', 'showDetailsOnCanvas')">
+                            <span>Mostrar detalles técnicos en el lienzo</span>
+                            <strong>${showDetails ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Configuración Rápida (Estándar)</label>
+                        <div class="sim-preset-grid">
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetReleTermico('${comp.id}', 'M55_10A')">9-13A • Cl.10A (Man)</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetReleTermico('${comp.id}', 'M75_10A')">12-18A • Cl.10A (Man)</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetReleTermico('${comp.id}', 'PES_CL20')">17-25A • Cl.20 (Pesado)</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetReleTermico('${comp.id}', 'AUTO_CL10')">4-6A • Cl.10 (Auto)</button>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <!-- 2. REGULACIÓN TÉRMICA Y CURVA IEC -->
+                <div class="sim-acc-card ${tab === 'AJUSTE' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('AJUSTE')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-sliders"></i> 2. Ajuste Térmico (Ir)</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">Ir:${ir}A • Cl.${tripClass} • ${resetMode === 'AUTO' ? 'Auto' : 'Man'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'AJUSTE' ? `
+                    <div class="sim-acc-body">
+                        <label>Rango de Calibre del Relé (A)</label>
+                        <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                onchange="const [mn, mx] = this.value.split('-'); cambiarRangoReleTermico('${comp.id}', mn, mx);">
+                            ${rangosComerciales.map(r => {
+                                const key = `${r.min}-${r.max}`;
+                                const sel = (Number(rMin) === r.min && Number(rMax) === r.max);
+                                return `<option value="${key}" ${sel ? 'selected' : ''}>${r.min} A – ${r.max} A</option>`;
+                            }).join('')}
+                        </select>
+
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>Dial Corriente (Ir): <b>${ir} A</b></span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="ajustarCorrienteIrRele('${comp.id}', ${ir - 0.5})">-</button>
+                                <strong>${ir}A</strong>
+                                <button type="button" onclick="ajustarCorrienteIrRele('${comp.id}', ${ir + 0.5})">+</button>
+                            </div>
+                        </div>
+                        <input type="range" min="${rMin}" max="${rMax}" step="0.1" value="${ir}"
+                               style="width:100%; accent-color: var(--ngc-neon);"
+                               oninput="ajustarCorrienteIrRele('${comp.id}', parseFloat(this.value))"
+                               onchange="actualizarInspector()">
+
+                        <label style="margin-top:4px;">Clase de Disparo (Curva IEC 60947-4-1)</label>
+                        <div class="sim-preset-grid">
+                            ${clasesIEC.map(cl => `
+                                <button type="button" class="sim-volt-btn ${tripClass === cl.val ? 'active' : ''}"
+                                        title="${cl.desc}"
+                                        onclick="editarPropComp('${comp.id}', 'tripClass', '${cl.val}'); actualizarInspector();">
+                                    ${cl.lbl}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${phaseLoss ? 'active' : ''}"
+                                onclick="toggleOpcionReleTermico('${comp.id}', 'phaseLossSens')">
+                            <span>Sensibilidad a falta / desequilibrio de fase</span>
+                            <strong>${phaseLoss ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Modo de Rearme (RESET)</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${resetMode === 'MANUAL' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'resetMode', 'MANUAL'); actualizarInspector();">
+                                Manual (H / M)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${resetMode === 'AUTO' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'resetMode', 'AUTO'); actualizarInspector();">
+                                Automático (A)
+                            </button>
+                        </div>
+                        ${resetMode === 'AUTO' ? `
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:4px;">
+                            <label style="margin:0;">Tiempo enfriamiento auto (s)</label>
+                            <input type="number" min="1" max="60" step="1" class="corp-input" style="width:74px; padding:5px 8px;"
+                                   value="${autoResetSec}"
+                                   onchange="editarPropComp('${comp.id}', 'autoResetSec', Math.max(1, parseInt(this.value, 10) || 5)); actualizarInspector();">
+                        </div>` : ''}
+                    </div>` : ''}
+                </div>
+
+                <!-- 3. CIRCUITO DE FUERZA Y CARGA SIMULADA -->
+                <div class="sim-acc-card ${tab === 'FUERZA' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('FUERZA')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 3. Circuito de Fuerza</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${pwrType === 'AC_DC' ? 'AC/DC' : pwrType} • Carga ${iLoad}A (${ratioCarga}×Ir)</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'FUERZA' ? `
+                    <div class="sim-acc-body">
+                        <label>Corriente Admitida en Polos (1-2 / 3-4 / 5-6)</label>
+                        <div class="sim-pill-row">
+                            ${['AC', 'DC', 'AC_DC'].map(t => `
+                                <button type="button" class="sim-volt-btn ${pwrType === t ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'powerCurrentType', '${t}'); actualizarInspector();">
+                                    ${t === 'AC_DC' ? 'AC/DC' : t}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Tensión Máxima de Aislamiento (Ue)</label>
+                        <div class="sim-volt-grid">
+                            ${[220, 380, 440, 500, 690, 1000].map(v => `
+                                <button type="button" class="sim-volt-btn ${pwrMaxV === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'powerVoltageMax', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Corriente Real del Motor en Simulación</label>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <input type="number" min="0" max="500" step="0.1" class="corp-input"
+                                   value="${iLoad}"
+                                   oninput="editarPropComp('${comp.id}', 'simLoadCurrent', parseFloat(this.value) || 0)"
+                                   onchange="actualizarInspector()">
+                            <span style="font-size:0.78rem; font-weight:700; color:${esSobrecarga ? 'var(--error-red)' : 'var(--success-green)'}; white-space:nowrap;">
+                                A (${ratioCarga}×Ir)
+                            </span>
+                        </div>
+                        <div class="sim-preset-grid" style="margin-top:4px;">
+                            <button type="button" class="sim-volt-btn" onclick="setCargaSimuladaRele('${comp.id}', 0.85)">Normal (0.85×Ir)</button>
+                            <button type="button" class="sim-volt-btn" onclick="setCargaSimuladaRele('${comp.id}', 1.0)">Nominal (1.0×Ir)</button>
+                            <button type="button" class="sim-volt-btn" onclick="setCargaSimuladaRele('${comp.id}', 1.35)">Sobrecarga (1.35×Ir)</button>
+                            <button type="button" class="sim-volt-btn" onclick="setCargaSimuladaRele('${comp.id}', 3.0)">Rotor Bloq. (3×Ir)</button>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <!-- 4. CONTACTOS AUXILIARES (95-96 / 97-98) -->
+                <div class="sim-acc-card ${tab === 'AUX' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionReleTermico('AUX')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-puzzle-piece"></i> 4. Auxiliares</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${auxConfig === 'ONLY_NC' ? '95-96 NC' : '95-96 NC + 97-98 NA'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'AUX' ? `
+                    <div class="sim-acc-body">
+                        <label>Contactos de Mando y Señalización</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${auxConfig === 'NC_NA' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'auxConfig', 'NC_NA'); normalizarEmpalmesCables(); actualizarInspector();">
+                                95-96 NC + 97-98 NA
+                            </button>
+                            <button type="button" class="sim-volt-btn ${auxConfig === 'ONLY_NC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'auxConfig', 'ONLY_NC'); normalizarEmpalmesCables(); actualizarInspector();">
+                                Solo 95-96 NC
+                            </button>
+                        </div>
+
+                        <div class="sim-aux-summary">
+                            <b>95-96 (NC):</b> Corta bobina KM al disparar.<br>
+                            ${auxConfig !== 'ONLY_NC' ? '<b>97-98 (NA):</b> Enciende piloto de falla H2.' : 'Sin contacto de alarma 97-98.'}
+                        </div>
+
+                        <label style="margin-top:4px;">Corriente Admitida en Auxiliares</label>
+                        <div class="sim-pill-row">
+                            ${['AC_DC', 'AC', 'DC'].map(t => `
+                                <button type="button" class="sim-volt-btn ${auxType === t ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'auxCurrentType', '${t}'); actualizarInspector();">
+                                    ${t === 'AC_DC' ? 'AC/DC' : `Solo ${t}`}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Tensión Máxima en Auxiliares</label>
+                        <div class="sim-volt-grid">
+                            ${[24, 48, 110, 220, 250, 400].map(v => `
+                                <button type="button" class="sim-volt-btn ${auxMaxV === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'auxVoltageMax', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${showAux ? 'active' : ''}"
+                                onclick="toggleOpcionReleTermico('${comp.id}', 'showAuxPins')">
+                            <span>Mostrar bornes 95-96 / 97-98 en el bloque</span>
+                            <strong>${showAux ? 'SÍ' : 'NO'}</strong>
+                        </button>
+                    </div>` : ''}
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px;">
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
+                        <i class="fa-solid fa-rotate-right"></i> Rotar
+                    </button>
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="duplicarSeleccion()">
+                        <i class="fa-solid fa-clone"></i> Duplicar
+                    </button>
+                    <button type="button" class="corp-btn danger-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="eliminarSeleccion(); cerrarModal('modalInspectorMovil');">
+                        <i class="fa-solid fa-trash-can"></i> Borrar
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
     // Bloque de tensión para Fuentes de Alimentación CA y CD
     let bloqueTensionHtml = '';
     if (def.isPowerSource) {
@@ -3337,6 +3957,21 @@ function actualizarMonitorTiempoReal() {
         filas.push(`<div class="sim-diag-pill active"><span>Bobina / Relé <b>${tag}</b></span><span>ENERGIZADO</span></div>`);
     });
 
+    estadoSim.components.forEach(comp => {
+        if (comp.type !== 'RELE_TERMICO_3P') return;
+        const tripped = comp.closed === false;
+        const heat = Math.round(estadoSim.live.thermalHeat[comp.id] || 0);
+        const ir = comp.settingIr ?? 12;
+        const iLoad = comp.simLoadCurrent ?? 10.5;
+        if (tripped) {
+            filas.push(`<div class="sim-diag-pill" style="border-color:var(--error-red); color:var(--error-red); font-weight:700;"><span>Relé <b>${comp.tag}</b> (Ir:${ir}A)</span><span>DISPARADO</span></div>`);
+        } else if (heat > 2) {
+            const warn = iLoad > ir * 1.05;
+            const style = warn ? 'border-color:var(--ngc-warning); color:var(--ngc-warning);' : '';
+            filas.push(`<div class="sim-diag-pill" style="${style}"><span>Relé <b>${comp.tag}</b> (${iLoad}A / Ir:${ir}A)</span><span>Temp: ${heat}%</span></div>`);
+        }
+    });
+
     Object.entries(estadoSim.live.motorStates).forEach(([id, st]) => {
         const comp = estadoSim.components.find(c => c.id === id);
         if (!comp) return;
@@ -3379,6 +4014,13 @@ function exportarBOMAMateriales() {
             const na = c.auxNA ?? 1;
             const nc = c.auxNC ?? 1;
             desc += ` ${ie}A ${cat} (Bobina ${bV}V ${bT}, ${na}NA+${nc}NC)`;
+        } else if (c.type === 'RELE_TERMICO_3P') {
+            const rMin = c.rangeMin ?? 9;
+            const rMax = c.rangeMax ?? 13;
+            const ir = c.settingIr ?? 12;
+            const cl = c.tripClass || '10A';
+            const rst = c.resetMode === 'AUTO' ? 'Rearme Auto' : 'Rearme Manual';
+            desc += ` ${rMin}-${rMax}A (Ajuste ${ir}A, Clase ${cl}, ${rst})`;
         }
         conteo[desc] = (conteo[desc] || 0) + 1;
     });
