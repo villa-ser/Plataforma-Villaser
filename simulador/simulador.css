@@ -1237,3 +1237,119 @@ body.sim-body {
     font-size: 0.72rem;
     flex-shrink: 0;
 }
+
+/* ========================================================================== */
+/* SCROLL BLINDADO EN MODAL MÓVIL Y ACORDEÓN EXCLUSIVO DE CONTACTOR           */
+/* ========================================================================== */
+#modalInspectorMovil .corp-modal-card {
+    display: flex;
+    flex-direction: column;
+    max-height: 86dvh;
+    padding: 16px;
+    overflow: hidden;
+}
+
+#modalInspectorMovil .corp-modal-card > h3 {
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+#inspectorMovilContenido {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 4px;
+}
+
+#modalInspectorMovil .corp-modal-actions {
+    flex-shrink: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--ngc-privacy-border);
+}
+
+/* Tarjetas colapsables mutuamente excluyentes */
+.sim-acc-card {
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 9px;
+    overflow: hidden;
+    transition: border-color 0.15s ease;
+}
+
+.sim-acc-card.is-open {
+    border-color: var(--ngc-neon);
+}
+
+.sim-acc-header {
+    width: 100%;
+    padding: 9px 10px;
+    background: transparent;
+    border: none;
+    color: var(--ngc-text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.sim-acc-header:hover {
+    background: rgba(35, 116, 225, 0.08);
+}
+
+.sim-acc-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--ngc-neon);
+    min-width: 0;
+}
+
+.sim-acc-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.sim-acc-summary {
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: var(--ngc-text-faded);
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    padding: 2px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.sim-acc-chevron {
+    font-size: 0.7rem;
+    color: var(--ngc-text-faded);
+    transition: transform 0.2s ease;
+}
+
+.sim-acc-card.is-open .sim-acc-chevron {
+    transform: rotate(180deg);
+    color: var(--ngc-neon);
+}
+
+.sim-acc-body {
+    padding: 8px 10px 10px 10px;
+    border-top: 1px dashed var(--ngc-privacy-border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sim-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 4px;
+}
