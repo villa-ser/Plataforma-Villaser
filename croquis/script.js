@@ -997,11 +997,17 @@ let timerRepeatMedida = null;
 let intervalRepeatMedida = null;
 
 function cambiarPasoMedidaAmbiente(paso) {
-    pasoMedidaAmbiente = paso === 0.01 ? 0.01 : 0.10;
+    if (Math.abs(paso - 0.50) < 0.001) pasoMedidaAmbiente = 0.50;
+    else if (Math.abs(paso - 0.01) < 0.001) pasoMedidaAmbiente = 0.01;
+    else pasoMedidaAmbiente = 0.10;
+
+    const btn50 = document.getElementById('btnPasoMedida50');
     const btn10 = document.getElementById('btnPasoMedida10');
-    const btn1 = document.getElementById('btnPasoMedida1');
-    if (btn10) btn10.className = pasoMedidaAmbiente === 0.10 ? 'corp-btn-small primary-action' : 'corp-btn-small';
-    if (btn1)  btn1.className  = pasoMedidaAmbiente === 0.01 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+    const btn1  = document.getElementById('btnPasoMedida1');
+
+    if (btn50) btn50.className = Math.abs(pasoMedidaAmbiente - 0.50) < 0.001 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+    if (btn10) btn10.className = Math.abs(pasoMedidaAmbiente - 0.10) < 0.001 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+    if (btn1)  btn1.className  = Math.abs(pasoMedidaAmbiente - 0.01) < 0.001 ? 'corp-btn-small primary-action' : 'corp-btn-small';
 }
 
 function iniciarAjusteMedidaContinuo(inputId, direccion, evt) {
