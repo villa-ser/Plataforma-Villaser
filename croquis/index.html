@@ -426,12 +426,13 @@
                     <!-- Barra superior del lienzo: solo icono en móvil / icono + nombre en PC -->
                     <div class="croq-canvas-toolbar" style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
                         <div class="croq-canvas-tools-left" style="display: flex; gap: 5px; flex-wrap: wrap;">
-                            <button type="button" id="btnModoExplorar" class="corp-btn-small primary-action croq-mobile-only-btn" onclick="cambiarModoInteraccion('explorar')" title="Explorar: navegar sin mover cajas por error">
+                            <button type="button" id="btnModoExplorar" class="corp-btn-small croq-mobile-only-btn" onclick="cambiarModoInteraccion('explorar')" title="Explorar: navegar sin mover cajas por error">
                                 <i class="fa-solid fa-hand"></i><span class="croq-tool-label"> Explorar</span>
                             </button>
-                            <button type="button" id="btnModoMover" class="corp-btn-small" onclick="cambiarModoInteraccion('mover')" title="Mover: arrastrar cajas (Atajo: tecla M)">
+                            <button type="button" id="btnModoMover" class="corp-btn-small primary-action" onclick="cambiarModoInteraccion('mover')" title="Mover: arrastrar cajas (Atajo: tecla M)">
                                 <i class="fa-solid fa-up-down-left-right"></i><span class="croq-tool-label"> Mover</span>
-                            </button>
+                             </button>
+                            
                             <button type="button" id="btnModoConectar" class="corp-btn-small" onclick="cambiarModoInteraccion('conectar')" title="Conectar: unir cajas con cañería (Atajo: tecla C)">
                                 <i class="fa-solid fa-bezier-curve"></i><span class="croq-tool-label"> Conectar</span>
                             </button>
@@ -455,9 +456,10 @@
                     
 
                     <!-- Contenedor SVG Interactivo (fijo arriba, sin saltos) -->
-                    <div id="croquis-canvas-wrap" class="modo-explorar" style="width: 100%; background: #ffffff; border: 1px solid var(--ngc-privacy-border); border-radius: 10px; overflow: hidden; position: relative;">
-                        <div id="ui-svg-croquis" style="width: 100%; display: flex; justify-content: center; align-items: center;"></div>
+                    <div id="croquis-canvas-wrap" style="width: 100%; background: #ffffff; border: 1px solid var(--ngc-privacy-border); border-radius: 10px; overflow: hidden; position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
+                        <div id="ui-svg-croquis" style="width: 100%; display: flex; justify-content: center; align-items: center; touch-action: none;"></div>
                     </div>
+                    
 
                     <!-- Barra contextual de caja seleccionada (DEBAJO del dibujo) -->
                     <div id="ui-barra-seleccion" class="croq-sel-bar oculto">
