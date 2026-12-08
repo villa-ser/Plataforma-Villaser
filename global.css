@@ -4935,3 +4935,54 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     background: var(--ngc-glass);
     border-radius: 8px;
 }
+
+/* ============================================================== */
+/* CONTROLES DE CURVATURA Y FIJADO DE TRAMOS EN CROQUIS           */
+/* ============================================================== */
+.croq-tramo-bar-layout {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.croq-tramo-info-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+}
+
+.croq-tramo-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    flex-shrink: 0;
+    width: 192px;
+    max-width: 56%;
+}
+
+.croq-tramo-actions-grid .corp-btn-small {
+    padding: 6px 4px;
+    font-size: 0.72rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+.croq-tramo-actions-grid .corp-btn-small:disabled {
+    opacity: 0.42;
+    pointer-events: none;
+}
+
+.croq-btn-fijar.is-locked {
+    background: rgba(245, 195, 59, 0.2) !important;
+    color: var(--ngc-warning) !important;
+    border: 1px solid rgba(245, 195, 59, 0.55) !important;
+}
