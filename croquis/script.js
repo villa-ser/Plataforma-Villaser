@@ -1695,6 +1695,8 @@ function conectarDosCajas(idA, idB) {
         rol,
         circuito: elAlim?.circ || a.circ || b.circ || cfgRol.circuito,
         seccion: cfgRol.seccion,
+        curva: 0.12,
+        fijado: false,
         nota: ''
     };
 
@@ -1705,7 +1707,7 @@ function conectarDosCajas(idA, idB) {
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
     mostrarToast('Tramo Conectado', `${a.tag} → ${b.tag} (${via} • ${nuevoTramo.seccion} mm²)`);
-}
+        }
 
 function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length < 2) {
@@ -1750,6 +1752,8 @@ function guardarTramoManual() {
         rol,
         circuito,
         seccion,
+        curva: 0.12,
+        fijado: false,
         nota: ''
     };
     estadoCroquis.tramos.push(nuevoTramo);
@@ -1773,18 +1777,126 @@ function alTocarTramoSVG(evt, id) {
     tramoSeleccionadoId = id;
     elementoSeleccionadoId = null;
     origenConexionId = null;
+
+    const trTocado = estadoCroquis.tramos.find(t => t.id === id);
+    const a = trTocado ? estadoCroquis.elementos.find(e => e.id === trTocado.desde) : null;
+    const b = trTocado ? estadoCroquis.elementos.find(e => e.id === trTocado.hasta) : null;
+    const via = trTocado ? (trTocado.via || inferirViaTramo(a, b)) : 'TECHO';
+
+    if (trTocado && via === 'TECHO' && !trTocado.fijado) {
+        evt.stopPropagation();
+        ignorarClickLienzo = true;
+        arrastrandoCurvaTramoId = id;
+        arrastreSnapshotPendiente = crearSnapshotCroquis();
+        arrastreMovio = false;
+    } else {
+        arrastrandoCurvaTramoId = null;
+    }
+
     renderizarTodoCroquis();
+}
+
+function actualizarCurvaTramoPorPuntero(tr, clientX, clientY, svg) {
+    if (!tr || tr.fijado || !svg) return false;
+    const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
+    const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
+    if (!a || !b) return false;
+
+    const via = tr.via || inferirViaTramo(a, b);
+    if (via !== 'TECHO') return false;
+
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+
+    const vbW = 500;
+    const vbH = 490;
+    const px = ((clientX - rect.left) / rect.width) * vbW;
+    const py = ((clientY - rect.top) / rect.height) * vbH;
+
+    const geom = calcularGeometriaPlano(vbW, vbH);
+    const H = estadoCroquis.alto || 2.60;
+    const pPlanoA = proyectarPunto3D(a.x, a.y, H, geom);
+    const pPlanoB = proyectarPunto3D(b.x, b.y, H, geom);
+
+    const dx = pPlanoB.px - pPlanoA.px;
+    const dy = pPlanoB.py - pPlanoA.py;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1) return false;
+
+    const midX = (pPlanoA.px + pPlanoB.px) / 2;
+    const midY = (pPlanoA.py + pPlanoB.py) / 2;
+
+    const dotNormal = (px - midX) * (-dy) + (py - midY) * dx;
+    const rawCurva = (2 * dotNormal) / lenSq;
+    const nuevaCurva = Math.max(-0.90, Math.min(0.90, Math.round(rawCurva * 100) / 100));
+
+    const previa = typeof tr.curva === 'number' ? tr.curva : 0.12;
+    if (Math.abs(nuevaCurva - previa) >= 0.01) {
+        tr.curva = nuevaCurva;
+        return true;
+    }
+    return false;
+}
+
+function flexionarTramoSeleccionado(delta) {
+    const tr = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
+    if (!tr) return;
+
+    if (tr.fijado) {
+        mostrarToast('Tramo Fijado', 'Tocá "Desfijar" para modificar la curvatura.');
+        return;
+    }
+
+    const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
+    const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
+    const via = tr.via || inferirViaTramo(a, b);
+    if (via !== 'TECHO') {
+        mostrarToast('Solo en Techo / Losa', 'La curvatura flexible aplica a tramos por techo o losa.');
+        return;
+    }
+
+    registrarHistorialCroquis();
+    const actual = typeof tr.curva === 'number' && !Number.isNaN(tr.curva) ? tr.curva : 0.12;
+    tr.curva = Math.max(-0.90, Math.min(0.90, Math.round((actual + delta) * 100) / 100));
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function toggleFijarTramoSeleccionado() {
+    const tr = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
+    if (!tr) return;
+
+    registrarHistorialCroquis();
+    tr.fijado = !tr.fijado;
+    arrastrandoCurvaTramoId = null;
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+
+    if (tr.fijado) {
+        mostrarToast('Tramo Fijado', 'Trazado bloqueado. Tocá "Desfijar" para volver a curvarlo.');
+    } else {
+        mostrarToast('Tramo Desfijado', 'Trazado habilitado para ajustar su arco.');
+    }
 }
 
 function ciclarViaTramoSeleccionado() {
     const tr = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
     if (!tr) return;
+    if (tr.fijado) {
+        mostrarToast('Tramo Fijado', 'Tocá "Desfijar" para cambiar la vía de recorrido.');
+        return;
+    }
     registrarHistorialCroquis();
 
     const orden = ['TECHO', 'PARED', 'CONTRAPISO', 'CABLE_CANAL'];
     const actual = tr.via || 'TECHO';
     const siguiente = orden[(orden.indexOf(actual) + 1) % orden.length];
     tr.via = siguiente;
+    if (siguiente === 'TECHO' && (typeof tr.curva !== 'number' || Number.isNaN(tr.curva))) {
+        tr.curva = 0.12;
+    }
 
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
@@ -1799,7 +1911,10 @@ function abrirModalEditarTramo(idOpcional = null) {
     const tr = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
     if (!tr) return;
 
-    document.getElementById('editTramoVia').value = tr.via || 'TECHO';
+    const selVia = document.getElementById('editTramoVia');
+    selVia.value = tr.via || 'TECHO';
+    selVia.disabled = Boolean(tr.fijado);
+
     document.getElementById('editTramoCircuito').value = tr.circuito || 'C1';
     document.getElementById('editTramoSeccion').value = String(tr.seccion || '2.5');
     document.getElementById('editTramoRol').value = tr.rol || 'ALIM_TUG';
@@ -1832,7 +1947,12 @@ function guardarEdicionTramo() {
     if (!tr) return;
 
     registrarHistorialCroquis();
-    tr.via = document.getElementById('editTramoVia').value || 'TECHO';
+    if (!tr.fijado) {
+        tr.via = document.getElementById('editTramoVia').value || 'TECHO';
+        if (tr.via === 'TECHO' && (typeof tr.curva !== 'number' || Number.isNaN(tr.curva))) {
+            tr.curva = 0.12;
+        }
+    }
     tr.circuito = document.getElementById('editTramoCircuito').value || 'C1';
     tr.seccion = document.getElementById('editTramoSeccion').value || '2.5';
     tr.rol = document.getElementById('editTramoRol').value || 'ALIM_TUG';
@@ -1849,15 +1969,22 @@ function eliminarTramoSeleccionado() {
     registrarHistorialCroquis();
     estadoCroquis.tramos = estadoCroquis.tramos.filter(t => t.id !== tramoSeleccionadoId);
     tramoSeleccionadoId = null;
+    arrastrandoCurvaTramoId = null;
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
     mostrarToast('Tramo Eliminado', 'Se quitó la canalización del plano.');
 }
 
 function cambiarViaTramo(idx, nuevaVia) {
-    if (!estadoCroquis.tramos[idx]) return;
+    const tr = estadoCroquis.tramos[idx];
+    if (!tr) return;
+    if (tr.fijado) {
+        mostrarToast('Tramo Fijado', 'Desfijá el tramo en el plano para cambiar su vía.');
+        renderizarTodoCroquis();
+        return;
+    }
     registrarHistorialCroquis();
-    estadoCroquis.tramos[idx].via = nuevaVia;
+    tr.via = nuevaVia;
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
 }
