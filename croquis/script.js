@@ -4445,6 +4445,7 @@ function inicializarControlesDesktopCroquis() {
             elementoSeleccionadoId = null;
             tramoSeleccionadoId = null;
             origenConexionId = null;
+            cancelarColocacionElemento(true);
             renderizarTodoCroquis();
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && (elementoSeleccionadoId || tramoSeleccionadoId)) {
             e.preventDefault();
