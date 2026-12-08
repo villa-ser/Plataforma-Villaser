@@ -3192,6 +3192,49 @@ function renderizarTodoCroquis() {
     actualizarVistaPreviaPDF();
 }
 
+function actualizarDockCroquis(comp, elSel, trSel) {
+    const cantCajas = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos.length : 0;
+    const cantTramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos.length : 0;
+    const items = Array.isArray(comp?.items) ? comp.items : [];
+    const canoTotal = Number(comp?.canoTotal || 0);
+
+    const elCount = document.getElementById('dockCountText');
+    if (elCount) {
+        elCount.innerText = `Cómputo y Tramos (${items.length})`;
+    }
+
+    const elResumen = document.getElementById('dockResumenCano');
+    if (elResumen) {
+        elResumen.innerText = `${cantCajas} ${cantCajas === 1 ? 'caja' : 'cajas'} · ${canoTotal} m caño`;
+    }
+
+    const editadoCat = Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0;
+    const badgeCat = document.getElementById('dockBadgeCatalogo');
+    if (badgeCat) {
+        badgeCat.classList.toggle('oculto', !editadoCat);
+    }
+
+    const txtStrip = document.getElementById('dockUltimoCroquisTexto');
+    if (txtStrip) {
+        if (elSel) {
+            const nomEl = PRESETS_ELEMENTOS[elSel.tipo]?.nombre || elSel.tipo;
+            txtStrip.innerHTML = `<span>Punto:</span> <strong>[${escapeHtml(elSel.tag)}] ${escapeHtml(nomEl)}</strong>`;
+        } else if (trSel) {
+            const a = estadoCroquis.elementos.find(e => e.id === trSel.desde);
+            const b = estadoCroquis.elementos.find(e => e.id === trSel.hasta);
+            const L = calcularLongitudTramo25D(trSel);
+            txtStrip.innerHTML = `<span>Tramo:</span> <strong>${escapeHtml(a ? a.tag : '?')} → ${escapeHtml(b ? b.tag : '?')} (${L.toFixed(2)} m)</strong>`;
+        } else {
+            txtStrip.innerHTML = `<span>Plano:</span> <strong>${cantCajas} ${cantCajas === 1 ? 'caja' : 'cajas'} · ${cantTramos} ${cantTramos === 1 ? 'tramo' : 'tramos'}</strong>`;
+        }
+    }
+
+    const btnAccion2 = document.getElementById('btnDockAccion2');
+    if (btnAccion2) {
+        btnAccion2.classList.toggle('oculto', !(elSel || trSel));
+    }
+}
+
 // ==========================================================================
 // PUENTE BIDIRECCIONAL: CROQUIS <-> MATERIALES
 // ==========================================================================
@@ -4446,11 +4489,12 @@ function abrirCajonCroquis(irAExportar = false) {
     renderizarTodoCroquis();
 
     if (window.innerWidth >= 992) {
+        const inspector = document.getElementById('croqDesktopInspector');
         const bodyDesktop = document.getElementById('desktopInspectorMount');
-        if (bodyDesktop) {
+        if (inspector && inspector.offsetParent !== null && bodyDesktop) {
             bodyDesktop.scrollTo({ top: irAExportar ? bodyDesktop.scrollHeight : 0, behavior: 'smooth' });
+            return;
         }
-        return;
     }
 
     const modal = document.getElementById('modalListaCroquis');
