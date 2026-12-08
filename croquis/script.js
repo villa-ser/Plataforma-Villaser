@@ -2385,13 +2385,14 @@ function inicializarZoomTactilPlano() {
         if (punterosActivos.size === 2) {
             paneandoLienzo = false;
             arrastrandoId = null;
+            arrastrandoCurvaTramoId = null;
             const pts = Array.from(punterosActivos.values());
             distPinchInicial = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
             zoomPinchInicial = zoomCanvas;
             return;
         }
 
-        if (arrastrandoId) return;
+        if (arrastrandoId || arrastrandoCurvaTramoId) return;
 
         paneandoLienzo = true;
         panInicioX = e.clientX - panX;
@@ -2412,6 +2413,23 @@ function inicializarZoomTactilPlano() {
                 aplicarTransformZoomPlano();
             }
             ignorarClickLienzo = true;
+            return;
+        }
+
+        if (arrastrandoCurvaTramoId) {
+            const svg = wrap.querySelector('svg');
+            if (!svg) return;
+
+            const tr = estadoCroquis.tramos.find(item => item.id === arrastrandoCurvaTramoId);
+            if (!tr || tr.fijado) {
+                arrastrandoCurvaTramoId = null;
+                return;
+            }
+
+            if (actualizarCurvaTramoPorPuntero(tr, e.clientX, e.clientY, svg)) {
+                arrastreMovio = true;
+                renderizarTodoCroquis();
+            }
             return;
         }
 
@@ -2500,6 +2518,17 @@ function inicializarZoomTactilPlano() {
 
         distPinchInicial = 0;
 
+        if (arrastrandoCurvaTramoId) {
+            ignorarClickLienzo = true;
+            if (arrastreMovio && arrastreSnapshotPendiente) {
+                registrarHistorialCroquis(arrastreSnapshotPendiente);
+            }
+            arrastrandoCurvaTramoId = null;
+            arrastreSnapshotPendiente = null;
+            arrastreMovio = false;
+            guardarEstadoLocal(true);
+        }
+
         if (arrastrandoId) {
             ignorarClickLienzo = true;
             if (arrastreMovio && arrastreSnapshotPendiente) {
@@ -2519,8 +2548,7 @@ function inicializarZoomTactilPlano() {
 
     wrap.addEventListener('pointerup', finalizarArrastre);
     wrap.addEventListener('pointercancel', finalizarArrastre);
-                }
-
+    }
 
 function alTocarElementoSVG(evt, id) {
     if (elementoPendienteColocar) {
