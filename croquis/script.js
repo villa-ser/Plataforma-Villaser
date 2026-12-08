@@ -254,6 +254,7 @@ let panelesFijados = (() => {
 
 let modoFoco = false;
 let pasoJoystick = 0.05; // Paso por defecto: 5 cm (0.05 m)
+let indiceAberturaEditando = null;
 let materialesEditadosDesdeCatalogo = null;
 
 // ==========================================================================
