@@ -4821,3 +4821,146 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     color: var(--ngc-neon) !important;
     box-shadow: 0 0 0 2px rgba(35, 116, 225, 0.25);
 }
+
+/* ============================================================== */
+/* CROQUIS: BLOQUES DE EDICIÓN FIJOS Y SIN SALTOS EN MODO FOCO    */
+/* ============================================================== */
+.croq-sel-bar-layout,
+.croq-tramo-bar-layout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.croq-sel-info-col,
+.croq-tramo-info-col {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2px 0;
+}
+
+.croq-ubicacion-badge,
+.croq-tramo-badge {
+    font-size: 0.72rem;
+    color: var(--ngc-text-faded);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+
+.croq-sel-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.croq-sel-actions-row::-webkit-scrollbar {
+    display: none;
+}
+.croq-sel-actions-row .corp-btn-small {
+    flex-shrink: 0;
+    padding: 6px 8px;
+}
+
+.croq-tramo-actions-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    min-width: 118px;
+}
+
+.croq-joystick-cluster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.croq-joystick-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 24px);
+    grid-template-rows: repeat(3, 22px);
+    gap: 2px;
+    align-items: center;
+    justify-items: center;
+}
+
+.croq-joy-btn {
+    width: 24px !important;
+    height: 22px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem !important;
+}
+
+.croq-joy-steps {
+    display: flex;
+    gap: 3px;
+}
+
+.croq-step-pill {
+    padding: 2px 5px;
+    font-size: 0.64rem;
+    border-radius: 4px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-faded);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.croq-step-pill.active {
+    background: var(--ngc-neon);
+    border-color: var(--ngc-neon);
+    color: #ffffff;
+}
+
+/* Fijación permanente en Modo Foco (Móvil y PC) */
+body.croq-focus-mode .croq-canvas-col,
+body.croq-mobile-focus-mode .croq-canvas-col {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+body.croq-focus-mode #croquis-canvas-wrap,
+body.croq-mobile-focus-mode #croquis-canvas-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+body.croq-focus-mode #croq-editor-contextual-slot,
+body.croq-mobile-focus-mode #croq-editor-contextual-slot {
+    display: block !important;
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    height: 122px !important;
+    min-height: 122px !important;
+    max-height: 122px !important;
+    margin-top: 8px;
+    background: var(--ngc-glass);
+    border-radius: 8px;
+}
