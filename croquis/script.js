@@ -3034,11 +3034,23 @@ function renderizarTodoCroquis() {
         aplicarTransformZoomPlano();
     }
 
-    // Barra contextual de caja seleccionada + Joystick + Fijar/Desfijar
+    // Gestión de paneles contextuales fijos de altura invariable (Punto / Tramo / Standby)
+    const slotContextual = document.getElementById('croq-editor-contextual-slot');
+    const barStandby = document.getElementById('ui-barra-standby');
     const barSel = document.getElementById('ui-barra-seleccion');
+    const barTramo = document.getElementById('ui-barra-tramo');
+
     const elSel = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
-    if (barSel) {
-        if (elSel) {
+    const trSel = !elSel ? estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId) : null;
+
+    if (slotContextual) {
+        slotContextual.classList.remove('oculto');
+    }
+
+    if (elSel) {
+        if (barStandby) barStandby.classList.add('oculto');
+        if (barTramo) barTramo.classList.add('oculto');
+        if (barSel) {
             const pNombre = PRESETS_ELEMENTOS[elSel.tipo]?.nombre || elSel.tipo;
             const bloqueado = Boolean(elSel.fijado);
             barSel.classList.remove('oculto');
@@ -3065,16 +3077,11 @@ function renderizarTodoCroquis() {
             if (joyCluster) joyCluster.classList.toggle('is-locked', bloqueado);
 
             cambiarPasoJoystick(pasoJoystick);
-        } else {
-            barSel.classList.add('oculto');
         }
-    }
-
-    // Barra contextual de cable / tramo seleccionado
-    const barTramo = document.getElementById('ui-barra-tramo');
-    const trSel = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
-    if (barTramo) {
-        if (trSel) {
+    } else if (trSel) {
+        if (barStandby) barStandby.classList.add('oculto');
+        if (barSel) barSel.classList.add('oculto');
+        if (barTramo) {
             const a = estadoCroquis.elementos.find(e => e.id === trSel.desde);
             const b = estadoCroquis.elementos.find(e => e.id === trSel.hasta);
             const tagA = a ? a.tag : '?';
@@ -3084,9 +3091,17 @@ function renderizarTodoCroquis() {
             barTramo.classList.remove('oculto');
             document.getElementById('ui-tramo-titulo').innerText = `Tramo ${tagA} → ${tagB} (${L.toFixed(2)} m)`;
             document.getElementById('ui-tramo-sub').innerText = `${trSel.via || 'TECHO'} • ${trSel.circuito || 'C1'} • ${String(trSel.seccion || '2.5').replace('.', ',')} mm² • ${rolTxt}`;
-        } else {
-            barTramo.classList.add('oculto');
+            const notaPrev = document.getElementById('ui-tramo-nota-preview');
+            if (notaPrev) {
+                notaPrev.innerText = trSel.nota
+                    ? `Nota: ${trSel.nota}`
+                    : 'Tocá "Cambiar Vía" para alternar trazado o "Config." para sección.';
+            }
         }
+    } else {
+        if (barSel) barSel.classList.add('oculto');
+        if (barTramo) barTramo.classList.add('oculto');
+        if (barStandby) barStandby.classList.remove('oculto');
     }
 
     actualizarDockCroquis(comp, elSel, trSel);
@@ -3175,7 +3190,8 @@ function renderizarTodoCroquis() {
     }
 
     actualizarVistaPreviaPDF(); 
-}
+            }
+                    
                                                                                           
 function actualizarDockCroquis(comp, elSel, trSel) {
     const cantCajas = estadoCroquis.elementos.length;
