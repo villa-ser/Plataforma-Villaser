@@ -1759,6 +1759,11 @@ function alTocarTramoSVG(evt, id) {
     evt.stopPropagation();
     ignorarClickLienzo = true;
 
+    if (elementoPendienteColocar) {
+        colocarElementoEnCoordenada(evt.clientX, evt.clientY);
+        return;
+    }
+
     tramoSeleccionadoId = id;
     elementoSeleccionadoId = null;
     origenConexionId = null;
