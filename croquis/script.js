@@ -3055,7 +3055,7 @@ function renderizarTodoCroquis() {
             const bloqueado = Boolean(elSel.fijado);
             barSel.classList.remove('oculto');
             document.getElementById('ui-sel-titulo').innerText = `[${elSel.tag}] ${pNombre} (${elSel.circ})${bloqueado ? ' • FIJADO' : ''}`;
-            document.getElementById('ui-sel-sub').innerText = `Muro ${elSel.muro} • X: ${elSel.x.toFixed(2)} m · Y: ${elSel.y.toFixed(2)} m · Z: ${(elSel.z ?? 0).toFixed(2)} m`;
+            document.getElementById('ui-sel-sub').innerText = `${elSel.muro} • X:${elSel.x.toFixed(2)} Y:${elSel.y.toFixed(2)} Z:${(elSel.z ?? 0).toFixed(2)}m`;
 
             const btnFijar = document.getElementById('btnFijarElemento');
             if (btnFijar) {
@@ -3090,12 +3090,12 @@ function renderizarTodoCroquis() {
             const rolTxt = ROLES_TRAMO_LABEL[trSel.rol] || trSel.rol;
             barTramo.classList.remove('oculto');
             document.getElementById('ui-tramo-titulo').innerText = `Tramo ${tagA} → ${tagB} (${L.toFixed(2)} m)`;
-            document.getElementById('ui-tramo-sub').innerText = `${trSel.via || 'TECHO'} • ${trSel.circuito || 'C1'} • ${String(trSel.seccion || '2.5').replace('.', ',')} mm² • ${rolTxt}`;
+            document.getElementById('ui-tramo-sub').innerText = `${trSel.via || 'TECHO'} • ${trSel.circuito || 'C1'} • ${String(trSel.seccion || '2.5').replace('.', ',')} mm²`;
             const notaPrev = document.getElementById('ui-tramo-nota-preview');
             if (notaPrev) {
                 notaPrev.innerText = trSel.nota
-                    ? `Nota: ${trSel.nota}`
-                    : 'Tocá "Cambiar Vía" para alternar trazado o "Config." para sección.';
+                    ? `${rolTxt} • Nota: ${trSel.nota}`
+                    : rolTxt;
             }
         }
     } else {
@@ -3189,45 +3189,7 @@ function renderizarTodoCroquis() {
         }
     }
 
-    actualizarVistaPreviaPDF(); 
-            }
-                    
-                                                                                          
-function actualizarDockCroquis(comp, elSel, trSel) {
-    const cantCajas = estadoCroquis.elementos.length;
-    const cantTramos = estadoCroquis.tramos.length;
-    const editadoCat = Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0;
-
-    const elCount = document.getElementById('dockCountText');
-    const elRes = document.getElementById('dockResumenCano');
-    const elBadgeCat = document.getElementById('dockBadgeCatalogo');
-    const txtUltimo = document.getElementById('dockUltimoCroquisTexto');
-    const btnAcc2 = document.getElementById('btnDockAccion2');
-
-    if (elCount) elCount.innerText = `Cómputo y Tramos (${comp.items.length})`;
-    if (elRes) elRes.innerText = `${cantCajas} cajas · ${cantTramos} tramos · ${comp.canoTotal} m caño`;
-    if (elBadgeCat) elBadgeCat.classList.toggle('oculto', !editadoCat);
-
-    if (txtUltimo) {
-        if (trSel) {
-            const a = estadoCroquis.elementos.find(e => e.id === trSel.desde);
-            const b = estadoCroquis.elementos.find(e => e.id === trSel.hasta);
-            txtUltimo.innerHTML = `<span>Cable:</span> <strong>${escapeHtml(a?.tag || '?')} → ${escapeHtml(b?.tag || '?')}</strong> · ${escapeHtml(trSel.via || 'TECHO')}`;
-            if (btnAcc2) btnAcc2.classList.remove('oculto');
-        } else if (elSel) {
-            const pNombre = PRESETS_ELEMENTOS[elSel.tipo]?.nombre || elSel.tipo;
-            txtUltimo.innerHTML = `<span>Activo:</span> <strong>[${escapeHtml(elSel.tag)}] ${escapeHtml(pNombre)}</strong> · ${escapeHtml(elSel.muro)}`;
-            if (btnAcc2) btnAcc2.classList.remove('oculto');
-        } else if (cantCajas > 0) {
-            const ult = estadoCroquis.elementos[cantCajas - 1];
-            const pNombre = PRESETS_ELEMENTOS[ult.tipo]?.nombre || ult.tipo;
-            txtUltimo.innerHTML = `<span>Último:</span> <strong>[${escapeHtml(ult.tag)}] ${escapeHtml(pNombre)}</strong>`;
-            if (btnAcc2) btnAcc2.classList.add('oculto');
-        } else {
-            txtUltimo.innerHTML = `<span>Ambiente:</span> <strong>${escapeHtml(estadoCroquis.nombre)}</strong> (${estadoCroquis.ancho.toFixed(2)}×${estadoCroquis.largo.toFixed(2)} m)`;
-            if (btnAcc2) btnAcc2.classList.add('oculto');
-        }
-    }
+    actualizarVistaPreviaPDF();
 }
 
 // ==========================================================================
