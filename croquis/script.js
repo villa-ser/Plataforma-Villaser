@@ -2740,9 +2740,34 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         }
     }
 
-    // Dibujo de símbolos normalizados proyectados (interactivos)
+        // 1. Recolectar segmentos proyectados de tramos para evitar que las etiquetas los pisen
+    const segmentosTramosPx = [];
+    (estadoCroquis.tramos || []).forEach(tr => {
+        const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
+        const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
+        if (!a || !b) return;
+        const via = tr.via || inferirViaTramo(a, b);
+        if (via === 'PARED') {
+            const pts3D = obtenerPuntosRecorridoPared(a, b);
+            const ptsPx = pts3D.map(p => proyectarPunto3D(p.x, p.y, p.z, geom));
+            for (let i = 1; i < ptsPx.length; i++) {
+                segmentosTramosPx.push({ x1: ptsPx[i - 1].px, y1: ptsPx[i - 1].py, x2: ptsPx[i].px, y2: ptsPx[i].py });
+            }
+        } else {
+            const zA = a.z ?? 0;
+            const zB = b.z ?? 0;
+            const zPlano = via === 'CONTRAPISO' ? 0 : (via === 'CABLE_CANAL' ? (zA + zB) / 2 : H);
+            const pA = proyectarPunto3D(a.x, a.y, zPlano, geom);
+            const pB = proyectarPunto3D(b.x, b.y, zPlano, geom);
+            segmentosTramosPx.push({ x1: pA.px, y1: pA.py, x2: pB.px, y2: pB.py });
+        }
+    });
+
+    // 2. Dibujo de símbolos normalizados proyectados (sin etiquetas aún)
+    const nodosProyectados = [];
     (estadoCroquis.elementos || []).forEach(el => {
         const pt = proyectarPunto3D(el.x, el.y, el.z ?? 0, geom);
+        nodosProyectados.push({ el, px: pt.px, py: pt.py });
         const esSel = mostrarSeleccion && (el.id === elementoSeleccionadoId || el.id === origenConexionId);
 
         s += `<g style="cursor:pointer;" onpointerdown="alTocarElementoSVG(event, '${escapeJs(el.id)}')" onclick="event.stopPropagation()">`;
@@ -2756,11 +2781,14 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `</g>`;
     });
 
+    // 3. Capa superior independiente de etiquetas con evasión de tramos y colisiones
+    s += dibujarCapaEtiquetasCroquis(nodosProyectados, segmentosTramosPx, vbW, vbH);
+
     // Leyenda inferior en dos renglones centrados
     const centroPlanoX = ox + (roomW / 2);
     const yLinea1 = oy + roomH + 22;
     const yLinea2 = oy + roomH + 38;
-    const supM2 = (W * L).toFixed(2);
+    const supM2 = calcularSuperficieAmbiente().toFixed(2);
     const desperdicioPct = estadoCroquis.desperdicio ?? 10;
     const modoTexto = modoVista3D ? 'Vista 3D Cubo' : 'Planta 2D';
 
@@ -2769,8 +2797,108 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
     s += `</svg>`;
     return s;
-                     }
-                                                                                          
+}
+
+function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    let t = lenSq > 0 ? ((px - x1) * dx + (py - y1) * dy) / lenSq : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function dibujarCapaEtiquetasCroquis(nodos, segmentos, vbW, vbH) {
+    const cajasOcupadas = [];
+    let capa = `<g id="capa-etiquetas-croquis">`;
+
+    nodos.forEach(({ el, px, py }) => {
+        const esAlim = el.tipo === 'ALIM_AMBIENTE';
+        const textoTag = esAlim ? `${el.tag}·${el.circ || 'C1'}` : el.tag;
+        const pillW = Math.max(26, textoTag.length * 5.6 + 8);
+        const pillH = 12;
+        const rot = el.rot || 0;
+
+        // 8 posiciones candidatas alrededor del símbolo
+        const dx = pillW / 2 + 12;
+        const dy = 18;
+        const candidatas = [
+            { ox: 0,    oy: -dy, pref: rot === 180 }, // Arriba
+            { ox: 0,    oy: dy,  pref: rot === 0   }, // Abajo
+            { ox: dx,   oy: 0,   pref: rot === 270 }, // Derecha
+            { ox: -dx,  oy: 0,   pref: rot === 90  }, // Izquierda
+            { ox: dx,   oy: -dy, pref: false },       // Arriba-Der
+            { ox: -dx,  oy: -dy, pref: false },       // Arriba-Izq
+            { ox: dx,   oy: dy,  pref: false },       // Abajo-Der
+            { ox: -dx,  oy: dy,  pref: false }        // Abajo-Izq
+        ];
+
+        let mejor = null;
+        let mejorCosto = Infinity;
+
+        candidatas.forEach(c => {
+            const cx = px + c.ox;
+            const cy = py + c.oy;
+            const rect = {
+                x1: cx - pillW / 2,
+                y1: cy - pillH + 3,
+                x2: cx + pillW / 2,
+                y2: cy + 3
+            };
+
+            let costo = c.pref ? 0 : 12;
+
+            // Penalizar si se sale del área visible
+            if (rect.x1 < 6 || rect.x2 > vbW - 6 || rect.y1 < 6 || rect.y2 > vbH - 42) {
+                costo += 500;
+            }
+
+            // Penalizar cercanía o cruce con cualquier tramo de cañería
+            segmentos.forEach(seg => {
+                const dCentro = distanciaPuntoASegmento(cx, cy - 3, seg.x1, seg.y1, seg.x2, seg.y2);
+                const dIzq = distanciaPuntoASegmento(rect.x1 + 3, cy - 3, seg.x1, seg.y1, seg.x2, seg.y2);
+                const dDer = distanciaPuntoASegmento(rect.x2 - 3, cy - 3, seg.x1, seg.y1, seg.x2, seg.y2);
+                const dMin = Math.min(dCentro, dIzq, dDer);
+                if (dMin < 11) costo += (11 - dMin) * 28;
+            });
+
+            // Penalizar superposición con otros símbolos
+            nodos.forEach(otro => {
+                if (otro.el.id === el.id) return;
+                if (Math.abs(cx - otro.px) < (pillW / 2 + 12) && Math.abs((cy - 3) - otro.py) < 16) {
+                    costo += 350;
+                }
+            });
+
+            // Penalizar superposición con etiquetas ya ubicadas
+            cajasOcupadas.forEach(b => {
+                const solapaX = rect.x1 < b.x2 + 2 && rect.x2 > b.x1 - 2;
+                const solapaY = rect.y1 < b.y2 + 2 && rect.y2 > b.y1 - 2;
+                if (solapaX && solapaY) costo += 600;
+            });
+
+            if (costo < mejorCosto) {
+                mejorCosto = costo;
+                mejor = { cx, cy, rect };
+            }
+        });
+
+        cajasOcupadas.push(mejor.rect);
+
+        const bgFill = esAlim ? '#fef2f2' : '#ffffff';
+        const borderStroke = esAlim ? '#fca5a5' : '#cbd5e1';
+        const textFill = esAlim ? '#b91c1c' : '#0f172a';
+
+        capa += `<g style="cursor:pointer;" onpointerdown="alTocarElementoSVG(event, '${escapeJs(el.id)}')" onclick="event.stopPropagation()">`;
+        capa += `<rect x="${mejor.rect.x1.toFixed(1)}" y="${mejor.rect.y1.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="2.5" fill="${bgFill}" stroke="${borderStroke}" stroke-width="0.8"/>`;
+        capa += `<text x="${mejor.cx.toFixed(1)}" y="${mejor.cy.toFixed(1)}" fill="${textFill}" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(textoTag)}</text>`;
+        capa += `</g>`;
+    });
+
+    capa += `</g>`;
+    return capa;
+}
+
 function dibujarSimboloCroquis(el, x, y) {
     const rot = el.rot || 0;
     let g = `<g transform="translate(${x}, ${y})">`;
@@ -2781,6 +2909,11 @@ function dibujarSimboloCroquis(el, x, y) {
             g += `<circle cx="0" cy="0" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>`;
             g += `<line x1="-7" y1="-7" x2="7" y2="7" stroke="#0f172a" stroke-width="1.4"/>`;
             g += `<line x1="7" y1="-7" x2="-7" y2="7" stroke="#0f172a" stroke-width="1.4"/>`;
+            break;
+        case 'CODO_CANERIA':
+            // Centrado exactamente en (0,0) para coincidir con el vértice del tramo
+            g += `<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
+            g += `<circle cx="0" cy="0" r="2" fill="#0f172a"/>`;
             break;
         case 'APLIQUE':
             g += `<line x1="0" y1="0" x2="0" y2="8" stroke="#0f172a" stroke-width="1.8"/>`;
@@ -2825,27 +2958,14 @@ function dibujarSimboloCroquis(el, x, y) {
             g += `<polygon points="-4.5,13 4.5,13 0,20" fill="#dc2626"/>`;
             break;
         default:
-            g += `<rect x="-6" y="3" width="12" height="12" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
+            g += `<rect x="-6" y="-6" width="12" height="12" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
             break;
     }
 
-    g += `</g>`;
-
-    const esAlim = el.tipo === 'ALIM_AMBIENTE';
-    const textoTag = esAlim ? `${el.tag}·${el.circ || 'C1'}` : el.tag;
-    const pillW = Math.max(26, textoTag.length * 5.6 + 8);
-
-    let lx = 0, ly = -13;
-    if (rot === 0) ly = esAlim ? 30 : 26;
-    else if (rot === 180) ly = -16;
-    else if (rot === 270) { lx = esAlim ? 28 : 22; ly = 4; }
-    else if (rot === 90) { lx = esAlim ? -28 : -22; ly = 4; }
-
-    g += `<rect x="${lx - pillW / 2}" y="${ly - 8}" width="${pillW}" height="11" rx="2" fill="${esAlim ? '#fef2f2' : 'rgba(255,255,255,0.92)'}" ${esAlim ? 'stroke="#fca5a5" stroke-width="0.8"' : ''}/>`;
-    g += `<text x="${lx}" y="${ly}" fill="${esAlim ? '#b91c1c' : '#0f172a'}" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(textoTag)}</text>`;
-    g += `</g>`;
+    g += `</g></g>`;
     return g;
-    }
+                    }
+            
 
 
 // ==========================================================================
