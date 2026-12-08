@@ -4690,8 +4690,16 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     margin-bottom: 12px;
 }
 
+.croq-l-stage-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
 .croq-l-preview-wrap {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     height: 125px;
     background: #ffffff;
     border: 1px solid var(--ngc-privacy-border);
@@ -4699,15 +4707,54 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 8px;
     overflow: hidden;
 }
 
-.croq-l-invert-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+.croq-l-invert-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.croq-l-inv-btn {
+    flex: 1;
+    width: 48px;
+    padding: 0;
+    border: 1px solid var(--ngc-privacy-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.croq-l-inv-btn:active {
+    transform: scale(0.96);
+    border-color: var(--ngc-neon);
+    color: var(--ngc-neon);
+}
+
+.croq-inv-label {
+    display: none;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    #modalAmbiente .corp-modal-card {
+        max-width: 460px;
+    }
+
+    .croq-l-inv-btn {
+        width: auto;
+        min-width: 148px;
+        padding: 0 12px;
+        justify-content: flex-start;
+    }
+
+    .croq-inv-label {
+        display: inline;
+    }
 }
 
 /* Estado activo cuando se eligió un punto y se espera el toque en el croquis */
