@@ -2820,78 +2820,147 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     const vbH = 490;
     const geom = calcularGeometriaPlano(vbW, vbH);
     const { ox, oy, roomW, roomH, scale } = geom;
-    const W = estadoCroquis.ancho;
-    const L = estadoCroquis.largo;
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const W = pol.W;
+    const L = pol.L;
     const H = estadoCroquis.alto || 2.60;
+    const esL = pol.forma === 'L';
+
+    const ptsTecho = pol.vertices.map(v => `${(ox + v.x * scale).toFixed(1)},${(oy + v.y * scale).toFixed(1)}`).join(' ');
 
     let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" onclick="alHacerClickLienzo(event)">`;
     s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
     // Fondo exterior (plano de techo en 3D o planta general en 2D)
-    s += `<rect x="${ox}" y="${oy}" width="${roomW}" height="${roomH}" fill="${modoVista3D ? '#f8fafc' : '#fafafa'}" stroke="#0f172a" stroke-width="5"/>`;
+    s += `<polygon points="${ptsTecho}" fill="${modoVista3D ? '#f8fafc' : '#fafafa'}" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>`;
 
-    // Estructura de profundidad en perspectiva cenital (Cubo 3D)
+    // Estructura de profundidad en perspectiva cenital (Cubo / Prisma 3D) o grilla 2D
     if (modoVista3D) {
-        const p00 = proyectarPunto3D(0, 0, 0, geom);
-        const pW0 = proyectarPunto3D(W, 0, 0, geom);
-        const pWL = proyectarPunto3D(W, L, 0, geom);
-        const p0L = proyectarPunto3D(0, L, 0, geom);
+        const verticesPiso = pol.vertices.map(v => proyectarPunto3D(v.x, v.y, 0, geom));
+        const ptsPiso = verticesPiso.map(p => `${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(' ');
 
-        s += `<polygon points="${p00.px},${p00.py} ${pW0.px},${pW0.py} ${pWL.px},${pWL.py} ${p0L.px},${p0L.py}" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>`;
+        s += `<defs><clipPath id="clipPisoCroquis"><polygon points="${ptsPiso}"/></clipPath></defs>`;
+        s += `<polygon points="${ptsPiso}" fill="#f1f5f9" stroke="none"/>`;
 
+        s += `<g clip-path="url(#clipPisoCroquis)">`;
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const g1 = proyectarPunto3D(gx, 0, 0, geom);
             const g2 = proyectarPunto3D(gx, L, 0, geom);
-            s += `<line x1="${g1.px}" y1="${g1.py}" x2="${g2.px}" y2="${g2.py}" stroke="#e2e8f0" stroke-width="1"/>`;
+            s += `<line x1="${g1.px.toFixed(1)}" y1="${g1.py.toFixed(1)}" x2="${g2.px.toFixed(1)}" y2="${g2.py.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;
         }
         for (let gy = 0.5; gy < L; gy += 0.5) {
             const g1 = proyectarPunto3D(0, gy, 0, geom);
             const g2 = proyectarPunto3D(W, gy, 0, geom);
-            s += `<line x1="${g1.px}" y1="${g1.py}" x2="${g2.px}" y2="${g2.py}" stroke="#e2e8f0" stroke-width="1"/>`;
+            s += `<line x1="${g1.px.toFixed(1)}" y1="${g1.py.toFixed(1)}" x2="${g2.px.toFixed(1)}" y2="${g2.py.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;
         }
+        s += `</g>`;
 
-        s += `<line x1="${ox}" y1="${oy}" x2="${p00.px}" y2="${p00.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
-        s += `<line x1="${ox + roomW}" y1="${oy}" x2="${pW0.px}" y2="${pW0.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
-        s += `<line x1="${ox + roomW}" y1="${oy + roomH}" x2="${pWL.px}" y2="${pWL.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
-        s += `<line x1="${ox}" y1="${oy + roomH}" x2="${p0L.px}" y2="${p0L.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
+        s += `<polygon points="${ptsPiso}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linejoin="round"/>`;
+
+        // Aristas verticales de todos los vértices (4 en rectángulo, 6 en L)
+        pol.vertices.forEach((v, idx) => {
+            const topX = ox + v.x * scale;
+            const topY = oy + v.y * scale;
+            const bot = verticesPiso[idx];
+            s += `<line x1="${topX.toFixed(1)}" y1="${topY.toFixed(1)}" x2="${bot.px.toFixed(1)}" y2="${bot.py.toFixed(1)}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
+        });
     } else {
+        s += `<defs><clipPath id="clipPlanta2DCroquis"><polygon points="${ptsTecho}"/></clipPath></defs>`;
+        s += `<g clip-path="url(#clipPlanta2DCroquis)">`;
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const px = ox + gx * scale;
-            s += `<line x1="${px}" y1="${oy}" x2="${px}" y2="${oy + roomH}" stroke="#f1f5f9" stroke-width="1"/>`;
+            s += `<line x1="${px.toFixed(1)}" y1="${oy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${(oy + roomH).toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>`;
         }
         for (let gy = 0.5; gy < L; gy += 0.5) {
             const py = oy + gy * scale;
-            s += `<line x1="${ox}" y1="${py}" x2="${ox + roomW}" y2="${py}" stroke="#f1f5f9" stroke-width="1"/>`;
+            s += `<line x1="${ox.toFixed(1)}" y1="${py.toFixed(1)}" x2="${(ox + roomW).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>`;
         }
+        s += `</g>`;
     }
 
-    // Cotas exteriores (Ancho arriba, Largo izquierda)
-    s += `<line x1="${ox}" y1="${oy - 22}" x2="${ox + roomW}" y2="${oy - 22}" stroke="#475569" stroke-width="1"/>`;
-    s += `<line x1="${ox}" y1="${oy - 27}" x2="${ox}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
-    s += `<line x1="${ox + roomW}" y1="${oy - 27}" x2="${ox + roomW}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
-    s += `<rect x="${ox + roomW / 2 - 28}" y="${oy - 30}" width="56" height="15" fill="#ffffff"/>`;
-    s += `<text x="${ox + roomW / 2}" y="${oy - 19}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle">${W.toFixed(2)} m</text>`;
+    // Reafirmar contorno superior de muros para que no quede tapado por el relleno del piso
+    s += `<polygon points="${ptsTecho}" fill="none" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>`;
 
-    s += `<line x1="${ox - 22}" y1="${oy}" x2="${ox - 22}" y2="${oy + roomH}" stroke="#475569" stroke-width="1"/>`;
-    s += `<line x1="${ox - 27}" y1="${oy}" x2="${ox - 17}" y2="${oy}" stroke="#475569" stroke-width="1.2"/>`;
-    s += `<line x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
-    s += `<text x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
+    // Cotas exteriores
+    if (!esL) {
+        s += `<line x1="${ox}" y1="${oy - 22}" x2="${ox + roomW}" y2="${oy - 22}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line x1="${ox}" y1="${oy - 27}" x2="${ox}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line x1="${ox + roomW}" y1="${oy - 27}" x2="${ox + roomW}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<rect x="${ox + roomW / 2 - 28}" y="${oy - 30}" width="56" height="15" fill="#ffffff"/>`;
+        s += `<text x="${ox + roomW / 2}" y="${oy - 19}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle">${W.toFixed(2)} m</text>`;
 
-    // Aberturas
-    (estadoCroquis.aberturas || []).forEach(ab => {
-        const maxMuro = (ab.pared === 'NORTE' || ab.pared === 'SUR') ? W : L;
+        s += `<line x1="${ox - 22}" y1="${oy}" x2="${ox - 22}" y2="${oy + roomH}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line x1="${ox - 27}" y1="${oy}" x2="${ox - 17}" y2="${oy}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
+    } else {
+        // Cotas adaptadas para los 4 lados exteriores de la L (W, L, w2 y l2)
+        const topX1 = pol.invY ? ox : (pol.invX ? ox + (W - pol.w2) * scale : ox);
+        const topX2 = pol.invY ? ox + roomW : (pol.invX ? ox + roomW : ox + pol.w2 * scale);
+        const topVal = pol.invY ? W : pol.w2;
+
+        const botX1 = !pol.invY ? ox : (pol.invX ? ox + (W - pol.w2) * scale : ox);
+        const botX2 = !pol.invY ? ox + roomW : (pol.invX ? ox + roomW : ox + pol.w2 * scale);
+        const botVal = !pol.invY ? W : pol.w2;
+
+        const leftY1 = !pol.invX ? oy : (pol.invY ? oy : oy + (L - pol.l2) * scale);
+        const leftY2 = !pol.invX ? oy + roomH : (pol.invY ? oy + pol.l2 * scale : oy + roomH);
+        const leftVal = !pol.invX ? L : pol.l2;
+
+        const rightY1 = pol.invX ? oy : (pol.invY ? oy : oy + (L - pol.l2) * scale);
+        const rightY2 = pol.invX ? oy + roomH : (pol.invY ? oy + pol.l2 * scale : oy + roomH);
+        const rightVal = pol.invX ? L : pol.l2;
+
+        // Cota Superior
+        s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 20}" x2="${topX2.toFixed(1)}" y2="${oy - 20}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 25}" x2="${topX1.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line x1="${topX2.toFixed(1)}" y1="${oy - 25}" x2="${topX2.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text x="${((topX1 + topX2) / 2).toFixed(1)}" y="${oy - 24}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${topVal.toFixed(2)} m</text>`;
+
+        // Cota Inferior
+        const yCotaBot = oy + roomH + 14;
+        s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot}" x2="${botX2.toFixed(1)}" y2="${yCotaBot}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX1.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line x1="${botX2.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX2.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text x="${((botX1 + botX2) / 2).toFixed(1)}" y="${yCotaBot + 11}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${botVal.toFixed(2)} m</text>`;
+
+        // Cota Izquierda
+        s += `<line x1="${ox - 20}" y1="${leftY1.toFixed(1)}" x2="${ox - 20}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line x1="${ox - 25}" y1="${leftY1.toFixed(1)}" x2="${ox - 15}" y2="${leftY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line x1="${ox - 25}" y1="${leftY2.toFixed(1)}" x2="${ox - 15}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text x="${ox - 26}" y="${((leftY1 + leftY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 26} ${((leftY1 + leftY2) / 2).toFixed(1)})">${leftVal.toFixed(2)} m</text>`;
+
+        // Cota Derecha
+        const xCotaDer = ox + roomW + 20;
+        s += `<line x1="${xCotaDer}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line x1="${xCotaDer - 5}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line x1="${xCotaDer - 5}" y1="${rightY2.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text x="${xCotaDer + 11}" y="${((rightY1 + rightY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(90 ${xCotaDer + 11} ${((rightY1 + rightY2) / 2).toFixed(1)})">${rightVal.toFixed(2)} m</text>`;
+    }
+
+    // Aberturas vectoriales compatibles con cualquier muro (rectangular o en L)
+    (estadoCroquis.aberturas || []).forEach((ab, idxAb) => {
+        const muroObj = pol.muros.find(m => m.id === ab.pared);
+        if (!muroObj || muroObj.longitud <= 0.05) return;
+
+        const maxMuro = muroObj.longitud;
         const lenM = Math.min(ab.ancho, maxMuro);
         const offM = Math.min(ab.offset, Math.max(0, maxMuro - lenM));
         const abW = lenM * scale;
-        const off = offM * scale;
+
+        const ux = (muroObj.x2 - muroObj.x1) / muroObj.longitud;
+        const uy = (muroObj.y2 - muroObj.y1) / muroObj.longitud;
+        const nx = muroObj.nx;
+        const ny = muroObj.ny;
+
+        const x1 = muroObj.x1 + ux * offM;
+        const y1 = muroObj.y1 + uy * offM;
+        const x2 = muroObj.x1 + ux * (offM + lenM);
+        const y2 = muroObj.y1 + uy * (offM + lenM);
+
+        s += `<g style="cursor:pointer;" onpointerdown="alTocarAberturaSVG(event, ${idxAb})" onclick="event.stopPropagation()">`;
 
         if (modoVista3D) {
-            let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-            if (ab.pared === 'NORTE') { x1 = offM; y1 = 0; x2 = offM + lenM; y2 = 0; }
-            else if (ab.pared === 'SUR') { x1 = offM; y1 = L; x2 = offM + lenM; y2 = L; }
-            else if (ab.pared === 'OESTE') { x1 = 0; y1 = offM; x2 = 0; y2 = offM + lenM; }
-            else if (ab.pared === 'ESTE') { x1 = W; y1 = offM; x2 = W; y2 = offM + lenM; }
-
             if (ab.tipo.startsWith('VENTAN')) {
                 const zInf = ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.90, H * 0.35);
                 const zSup = Math.min(2.10, H - 0.15);
@@ -2912,57 +2981,33 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 const d2 = proyectarPunto3D(x2, y2, 0, geom);
                 const d3 = proyectarPunto3D(x2, y2, zPuerta, geom);
                 const d4 = proyectarPunto3D(x1, y1, zPuerta, geom);
+                const hEnd = proyectarPunto3D(x1 + nx * lenM, y1 + ny * lenM, 0, geom);
                 const rArc = abW * factorEscalaPerspectiva3D(0);
 
                 s += `<polygon points="${d1.px},${d1.py} ${d2.px},${d2.py} ${d3.px},${d3.py} ${d4.px},${d4.py}" fill="#ffffff" stroke="#0f172a" stroke-width="1.3"/>`;
-                if (ab.pared === 'SUR') {
-                    const hEnd = proyectarPunto3D(offM, L - lenM, 0, geom);
-                    s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
-                    s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 1 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                } else if (ab.pared === 'NORTE') {
-                    const hEnd = proyectarPunto3D(offM, lenM, 0, geom);
-                    s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
-                    s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 0 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                } else if (ab.pared === 'OESTE') {
-                    const hEnd = proyectarPunto3D(lenM, offM, 0, geom);
-                    s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
-                    s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 1 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                } else if (ab.pared === 'ESTE') {
-                    const hEnd = proyectarPunto3D(W - lenM, offM, 0, geom);
-                    s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
-                    s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 0 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                }
+                s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
+                s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 0 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
             }
         } else {
-            let ax = ox, ay = oy, aw = abW, ah = 7;
-            if (ab.pared === 'NORTE') { ax = ox + off; ay = oy - 3.5; }
-            else if (ab.pared === 'SUR') { ax = ox + off; ay = oy + roomH - 3.5; }
-            else if (ab.pared === 'OESTE') { ax = ox - 3.5; ay = oy + off; aw = 7; ah = abW; }
-            else if (ab.pared === 'ESTE') { ax = ox + roomW - 3.5; ay = oy + off; aw = 7; ah = abW; }
+            const px1 = ox + x1 * scale;
+            const py1 = oy + y1 * scale;
+            const px2 = ox + x2 * scale;
+            const py2 = oy + y2 * scale;
 
-            s += `<rect x="${ax}" y="${ay}" width="${aw}" height="${ah}" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>`;
+            s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/>`;
+            s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#0f172a" stroke-width="1"/>`;
+
             if (ab.tipo.startsWith('VENTAN')) {
-                if (ab.pared === 'NORTE' || ab.pared === 'SUR') {
-                    s += `<line x1="${ax}" y1="${ay + ah / 2}" x2="${ax + aw}" y2="${ay + ah / 2}" stroke="#0284c7" stroke-width="1.5"/>`;
-                } else {
-                    s += `<line x1="${ax + aw / 2}" y1="${ay}" x2="${ax + aw / 2}" y2="${ay + ah}" stroke="#0284c7" stroke-width="1.5"/>`;
-                }
+                s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#0284c7" stroke-width="2.2"/>`;
             } else {
-                if (ab.pared === 'SUR') {
-                    s += `<line x1="${ax}" y1="${ay + 3.5}" x2="${ax}" y2="${ay + 3.5 - abW}" stroke="#0f172a" stroke-width="1.5"/>`;
-                    s += `<path d="M ${ax} ${ay + 3.5 - abW} A ${abW} ${abW} 0 0 1 ${ax + abW} ${ay + 3.5}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                } else if (ab.pared === 'NORTE') {
-                    s += `<line x1="${ax}" y1="${ay + 3.5}" x2="${ax}" y2="${ay + 3.5 + abW}" stroke="#0f172a" stroke-width="1.5"/>`;
-                    s += `<path d="M ${ax} ${ay + 3.5 + abW} A ${abW} ${abW} 0 0 0 ${ax + abW} ${ay + 3.5}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                } else if (ab.pared === 'OESTE') {
-                    s += `<line x1="${ax + 3.5}" y1="${ay}" x2="${ax + 3.5 + abW}" y2="${ay}" stroke="#0f172a" stroke-width="1.5"/>`;
-                    s += `<path d="M ${ax + 3.5 + abW} ${ay} A ${abW} ${abW} 0 0 1 ${ax + 3.5} ${ay + abW}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                } else if (ab.pared === 'ESTE') {
-                    s += `<line x1="${ax + 3.5}" y1="${ay}" x2="${ax + 3.5 - abW}" y2="${ay}" stroke="#0f172a" stroke-width="1.5"/>`;
-                    s += `<path d="M ${ax + 3.5 - abW} ${ay} A ${abW} ${abW} 0 0 0 ${ax + 3.5} ${ay + abW}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
-                }
+                const hx = px1 + nx * abW;
+                const hy = py1 + ny * abW;
+                s += `<line x1="${px1}" y1="${py1}" x2="${hx}" y2="${hy}" stroke="#0f172a" stroke-width="1.5"/>`;
+                s += `<path d="M ${hx} ${hy} A ${abW} ${abW} 0 0 0 ${px2} ${py2}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
             }
         }
+
+        s += `</g>`;
     });
 
     // Tramos de cañería proyectados en 3D o 2D (interactivos + curvatura flexible en TECHO)
@@ -3015,7 +3060,6 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             const pPlanoA = proyectarPunto3D(a.x, a.y, zPlano, geom);
             const pPlanoB = proyectarPunto3D(b.x, b.y, zPlano, geom);
 
-            // Subidas / bajadas verticales en vista 3D hacia el plano de tendido
             if (modoVista3D && Math.abs(zA - zPlano) > 0.02) {
                 s += `<line x1="${ptA.px}" y1="${ptA.py}" x2="${pPlanoA.px}" y2="${pPlanoA.py}" stroke="${strokeColor}" stroke-width="${esTramoSel ? '2.4' : '1.6'}" ${dash}/>`;
             }
@@ -3043,7 +3087,6 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             s += `<path d="${dTramo}" fill="none" stroke="${strokeColor}" stroke-width="${esTramoSel ? '2.6' : '1.8'}" ${dash}/>`;
             s += `<path d="${dTramo}" fill="none" stroke="transparent" stroke-width="16"/>`;
 
-            // Manejador interactivo en el vértice de la curva cuando el tramo TECHO está seleccionado
             if (esTramoSel && via === 'TECHO' && !esRecto) {
                 const apexX = 0.25 * pPlanoA.px + 0.5 * cx + 0.25 * pPlanoB.px;
                 const apexY = 0.25 * pPlanoA.py + 0.5 * cy + 0.25 * pPlanoB.py;
@@ -3087,7 +3130,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         }
     }
 
-    // 1. Recolectar segmentos proyectados (incluyendo el arco real) para evitar que las etiquetas los pisen
+    // 1. Recolectar segmentos proyectados para evitar superposición de etiquetas
     const segmentosTramosPx = [];
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
@@ -3148,19 +3191,22 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
     // Leyenda inferior
     const centroPlanoX = ox + (roomW / 2);
-    const yLinea1 = oy + roomH + 22;
-    const yLinea2 = oy + roomH + 38;
+    const yLinea1 = oy + roomH + (esL ? 36 : 22);
+    const yLinea2 = oy + roomH + (esL ? 50 : 38);
     const supM2 = calcularSuperficieAmbiente().toFixed(2);
     const desperdicioPct = estadoCroquis.desperdicio ?? 10;
     const modoTexto = modoVista3D ? 'Vista 3D Cubo' : 'Planta 2D';
+    const tituloPlano = esL
+        ? `${escapeXml(estadoCroquis.nombre.toUpperCase())} [EN L] • ${W.toFixed(2)}×${L.toFixed(2)} m (Brazo ${pol.w2.toFixed(2)}×${pol.l2.toFixed(2)} m • ${supM2} m²)`
+        : `${escapeXml(estadoCroquis.nombre.toUpperCase())} • ${W.toFixed(2)} m × ${L.toFixed(2)} m (${supM2} m²)`;
 
-    s += `<text x="${centroPlanoX.toFixed(1)}" y="${yLinea1.toFixed(1)}" fill="#0f172a" font-size="10" font-weight="bold" text-anchor="middle">${escapeXml(estadoCroquis.nombre.toUpperCase())} • ${W.toFixed(2)} m × ${L.toFixed(2)} m (${supM2} m²)</text>`;
-    s += `<text x="${centroPlanoX.toFixed(1)}" y="${yLinea2.toFixed(1)}" fill="#64748b" font-size="8.8" font-weight="bold" text-anchor="middle">Altura: ${H.toFixed(2)} m • Desperdicio: +${desperdicioPct}% • ${modoTexto} • AEA 90364</text>`;
+    s += `<text x="${centroPlanoX.toFixed(1)}" y="${yLinea1.toFixed(1)}" fill="#0f172a" font-size="9.6" font-weight="bold" text-anchor="middle">${tituloPlano}</text>`;
+    s += `<text x="${centroPlanoX.toFixed(1)}" y="${yLinea2.toFixed(1)}" fill="#64748b" font-size="8.6" font-weight="bold" text-anchor="middle">Altura: ${H.toFixed(2)} m • Desperdicio: +${desperdicioPct}% • ${modoTexto} • AEA 90364</text>`;
 
     s += `</svg>`;
     return s;
-}
-                                    
+                    }
+                                               
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
