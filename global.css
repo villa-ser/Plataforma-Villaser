@@ -3955,8 +3955,25 @@ html.modo-modal-embebido main.container {
     display: none;
 }
 
+#croquis-canvas-wrap,
 #croquis-canvas-wrap.modo-explorar {
-    touch-action: pan-y !important;
+    touch-action: none !important;
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: contain;
+    cursor: grab;
+}
+
+#croquis-canvas-wrap.is-panning {
+    cursor: grabbing;
+}
+
+#ui-svg-croquis,
+#ui-svg-croquis svg {
+    touch-action: none !important;
+    will-change: transform;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 #croquis-canvas-wrap.modo-editar {
