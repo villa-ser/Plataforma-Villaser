@@ -2345,9 +2345,13 @@ function alTocarElementoSVG(evt, id) {
     renderizarTodoCroquis();
 }
 
-function deseleccionarTodoPlano() {
+function alHacerClickLienzo(evt) {
     if (arrastrandoId || ignorarClickLienzo) {
         ignorarClickLienzo = false;
+        return;
+    }
+    if (elementoPendienteColocar) {
+        colocarElementoEnCoordenada(evt.clientX, evt.clientY);
         return;
     }
     elementoSeleccionadoId = null;
