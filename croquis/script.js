@@ -1628,6 +1628,7 @@ function guardarEdicionElemento() {
 // ==========================================================================
 function inferirViaTramo(a, b) {
     if (!a || !b) return 'TECHO';
+    if (a.tipo === 'CODO_CANERIA' || b.tipo === 'CODO_CANERIA') return 'CABLE_CANAL';
     if (a.muro === 'TECHO' || b.muro === 'TECHO') return 'TECHO';
     if ((a.z ?? 0) <= 0.60 && (b.z ?? 0) <= 0.60 && a.muro !== b.muro) return 'CONTRAPISO';
     if (a.muro === b.muro) return 'PARED';
@@ -1669,6 +1670,7 @@ function conectarDosCajas(idA, idB) {
     else if (tipos.includes('LLAVE_2P')) rol = 'BAJADA_2P';
     else if (tipos.includes('LLAVE_1P')) rol = 'BAJADA_1P';
     else if (tipos.includes('LLAVE_COMB')) rol = 'COMBINACION';
+    else if (tipos.includes('TOMA_LLAVE_BANO')) rol = 'ALIM_TUG';
     else if (tipos.includes('BOCA_TECHO') || tipos.includes('APLIQUE')) rol = 'ALIM_IUG';
     else if (tipos.includes('TOMA_20A')) rol = 'ALIM_TUE';
     else if (elAlim) {
@@ -1698,7 +1700,6 @@ function conectarDosCajas(idA, idB) {
     renderizarTodoCroquis();
     mostrarToast('Tramo Conectado', `${a.tag} → ${b.tag} (${via} • ${nuevoTramo.seccion} mm²)`);
 }
-
 
 function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length < 2) {
@@ -1775,7 +1776,7 @@ function ciclarViaTramoSeleccionado() {
     if (!tr) return;
     registrarHistorialCroquis();
 
-    const orden = ['TECHO', 'PARED', 'CONTRAPISO'];
+    const orden = ['TECHO', 'PARED', 'CONTRAPISO', 'CABLE_CANAL'];
     const actual = tr.via || 'TECHO';
     const siguiente = orden[(orden.indexOf(actual) + 1) % orden.length];
     tr.via = siguiente;
@@ -1957,6 +1958,10 @@ function calcularLongitudTramo25D(tramo) {
     const techo = estadoCroquis.alto || 2.60;
     const via = tramo.via || inferirViaTramo(a, b);
 
+    if (via === 'CABLE_CANAL') {
+        // Tramo recto bajo losa / vista entre puntos o codos
+        return Math.hypot(dx, dy) + dz;
+    }
     if (via === 'CONTRAPISO') {
         return zA + dx + dy + zB;
     }
