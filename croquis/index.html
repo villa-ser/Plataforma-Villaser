@@ -100,11 +100,34 @@
         [data-theme="light"] label.croq-ref-w2 { color: #c2410c !important; }
         [data-theme="light"] label.croq-ref-l2 { color: #7e22ce !important; }
 
-        input.croq-ref-w  { border-color: #3b82f6 !important; border-left-width: 4px !important; }
-        input.croq-ref-l  { border-color: #10b981 !important; border-left-width: 4px !important; }
-        input.croq-ref-w2 { border-color: #f97316 !important; border-left-width: 4px !important; }
-        input.croq-ref-l2 { border-color: #a855f7 !important; border-left-width: 4px !important; }
-        
+        .corp-stepper.croq-ref-w  { border-color: #3b82f6 !important; border-left-width: 4px !important; }
+        .corp-stepper.croq-ref-l  { border-color: #10b981 !important; border-left-width: 4px !important; }
+        .corp-stepper.croq-ref-w2 { border-color: #f97316 !important; border-left-width: 4px !important; }
+        .corp-stepper.croq-ref-l2 { border-color: #a855f7 !important; border-left-width: 4px !important; }
+
+        .croq-medida-stepper {
+            height: 44px;
+        }
+        .croq-medida-stepper .btn-step {
+            width: 38px;
+            flex-shrink: 0;
+            font-weight: 700;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .croq-medida-stepper .btn-step:active {
+            background: rgba(35, 116, 225, 0.18);
+            color: var(--ngc-neon);
+        }
+        .croq-medida-stepper input::-webkit-outer-spin-button,
+        .croq-medida-stepper input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .croq-medida-stepper input[type="number"] {
+            -moz-appearance: textfield;
+        }
+            
         </style>
 </head>
 <body>
@@ -965,7 +988,7 @@
             <input type="text" id="ambNombre" class="corp-input" placeholder="Ej: Dormitorio Principal">
         </div>
 
-        <div class="row-group" style="margin-bottom: 8px;">
+        <div class="row-group" style="margin-bottom: 10px;">
             <label>Forma del Ambiente</label>
             <div class="croq-shape-toggle">
                 <button type="button" id="btnFormaRect" class="croq-shape-btn active" onclick="seleccionarFormaAmbiente('RECT')">
@@ -977,14 +1000,49 @@
             </div>
         </div>
 
+        <!-- SELECTOR GLOBAL DE PASO PARA LAS MEDIDAS (10 CM / 1 CM) -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 6px 10px;">
+            <span style="font-size: 0.76rem; font-weight: 700; color: var(--ngc-text-faded);">
+                <i class="fa-solid fa-arrows-left-right-to-line corp-accent-color"></i> Paso botones (− / +):
+            </span>
+            <div style="display: flex; gap: 5px;">
+                <button type="button" id="btnPasoMedida10" class="corp-btn-small primary-action" style="padding: 4px 10px; font-size: 0.74rem;" onclick="cambiarPasoMedidaAmbiente(0.10)">10 cm</button>
+                <button type="button" id="btnPasoMedida1" class="corp-btn-small" style="padding: 4px 10px; font-size: 0.74rem;" onclick="cambiarPasoMedidaAmbiente(0.01)">1 cm</button>
+            </div>
+        </div>
+
         <div class="row-group-stretch">
             <div class="flex-1">
                 <label id="lblAmbAncho">Ancho X (m)</label>
-                <input type="number" id="ambAncho" class="corp-input" step="0.05" min="1" max="25" value="3.50" oninput="actualizarPreviewModalAmbiente()">
+                <div id="wrapAmbAncho" class="corp-stepper croq-medida-stepper">
+                    <button type="button" class="btn-step"
+                        onpointerdown="iniciarAjusteMedidaContinuo('ambAncho', -1, event)"
+                        onpointerup="detenerAjusteMedidaContinuo()"
+                        onpointerleave="detenerAjusteMedidaContinuo()"
+                        onpointercancel="detenerAjusteMedidaContinuo()">−</button>
+                    <input type="number" id="ambAncho" class="corp-input-step" step="0.01" min="1.2" max="25" value="3.50" inputmode="decimal" oninput="actualizarPreviewModalAmbiente()">
+                    <button type="button" class="btn-step"
+                        onpointerdown="iniciarAjusteMedidaContinuo('ambAncho', 1, event)"
+                        onpointerup="detenerAjusteMedidaContinuo()"
+                        onpointerleave="detenerAjusteMedidaContinuo()"
+                        onpointercancel="detenerAjusteMedidaContinuo()">+</button>
+                </div>
             </div>
             <div class="flex-1">
                 <label id="lblAmbLargo">Largo Y (m)</label>
-                <input type="number" id="ambLargo" class="corp-input" step="0.05" min="1" max="25" value="3.20" oninput="actualizarPreviewModalAmbiente()">
+                <div id="wrapAmbLargo" class="corp-stepper croq-medida-stepper">
+                    <button type="button" class="btn-step"
+                        onpointerdown="iniciarAjusteMedidaContinuo('ambLargo', -1, event)"
+                        onpointerup="detenerAjusteMedidaContinuo()"
+                        onpointerleave="detenerAjusteMedidaContinuo()"
+                        onpointercancel="detenerAjusteMedidaContinuo()">−</button>
+                    <input type="number" id="ambLargo" class="corp-input-step" step="0.01" min="1.2" max="25" value="3.20" inputmode="decimal" oninput="actualizarPreviewModalAmbiente()">
+                    <button type="button" class="btn-step"
+                        onpointerdown="iniciarAjusteMedidaContinuo('ambLargo', 1, event)"
+                        onpointerup="detenerAjusteMedidaContinuo()"
+                        onpointerleave="detenerAjusteMedidaContinuo()"
+                        onpointercancel="detenerAjusteMedidaContinuo()">+</button>
+                </div>
             </div>
         </div>
 
@@ -1017,11 +1075,35 @@
             <div class="row-group-stretch" style="margin-bottom: 4px;">
                 <div class="flex-1">
                     <label id="lblAmbAnchoAla">Ancho Brazo X2 (m)</label>
-                    <input type="number" id="ambAnchoAla" class="corp-input" step="0.05" min="0.60" max="24" value="1.80" oninput="actualizarPreviewModalAmbiente()">
+                    <div id="wrapAmbAnchoAla" class="corp-stepper croq-medida-stepper">
+                        <button type="button" class="btn-step"
+                            onpointerdown="iniciarAjusteMedidaContinuo('ambAnchoAla', -1, event)"
+                            onpointerup="detenerAjusteMedidaContinuo()"
+                            onpointerleave="detenerAjusteMedidaContinuo()"
+                            onpointercancel="detenerAjusteMedidaContinuo()">−</button>
+                        <input type="number" id="ambAnchoAla" class="corp-input-step" step="0.01" min="0.60" max="24" value="1.80" inputmode="decimal" oninput="actualizarPreviewModalAmbiente()">
+                        <button type="button" class="btn-step"
+                            onpointerdown="iniciarAjusteMedidaContinuo('ambAnchoAla', 1, event)"
+                            onpointerup="detenerAjusteMedidaContinuo()"
+                            onpointerleave="detenerAjusteMedidaContinuo()"
+                            onpointercancel="detenerAjusteMedidaContinuo()">+</button>
+                    </div>
                 </div>
                 <div class="flex-1">
                     <label id="lblAmbLargoAla">Largo Brazo Y2 (m)</label>
-                    <input type="number" id="ambLargoAla" class="corp-input" step="0.05" min="0.60" max="24" value="1.60" oninput="actualizarPreviewModalAmbiente()">
+                    <div id="wrapAmbLargoAla" class="corp-stepper croq-medida-stepper">
+                        <button type="button" class="btn-step"
+                            onpointerdown="iniciarAjusteMedidaContinuo('ambLargoAla', -1, event)"
+                            onpointerup="detenerAjusteMedidaContinuo()"
+                            onpointerleave="detenerAjusteMedidaContinuo()"
+                            onpointercancel="detenerAjusteMedidaContinuo()">−</button>
+                        <input type="number" id="ambLargoAla" class="corp-input-step" step="0.01" min="0.60" max="24" value="1.60" inputmode="decimal" oninput="actualizarPreviewModalAmbiente()">
+                        <button type="button" class="btn-step"
+                            onpointerdown="iniciarAjusteMedidaContinuo('ambLargoAla', 1, event)"
+                            onpointerup="detenerAjusteMedidaContinuo()"
+                            onpointerleave="detenerAjusteMedidaContinuo()"
+                            onpointercancel="detenerAjusteMedidaContinuo()">+</button>
+                    </div>
                 </div>
             </div>
             
@@ -1029,12 +1111,11 @@
                 Tramos restantes: 1,70 m × 1,60 m
             </div>
         </div>
-        
 
         <div class="row-group-stretch">
             <div class="flex-1">
                 <label>Altura Techo Z (m)</label>
-                <input type="number" id="ambAlto" class="corp-input" step="0.05" min="2" max="6" value="2.60">
+                <input type="number" id="ambAlto" class="corp-input" step="0.05" min="2" max="6" value="2.60" inputmode="decimal">
             </div>
             <div class="flex-1">
                 <label>Desperdicio Obra</label>
@@ -1061,6 +1142,7 @@
         </div>
     </div>
 </div>
+    
     
 
 <!-- MODAL: EDITAR NOMBRE DEL AMBIENTE -->
