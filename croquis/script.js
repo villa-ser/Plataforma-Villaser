@@ -3016,6 +3016,7 @@ function renderizarTodoCroquis() {
                                 <option value="TECHO" ${tr.via === 'TECHO' ? 'selected' : ''}>Techo</option>
                                 <option value="PARED" ${tr.via === 'PARED' ? 'selected' : ''}>Pared</option>
                                 <option value="CONTRAPISO" ${tr.via === 'CONTRAPISO' ? 'selected' : ''}>Piso</option>
+                                <option value="CABLE_CANAL" ${tr.via === 'CABLE_CANAL' ? 'selected' : ''}>Recta</option>
                             </select>
                             <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarTramo('${escapeJs(tr.id)}')" title="Configurar circuito, sección y función">
                                 <i class="fa-solid fa-sliders"></i>
