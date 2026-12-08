@@ -4099,12 +4099,12 @@ function redondearCm(val) {
 
 function cambiarPasoJoystick(nuevoPaso) {
     pasoJoystick = nuevoPaso;
-    const btn10 = document.getElementById('btnPaso10');
-    const btn5 = document.getElementById('btnPaso5');
-    const btn1 = document.getElementById('btnPaso1');
-    if (btn10) btn10.classList.toggle('active', Math.abs(nuevoPaso - 0.10) < 0.001);
-    if (btn5) btn5.classList.toggle('active', Math.abs(nuevoPaso - 0.05) < 0.001);
-    if (btn1) btn1.classList.toggle('active', Math.abs(nuevoPaso - 0.01) < 0.001);
+    const b10 = document.getElementById('btnPaso10');
+    const b5 = document.getElementById('btnPaso5');
+    const b1 = document.getElementById('btnPaso1');
+    if (b10) b10.classList.toggle('active', Math.abs(nuevoPaso - 0.10) < 0.001);
+    if (b5) b5.classList.toggle('active', Math.abs(nuevoPaso - 0.05) < 0.001);
+    if (b1) b1.classList.toggle('active', Math.abs(nuevoPaso - 0.01) < 0.001);
 }
 
 function moverElementoJoystick(dirX, dirY) {
