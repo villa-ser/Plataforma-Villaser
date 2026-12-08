@@ -4420,6 +4420,7 @@ function toggleModoFocoCroquis() {
     modoFoco = !modoFoco;
     if (modoFoco) cerrarAcordeonRibbon();
     sincronizarLayoutDispositivo();
+    renderizarTodoCroquis();
 }
 
 function actualizarControlesPanelesResponsive() {
@@ -4441,6 +4442,12 @@ function sincronizarLayoutDispositivo() {
     document.body.classList.toggle('croq-desktop-workstation', activoPC);
     document.body.classList.toggle('croq-focus-mode', activoPC && modoFoco);
     document.body.classList.toggle('croq-mobile-focus-mode', activoMovil && modoFoco);
+
+    const slotContextual = document.getElementById('croq-editor-contextual-slot');
+    if (slotContextual) {
+        slotContextual.classList.remove('oculto');
+        slotContextual.classList.toggle('is-focus-fixed', Boolean(modoFoco && enTrabajo));
+    }
 
     sincronizarPanelesFijados();
     actualizarControlesPanelesResponsive();
