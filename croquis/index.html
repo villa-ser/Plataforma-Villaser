@@ -37,21 +37,41 @@
         });
     </script>
 
-    <style>
+        <style>
+        .croq-editor-slot {
+            width: 100%;
+            height: 122px;
+            min-height: 122px;
+            max-height: 122px;
+            margin-top: 8px;
+            flex-shrink: 0;
+            position: relative;
+            box-sizing: border-box;
+        }
         .croq-sel-bar {
+            width: 100%;
+            height: 100%;
+            min-height: 100%;
+            max-height: 100%;
+            margin-top: 0;
             background: rgba(35, 116, 225, 0.12);
             border: 1px solid rgba(35, 116, 225, 0.4);
             border-radius: 8px;
-            padding: 7px 10px;
-            margin-top: 8px;
+            padding: 8px 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
-                }
+            overflow: hidden;
+            box-sizing: border-box;
+        }
         .croq-sel-bar.tramo-bar {
             background: rgba(245, 195, 59, 0.12);
             border-color: rgba(245, 195, 59, 0.45);
+        }
+        .croq-sel-bar.standby-bar {
+            background: var(--ngc-bg-input);
+            border: 1px dashed var(--ngc-privacy-border);
         }
         .croq-sel-bar.oculto {
             display: none !important;
@@ -68,7 +88,7 @@
             opacity: 0.42;
             pointer-events: none;
         }
-    </style>
+        </style>
 </head>
 <body>
 
@@ -462,90 +482,120 @@
                     
 
                     <!-- Barra contextual de caja seleccionada (DEBAJO del dibujo) -->
-                    <div id="ui-barra-seleccion" class="croq-sel-bar oculto">
-                        <div class="croq-sel-bar-layout">
-                            <!-- Columna Izquierda: Datos y Botones de Acción -->
-                            <div class="croq-sel-info-col">
-                                <div style="min-width: 0;">
-                                    <div id="ui-sel-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-neon); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">[B1] Boca</div>
-                                    <div id="ui-sel-sub" class="croq-ubicacion-badge">X: 0,00 m • Y: 0,00 m</div>
+                                        <!-- CONTENEDOR FIJO DE ALTURA INVARIABLE (SIN SALTOS EN EL LIENZO) -->
+                    <div id="croq-editor-contextual-slot" class="croq-editor-slot">
+
+                        <!-- 1. BARRA EN ESPERA (SIN SELECCIÓN ACTIVA) -->
+                        <div id="ui-barra-standby" class="croq-sel-bar standby-bar">
+                            <div style="min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 3px;">
+                                <div style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-text-main); display: flex; align-items: center; gap: 6px;">
+                                    <i class="fa-solid fa-sliders corp-accent-color"></i> Editor de Puntos y Cañerías
                                 </div>
-                                
-                                <div class="croq-sel-actions-row">
-                                    <button type="button" id="btnZMenos" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(-0.05)" title="Bajar altura Z (-5 cm)">
-                                        Z-
-                                    </button>
-                                    <button type="button" id="btnZMas" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(0.05)" title="Subir altura Z (+5 cm)">
-                                        Z+
-                                    </button>
-                                    <button type="button" id="btnFijarElemento" class="corp-btn-small croq-btn-fijar" onclick="toggleFijarElementoSeleccionado()" title="Fijar posición para evitar movimientos accidentales">
-                                        <i class="fa-solid fa-lock-open"></i> Fijar
-                                    </button>
-                                    <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarElemento()" title="Configurar">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
-                                    <button type="button" class="corp-btn-small" onclick="duplicarElementoSeleccionado()" title="Duplicar caja">
-                                        <i class="fa-solid fa-copy"></i>
-                                    </button>
-                                    <button type="button" class="corp-btn-small danger" onclick="eliminarElementoSeleccionado()" title="Eliminar caja (Supr)">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </button>
+                                <div style="font-size: 0.72rem; color: var(--ngc-text-faded); line-height: 1.3;">
+                                    Tocá una caja para mover/ajustar cotas (X, Y, Z) o tocá un tramo para configurar recorrido y cableado.
                                 </div>
                             </div>
+                            <button type="button" class="corp-btn-small primary-action" style="flex-shrink: 0;" onclick="abrirModalTramoManual()">
+                                <i class="fa-solid fa-plus"></i> Tramo
+                            </button>
+                        </div>
 
-                            <!-- Columna Derecha: Joystick Direccional + Selector de Paso -->
-                            <div id="croqJoystickCluster" class="croq-joystick-cluster">
-                                <div class="croq-joystick-pad" role="group" aria-label="Mover elemento en el plano">
-                                    <span></span>
-                                       <button type="button" class="corp-btn-small primary-action croq-joy-btn" onclick="moverElementoJoystick(0, -1)" title="Mover arriba en el plano">
-                                          <i class="fa-solid fa-arrow-up"></i>
-                                       </button>
-                                    <span></span>
+                        <!-- 2. BARRA CONTEXTUAL DE CAJA / PUNTO SELECCIONADO -->
+                        <div id="ui-barra-seleccion" class="croq-sel-bar oculto">
+                            <div class="croq-sel-bar-layout">
+                                <!-- Columna Izquierda: Datos y Botones de Acción -->
+                                <div class="croq-sel-info-col">
+                                    <div style="min-width: 0;">
+                                        <div id="ui-sel-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-neon); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">[B1] Boca</div>
+                                        <div id="ui-sel-sub" class="croq-ubicacion-badge">X: 0,00 m • Y: 0,00 m</div>
+                                    </div>
+                                    
+                                    <div class="croq-sel-actions-row">
+                                        <button type="button" id="btnZMenos" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(-0.05)" title="Bajar altura Z (-5 cm)">
+                                            Z-
+                                        </button>
+                                        <button type="button" id="btnZMas" class="corp-btn-small" onclick="ajustarAlturaSeleccionado(0.05)" title="Subir altura Z (+5 cm)">
+                                            Z+
+                                        </button>
+                                        <button type="button" id="btnFijarElemento" class="corp-btn-small croq-btn-fijar" onclick="toggleFijarElementoSeleccionado()" title="Fijar posición para evitar movimientos accidentales">
+                                            <i class="fa-solid fa-lock-open"></i> Fijar
+                                        </button>
+                                        <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarElemento()" title="Configurar">
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
+                                        <button type="button" class="corp-btn-small" onclick="duplicarElementoSeleccionado()" title="Duplicar caja">
+                                            <i class="fa-solid fa-copy"></i>
+                                        </button>
+                                        <button type="button" class="corp-btn-small danger" onclick="eliminarElementoSeleccionado()" title="Eliminar caja (Supr)">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
 
-                                       <button type="button" class="corp-btn-small primary-action croq-joy-btn" onclick="moverElementoJoystick(-1, 0)" title="Mover a la izquierda en el plano">
-                                          <i class="fa-solid fa-arrow-left"></i>
-                                       </button>
-                                    <span></span>
+                                <!-- Columna Derecha: Joystick Direccional + Selector de Paso -->
+                                <div id="croqJoystickCluster" class="croq-joystick-cluster">
+                                    <div class="croq-joystick-pad" role="group" aria-label="Mover elemento en el plano">
+                                        <span></span>
+                                        <button type="button" class="corp-btn-small primary-action croq-joy-btn" onclick="moverElementoJoystick(0, -1)" title="Mover arriba en el plano">
+                                            <i class="fa-solid fa-arrow-up"></i>
+                                        </button>
+                                        <span></span>
+
+                                        <button type="button" class="corp-btn-small primary-action croq-joy-btn" onclick="moverElementoJoystick(-1, 0)" title="Mover a la izquierda en el plano">
+                                            <i class="fa-solid fa-arrow-left"></i>
+                                        </button>
+                                        <span></span>
                                         <button type="button" class="corp-btn-small primary-action croq-joy-btn" onclick="moverElementoJoystick(1, 0)" title="Mover a la derecha en el plano">
-                                          <i class="fa-solid fa-arrow-right"></i>
+                                            <i class="fa-solid fa-arrow-right"></i>
                                         </button>
 
-                                    <span></span>
+                                        <span></span>
                                         <button type="button" class="corp-btn-small primary-action croq-joy-btn" onclick="moverElementoJoystick(0, 1)" title="Mover abajo en el plano">
-                                           <i class="fa-solid fa-arrow-down"></i>
+                                            <i class="fa-solid fa-arrow-down"></i>
                                         </button>
-                                    <span></span>
-                                </div>
-                                
+                                        <span></span>
+                                    </div>
 
-                                <div class="croq-joy-steps" role="group" aria-label="Paso de desplazamiento">
-                                    <button type="button" id="btnPaso10" class="croq-step-pill" onclick="cambiarPasoJoystick(0.10)">10 cm</button>
-                                    <button type="button" id="btnPaso5" class="croq-step-pill active" onclick="cambiarPasoJoystick(0.05)">5 cm</button>
-                                    <button type="button" id="btnPaso1" class="croq-step-pill" onclick="cambiarPasoJoystick(0.01)">1 cm</button>
+                                    <div class="croq-joy-steps" role="group" aria-label="Paso de desplazamiento">
+                                        <button type="button" id="btnPaso10" class="croq-step-pill" onclick="cambiarPasoJoystick(0.10)">10 cm</button>
+                                        <button type="button" id="btnPaso5" class="croq-step-pill active" onclick="cambiarPasoJoystick(0.05)">5 cm</button>
+                                        <button type="button" id="btnPaso1" class="croq-step-pill" onclick="cambiarPasoJoystick(0.01)">1 cm</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Barra contextual de cable / tramo seleccionado (DEBAJO del dibujo) -->
-                    <div id="ui-barra-tramo" class="croq-sel-bar tramo-bar oculto">
-                        <div style="min-width: 0; flex: 1;">
-                            <div id="ui-tramo-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tramo B1 → LL1</div>
-                            <div id="ui-tramo-sub" class="croq-tramo-badge">Techo • C1 • 1,5 mm²</div>
+                        <!-- 3. BARRA CONTEXTUAL DE CABLE / TRAMO SELECCIONADO (MISMA ALTURA) -->
+                        <div id="ui-barra-tramo" class="croq-sel-bar tramo-bar oculto">
+                            <div class="croq-tramo-bar-layout">
+                                <div class="croq-tramo-info-col">
+                                    <div style="min-width: 0;">
+                                        <div id="ui-tramo-titulo" style="font-size: 0.84rem; font-weight: 800; color: var(--ngc-warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tramo B1 → LL1</div>
+                                        <div id="ui-tramo-sub" class="croq-tramo-badge">Techo • C1 • 1,5 mm²</div>
+                                    </div>
+                                    <div id="ui-tramo-nota-preview" style="font-size: 0.69rem; color: var(--ngc-text-faded); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        Tocá "Vía" para alternar trazado o "Config." para sección y función.
+                                    </div>
+                                </div>
+                                
+                                <div class="croq-tramo-actions-col">
+                                    <button type="button" class="corp-btn-small" style="width: 100%;" onclick="ciclarViaTramoSeleccionado()" title="Cambiar trazado (Techo / Pared / Piso)">
+                                        <i class="fa-solid fa-route"></i> Cambiar Vía
+                                    </button>
+                                    <div style="display: flex; gap: 5px; width: 100%;">
+                                        <button type="button" class="corp-btn-small primary-action" style="flex: 1;" onclick="abrirModalEditarTramo()" title="Configurar recorrido, circuito y sección">
+                                            <i class="fa-solid fa-sliders"></i> Config.
+                                        </button>
+                                        <button type="button" class="corp-btn-small danger" onclick="eliminarTramoSeleccionado()" title="Eliminar tramo">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        
-                        <div style="display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end;">
-                            <button type="button" class="corp-btn-small" onclick="ciclarViaTramoSeleccionado()" title="Cambiar trazado (Techo / Pared / Piso)">
-                                <i class="fa-solid fa-route"></i> Vía
-                            </button>
-                            <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarTramo()" title="Configurar recorrido, circuito y sección">
-                                <i class="fa-solid fa-sliders"></i> Config.
-                            </button>
-                            <button type="button" class="corp-btn-small danger" onclick="eliminarTramoSeleccionado()" title="Eliminar tramo">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
+
                     </div>
+                    
 
                     <div id="ui-hint-plano" style="font-size: 0.72rem; color: var(--ngc-text-faded); margin-top: 6px; text-align: center;">
                         Modo Explorar: tocá una caja o cable para configurarlo. Activá <b>Mover</b> para arrastrar cajas.
