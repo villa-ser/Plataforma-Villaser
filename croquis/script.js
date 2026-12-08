@@ -3379,6 +3379,45 @@ function dibujarSimboloCroquis(el, x, y) {
 // ==========================================================================
 // RENDERIZADO GENERAL DE INTERFAZ, DOCK Y CAJÓN FULLSCREEN
 // ==========================================================================
+function actualizarDockCroquis(comp, elSel, trSel) {
+    const dock = document.getElementById('dockCroquisFlotante');
+    if (!dock) return;
+
+    const cantCajas = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos.length : 0;
+    const cantTramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos.length : 0;
+    const metrosCano = comp?.canoTotal ?? 0;
+
+    const tituloTxt = `Cómputo y Tramos (${cantTramos})`;
+    let subTxt = `${cantCajas} cajas • ${metrosCano} m caño`;
+    if (elSel) {
+        subTxt = `[${elSel.tag}] seleccionado • ${subTxt}`;
+    } else if (trSel) {
+        subTxt = `Tramo seleccionado • ${subTxt}`;
+    }
+
+    const elTit = document.getElementById('dockCroquisTitulo') || document.getElementById('txtDockComputoTitulo');
+    const elSub = document.getElementById('dockCroquisSub') || document.getElementById('txtDockComputoSub');
+
+    if (elTit) elTit.textContent = tituloTxt;
+    if (elSub) elSub.textContent = subTxt;
+
+    if (!elTit || !elSub) {
+        const btnPrincipal = dock.querySelector('.mat-dock-btn-lista, button:first-of-type');
+        if (btnPrincipal) {
+            btnPrincipal.innerHTML = `
+                <div style="display:flex; align-items:center; gap:9px; min-width:0; text-align:left;">
+                    <i class="fa-solid fa-calculator" style="font-size:1.05rem; flex-shrink:0;"></i>
+                    <div style="min-width:0;">
+                        <div style="font-size:0.84rem; font-weight:800; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(tituloTxt)}</div>
+                        <div style="font-size:0.72rem; opacity:0.9; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(subTxt)}</div>
+                    </div>
+                </div>
+                <i class="fa-solid fa-chevron-up" style="font-size:0.8rem; flex-shrink:0;"></i>
+            `;
+        }
+    }
+}
+
 function renderizarTodoCroquis() {
     actualizarBotonVista3D();
     actualizarBotonDeshacer();
