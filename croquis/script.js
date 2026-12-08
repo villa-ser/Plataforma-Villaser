@@ -2696,10 +2696,8 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         const pWL = proyectarPunto3D(W, L, 0, geom);
         const p0L = proyectarPunto3D(0, L, 0, geom);
 
-        // Superficie del piso (Z = 0)
         s += `<polygon points="${p00.px},${p00.py} ${pW0.px},${pW0.py} ${pWL.px},${pWL.py} ${p0L.px},${p0L.py}" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>`;
 
-        // Grilla cada 0.50 m proyectada sobre el piso
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const g1 = proyectarPunto3D(gx, 0, 0, geom);
             const g2 = proyectarPunto3D(gx, L, 0, geom);
@@ -2711,13 +2709,11 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             s += `<line x1="${g1.px}" y1="${g1.py}" x2="${g2.px}" y2="${g2.py}" stroke="#e2e8f0" stroke-width="1"/>`;
         }
 
-        // Aristas verticales de las 4 esquinas (de techo a piso)
         s += `<line x1="${ox}" y1="${oy}" x2="${p00.px}" y2="${p00.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
         s += `<line x1="${ox + roomW}" y1="${oy}" x2="${pW0.px}" y2="${pW0.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
         s += `<line x1="${ox + roomW}" y1="${oy + roomH}" x2="${pWL.px}" y2="${pWL.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
         s += `<line x1="${ox}" y1="${oy + roomH}" x2="${p0L.px}" y2="${p0L.py}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
     } else {
-        // Grilla auxiliar 2D cada 0.50 m
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const px = ox + gx * scale;
             s += `<line x1="${px}" y1="${oy}" x2="${px}" y2="${oy + roomH}" stroke="#f1f5f9" stroke-width="1"/>`;
@@ -2740,7 +2736,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     s += `<line x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
     s += `<text x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
 
-    // Aberturas (Puertas y Ventanas en 3D sobre muro o en Planta 2D)
+    // Aberturas
     (estadoCroquis.aberturas || []).forEach(ab => {
         const maxMuro = (ab.pared === 'NORTE' || ab.pared === 'SUR') ? W : L;
         const lenM = Math.min(ab.ancho, maxMuro);
@@ -2828,7 +2824,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         }
     });
 
-    // Tramos de cañería proyectados en 3D o 2D (interactivos)
+    // Tramos de cañería proyectados en 3D o 2D (interactivos + curvatura flexible en TECHO)
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
         const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
@@ -2887,11 +2883,15 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             }
 
             const esRecto = via === 'CABLE_CANAL' || a.tipo === 'CODO_CANERIA' || b.tipo === 'CODO_CANERIA';
+            const curvaFactor = esRecto
+                ? 0
+                : (typeof tr.curva === 'number' && !Number.isNaN(tr.curva) ? tr.curva : 0.12);
+
             const ptMid = proyectarPunto3D((a.x + b.x) / 2, (a.y + b.y) / 2, zPlano, geom);
             const dx = pPlanoB.px - pPlanoA.px;
             const dy = pPlanoB.py - pPlanoA.py;
-            const cx = esRecto ? ptMid.px : (ptMid.px - dy * 0.12);
-            const cy = esRecto ? ptMid.py : (ptMid.py + dx * 0.12);
+            const cx = esRecto ? ptMid.px : (ptMid.px - dy * curvaFactor);
+            const cy = esRecto ? ptMid.py : (ptMid.py + dx * curvaFactor);
             const dTramo = esRecto
                 ? `M ${pPlanoA.px} ${pPlanoA.py} L ${pPlanoB.px} ${pPlanoB.py}`
                 : `M ${pPlanoA.px} ${pPlanoA.py} Q ${cx} ${cy} ${pPlanoB.px} ${pPlanoB.py}`;
@@ -2901,12 +2901,26 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             }
             s += `<path d="${dTramo}" fill="none" stroke="${strokeColor}" stroke-width="${esTramoSel ? '2.6' : '1.8'}" ${dash}/>`;
             s += `<path d="${dTramo}" fill="none" stroke="transparent" stroke-width="16"/>`;
+
+            // Manejador interactivo en el vértice de la curva cuando el tramo TECHO está seleccionado
+            if (esTramoSel && via === 'TECHO' && !esRecto) {
+                const apexX = 0.25 * pPlanoA.px + 0.5 * cx + 0.25 * pPlanoB.px;
+                const apexY = 0.25 * pPlanoA.py + 0.5 * cy + 0.25 * pPlanoB.py;
+                if (tr.fijado) {
+                    s += `<circle cx="${apexX.toFixed(1)}" cy="${apexY.toFixed(1)}" r="5.5" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>`;
+                    s += `<circle cx="${apexX.toFixed(1)}" cy="${apexY.toFixed(1)}" r="2" fill="#d97706"/>`;
+                } else {
+                    s += `<circle cx="${apexX.toFixed(1)}" cy="${apexY.toFixed(1)}" r="11" fill="rgba(35, 116, 225, 0.18)" stroke="#2374E1" stroke-width="1.2" stroke-dasharray="2,2"/>`;
+                    s += `<circle cx="${apexX.toFixed(1)}" cy="${apexY.toFixed(1)}" r="5.5" fill="#ffffff" stroke="#2374E1" stroke-width="2"/>`;
+                    s += `<circle cx="${apexX.toFixed(1)}" cy="${apexY.toFixed(1)}" r="18" fill="transparent"/>`;
+                }
+            }
         }
 
         s += `</g>`;
     });
 
-    // Cotas dinámicas del elemento seleccionado (X, Y y caída vertical Z en 3D)
+    // Cotas dinámicas del elemento seleccionado
     if (mostrarSeleccion && elementoSeleccionadoId) {
         const sel = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
         if (sel) {
@@ -2932,7 +2946,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         }
     }
 
-        // 1. Recolectar segmentos proyectados de tramos para evitar que las etiquetas los pisen
+    // 1. Recolectar segmentos proyectados (incluyendo el arco real) para evitar que las etiquetas los pisen
     const segmentosTramosPx = [];
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
@@ -2951,11 +2965,26 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             const zPlano = via === 'CONTRAPISO' ? 0 : (via === 'CABLE_CANAL' ? (zA + zB) / 2 : H);
             const pA = proyectarPunto3D(a.x, a.y, zPlano, geom);
             const pB = proyectarPunto3D(b.x, b.y, zPlano, geom);
-            segmentosTramosPx.push({ x1: pA.px, y1: pA.py, x2: pB.px, y2: pB.py });
+            const esRectoSeg = via === 'CABLE_CANAL' || a.tipo === 'CODO_CANERIA' || b.tipo === 'CODO_CANERIA';
+            const curvaSeg = esRectoSeg ? 0 : (typeof tr.curva === 'number' && !Number.isNaN(tr.curva) ? tr.curva : 0.12);
+            const ctrlX = (pA.px + pB.px) / 2 - (pB.py - pA.py) * curvaSeg;
+            const ctrlY = (pA.py + pB.py) / 2 + (pB.px - pA.px) * curvaSeg;
+
+            let prevPt = pA;
+            for (let step = 1; step <= 4; step++) {
+                const t = step / 4;
+                const mt = 1 - t;
+                const curPt = {
+                    px: mt * mt * pA.px + 2 * mt * t * ctrlX + t * t * pB.px,
+                    py: mt * mt * pA.py + 2 * mt * t * ctrlY + t * t * pB.py
+                };
+                segmentosTramosPx.push({ x1: prevPt.px, y1: prevPt.py, x2: curPt.px, y2: curPt.py });
+                prevPt = curPt;
+            }
         }
     });
 
-    // 2. Dibujo de símbolos normalizados proyectados (sin etiquetas aún)
+    // 2. Dibujo de símbolos normalizados proyectados
     const nodosProyectados = [];
     (estadoCroquis.elementos || []).forEach(el => {
         const pt = proyectarPunto3D(el.x, el.y, el.z ?? 0, geom);
@@ -2973,10 +3002,10 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `</g>`;
     });
 
-    // 3. Capa superior independiente de etiquetas con evasión de tramos y colisiones
+    // 3. Capa superior independiente de etiquetas
     s += dibujarCapaEtiquetasCroquis(nodosProyectados, segmentosTramosPx, vbW, vbH);
 
-    // Leyenda inferior en dos renglones centrados
+    // Leyenda inferior
     const centroPlanoX = ox + (roomW / 2);
     const yLinea1 = oy + roomH + 22;
     const yLinea2 = oy + roomH + 38;
@@ -2990,7 +3019,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     s += `</svg>`;
     return s;
 }
-
+                                    
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
