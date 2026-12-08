@@ -88,6 +88,23 @@
             opacity: 0.42;
             pointer-events: none;
         }
+
+                /* Referencias de color para medidas en forma de L */
+        label.croq-ref-w  { color: #60a5fa !important; }
+        label.croq-ref-l  { color: #34d399 !important; }
+        label.croq-ref-w2 { color: #fb923c !important; }
+        label.croq-ref-l2 { color: #c084fc !important; }
+
+        [data-theme="light"] label.croq-ref-w  { color: #1d4ed8 !important; }
+        [data-theme="light"] label.croq-ref-l  { color: #047857 !important; }
+        [data-theme="light"] label.croq-ref-w2 { color: #c2410c !important; }
+        [data-theme="light"] label.croq-ref-l2 { color: #7e22ce !important; }
+
+        input.croq-ref-w  { border-color: #3b82f6 !important; border-left-width: 4px !important; }
+        input.croq-ref-l  { border-color: #10b981 !important; border-left-width: 4px !important; }
+        input.croq-ref-w2 { border-color: #f97316 !important; border-left-width: 4px !important; }
+        input.croq-ref-l2 { border-color: #a855f7 !important; border-left-width: 4px !important; }
+        
         </style>
 </head>
 <body>
@@ -983,17 +1000,17 @@
                     <i class="fa-solid fa-up-down"></i> Invertir Arriba ↕ Abajo
                 </button>
             </div>
-
             <div class="row-group-stretch" style="margin-bottom: 4px;">
                 <div class="flex-1">
-                    <label>Ancho Brazo X2 (m)</label>
+                    <label id="lblAmbAnchoAla">Ancho Brazo X2 (m)</label>
                     <input type="number" id="ambAnchoAla" class="corp-input" step="0.05" min="0.60" max="24" value="1.80" oninput="actualizarPreviewModalAmbiente()">
                 </div>
                 <div class="flex-1">
-                    <label>Largo Brazo Y2 (m)</label>
+                    <label id="lblAmbLargoAla">Largo Brazo Y2 (m)</label>
                     <input type="number" id="ambLargoAla" class="corp-input" step="0.05" min="0.60" max="24" value="1.60" oninput="actualizarPreviewModalAmbiente()">
                 </div>
             </div>
+            
             <div id="txtResumenQuiebreL" style="font-size: 0.72rem; color: var(--ngc-text-faded); text-align: center; margin-top: 4px;">
                 Tramos restantes: 1,70 m × 1,60 m
             </div>
