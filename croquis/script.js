@@ -228,7 +228,7 @@ function crearPlantillaDormitorio() {
 
 let estadoCroquis = crearPlantillaDormitorio();
 let historialCroquis = [];
-let modoInteraccion = window.innerWidth < 992 ? 'explorar' : 'mover';
+let modoInteraccion = 'mover';
 let modoVista3D = true;
 let elementoSeleccionadoId = null;
 let tramoSeleccionadoId = null;
@@ -2225,8 +2225,8 @@ function aplicarTransformZoomPlano() {
 
     const svg = document.querySelector('#ui-svg-croquis svg');
     if (svg) {
-        svg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomCanvas})`;
         svg.style.transformOrigin = 'center center';
+        svg.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoomCanvas})`;
     }
 }
 
@@ -2234,42 +2234,32 @@ function inicializarZoomTactilPlano() {
     const wrap = document.getElementById('croquis-canvas-wrap');
     if (!wrap) return;
 
+    const punterosActivos = new Map();
     let distPinchInicial = 0;
     let zoomPinchInicial = 1;
 
-    wrap.addEventListener('touchstart', e => {
-        if (e.touches.length === 2) {
-            e.preventDefault();
-            paneandoLienzo = false;
-            arrastrandoId = null;
-            distPinchInicial = Math.hypot(
-                e.touches[0].clientX - e.touches[1].clientX,
-                e.touches[0].clientY - e.touches[1].clientY
-            );
-            zoomPinchInicial = zoomCanvas;
-        }
-    }, { passive: false });
-
     wrap.addEventListener('touchmove', e => {
-        if (e.touches.length === 2 && distPinchInicial > 0) {
-            e.preventDefault();
-            const distActual = Math.hypot(
-                e.touches[0].clientX - e.touches[1].clientX,
-                e.touches[0].clientY - e.touches[1].clientY
-            );
-            zoomCanvas = Math.max(0.7, Math.min(2.4, +(zoomPinchInicial * (distActual / distPinchInicial)).toFixed(2)));
-            aplicarTransformZoomPlano();
-        }
+        e.preventDefault();
     }, { passive: false });
-
-    wrap.addEventListener('touchend', () => {
-        distPinchInicial = 0;
-    });
 
     wrap.addEventListener('pointerdown', e => {
-        if (arrastrandoId) return;
-        if (modoInteraccion === 'explorar' && e.pointerType === 'touch') return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        punterosActivos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try {
+            wrap.setPointerCapture(e.pointerId);
+        } catch (_) {}
+
+        if (punterosActivos.size === 2) {
+            paneandoLienzo = false;
+            arrastrandoId = null;
+            const pts = Array.from(punterosActivos.values());
+            distPinchInicial = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            zoomPinchInicial = zoomCanvas;
+            return;
+        }
+
+        if (arrastrandoId) return;
 
         paneandoLienzo = true;
         panInicioX = e.clientX - panX;
@@ -2278,6 +2268,21 @@ function inicializarZoomTactilPlano() {
     });
 
     wrap.addEventListener('pointermove', e => {
+        if (punterosActivos.has(e.pointerId)) {
+            punterosActivos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        if (punterosActivos.size === 2) {
+            const pts = Array.from(punterosActivos.values());
+            const distActual = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            if (distPinchInicial > 0) {
+                zoomCanvas = Math.max(0.7, Math.min(2.4, +(zoomPinchInicial * (distActual / distPinchInicial)).toFixed(2)));
+                aplicarTransformZoomPlano();
+            }
+            ignorarClickLienzo = true;
+            return;
+        }
+
         if (arrastrandoId) {
             const svg = wrap.querySelector('svg');
             if (!svg) return;
@@ -2332,7 +2337,7 @@ function inicializarZoomTactilPlano() {
         if (paneandoLienzo) {
             const nx = e.clientX - panInicioX;
             const ny = e.clientY - panInicioY;
-            if (Math.hypot(nx - panX, ny - panY) > 3) {
+            if (Math.hypot(nx - panX, ny - panY) > 4) {
                 ignorarClickLienzo = true;
             }
             panX = nx;
@@ -2341,7 +2346,28 @@ function inicializarZoomTactilPlano() {
         }
     });
 
-    const finalizarArrastre = () => {
+    const finalizarArrastre = e => {
+        if (e && punterosActivos.has(e.pointerId)) {
+            punterosActivos.delete(e.pointerId);
+            try {
+                if (wrap.hasPointerCapture && wrap.hasPointerCapture(e.pointerId)) {
+                    wrap.releasePointerCapture(e.pointerId);
+                }
+            } catch (_) {}
+        }
+
+        if (punterosActivos.size === 1) {
+            const restante = Array.from(punterosActivos.values())[0];
+            distPinchInicial = 0;
+            paneandoLienzo = true;
+            panInicioX = restante.x - panX;
+            panInicioY = restante.y - panY;
+            wrap.classList.add('is-panning');
+            return;
+        }
+
+        distPinchInicial = 0;
+
         if (arrastrandoId) {
             ignorarClickLienzo = true;
             if (arrastreMovio && arrastreSnapshotPendiente) {
@@ -2352,25 +2378,29 @@ function inicializarZoomTactilPlano() {
             arrastreMovio = false;
             guardarEstadoLocal(true);
         }
+
         if (paneandoLienzo) {
             paneandoLienzo = false;
             wrap.classList.remove('is-panning');
         }
     };
+
     wrap.addEventListener('pointerup', finalizarArrastre);
     wrap.addEventListener('pointercancel', finalizarArrastre);
-}
+                }
+
 
 function alTocarElementoSVG(evt, id) {
-    evt.stopPropagation();
-    ignorarClickLienzo = true;
-
     if (elementoPendienteColocar) {
+        evt.stopPropagation();
+        ignorarClickLienzo = true;
         colocarElementoEnCoordenada(evt.clientX, evt.clientY);
         return;
     }
 
     if (modoInteraccion === 'conectar') {
+        evt.stopPropagation();
+        ignorarClickLienzo = true;
         if (!origenConexionId) {
             origenConexionId = id;
             elementoSeleccionadoId = id;
@@ -2395,6 +2425,8 @@ function alTocarElementoSVG(evt, id) {
 
     const elTocado = estadoCroquis.elementos.find(e => e.id === id);
     if (modoInteraccion === 'mover' && elTocado && !elTocado.fijado) {
+        evt.stopPropagation();
+        ignorarClickLienzo = true;
         arrastrandoId = id;
         arrastreSnapshotPendiente = crearSnapshotCroquis();
         arrastreMovio = false;
