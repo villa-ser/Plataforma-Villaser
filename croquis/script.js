@@ -698,7 +698,7 @@ function actualizarBadgeNube() {
         badge.className = 'pres-cloud-pill local';
         badge.innerHTML = '<i class="fa-solid fa-mobile-screen"></i> Modo Local';
     } else if (nombreBorradorActual) {
-        badge.className = 'pres-cloud-pill saved';
+        badge.className = 'pres-cloud-pill synced';
         badge.innerHTML = '<i class="fa-solid fa-cloud-check"></i> Sincronizado';
     } else {
         badge.className = 'pres-cloud-pill ready';
