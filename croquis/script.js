@@ -992,6 +992,92 @@ async function importarAmbientePotencia(docId, ambIndex) {
 let draftFormaModal = 'RECT';
 let draftInvXModal = false;
 let draftInvYModal = false;
+let pasoMedidaAmbiente = 0.10; // Por defecto 10 cm (0.10 m)
+let timerRepeatMedida = null;
+let intervalRepeatMedida = null;
+
+function cambiarPasoMedidaAmbiente(paso) {
+    pasoMedidaAmbiente = paso === 0.01 ? 0.01 : 0.10;
+    const btn10 = document.getElementById('btnPasoMedida10');
+    const btn1 = document.getElementById('btnPasoMedida1');
+    if (btn10) btn10.className = pasoMedidaAmbiente === 0.10 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+    if (btn1)  btn1.className  = pasoMedidaAmbiente === 0.01 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+}
+
+function iniciarAjusteMedidaContinuo(inputId, direccion, evt) {
+    if (evt) {
+        if (evt.pointerType === 'mouse' && evt.button !== 0) return;
+        evt.preventDefault();
+    }
+    detenerAjusteMedidaContinuo();
+    ajustarMedidaAmbiente(inputId, direccion);
+
+    timerRepeatMedida = setTimeout(() => {
+        intervalRepeatMedida = setInterval(() => {
+            ajustarMedidaAmbiente(inputId, direccion);
+        }, 95);
+    }, 360);
+}
+
+function detenerAjusteMedidaContinuo() {
+    if (timerRepeatMedida) {
+        clearTimeout(timerRepeatMedida);
+        timerRepeatMedida = null;
+    }
+    if (intervalRepeatMedida) {
+        clearInterval(intervalRepeatMedida);
+        intervalRepeatMedida = null;
+    }
+}
+
+function ajustarMedidaAmbiente(inputId, direccion) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+
+    const inpW  = document.getElementById('ambAncho');
+    const inpL  = document.getElementById('ambLargo');
+    const inpW2 = document.getElementById('ambAnchoAla');
+    const inpL2 = document.getElementById('ambLargoAla');
+
+    const W = parseFloat(inpW?.value) || 3.50;
+    const L = parseFloat(inpL?.value) || 3.20;
+
+    let minVal = 1.20;
+    let maxVal = 25.00;
+
+    if (inputId === 'ambAnchoAla') {
+        minVal = 0.60;
+        maxVal = Math.max(0.60, +(W - 0.50).toFixed(2));
+    } else if (inputId === 'ambLargoAla') {
+        minVal = 0.60;
+        maxVal = Math.max(0.60, +(L - 0.50).toFixed(2));
+    }
+
+    const actual = parseFloat(inp.value) || minVal;
+    const raw = actual + (direccion * pasoMedidaAmbiente);
+    const redondeado = Math.round(raw * 100) / 100;
+    const clamped = Math.max(minVal, Math.min(maxVal, redondeado));
+
+    inp.value = clamped.toFixed(2);
+
+    // Si se reduce el ancho o largo total en modo L, ajustar los brazos para mantener el quiebre válido
+    if (draftFormaModal === 'L') {
+        if (inputId === 'ambAncho' && inpW2) {
+            const maxW2 = Math.max(0.60, +(clamped - 0.50).toFixed(2));
+            if ((parseFloat(inpW2.value) || 0) > maxW2) {
+                inpW2.value = maxW2.toFixed(2);
+            }
+        }
+        if (inputId === 'ambLargo' && inpL2) {
+            const maxL2 = Math.max(0.60, +(clamped - 0.50).toFixed(2));
+            if ((parseFloat(inpL2.value) || 0) > maxL2) {
+                inpL2.value = maxL2.toFixed(2);
+            }
+        }
+    }
+
+    actualizarPreviewModalAmbiente();
+}
 
 function abrirModalAmbiente() {
     draftFormaModal = estadoCroquis.forma === 'L' ? 'L' : 'RECT';
@@ -999,19 +1085,21 @@ function abrirModalAmbiente() {
     draftInvYModal = Boolean(estadoCroquis.invY);
 
     document.getElementById('ambNombre').value = estadoCroquis.nombre || 'Ambiente';
-    document.getElementById('ambAncho').value = estadoCroquis.ancho || 3.50;
-    document.getElementById('ambLargo').value = estadoCroquis.largo || 3.20;
-    document.getElementById('ambAnchoAla').value = estadoCroquis.anchoAla || +(estadoCroquis.ancho * 0.5).toFixed(2);
-    document.getElementById('ambLargoAla').value = estadoCroquis.largoAla || +(estadoCroquis.largo * 0.5).toFixed(2);
-    document.getElementById('ambAlto').value = estadoCroquis.alto || 2.60;
+    document.getElementById('ambAncho').value = (estadoCroquis.ancho || 3.50).toFixed(2);
+    document.getElementById('ambLargo').value = (estadoCroquis.largo || 3.20).toFixed(2);
+    document.getElementById('ambAnchoAla').value = (estadoCroquis.anchoAla || +(estadoCroquis.ancho * 0.5).toFixed(2)).toFixed(2);
+    document.getElementById('ambLargoAla').value = (estadoCroquis.largoAla || +(estadoCroquis.largo * 0.5).toFixed(2)).toFixed(2);
+    document.getElementById('ambAlto').value = (estadoCroquis.alto || 2.60).toFixed(2);
     document.getElementById('ambDesperdicio').value = String(estadoCroquis.desperdicio || 10);
     document.getElementById('ambCanoDiam').value = estadoCroquis.canoDiam || '3/4" (Ø 20mm)';
 
+    cambiarPasoMedidaAmbiente(0.10);
     seleccionarFormaAmbiente(draftFormaModal);
     document.getElementById('modalAmbiente').classList.remove('oculto');
 }
 
 function cerrarModalAmbiente() {
+    detenerAjusteMedidaContinuo();
     document.getElementById('modalAmbiente').classList.add('oculto');
 }
 
@@ -1028,18 +1116,18 @@ function seleccionarFormaAmbiente(forma) {
     const lblW2 = document.getElementById('lblAmbAnchoAla');
     const lblL2 = document.getElementById('lblAmbLargoAla');
 
-    const inpW  = document.getElementById('ambAncho');
-    const inpL  = document.getElementById('ambLargo');
-    const inpW2 = document.getElementById('ambAnchoAla');
-    const inpL2 = document.getElementById('ambLargoAla');
+    const wrapW  = document.getElementById('wrapAmbAncho');
+    const wrapL  = document.getElementById('wrapAmbLargo');
+    const wrapW2 = document.getElementById('wrapAmbAnchoAla');
+    const wrapL2 = document.getElementById('wrapAmbLargoAla');
 
     if (lblW) lblW.innerText = esL ? 'Ancho Total X (m)' : 'Ancho X (m)';
     if (lblL) lblL.innerText = esL ? 'Largo Total Y (m)' : 'Largo Y (m)';
 
-    [lblW, inpW].forEach(el => el?.classList.toggle('croq-ref-w', esL));
-    [lblL, inpL].forEach(el => el?.classList.toggle('croq-ref-l', esL));
-    [lblW2, inpW2].forEach(el => el?.classList.toggle('croq-ref-w2', esL));
-    [lblL2, inpL2].forEach(el => el?.classList.toggle('croq-ref-l2', esL));
+    [lblW, wrapW].forEach(el => el?.classList.toggle('croq-ref-w', esL));
+    [lblL, wrapL].forEach(el => el?.classList.toggle('croq-ref-l', esL));
+    [lblW2, wrapW2].forEach(el => el?.classList.toggle('croq-ref-w2', esL));
+    [lblL2, wrapL2].forEach(el => el?.classList.toggle('croq-ref-l2', esL));
 
     if (esL) actualizarPreviewModalAmbiente();
 }
@@ -1175,7 +1263,6 @@ function guardarConfigAmbiente() {
         else el.z = Math.min(estadoCroquis.alto, Math.max(0, el.z ?? 1.10));
     });
 
-    // Mantener solo aberturas que sigan existiendo en los muros activos
     estadoCroquis.aberturas = (estadoCroquis.aberturas || []).filter(ab => idsMurosValidos.has(ab.pared));
 
     cerrarModalAmbiente();
