@@ -2402,8 +2402,8 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         svg += `</g>`;
     }
 
-    // Aberturas (Puertas y Ventanas sobre cualquiera de los 4 o 6 muros)
-    (estadoCroquis.aberturas || []).forEach(ab => {
+    // Aberturas (Puertas y Ventanas interactivas sobre cualquiera de los 4 o 6 muros)
+    (estadoCroquis.aberturas || []).forEach((ab, abIdx) => {
         const muro = pol.muros.find(m => m.id === ab.pared);
         if (!muro || muro.longitud <= 0.1) return;
 
@@ -2418,6 +2418,12 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         const y2 = muro.y1 + uy * (offM + lenM);
         const ancPx = lenM * scale;
         const esVentana = ab.tipo === 'VENTANA' || ab.tipo === 'VENTANUCO';
+
+        if (mostrarSeleccion) {
+            svg += `<g style="cursor: pointer;" onpointerdown="alTocarAberturaSVG(evt, ${abIdx})">`;
+        } else {
+            svg += `<g>`;
+        }
 
         if (modoVista3D) {
             if (esVentana) {
@@ -2480,6 +2486,15 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 }
             }
         }
+
+        if (mostrarSeleccion) {
+            const hx1 = ox + x1 * scale;
+            const hy1 = oy + y1 * scale;
+            const hx2 = ox + x2 * scale;
+            const hy2 = oy + y2 * scale;
+            svg += `<line x1="${hx1}" y1="${hy1}" x2="${hx2}" y2="${hy2}" stroke="transparent" stroke-width="18" stroke-linecap="round"/>`;
+        }
+        svg += `</g>`;
     });
 
     // Cotas exteriores
@@ -2638,7 +2653,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         svg += `</g>`;
     });
 
-     // Cotas dinámicas del elemento seleccionado
+    // Cotas dinámicas del elemento seleccionado
     if (mostrarSeleccion && elementoSeleccionadoId) {
         const sel = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
         if (sel) {
@@ -2706,7 +2721,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
     svg += `</svg>`;
     return svg;
-}
+                                            }
        
 function dibujarSimboloCroquis(el, x, y) {
     const rot = el.rot || 0;
