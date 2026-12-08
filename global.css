@@ -4795,3 +4795,12 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     gap: 8px;
     margin-bottom: 10px;
 }
+
+/* Estado activo cuando se eligió un punto y se espera el toque en el croquis */
+.croq-ribbon-item.is-placing,
+.croq-pinned-btn.is-placing {
+    border-color: var(--ngc-neon) !important;
+    background: rgba(35, 116, 225, 0.18) !important;
+    color: var(--ngc-neon) !important;
+    box-shadow: 0 0 0 2px rgba(35, 116, 225, 0.25);
+}
