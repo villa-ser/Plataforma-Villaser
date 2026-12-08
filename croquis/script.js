@@ -1386,31 +1386,86 @@ function alTocarAberturaSVG(evt, idx) {
     abrirModalAbertura(idx);
 }
 
-function agregarElementoRapido(tipo) {
-    registrarHistorialCroquis();
-    const preset = PRESETS_ELEMENTOS[tipo] || PRESETS_ELEMENTOS.TOMA_10A;
-    const tag = generarSiguienteTag(preset.prefijo);
-    const z = tipo === 'BOCA_TECHO' ? estadoCroquis.alto : preset.zDefault;
-    const pol = obtenerGeometriaPoligonoAmbiente();
+function actualizarBotonesColocacionPendiente() {
+    document.querySelectorAll('[data-tipo-punto]').forEach(btn => {
+        btn.classList.toggle('is-placing', btn.dataset.tipoPunto === elementoPendienteColocar);
+    });
+}
 
-    let x = redondear05(pol.W / 2);
-    let y = redondear05(pol.L / 2);
+function cancelarColocacionElemento(silencioso = false) {
+    if (!elementoPendienteColocar) return;
+    elementoPendienteColocar = null;
+    actualizarBotonesColocacionPendiente();
+    sincronizarControlesModoInteraccion();
+    if (!silencioso) mostrarToast('Cancelado', 'Se canceló la ubicación del punto.');
+}
+
+function agregarElementoRapido(tipo) {
+    cerrarAcordeonRibbon();
+
+    // Si vuelve a tocar el mismo botón, cancela la colocación pendiente
+    if (elementoPendienteColocar === tipo) {
+        cancelarColocacionElemento(false);
+        return;
+    }
+
+    elementoPendienteColocar = tipo;
+    origenConexionId = null;
+    arrastrandoId = null;
+    actualizarBotonesColocacionPendiente();
+    sincronizarControlesModoInteraccion();
+
+    const preset = PRESETS_ELEMENTOS[tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+    mostrarToast('Ubicar en Croquis', `Tocá en el plano dónde colocar: ${preset.nombre}.`);
+}
+
+function colocarElementoEnCoordenada(clientX, clientY) {
+    const tipo = elementoPendienteColocar;
+    if (!tipo) return;
+
+    const wrap = document.getElementById('croquis-canvas-wrap');
+    const svg = wrap?.querySelector('svg');
+    if (!svg) return;
+
+    const rect = svg.getBoundingClientRect();
+    const vbW = 500;
+    const vbH = 490;
+    const px = ((clientX - rect.left) / rect.width) * vbW;
+    const py = ((clientY - rect.top) / rect.height) * vbH;
+
+    const geom = calcularGeometriaPlano(vbW, vbH);
+    const preset = PRESETS_ELEMENTOS[tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+    const z = tipo === 'BOCA_TECHO' ? estadoCroquis.alto : preset.zDefault;
+
+    const f = modoVista3D ? factorEscalaPerspectiva3D(z) : 1;
+    const cx = geom.ox + geom.roomW / 2;
+    const cy = geom.oy + geom.roomH / 2;
+    const planoX = cx + (px - cx) / f;
+    const planoY = cy + (py - cy) / f;
+
+    const rx = Math.max(0, Math.min(estadoCroquis.ancho, (planoX - geom.ox) / geom.scale));
+    const ry = Math.max(0, Math.min(estadoCroquis.largo, (planoY - geom.oy) / geom.scale));
+
+    let x = rx;
+    let y = ry;
     let muro = 'TECHO';
     let rot = 0;
 
     if (preset.pared) {
-        const m = pol.muros[estadoCroquis.elementos.length % pol.muros.length];
-        const frac = 0.35 + ((estadoCroquis.elementos.length % 3) * 0.15);
-        x = redondear05(m.x1 + (m.x2 - m.x1) * frac);
-        y = redondear05(m.y1 + (m.y2 - m.y1) * frac);
-        muro = m.id;
-        rot = m.rot;
+        const snap = ajustarAParedCercana(rx, ry, 0.05);
+        x = snap.x;
+        y = snap.y;
+        muro = snap.muro;
+        rot = snap.rot;
     } else {
-        const pt = clampPuntoEnAmbiente(x, y, 0.05);
+        const pt = clampPuntoEnAmbiente(rx, ry, 0.05);
         x = pt.x;
         y = pt.y;
+        muro = tipo === 'CODO_CANERIA' ? 'LOSA / RECTA' : 'TECHO';
     }
 
+    registrarHistorialCroquis();
+    const tag = generarSiguienteTag(preset.prefijo);
     const nuevo = {
         id: 'el_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         tag,
@@ -1421,15 +1476,19 @@ function agregarElementoRapido(tipo) {
         muro,
         rot,
         circ: preset.circ,
+        fijado: false,
         nota: ''
     };
 
     estadoCroquis.elementos.push(nuevo);
+    elementoPendienteColocar = null;
     elementoSeleccionadoId = nuevo.id;
     tramoSeleccionadoId = null;
+
+    actualizarBotonesColocacionPendiente();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
-    mostrarToast('Punto Agregado', `[${tag}] ${preset.nombre} ubicado en ${muro}.`);
+    mostrarToast('Punto Ubicado', `[${tag}] ${preset.nombre} agregado en (${x.toFixed(2)}m, ${y.toFixed(2)}m).`);
 }
 
 function duplicarElementoSeleccionado() {
