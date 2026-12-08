@@ -1000,16 +1000,18 @@
             </div>
         </div>
 
-        <!-- SELECTOR GLOBAL DE PASO PARA LAS MEDIDAS (10 CM / 1 CM) -->
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 6px 10px;">
-            <span style="font-size: 0.76rem; font-weight: 700; color: var(--ngc-text-faded);">
-                <i class="fa-solid fa-arrows-left-right-to-line corp-accent-color"></i> Paso botones (− / +):
+        <!-- SELECTOR GLOBAL DE PASO PARA LAS MEDIDAS (50 CM / 10 CM / 1 CM) -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 6px 8px;">
+            <span style="font-size: 0.74rem; font-weight: 700; color: var(--ngc-text-faded); white-space: nowrap;">
+                <i class="fa-solid fa-arrows-left-right-to-line corp-accent-color"></i> Paso:
             </span>
-            <div style="display: flex; gap: 5px;">
-                <button type="button" id="btnPasoMedida10" class="corp-btn-small primary-action" style="padding: 4px 10px; font-size: 0.74rem;" onclick="cambiarPasoMedidaAmbiente(0.10)">10 cm</button>
-                <button type="button" id="btnPasoMedida1" class="corp-btn-small" style="padding: 4px 10px; font-size: 0.74rem;" onclick="cambiarPasoMedidaAmbiente(0.01)">1 cm</button>
+            <div style="display: flex; gap: 4px;">
+                <button type="button" id="btnPasoMedida50" class="corp-btn-small" style="padding: 4px 8px; font-size: 0.73rem;" onclick="cambiarPasoMedidaAmbiente(0.50)">50 cm</button>
+                <button type="button" id="btnPasoMedida10" class="corp-btn-small primary-action" style="padding: 4px 8px; font-size: 0.73rem;" onclick="cambiarPasoMedidaAmbiente(0.10)">10 cm</button>
+                <button type="button" id="btnPasoMedida1" class="corp-btn-small" style="padding: 4px 8px; font-size: 0.73rem;" onclick="cambiarPasoMedidaAmbiente(0.01)">1 cm</button>
             </div>
         </div>
+        
 
         <div class="row-group-stretch">
             <div class="flex-1">
