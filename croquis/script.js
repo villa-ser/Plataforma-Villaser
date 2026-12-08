@@ -2305,13 +2305,18 @@ function alTocarElementoSVG(evt, id) {
     evt.stopPropagation();
     ignorarClickLienzo = true;
 
+    if (elementoPendienteColocar) {
+        colocarElementoEnCoordenada(evt.clientX, evt.clientY);
+        return;
+    }
+
     if (modoInteraccion === 'conectar') {
         if (!origenConexionId) {
             origenConexionId = id;
             elementoSeleccionadoId = id;
             tramoSeleccionadoId = null;
             renderizarTodoCroquis();
-            mostrarToast('Origen Seleccionado', 'Ahora tocá la caja de destino.');
+            mostrarToast('Origen Seleccionado', 'Ahora tocá la caja o codo de destino.');
         } else if (origenConexionId === id) {
             origenConexionId = null;
             renderizarTodoCroquis();
