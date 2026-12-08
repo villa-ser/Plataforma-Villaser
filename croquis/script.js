@@ -1757,10 +1757,9 @@ function guardarTramoManual() {
 }
 
 function alTocarTramoSVG(evt, id) {
-    evt.stopPropagation();
-    ignorarClickLienzo = true;
-
     if (elementoPendienteColocar) {
+        evt.stopPropagation();
+        ignorarClickLienzo = true;
         colocarElementoEnCoordenada(evt.clientX, evt.clientY);
         return;
     }
