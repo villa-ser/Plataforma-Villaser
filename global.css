@@ -73,12 +73,22 @@ body {
 
 label { font-size: 0.8rem; color: var(--ngc-text-faded); font-weight: 600; margin-bottom: 6px; display: block; }
 .row-group { margin-bottom: 12px; width: 100%; }
-.row-group-stretch { display: flex; gap: 10px; margin-bottom: 12px; align-items: stretch; }
-.flex-1 { flex: 1; }
+.row-group-stretch { display: flex; gap: 10px; margin-bottom: 12px; align-items: stretch; width: 100%; }
+.row-group-stretch > * { min-width: 0; }
+.flex-1 { flex: 1; min-width: 0; }
 
 /* INPUTS (Letras más chicas, más aire) */
 .corp-input { width: 100%; padding: 14px 12px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; color: var(--ngc-text-main); font-size: 0.85rem; outline: none; font-family: inherit; }
 .corp-input:focus { border-color: var(--ngc-neon); }
+select.corp-input {
+    max-width: 100%;
+    min-width: 0;
+    padding-right: 30px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .corp-input-tabla { width: 75px; padding: 14px 12px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; color: var(--ngc-text-main); font-size: 0.85rem; outline: none; font-family: inherit; }
 
 textarea.corp-input { resize: vertical; }
@@ -126,9 +136,9 @@ textarea.corp-input { resize: vertical; }
 .total-display { margin-top: 15px; background: var(--ngc-glass); padding: 12px; border-radius: 8px; text-align: right; font-size: 1.2rem; font-weight: bold; color: var(--ngc-text-main); border: 1px solid var(--ngc-privacy-border); }
 
 /* MODALES CORPORATIVOS ESTANDARIZADOS */
-.modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.65); z-index: 10000; display: flex; justify-content: center; align-items: center; padding: 15px; }
-.corp-modal-card { background: var(--ngc-glass); border: var(--ngc-border-glass); border-radius: 12px; width: 100%; max-width: 400px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
-.corp-modal-card h3 { color: var(--ngc-text-main); margin: 0 0 10px 0; font-size: 1.2rem; text-align: center; display:flex; align-items:center; justify-content:center; gap:8px;}
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.65); z-index: 10000; display: flex; justify-content: center; align-items: center; padding: 12px; box-sizing: border-box; }
+.corp-modal-card { background: var(--ngc-glass); border: var(--ngc-border-glass); border-radius: 12px; width: 100%; max-width: 400px; max-height: 90dvh; overflow-y: auto; overflow-x: hidden; padding: 20px 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); box-sizing: border-box; }
+.corp-modal-card h3 { color: var(--ngc-text-main); margin: 0 0 10px 0; font-size: 1.15rem; text-align: center; display:flex; align-items:center; justify-content:center; gap:8px;}
 .corp-modal-card p { color: var(--ngc-text-faded); font-size: 0.9rem; line-height: 1.5; margin-bottom: 20px; text-align: center;}
 .corp-modal-icon { font-size: 2.5rem; color: var(--ngc-neon); margin-bottom: 15px; display:block; text-align:center;}
 .corp-modal-actions { display: flex; flex-direction: column; gap: 10px; }
@@ -142,9 +152,11 @@ textarea.corp-input { resize: vertical; }
     -webkit-overflow-scrolling: touch; /* Activa el comportamiento táctil nativo */
 }
 
-.modal-list-item { background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
-.modal-list-item h4 { margin: 0; font-size: 0.95rem; color: var(--ngc-text-main); }
-.modal-list-item small { color: var(--ngc-text-faded); font-size: 0.75rem; }
+.modal-list-item { background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); padding: 10px 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.modal-list-item > div:first-child { flex: 1; min-width: 0; }
+.modal-list-item h4 { margin: 0; font-size: 0.9rem; color: var(--ngc-text-main); word-break: break-word; }
+.modal-list-item small { color: var(--ngc-text-faded); font-size: 0.75rem; display: block; word-break: break-word; }
+.modal-list-item.is-editing { border-color: var(--ngc-neon); background: rgba(35, 116, 225, 0.12); }
 
 /* TOAST CORPORATIVO */
 .toast-corp { position: fixed; top: 20px; right: -300px; background: var(--ngc-glass); border: 1px solid var(--success-green); border-left: 5px solid var(--success-green); border-radius: 8px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 10001; transition: right 0.3s ease; }
