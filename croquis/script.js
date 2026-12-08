@@ -1982,6 +1982,7 @@ function calcularLongitudTramo25D(tramo) {
 }
 
 function calcularComputo25D() {
+    // Si existen materiales editados/reemplazados desde el módulo Materiales, priorizarlos
     if (
         typeof materialesEditadosDesdeCatalogo !== 'undefined' &&
         Array.isArray(materialesEditadosDesdeCatalogo) &&
@@ -1998,56 +1999,81 @@ function calcularComputo25D() {
         return { canoNeto: canoTotal, canoTotal, items: itemsAdaptados };
     }
 
+    if (
+        Array.isArray(estadoCroquis.itemsPersonalizados) &&
+        estadoCroquis.itemsPersonalizados.length > 0
+    ) {
+        const canoItem = estadoCroquis.itemsPersonalizados.find(i => (i.desc || '').toLowerCase().includes('caño'));
+        const canoTotal = canoItem ? Number(canoItem.cant || 0) : 0;
+        return {
+            canoNeto: canoTotal,
+            canoTotal,
+            items: estadoCroquis.itemsPersonalizados,
+            editadoEnMateriales: true
+        };
+    }
+
     const factorDesp = 1 + ((estadoCroquis.desperdicio || 10) / 100);
     let canoNeto = 0;
+    let canoRectoNeto = 0;
 
-    const seccionesSoportadas = ['1.5', '2.5', '4', '6', '10'];
-    const cablesPorSeccion = {};
-    seccionesSoportadas.forEach(s => {
-        cablesPorSeccion[s] = { f: 0, n: 0, pe: 0, ret: 0 };
-    });
+    // Acumuladores de conductores (en metros netos)
+    const cables = {
+        f15: 0, n15: 0, pe15: 0, ret15: 0,
+        f25: 0, n25: 0, pe25: 0,
+        f40: 0, n40: 0, pe40: 0,
+        f60: 0, n60: 0, pe60: 0
+    };
 
-    estadoCroquis.tramos.forEach(tr => {
+    (estadoCroquis.tramos || []).forEach(tr => {
         const L = calcularLongitudTramo25D(tr);
         if (L <= 0) return;
-        canoNeto += L;
-        const Lhilo = L + 0.40;
 
-        const defRol = CONFIG_DEFAULT_POR_ROL[tr.rol] || { seccion: '2.5' };
-        const sec = seccionesSoportadas.includes(String(tr.seccion)) ? String(tr.seccion) : defRol.seccion;
-        const bucket = cablesPorSeccion[sec];
+        const elA = estadoCroquis.elementos.find(e => e.id === tr.desde);
+        const elB = estadoCroquis.elementos.find(e => e.id === tr.hasta);
+        const via = tr.via || inferirViaTramo(elA, elB);
+
+        if (via === 'CABLE_CANAL') {
+            canoRectoNeto += L;
+        } else {
+            canoNeto += L;
+        }
+
+        const Lhilo = L + 0.40; // 20 cm chicote por cada caja
+        const sec = String(tr.seccion || '');
 
         if (tr.rol === 'BAJADA_1P') {
-            bucket.f += Lhilo;
-            bucket.ret += Lhilo;
+            cables.f15 += Lhilo; cables.ret15 += Lhilo;
         } else if (tr.rol === 'BAJADA_2P') {
-            bucket.f += Lhilo;
-            bucket.ret += Lhilo * 2;
+            cables.f15 += Lhilo; cables.ret15 += Lhilo * 2;
         } else if (tr.rol === 'BAJADA_3P') {
-            bucket.f += Lhilo;
-            bucket.ret += Lhilo * 3;
+            cables.f15 += Lhilo; cables.ret15 += Lhilo * 3;
         } else if (tr.rol === 'COMBINACION') {
-            bucket.ret += Lhilo * 3;
-        } else if (tr.rol === 'BIFILAR') {
-            bucket.f += Lhilo;
-            bucket.n += Lhilo;
+            cables.ret15 += Lhilo * 3;
+        } else if (sec === '6' || sec === '6.0') {
+            cables.f60 += Lhilo; cables.n60 += Lhilo; cables.pe60 += Lhilo;
+        } else if (tr.rol === 'ALIM_TUE' || sec === '4' || sec === '4.0') {
+            cables.f40 += Lhilo; cables.n40 += Lhilo; cables.pe40 += Lhilo;
+        } else if (tr.rol === 'ALIM_IUG' || sec === '1.5') {
+            cables.f15 += Lhilo; cables.n15 += Lhilo; cables.pe15 += Lhilo;
         } else {
-            bucket.f += Lhilo;
-            bucket.n += Lhilo;
-            bucket.pe += Lhilo;
+            // ALIM_TUG o sección 2,5 mm² por defecto
+            cables.f25 += Lhilo; cables.n25 += Lhilo; cables.pe25 += Lhilo;
         }
     });
 
-    let octoGrandes = 0, octoChicas = 0, rect10x5 = 0, cajasPaso = 0, gabinetes = 0;
+    // Conteo de cajas, accesorios y mecanismos
+    let octoGrandes = 0, octoChicas = 0, rect10x5 = 0, cajasPaso = 0, gabinetes = 0, codosAccesorios = 0;
     let modPunto = 0, modComb = 0, modToma10 = 0, modToma20 = 0;
 
-    estadoCroquis.elementos.forEach(el => {
+    (estadoCroquis.elementos || []).forEach(el => {
         if (el.tipo === 'BOCA_TECHO') octoGrandes++;
         else if (el.tipo === 'APLIQUE') octoChicas++;
         else if (el.tipo === 'CAJA_PASO') cajasPaso++;
         else if (el.tipo === 'TABLERO') gabinetes++;
+        else if (el.tipo === 'CODO_CANERIA') codosAccesorios++;
         else if (el.tipo === 'ALIM_AMBIENTE') {
-            // Punto de acometida / llegada de línea al ambiente: no agrega caja ni bastidor extra
+            // Punto de acometida / llegada de circuito
         } else {
             rect10x5++;
             if (el.tipo === 'LLAVE_1P') modPunto += 1;
@@ -2057,6 +2083,10 @@ function calcularComputo25D() {
             else if (el.tipo === 'TOMA_10A') modToma10 += 1;
             else if (el.tipo === 'TOMA_DOBLE') modToma10 += 2;
             else if (el.tipo === 'TOMA_20A') modToma20 += 1;
+            else if (el.tipo === 'TOMA_LLAVE_BANO') {
+                modPunto += 1;
+                modToma10 += 1;
+            }
         }
     });
 
@@ -2071,6 +2101,27 @@ function calcularComputo25D() {
             unid: 'MTS'
         });
     }
+
+    const canoRectoTotal = Math.ceil(canoRectoNeto * factorDesp);
+    if (canoRectoTotal > 0) {
+        const tiras = Math.ceil(canoRectoTotal / 2);
+        items.push({
+            rubro: 'Canalización Recta',
+            desc: `Caño Rígido / Cable Canal Recto (~${tiras} tira/s × 2m)`,
+            cant: canoRectoTotal,
+            unid: 'MTS'
+        });
+    }
+
+    if (codosAccesorios > 0) {
+        items.push({
+            rubro: 'Accesorios Cañería',
+            desc: 'Codo / Curva / Accesorio de Giro 90° (Cañería Recta)',
+            cant: codosAccesorios,
+            unid: 'UNID'
+        });
+    }
+
     if (octoGrandes > 0) items.push({ rubro: 'Cajas', desc: 'Caja Octogonal Grande (Losa / Centro)', cant: octoGrandes, unid: 'UNID' });
     if (octoChicas > 0) items.push({ rubro: 'Cajas', desc: 'Caja Octogonal Chica / Mignon (Aplique)', cant: octoChicas, unid: 'UNID' });
     if (rect10x5 > 0) {
@@ -2085,32 +2136,36 @@ function calcularComputo25D() {
     if (modToma10 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 10A IRAM 2071', cant: modToma10, unid: 'UNID' });
     if (modToma20 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 20A Reforzado', cant: modToma20, unid: 'UNID' });
 
+    // Conductores discriminados por sección y color IRAM
     const addCable = (metros, desc) => {
         if (metros > 0) {
             items.push({ rubro: 'Conductores', desc, cant: Math.ceil(metros * factorDesp), unid: 'MTS' });
         }
     };
+    addCable(cables.f15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.ret15, 'Cable Unipolar 1,5 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
+    addCable(cables.pe15,  'Cable Unipolar 1,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
-    const etiquetasSeccion = {
-        '1.5': '1,5 mm²',
-        '2.5': '2,5 mm²',
-        '4':   '4,0 mm²',
-        '6':   '6,0 mm²',
-        '10':  '10,0 mm²'
+    addCable(cables.f25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.pe25,  'Cable Unipolar 2,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
+
+    addCable(cables.f40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.pe40,  'Cable Unipolar 4,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
+
+    addCable(cables.f60,   'Cable Unipolar 6,0 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n60,   'Cable Unipolar 6,0 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.pe60,  'Cable Unipolar 6,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
+
+    return {
+        canoNeto: canoNeto + canoRectoNeto,
+        canoTotal: canoTotal + canoRectoTotal,
+        items
     };
-
-    seccionesSoportadas.forEach(sec => {
-        const b = cablesPorSeccion[sec];
-        const secLabel = etiquetasSeccion[sec];
-        addCable(b.f,   `Cable Unipolar ${secLabel} IRAM 247-3 (Marrón - Fase)`);
-        addCable(b.n,   `Cable Unipolar ${secLabel} IRAM 247-3 (Celeste - Neutro)`);
-        addCable(b.ret, `Cable Unipolar ${secLabel} IRAM 247-3 (Negro/Blanco - Retorno)`);
-        addCable(b.pe,  `Cable Unipolar ${secLabel} IRAM 247-3 (Verde/Amarillo - PE)`);
-    });
-
-    return { canoNeto, canoTotal, items };
-        }
-
+                                  }
+        
 // ==========================================================================
 // INTERACCIÓN TÁCTIL Y CONVERSIÓN DE COORDENADAS SVG (2D Y 3D CUBO)
 // ==========================================================================
