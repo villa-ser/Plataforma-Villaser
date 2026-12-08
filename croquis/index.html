@@ -990,16 +990,30 @@
 
         <!-- CONFIGURACIÓN EXCLUSIVA PARA AMBIENTE EN L -->
         <div id="panelConfigFormaL" class="croq-l-panel oculto">
-            <div id="previewFormaLModal" class="croq-l-preview-wrap"></div>
+            <div class="croq-l-stage-row">
+                <div id="previewFormaLModal" class="croq-l-preview-wrap"></div>
 
-            <div class="croq-l-invert-grid">
-                <button type="button" id="btnInvLHorizontal" class="corp-btn-small" onclick="invertirFormaL('X')">
-                    <i class="fa-solid fa-left-right"></i> Invertir Izq ↔ Der
-                </button>
-                <button type="button" id="btnInvLVertical" class="corp-btn-small" onclick="invertirFormaL('Y')">
-                    <i class="fa-solid fa-up-down"></i> Invertir Arriba ↕ Abajo
-                </button>
+                <div class="croq-l-invert-col">
+                    <button type="button" id="btnInvLHorizontal" class="corp-btn-small croq-l-inv-btn" onclick="invertirFormaL('X')" title="Invertir Izquierda - Derecha">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"/>
+                            <polygon points="3,7 9,12 3,17" fill="currentColor"/>
+                            <polygon points="21,7 15,12 21,17"/>
+                        </svg>
+                        <span class="croq-inv-label">Invertir Izq - Der</span>
+                    </button>
+
+                    <button type="button" id="btnInvLVertical" class="corp-btn-small croq-l-inv-btn" onclick="invertirFormaL('Y')" title="Invertir Arriba - Abajo">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2"/>
+                            <polygon points="7,3 12,9 17,3" fill="currentColor"/>
+                            <polygon points="7,21 12,15 17,21"/>
+                        </svg>
+                        <span class="croq-inv-label">Invertir Arr - Abaj</span>
+                    </button>
+                </div>
             </div>
+
             <div class="row-group-stretch" style="margin-bottom: 4px;">
                 <div class="flex-1">
                     <label id="lblAmbAnchoAla">Ancho Brazo X2 (m)</label>
@@ -1015,6 +1029,7 @@
                 Tramos restantes: 1,70 m × 1,60 m
             </div>
         </div>
+        
 
         <div class="row-group-stretch">
             <div class="flex-1">
