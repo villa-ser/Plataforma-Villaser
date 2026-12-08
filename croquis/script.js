@@ -1023,10 +1023,23 @@ function seleccionarFormaAmbiente(forma) {
     document.getElementById('btnFormaL')?.classList.toggle('active', esL);
     document.getElementById('panelConfigFormaL')?.classList.toggle('oculto', !esL);
 
-    const lblW = document.getElementById('lblAmbAncho');
-    const lblL = document.getElementById('lblAmbLargo');
+    const lblW  = document.getElementById('lblAmbAncho');
+    const lblL  = document.getElementById('lblAmbLargo');
+    const lblW2 = document.getElementById('lblAmbAnchoAla');
+    const lblL2 = document.getElementById('lblAmbLargoAla');
+
+    const inpW  = document.getElementById('ambAncho');
+    const inpL  = document.getElementById('ambLargo');
+    const inpW2 = document.getElementById('ambAnchoAla');
+    const inpL2 = document.getElementById('ambLargoAla');
+
     if (lblW) lblW.innerText = esL ? 'Ancho Total X (m)' : 'Ancho X (m)';
     if (lblL) lblL.innerText = esL ? 'Largo Total Y (m)' : 'Largo Y (m)';
+
+    [lblW, inpW].forEach(el => el?.classList.toggle('croq-ref-w', esL));
+    [lblL, inpL].forEach(el => el?.classList.toggle('croq-ref-l', esL));
+    [lblW2, inpW2].forEach(el => el?.classList.toggle('croq-ref-w2', esL));
+    [lblL2, inpL2].forEach(el => el?.classList.toggle('croq-ref-l2', esL));
 
     if (esL) actualizarPreviewModalAmbiente();
 }
@@ -1063,14 +1076,49 @@ function actualizarPreviewModalAmbiente() {
     const ox = (vbW - W * sc) / 2;
     const oy = (vbH - L * sc) / 2;
 
+    const COLORES_L = {
+        W:       { stroke: '#2563eb', text: '#2563eb', width: 3.0 }, // Azul: Ancho Total X
+        L:       { stroke: '#059669', text: '#059669', width: 3.0 }, // Verde: Largo Total Y
+        W2:      { stroke: '#ea580c', text: '#ea580c', width: 3.0 }, // Naranja: Ancho Brazo X2
+        L2:      { stroke: '#9333ea', text: '#9333ea', width: 3.0 }, // Violeta: Largo Brazo Y2
+        NEUTRO:  { stroke: '#94a3b8', text: '#64748b', width: 1.8 }  // Gris: Quiebre interior
+    };
+
+    const obtenerEstiloLado = (m) => {
+        const esHoriz = Math.abs(m.y1 - m.y2) < 0.001;
+        if (esHoriz) {
+            if (Math.abs(m.longitud - W) < 0.001) return COLORES_L.W;
+            const enBordeExtH = (!draftInvYModal && Math.abs(m.y1 - 0) < 0.001) ||
+                                (draftInvYModal && Math.abs(m.y1 - L) < 0.001);
+            return enBordeExtH ? COLORES_L.W2 : COLORES_L.NEUTRO;
+        } else {
+            if (Math.abs(m.longitud - L) < 0.001) return COLORES_L.L;
+            const enBordeExtV = (!draftInvXModal && Math.abs(m.x1 - W) < 0.001) ||
+                                (draftInvXModal && Math.abs(m.x1 - 0) < 0.001);
+            return enBordeExtV ? COLORES_L.L2 : COLORES_L.NEUTRO;
+        }
+    };
+
     const pts = pol.vertices.map(v => `${(ox + v.x * sc).toFixed(1)},${(oy + v.y * sc).toFixed(1)}`).join(' ');
     let svg = `<svg viewBox="0 0 ${vbW} ${vbH}" width="100%" height="100%">`;
-    svg += `<polygon points="${pts}" fill="rgba(35,116,225,0.14)" stroke="#2374E1" stroke-width="2.2" stroke-linejoin="round"/>`;
+    svg += `<polygon points="${pts}" fill="rgba(148,163,184,0.12)" stroke="none"/>`;
+
     pol.muros.forEach(m => {
+        const est = obtenerEstiloLado(m);
+        const x1 = ox + m.x1 * sc;
+        const y1 = oy + m.y1 * sc;
+        const x2 = ox + m.x2 * sc;
+        const y2 = oy + m.y2 * sc;
+        svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${est.stroke}" stroke-width="${est.width}" stroke-linecap="round"/>`;
+    });
+
+    pol.muros.forEach(m => {
+        const est = obtenerEstiloLado(m);
         const mx = ox + ((m.x1 + m.x2) / 2) * sc + m.nx * 10;
         const my = oy + ((m.y1 + m.y2) / 2) * sc + m.ny * 10 + 3;
-        svg += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="middle">${m.longitud.toFixed(2)}</text>`;
+        svg += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" fill="${est.text}" font-size="8.8" font-weight="bold" text-anchor="middle">${m.longitud.toFixed(2)}</text>`;
     });
+
     svg += `</svg>`;
     wrap.innerHTML = svg;
 }
