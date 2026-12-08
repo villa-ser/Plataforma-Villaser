@@ -235,6 +235,7 @@ let tramoSeleccionadoId = null;
 let origenConexionId = null;
 let elementoPendienteColocar = null;
 let arrastrandoId = null;
+let arrastrandoCurvaTramoId = null;
 let arrastreSnapshotPendiente = null;
 let arrastreMovio = false;
 let ignorarClickLienzo = false;
@@ -370,6 +371,9 @@ function normalizarTramo(tr, elementosRef = []) {
     const b = elementosRef.find(e => e.id === tr?.hasta);
     const circInferido = tr?.circuito || a?.circ || b?.circ || defRol.circuito;
     const secStr = String(tr?.seccion || defRol.seccion).replace(',', '.');
+    const curvaNum = typeof tr?.curva === 'number' && !Number.isNaN(tr.curva)
+        ? Math.max(-0.90, Math.min(0.90, tr.curva))
+        : 0.12;
 
     return {
         id: tr?.id || ('tr_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
@@ -379,6 +383,8 @@ function normalizarTramo(tr, elementosRef = []) {
         rol,
         circuito: circInferido,
         seccion: ['1.5', '2.5', '4', '6', '10'].includes(secStr) ? secStr : defRol.seccion,
+        curva: curvaNum,
+        fijado: Boolean(tr?.fijado),
         nota: String(tr?.nota || '')
     };
 }
