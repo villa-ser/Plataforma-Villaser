@@ -1170,7 +1170,21 @@ function guardarNombreAmbienteRapido() {
     mostrarToast('Ambiente Renombrado', `Nombre actualizado a "${estadoCroquis.nombre}".`);
 }
 
-function abrirModalAbertura() {
+const ETIQUETAS_ABERTURA = {
+    PUERTA: 'Puerta',
+    PUERTA_DOBLE: 'Puerta Doble',
+    VENTANA: 'Ventana',
+    VENTANUCO: 'Ventanuco'
+};
+
+const ANCHOS_SUGERIDOS_ABERTURA = {
+    PUERTA: 0.80,
+    PUERTA_DOBLE: 1.40,
+    VENTANA: 1.20,
+    VENTANUCO: 0.60
+};
+
+function abrirModalAbertura(idxEditar = null) {
     const selPared = document.getElementById('abPared');
     if (selPared) {
         const pol = obtenerGeometriaPoligonoAmbiente();
@@ -1178,37 +1192,133 @@ function abrirModalAbertura() {
             `<option value="${m.id}">${escapeHtml(m.nombre)} — ${m.longitud.toFixed(2).replace('.', ',')} m</option>`
         ).join('');
     }
-    renderizarListaAberturasModal();
+
+    if (idxEditar !== null && estadoCroquis.aberturas && estadoCroquis.aberturas[idxEditar]) {
+        editarAbertura(idxEditar);
+    } else {
+        cancelarEdicionAbertura(false);
+        renderizarListaAberturasModal();
+    }
+
     document.getElementById('modalAbertura').classList.remove('oculto');
 }
 
 function cerrarModalAbertura() {
+    indiceAberturaEditando = null;
     document.getElementById('modalAbertura').classList.add('oculto');
 }
 
 function renderizarListaAberturasModal() {
     const cont = document.getElementById('listaAberturasModal');
+    if (!cont) return;
+
     if (!estadoCroquis.aberturas || estadoCroquis.aberturas.length === 0) {
-        cont.innerHTML = '<small style="color:var(--ngc-text-faded); text-align:center;">Sin aberturas cargadas.</small>';
+        cont.innerHTML = '<small style="color:var(--ngc-text-faded); text-align:center; padding:6px 0;">Sin aberturas cargadas.</small>';
         return;
     }
+
     const pol = obtenerGeometriaPoligonoAmbiente();
     cont.innerHTML = estadoCroquis.aberturas.map((ab, idx) => {
         const mInfo = pol.muros.find(m => m.id === ab.pared);
         const nombrePared = mInfo ? mInfo.nombre : ab.pared;
+        const nombreTipo = ETIQUETAS_ABERTURA[ab.tipo] || ab.tipo;
+        const editandoEsta = indiceAberturaEditando === idx;
+
         return `
-            <div class="modal-list-item">
+            <div class="modal-list-item ${editandoEsta ? 'is-editing' : ''}">
                 <div>
-                    <h4 style="font-size:0.85rem;">${escapeHtml(ab.tipo)} • ${escapeHtml(nombrePared)}</h4>
+                    <h4>${escapeHtml(nombreTipo)} • ${escapeHtml(nombrePared)}</h4>
                     <small>A ${ab.offset.toFixed(2)} m de esquina • Ancho ${ab.ancho.toFixed(2)} m</small>
                 </div>
-                <button type="button" class="corp-btn-small danger" onclick="eliminarAbertura(${idx})"><i class="fa-solid fa-trash"></i></button>
+                <div style="display:flex; gap:5px; flex-shrink:0;">
+                    <button type="button" class="corp-btn-small primary-action" onclick="editarAbertura(${idx})" title="Editar abertura">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="corp-btn-small danger" onclick="eliminarAbertura(${idx})" title="Eliminar abertura">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
             </div>
         `;
     }).join('');
 }
 
-function agregarAbertura() {
+function editarAbertura(idx) {
+    const ab = (estadoCroquis.aberturas || [])[idx];
+    if (!ab) return;
+
+    indiceAberturaEditando = idx;
+
+    const selTipo = document.getElementById('abTipo');
+    const selPared = document.getElementById('abPared');
+    const inpOffset = document.getElementById('abOffset');
+    const inpAncho = document.getElementById('abAncho');
+
+    if (selTipo) selTipo.value = ab.tipo || 'PUERTA';
+    if (selPared) selPared.value = ab.pared || 'SUR';
+    if (inpOffset) inpOffset.value = (ab.offset ?? 0.20).toFixed(2);
+    if (inpAncho) inpAncho.value = (ab.ancho ?? 0.80).toFixed(2);
+
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const mInfo = pol.muros.find(m => m.id === ab.pared);
+    const nombrePared = mInfo ? mInfo.nombre : ab.pared;
+    const nombreTipo = ETIQUETAS_ABERTURA[ab.tipo] || ab.tipo;
+
+    const banner = document.getElementById('abEditBanner');
+    const bannerTxt = document.getElementById('abEditBannerTexto');
+    if (banner && bannerTxt) {
+        bannerTxt.innerHTML = `<i class="fa-solid fa-pen"></i> Editando: ${escapeHtml(nombreTipo)} (${escapeHtml(nombrePared)})`;
+        banner.classList.remove('oculto');
+    }
+
+    const btnCancelar = document.getElementById('btnCancelarEdicionAbertura');
+    const btnGuardar = document.getElementById('btnGuardarAbertura');
+    if (btnCancelar) btnCancelar.classList.remove('oculto');
+    if (btnGuardar) {
+        btnGuardar.className = 'corp-btn primary-action';
+        btnGuardar.innerHTML = '<i class="fa-solid fa-check"></i> Guardar Cambios';
+    }
+
+    renderizarListaAberturasModal();
+}
+
+function cancelarEdicionAbertura(reRender = true) {
+    indiceAberturaEditando = null;
+
+    const selTipo = document.getElementById('abTipo');
+    const selPared = document.getElementById('abPared');
+    const inpOffset = document.getElementById('abOffset');
+    const inpAncho = document.getElementById('abAncho');
+
+    if (selTipo) selTipo.value = 'PUERTA';
+    if (selPared && selPared.options.length > 0) selPared.selectedIndex = 0;
+    if (inpOffset) inpOffset.value = '0.20';
+    if (inpAncho) inpAncho.value = '0.80';
+
+    const banner = document.getElementById('abEditBanner');
+    if (banner) banner.classList.add('oculto');
+
+    const btnCancelar = document.getElementById('btnCancelarEdicionAbertura');
+    const btnGuardar = document.getElementById('btnGuardarAbertura');
+    if (btnCancelar) btnCancelar.classList.add('oculto');
+    if (btnGuardar) {
+        btnGuardar.className = 'corp-btn success-btn';
+        btnGuardar.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar Abertura';
+    }
+
+    if (reRender) renderizarListaAberturasModal();
+}
+
+function actualizarAnchoSugeridoAbertura() {
+    if (indiceAberturaEditando !== null) return;
+    const tipo = document.getElementById('abTipo')?.value;
+    const inpAncho = document.getElementById('abAncho');
+    if (inpAncho && ANCHOS_SUGERIDOS_ABERTURA[tipo]) {
+        inpAncho.value = ANCHOS_SUGERIDOS_ABERTURA[tipo].toFixed(2);
+    }
+}
+
+function guardarAbertura() {
     registrarHistorialCroquis();
     const tipo = document.getElementById('abTipo').value;
     const pared = document.getElementById('abPared').value;
@@ -1220,19 +1330,57 @@ function agregarAbertura() {
     const offset = Math.max(0, Math.min(Math.max(0, maxLen - ancho), parseFloat(document.getElementById('abOffset').value) || 0.20));
 
     if (!estadoCroquis.aberturas) estadoCroquis.aberturas = [];
-    estadoCroquis.aberturas.push({ id: 'ab_' + Date.now(), tipo, pared, offset, ancho });
+
+    if (indiceAberturaEditando !== null && estadoCroquis.aberturas[indiceAberturaEditando]) {
+        const actual = estadoCroquis.aberturas[indiceAberturaEditando];
+        estadoCroquis.aberturas[indiceAberturaEditando] = {
+            ...actual,
+            tipo,
+            pared,
+            offset,
+            ancho
+        };
+        cancelarEdicionAbertura(false);
+        mostrarToast('Abertura Actualizada', 'Se guardaron las nuevas medidas y ubicación.');
+    } else {
+        estadoCroquis.aberturas.push({
+            id: 'ab_' + Date.now(),
+            tipo,
+            pared,
+            offset,
+            ancho
+        });
+        mostrarToast('Abertura Agregada', 'Se incorporó la abertura al plano.');
+    }
 
     renderizarListaAberturasModal();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
 }
 
+function agregarAbertura() {
+    guardarAbertura();
+}
+
 function eliminarAbertura(idx) {
     registrarHistorialCroquis();
     estadoCroquis.aberturas.splice(idx, 1);
+
+    if (indiceAberturaEditando === idx) {
+        cancelarEdicionAbertura(false);
+    } else if (indiceAberturaEditando !== null && idx < indiceAberturaEditando) {
+        indiceAberturaEditando--;
+    }
+
     renderizarListaAberturasModal();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
+}
+
+function alTocarAberturaSVG(evt, idx) {
+    evt.stopPropagation();
+    ignorarClickLienzo = true;
+    abrirModalAbertura(idx);
 }
 
 function agregarElementoRapido(tipo) {
