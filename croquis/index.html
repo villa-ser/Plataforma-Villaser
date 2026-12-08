@@ -482,7 +482,7 @@
                     
 
                     <!-- Barra contextual de caja seleccionada (DEBAJO del dibujo) -->
-                                        <!-- CONTENEDOR FIJO DE ALTURA INVARIABLE (SIN SALTOS EN EL LIENZO) -->
+                    <!-- CONTENEDOR FIJO DE ALTURA INVARIABLE (SIN SALTOS EN EL LIENZO) -->
                     <div id="croq-editor-contextual-slot" class="croq-editor-slot">
 
                         <!-- 1. BARRA EN ESPERA (SIN SELECCIÓN ACTIVA) -->
@@ -570,22 +570,32 @@
                             <div class="croq-tramo-bar-layout">
                                 <div class="croq-tramo-info-col">
                                     <div style="min-width: 0;">
-                                        <div id="ui-tramo-titulo" style="font-size: 0.82rem; font-weight: 800; color: var(--ngc-warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tramo B1 → LL1</div>
+                                        <div id="ui-tramo-titulo" style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tramo B1 → LL1</div>
                                         <div id="ui-tramo-sub" class="croq-tramo-badge">TECHO • C1 • 1,5 mm²</div>
                                     </div>
                                     <div id="ui-tramo-nota-preview" class="croq-tramo-nota">
-                                        Tocá "Cambiar Vía" para alternar trazado o "Config." para sección.
+                                        Arrastrá el arco en el plano para curvar o tocá Fijar.
                                     </div>
                                 </div>
-                                
-                                <div class="croq-tramo-actions-col">
-                                    <button type="button" class="corp-btn-small croq-tramo-btn-via" onclick="ciclarViaTramoSeleccionado()" title="Cambiar trazado (Techo / Pared / Piso)">
-                                        <i class="fa-solid fa-route"></i> Cambiar Vía
+
+                                <div class="croq-tramo-actions-grid">
+                                    <button type="button" id="btnCurvaMenos" class="corp-btn-small" onclick="flexionarTramoSeleccionado(-0.12)" title="Arquear cañería hacia un lado">
+                                        <i class="fa-solid fa-bezier-curve"></i> Curv-
                                     </button>
-                                    <button type="button" class="corp-btn-small primary-action croq-tramo-btn-cfg" onclick="abrirModalEditarTramo()" title="Configurar recorrido, circuito y sección">
+                                    <button type="button" id="btnCurvaMas" class="corp-btn-small" onclick="flexionarTramoSeleccionado(0.12)" title="Arquear cañería hacia el otro lado">
+                                        <i class="fa-solid fa-bezier-curve"></i> Curv+
+                                    </button>
+                                    <button type="button" id="btnFijarTramo" class="corp-btn-small croq-btn-fijar" onclick="toggleFijarTramoSeleccionado()" title="Fijar curvatura y recorrido del tramo">
+                                        <i class="fa-solid fa-lock-open"></i> Fijar
+                                    </button>
+
+                                    <button type="button" id="btnViaTramo" class="corp-btn-small" onclick="ciclarViaTramoSeleccionado()" title="Cambiar trazado (Techo / Pared / Piso)">
+                                        <i class="fa-solid fa-route"></i> Vía
+                                    </button>
+                                    <button type="button" class="corp-btn-small primary-action" onclick="abrirModalEditarTramo()" title="Configurar recorrido, circuito y sección">
                                         <i class="fa-solid fa-sliders"></i> Config.
                                     </button>
-                                    <button type="button" class="corp-btn-small danger croq-tramo-btn-del" onclick="eliminarTramoSeleccionado()" title="Eliminar tramo">
+                                    <button type="button" class="corp-btn-small danger" onclick="eliminarTramoSeleccionado()" title="Eliminar tramo">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </div>
