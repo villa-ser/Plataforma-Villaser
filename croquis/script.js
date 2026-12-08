@@ -2115,17 +2115,21 @@ function sincronizarControlesModoInteraccion() {
     if (btnCon) btnCon.className = modoInteraccion === 'conectar' ? 'corp-btn-small primary-action' : 'corp-btn-small';
 
     if (wrap) {
-        wrap.classList.toggle('modo-explorar', modoInteraccion === 'explorar');
+        wrap.classList.toggle('modo-explorar', modoInteraccion === 'explorar' && !elementoPendienteColocar);
+        wrap.style.cursor = elementoPendienteColocar ? 'crosshair' : '';
     }
 
     const hint = document.getElementById('ui-hint-plano');
     if (hint) {
-        if (modoInteraccion === 'explorar') {
+        if (elementoPendienteColocar) {
+            const nom = PRESETS_ELEMENTOS[elementoPendienteColocar]?.nombre || elementoPendienteColocar;
+            hint.innerHTML = `<strong style="color:var(--ngc-neon);">Modo Ubicar:</strong> Tocá en el croquis dónde colocar <b>${escapeHtml(nom)}</b> (tocá el mismo botón o ESC para cancelar).`;
+        } else if (modoInteraccion === 'explorar') {
             hint.innerHTML = 'Modo Explorar: tocá una caja o cable para configurarlo. Activá <b>Mover</b> para arrastrar cajas.';
         } else if (modoInteraccion === 'conectar') {
             hint.innerHTML = 'Modo Conectar: tocá la caja de origen y luego la caja de destino para tender cañería.';
         } else {
-            hint.innerHTML = 'Modo Mover: arrastrá cualquier caja sobre muros o techo, o tocá un cable para configurarlo.';
+            hint.innerHTML = 'Modo Mover: arrastrá cualquier caja sobre muros o losa, o tocá un cable para configurarlo.';
         }
     }
 }
