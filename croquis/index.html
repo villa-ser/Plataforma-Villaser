@@ -971,17 +971,22 @@
 
 <!-- MODAL: ABERTURAS (PUERTAS Y VENTANAS) -->
 <div id="modalAbertura" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
-    <div class="corp-modal-card" style="max-height: 88vh; overflow-y: auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <div class="corp-modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
             <h3 style="margin:0;"><i class="fa-solid fa-door-open corp-accent-color"></i> Aberturas</h3>
             <button type="button" class="corp-btn-icon" onclick="cerrarModalAbertura()"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div id="listaAberturasModal" class="modal-list-container" style="margin-bottom: 12px; max-height: 150px;"></div>
+
+        <div id="listaAberturasModal" class="modal-list-container" style="margin-bottom: 12px; max-height: 165px;"></div>
+
+        <div id="abEditBanner" class="oculto" style="background: rgba(35, 116, 225, 0.14); border: 1px solid rgba(35, 116, 225, 0.4); border-radius: 8px; padding: 7px 10px; margin-bottom: 10px; font-size: 0.78rem; font-weight: 700; color: var(--ngc-neon); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <span id="abEditBannerTexto"><i class="fa-solid fa-pen"></i> Editando abertura</span>
+        </div>
 
         <div class="row-group-stretch">
             <div class="flex-1">
                 <label>Tipo</label>
-                <select id="abTipo" class="corp-input">
+                <select id="abTipo" class="corp-input" onchange="actualizarAnchoSugeridoAbertura()">
                     <option value="PUERTA">Puerta (0,80 m)</option>
                     <option value="PUERTA_DOBLE">Puerta Doble (1,40 m)</option>
                     <option value="VENTANA">Ventana (1,20 m)</option>
@@ -1000,19 +1005,26 @@
         </div>
         <div class="row-group-stretch">
             <div class="flex-1">
-                <label>Dist. desde Esquina (m)</label>
+                <label>Dist. Esquina (m)</label>
                 <input type="number" id="abOffset" class="corp-input" step="0.05" min="0" value="0.20">
             </div>
             <div class="flex-1">
-                <label>Ancho Abertura (m)</label>
+                <label>Ancho (m)</label>
                 <input type="number" id="abAncho" class="corp-input" step="0.05" min="0.40" max="4" value="0.80">
             </div>
         </div>
-        <button type="button" class="corp-btn success-btn" style="margin-top: 8px;" onclick="agregarAbertura()">
-            <i class="fa-solid fa-plus"></i> Agregar Abertura
-        </button>
+
+        <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <button type="button" id="btnCancelarEdicionAbertura" class="corp-btn oculto" style="flex: 0.75;" onclick="cancelarEdicionAbertura()">
+                Cancelar
+            </button>
+            <button type="button" id="btnGuardarAbertura" class="corp-btn success-btn" style="flex: 1;" onclick="guardarAbertura()">
+                <i class="fa-solid fa-plus"></i> Agregar Abertura
+            </button>
+        </div>
     </div>
 </div>
+    
 
 <!-- MODAL: EDITAR CAJA / ELEMENTO ELÉCTRICO -->
 <div id="modalElemento" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
