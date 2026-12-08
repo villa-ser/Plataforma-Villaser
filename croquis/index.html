@@ -290,6 +290,14 @@
                                 <i class="fa-solid fa-right-to-bracket" style="color: var(--error-red);"></i>
                                 <span>Alim. Amb.</span>
                             </button>
+                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_LLAVE_BANO" onclick="agregarElementoRapido('TOMA_LLAVE_BANO')">
+                                <i class="fa-solid fa-bath" style="color: var(--ngc-neon);"></i>
+                                <span>Toma+Llave Baño</span>
+                            </button>
+                            <button type="button" class="croq-ribbon-item" data-tipo-punto="CODO_CANERIA" onclick="agregarElementoRapido('CODO_CANERIA')">
+                                <i class="fa-solid fa-turn-up" style="color: var(--ngc-warning);"></i>
+                                <span>Codo / Curva</span>
+                            </button>
                             
                         </div>
                     </div>
@@ -394,6 +402,15 @@
                                 <i class="fa-solid fa-right-to-bracket" style="color: var(--error-red);"></i>
                                 <span class="croq-pin-label">Alim. Amb.</span>
                             </button>
+                            <button type="button" class="croq-pinned-btn" data-tipo-punto="TOMA_LLAVE_BANO" onclick="agregarElementoRapido('TOMA_LLAVE_BANO')" title="+ Toma + Llave (Solo Baño)">
+                                <i class="fa-solid fa-bath" style="color: var(--ngc-neon);"></i>
+                                <span class="croq-pin-label">Toma+Llave Baño</span>
+                            </button>
+                            <button type="button" class="croq-pinned-btn" data-tipo-punto="CODO_CANERIA" onclick="agregarElementoRapido('CODO_CANERIA')" title="+ Codo / Curva de Cañería Recta">
+                                <i class="fa-solid fa-turn-up" style="color: var(--ngc-warning);"></i>
+                                <span class="croq-pin-label">Codo / Curva</span>
+                            </button>
+                            
                         </div>
                         <button type="button" class="croq-pinned-unpin" onclick="quitarPanelLateral('puntos')" title="Quitar columna Puntos">
                             <i class="fa-solid fa-xmark"></i>
