@@ -5677,25 +5677,30 @@ function sincronizarLayoutDispositivo() {
     const mountDrawerBody = document.getElementById('drawerCroquisBody');
     const mountDrawerFooter = document.getElementById('drawerCroquisFooterMount');
 
-    if (!bloqueContenido || !bloqueAcciones || !mountDesktopBody || !mountDrawerBody) return;
-
-    if (esDesktop) {
-        cerrarCajonCroquis();
-        if (bloqueContenido.parentElement !== mountDesktopBody) {
-            mountDesktopBody.appendChild(bloqueContenido);
-        }
-        if (bloqueAcciones.parentElement !== mountDesktopFooter) {
-            mountDesktopFooter.appendChild(bloqueAcciones);
-        }
-    } else {
-        if (bloqueContenido.parentElement !== mountDrawerBody) {
-            mountDrawerBody.appendChild(bloqueContenido);
-        }
-        if (bloqueAcciones.parentElement !== mountDrawerFooter) {
-            mountDrawerFooter.appendChild(bloqueAcciones);
+    if (bloqueContenido && bloqueAcciones && mountDesktopBody && mountDrawerBody) {
+        if (esDesktop) {
+            cerrarCajonCroquis();
+            if (bloqueContenido.parentElement !== mountDesktopBody) {
+                mountDesktopBody.appendChild(bloqueContenido);
+            }
+            if (bloqueAcciones.parentElement !== mountDesktopFooter) {
+                mountDesktopFooter.appendChild(bloqueAcciones);
+            }
+        } else {
+            if (bloqueContenido.parentElement !== mountDrawerBody) {
+                mountDrawerBody.appendChild(bloqueContenido);
+            }
+            if (bloqueAcciones.parentElement !== mountDrawerFooter) {
+                mountDrawerFooter.appendChild(bloqueAcciones);
+            }
         }
     }
+
+    if (typeof aplicarTransformZoomPlano === 'function') {
+        aplicarTransformZoomPlano();
+    }
 }
+
 
 function abrirCajonCroquis(irAExportar = false) {
     const modal = document.getElementById('modalListaCroquis');
