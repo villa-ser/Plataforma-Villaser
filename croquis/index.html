@@ -1447,7 +1447,7 @@
                 </select>
             </div>
         </div>
-        <div class="row-group">
+                <div class="row-group">
             <label>Configuración de Conductores / Función</label>
             <select id="tramoRol" class="corp-input" onchange="sincronizarSeccionPorRol('tramoRol', 'tramoSeccion', 'tramoCircuito')">
                 <option value="ALIM_TUG">Troncal Tomas (3 hilos: Fase + Neutro + PE)</option>
@@ -1456,10 +1456,61 @@
                 <option value="BAJADA_1P">Bajada Llave 1 Punto (2 hilos: Fase + 1 Retorno)</option>
                 <option value="BAJADA_2P">Bajada Llave 2 Puntos (3 hilos: Fase + 2 Retornos)</option>
                 <option value="BAJADA_3P">Bajada Llave 3 Puntos (4 hilos: Fase + 3 Retornos)</option>
+                <option value="DERIV_LUM_1R">Derivación Luminaria (2 hilos: Neutro + 1 Retorno)</option>
+                <option value="DERIV_LUM_1R_PE">Derivación Luminaria + PE (3 hilos: Neutro + 1 Retorno + PE)</option>
+                <option value="DERIV_LUM_2R">Paso a Luminarias (3 hilos: Neutro + 2 Retornos)</option>
+                <option value="DERIV_LUM_2R_PE">Paso a Luminarias + PE (4 hilos: Neutro + 2 Retornos + PE)</option>
+                <option value="ALIM_RET_1">Alimentación + Retorno (4 hilos: Fase + Neutro + 1 Retorno + PE)</option>
                 <option value="COMBINACION">Puentes Combinación (3 hilos: 2 Puentes + Retorno)</option>
                 <option value="BIFILAR">Alimentación Bipolo sin PE (2 hilos: Fase + Neutro)</option>
+                <option value="PERSONALIZADO">Configuración Libre (Seleccionar hilos manualmente...)</option>
             </select>
         </div>
+
+        <!-- PANEL SELECTOR LIBRE DE HILOS (AL CREAR TRAMO) -->
+        <div id="panelHilosLibreTramo" class="oculto" style="background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 10px; margin-bottom: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 0.76rem; font-weight: 800; color: var(--ngc-neon);">
+                    <i class="fa-solid fa-sliders"></i> Conductores dentro del caño
+                </span>
+                <span id="resumenHilosLibreTramo" style="font-size: 0.72rem; font-weight: 700; color: var(--ngc-text-faded);">2 hilos (1N + 1R)</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #b45309;">Fase (Marrón)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'f', -1)">−</button>
+                        <strong id="tramoHiloF" style="font-size: 0.82rem; min-width: 14px; text-align: center;">0</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'f', 1)">+</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #0284c7;">Neutro (Celeste)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'n', -1)">−</button>
+                        <strong id="tramoHiloN" style="font-size: 0.82rem; min-width: 14px; text-align: center;">1</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'n', 1)">+</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: var(--ngc-text-main);">Retorno (Neg/Bco)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'r', -1)">−</button>
+                        <strong id="tramoHiloR" style="font-size: 0.82rem; min-width: 14px; text-align: center;">1</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'r', 1)">+</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #16a34a;">Tierra PE (V/A)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'pe', -1)">−</button>
+                        <strong id="tramoHiloPE" style="font-size: 0.82rem; min-width: 14px; text-align: center;">0</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('tramo', 'pe', 1)">+</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
         <div class="corp-modal-actions" style="flex-direction: row; gap: 10px; margin-top: 12px;">
             <button type="button" class="corp-btn" style="flex: 1;" onclick="cerrarModalTramo()">Cancelar</button>
             <button type="button" class="corp-btn success-btn" style="flex: 1;" onclick="guardarTramoManual()">Conectar</button>
@@ -1504,7 +1555,7 @@
                 </select>
             </div>
         </div>
-        <div class="row-group">
+                <div class="row-group">
             <label>Configuración de Conductores / Función</label>
             <select id="editTramoRol" class="corp-input" onchange="sincronizarSeccionPorRol('editTramoRol', 'editTramoSeccion', 'editTramoCircuito')">
                 <option value="ALIM_IUG">Troncal Iluminación (3 hilos: Fase + Neutro + PE)</option>
@@ -1513,10 +1564,61 @@
                 <option value="BAJADA_1P">Bajada Llave 1 Punto (2 hilos: Fase + 1 Retorno)</option>
                 <option value="BAJADA_2P">Bajada Llave 2 Puntos (3 hilos: Fase + 2 Retornos)</option>
                 <option value="BAJADA_3P">Bajada Llave 3 Puntos (4 hilos: Fase + 3 Retornos)</option>
+                <option value="DERIV_LUM_1R">Derivación Luminaria (2 hilos: Neutro + 1 Retorno)</option>
+                <option value="DERIV_LUM_1R_PE">Derivación Luminaria + PE (3 hilos: Neutro + 1 Retorno + PE)</option>
+                <option value="DERIV_LUM_2R">Paso a Luminarias (3 hilos: Neutro + 2 Retornos)</option>
+                <option value="DERIV_LUM_2R_PE">Paso a Luminarias + PE (4 hilos: Neutro + 2 Retornos + PE)</option>
+                <option value="ALIM_RET_1">Alimentación + Retorno (4 hilos: Fase + Neutro + 1 Retorno + PE)</option>
                 <option value="COMBINACION">Puentes Combinación (3 hilos: 2 Puentes + Retorno)</option>
                 <option value="BIFILAR">Alimentación Bipolo sin PE (2 hilos: Fase + Neutro)</option>
+                <option value="PERSONALIZADO">Configuración Libre (Seleccionar hilos manualmente...)</option>
             </select>
         </div>
+
+        <!-- PANEL SELECTOR LIBRE DE HILOS (AL EDITAR TRAMO) -->
+        <div id="panelHilosLibreEditTramo" class="oculto" style="background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 10px; margin-bottom: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 0.76rem; font-weight: 800; color: var(--ngc-neon);">
+                    <i class="fa-solid fa-sliders"></i> Conductores dentro del caño
+                </span>
+                <span id="resumenHilosLibreEditTramo" style="font-size: 0.72rem; font-weight: 700; color: var(--ngc-text-faded);">2 hilos (1N + 1R)</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #b45309;">Fase (Marrón)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'f', -1)">−</button>
+                        <strong id="editTramoHiloF" style="font-size: 0.82rem; min-width: 14px; text-align: center;">0</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'f', 1)">+</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #0284c7;">Neutro (Celeste)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'n', -1)">−</button>
+                        <strong id="editTramoHiloN" style="font-size: 0.82rem; min-width: 14px; text-align: center;">1</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'n', 1)">+</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: var(--ngc-text-main);">Retorno (Neg/Bco)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'r', -1)">−</button>
+                        <strong id="editTramoHiloR" style="font-size: 0.82rem; min-width: 14px; text-align: center;">1</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'r', 1)">+</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 5px 8px;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #16a34a;">Tierra PE (V/A)</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'pe', -1)">−</button>
+                        <strong id="editTramoHiloPE" style="font-size: 0.82rem; min-width: 14px; text-align: center;">0</strong>
+                        <button type="button" class="corp-btn-small" style="padding: 2px 7px;" onclick="ajustarHiloLibre('editTramo', 'pe', 1)">+</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
         <div class="row-group">
             <label>Nota / Referencia del Tramo</label>
             <input type="text" id="editTramoNota" class="corp-input" placeholder="Ej: Caño 3/4 por viga / Paso bajo puerta">
