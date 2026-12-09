@@ -1674,6 +1674,117 @@ function eliminarAberturaSeleccionada() {
     mostrarToast('Abertura Eliminada', 'Se quitó la abertura del plano.');
 }
 
+function actualizarBarraAberturaContextual() {
+    const ab = (aberturaSeleccionadaIndex !== null && Array.isArray(estadoCroquis.aberturas))
+        ? estadoCroquis.aberturas[aberturaSeleccionadaIndex]
+        : null;
+    if (!ab) return;
+
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const muroObj = pol.muros.find(m => m.id === ab.pared);
+    const nombrePared = muroObj ? muroObj.nombre : (ab.pared || 'Pared');
+    const etiquetaTipo = ETIQUETAS_ABERTURA[ab.tipo] || ab.tipo || 'Abertura';
+    const bloqueado = Boolean(ab.fijado);
+    const esVentana = Boolean(ab.tipo && ab.tipo.startsWith('VENTAN'));
+
+    const tituloEl = document.getElementById('ui-ab-titulo');
+    if (tituloEl) {
+        tituloEl.innerText = `${etiquetaTipo} • ${nombrePared}${bloqueado ? ' (Fijada)' : ''}`;
+    }
+
+    const subEl = document.getElementById('ui-ab-sub');
+    if (subEl) {
+        const offTxt = (Number(ab.offset) || 0).toFixed(2).replace('.', ',');
+        const ancTxt = (Number(ab.ancho) || 0).toFixed(2).replace('.', ',');
+        const H = estadoCroquis.alto || 2.60;
+        const zDefault = ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.90, H * 0.35);
+        const zVal = typeof ab.z === 'number' && !Number.isNaN(ab.z) ? ab.z : zDefault;
+        const extraZ = esVentana ? ` • Alt Z: ${zVal.toFixed(2).replace('.', ',')} m` : '';
+        subEl.innerText = `Esq: ${offTxt} m • Ancho: ${ancTxt} m${extraZ}`;
+    }
+
+    const btnFijar = document.getElementById('btnFijarAbertura');
+    if (btnFijar) {
+        btnFijar.classList.toggle('is-locked', bloqueado);
+        btnFijar.innerHTML = bloqueado
+            ? '<i class="fa-solid fa-lock"></i> Desfijar'
+            : '<i class="fa-solid fa-lock-open"></i> Fijar';
+    }
+
+    const btnZMenos = document.getElementById('btnAbZMenos');
+    const btnZMas = document.getElementById('btnAbZMas');
+    if (btnZMenos) btnZMenos.disabled = !esVentana || bloqueado;
+    if (btnZMas) btnZMas.disabled = !esVentana || bloqueado;
+
+    const btnAnchoMenos = document.getElementById('btnAbAnchoMenos');
+    const btnAnchoMas = document.getElementById('btnAbAnchoMas');
+    if (btnAnchoMenos) btnAnchoMenos.disabled = bloqueado;
+    if (btnAnchoMas) btnAnchoMas.disabled = bloqueado;
+
+    const joyCluster = document.getElementById('croqAbJoystickCluster');
+    if (joyCluster) {
+        joyCluster.classList.toggle('is-locked', bloqueado);
+    }
+
+    const b10 = document.getElementById('btnPasoAbJoy10');
+    const b5 = document.getElementById('btnPasoAbJoy5');
+    const b1 = document.getElementById('btnPasoAbJoy1');
+    if (b10) b10.classList.toggle('active', Math.abs(pasoJoystick - 0.10) < 0.001);
+    if (b5) b5.classList.toggle('active', Math.abs(pasoJoystick - 0.05) < 0.001);
+    if (b1) b1.classList.toggle('active', Math.abs(pasoJoystick - 0.01) < 0.001);
+}
+
+function sincronizarBarrasContextualesCroquis() {
+    const barraStandby = document.getElementById('ui-barra-standby');
+    const barraEl = document.getElementById('ui-barra-seleccion');
+    const barraTr = document.getElementById('ui-barra-tramo');
+    const barraAb = document.getElementById('ui-barra-abertura');
+
+    const elSel = elementoSeleccionadoId
+        ? (estadoCroquis.elementos || []).find(e => e.id === elementoSeleccionadoId)
+        : null;
+    const trSel = tramoSeleccionadoId
+        ? (estadoCroquis.tramos || []).find(t => t.id === tramoSeleccionadoId)
+        : null;
+    const abSel = (aberturaSeleccionadaIndex !== null && Array.isArray(estadoCroquis.aberturas))
+        ? estadoCroquis.aberturas[aberturaSeleccionadaIndex]
+        : null;
+
+    if (!abSel && aberturaSeleccionadaIndex !== null) {
+        aberturaSeleccionadaIndex = null;
+    }
+
+    if (elSel) {
+        if (barraStandby) barraStandby.classList.add('oculto');
+        if (barraTr) barraTr.classList.add('oculto');
+        if (barraAb) barraAb.classList.add('oculto');
+        if (barraEl) barraEl.classList.remove('oculto');
+        return;
+    }
+
+    if (trSel) {
+        if (barraStandby) barraStandby.classList.add('oculto');
+        if (barraEl) barraEl.classList.add('oculto');
+        if (barraAb) barraAb.classList.add('oculto');
+        if (barraTr) barraTr.classList.remove('oculto');
+        return;
+    }
+
+    if (abSel) {
+        if (barraStandby) barraStandby.classList.add('oculto');
+        if (barraEl) barraEl.classList.add('oculto');
+        if (barraTr) barraTr.classList.add('oculto');
+        if (barraAb) barraAb.classList.remove('oculto');
+        actualizarBarraAberturaContextual();
+        return;
+    }
+
+    if (barraEl) barraEl.classList.add('oculto');
+    if (barraTr) barraTr.classList.add('oculto');
+    if (barraAb) barraAb.classList.add('oculto');
+    if (barraStandby) barraStandby.classList.remove('oculto');
+}
+
 function actualizarBotonesColocacionPendiente() {
     document.querySelectorAll('[data-tipo-punto]').forEach(btn => {
         btn.classList.toggle('is-placing', btn.dataset.tipoPunto === elementoPendienteColocar);
