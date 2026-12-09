@@ -4017,7 +4017,6 @@ function renderizarTodoCroquis() {
         }
     }
 
-    // Validar selecciones activas
     const elSel = elementoSeleccionadoId
         ? (estadoCroquis.elementos || []).find(e => e.id === elementoSeleccionadoId) || null
         : null;
@@ -4039,7 +4038,6 @@ function renderizarTodoCroquis() {
         aberturaSeleccionadaIndex = null;
     }
 
-    // Barras contextuales del editor inferior
     const barraStandby = document.getElementById('ui-barra-standby');
     const barraEl = document.getElementById('ui-barra-seleccion');
     const barraTr = document.getElementById('ui-barra-tramo');
@@ -4100,6 +4098,7 @@ function renderizarTodoCroquis() {
         const mapVias = { TECHO: 'TECHO', PARED: 'PARED', CONTRAPISO: 'PISO', CABLE_CANAL: 'RECTA' };
         const longTramo = typeof calcularLongitudTramo25D === 'function' ? calcularLongitudTramo25D(trSel) : 0;
         const bloqueadoTr = Boolean(trSel.fijado);
+        const condInfo = obtenerConductoresDeTramo(trSel);
 
         const trTitulo = document.getElementById('ui-tramo-titulo');
         if (trTitulo) {
@@ -4110,7 +4109,7 @@ function renderizarTodoCroquis() {
         if (trSub) {
             const secTxt = String(trSel.seccion || '1.5').replace('.', ',');
             const longTxt = longTramo.toFixed(2).replace('.', ',');
-            trSub.innerText = `${mapVias[via] || via} • ${trSel.circuito || 'C1'} • ${secTxt} mm² (${longTxt} m)`;
+            trSub.innerText = `${mapVias[via] || via} • ${trSel.circuito || 'C1'} • ${secTxt} mm² [${condInfo.resumenCorto}] (${longTxt} m)`;
         }
 
         const trNota = document.getElementById('ui-tramo-nota-preview');
@@ -4157,7 +4156,6 @@ function renderizarTodoCroquis() {
         if (barraStandby) barraStandby.classList.remove('oculto');
     }
 
-    // Cálculo 2.5D, KPIs, lista de tramos y cómputo de materiales
     const comp = typeof calcularComputo25D === 'function'
         ? calcularComputo25D()
         : { canoNeto: 0, canoTotal: 0, items: [] };
@@ -4196,12 +4194,13 @@ function renderizarTodoCroquis() {
                 const viaActual = tr.via || (typeof inferirViaTramo === 'function' ? inferirViaTramo(a, b) : 'TECHO');
                 const L = typeof calcularLongitudTramo25D === 'function' ? calcularLongitudTramo25D(tr) : 0;
                 const candadoIcon = tr.fijado ? ' <i class="fa-solid fa-lock" style="color:var(--ngc-warning); font-size:0.7rem;"></i>' : '';
+                const cond = obtenerConductoresDeTramo(tr);
 
                 return `
                     <div class="uni-circ-item" style="padding: 8px 10px;">
                         <div class="uni-circ-top" style="gap: 6px; align-items: center;">
                             <span style="font-size:0.8rem; font-weight:700; color:var(--ngc-text-main); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                                ${escapeHtml(a ? a.tag : '?')} → ${escapeHtml(b ? b.tag : '?')}${candadoIcon}
+                                ${escapeHtml(a ? a.tag : '?')} → ${escapeHtml(b ? b.tag : '?')}${candadoIcon} <small style="color:var(--ngc-neon);">[${escapeHtml(cond.resumenCorto)}]</small>
                             </span>
                             <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
                                 <select class="corp-input" style="padding:3px 6px; font-size:0.72rem; height:26px; width:auto;" onchange="cambiarViaTramo(${idx}, this.value)">
@@ -4249,7 +4248,7 @@ function renderizarTodoCroquis() {
         actualizarDockCroquis(comp, elSel, trSel, abSel);
     }
             }
-                           
+                                                   
 
 // ==========================================================================
 // PUENTE BIDIRECCIONAL: CROQUIS <-> MATERIALES
