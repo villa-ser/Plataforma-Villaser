@@ -5655,7 +5655,6 @@ function sincronizarLayoutDispositivo() {
     }
 }
 
-
 function abrirCajonCroquis(irAExportar = false) {
     const modal = document.getElementById('modalListaCroquis');
     const body = document.getElementById('drawerCroquisBody');
