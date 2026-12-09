@@ -4890,17 +4890,24 @@ function cambiarPasoJoystick(paso) {
     else if (Math.abs(paso - 0.01) < 0.001) pasoJoystick = 0.01;
     else pasoJoystick = 0.05;
 
-    const pares = [
-        ['btnPaso10', 'btnPasoAbJoy10', Math.abs(pasoJoystick - 0.10) < 0.001],
-        ['btnPaso5',  'btnPasoAbJoy5',  Math.abs(pasoJoystick - 0.05) < 0.001],
-        ['btnPaso1',  'btnPasoAbJoy1',  Math.abs(pasoJoystick - 0.01) < 0.001]
-    ];
+    const es10 = Math.abs(pasoJoystick - 0.10) < 0.001;
+    const es5 = Math.abs(pasoJoystick - 0.05) < 0.001;
+    const es1 = Math.abs(pasoJoystick - 0.01) < 0.001;
 
-    pares.forEach(([idPunto, idAb, activo]) => {
-        document.getElementById(idPunto)?.classList.toggle('active', activo);
-        document.getElementById(idAb)?.classList.toggle('active', activo);
+    ['btnPaso10', 'btnPasoAbJoy10'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', es10);
+    });
+    ['btnPaso5', 'btnPasoAbJoy5'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', es5);
+    });
+    ['btnPaso1', 'btnPasoAbJoy1'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', es1);
     });
 }
+
 
 function actualizarBarraSeleccion() {
     const barStandby  = document.getElementById('ui-barra-standby');
