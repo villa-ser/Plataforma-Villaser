@@ -5158,32 +5158,31 @@ function sincronizarLayoutDispositivo() {
 }
 
 function abrirCajonCroquis(irAExportar = false) {
-    cerrarAcordeonRibbon();
-    renderizarTodoCroquis();
-
-    if (window.innerWidth >= 992) {
-        const inspector = document.getElementById('croqDesktopInspector');
-        const bodyDesktop = document.getElementById('desktopInspectorMount');
-        if (inspector && inspector.offsetParent !== null && bodyDesktop) {
-            bodyDesktop.scrollTo({ top: irAExportar ? bodyDesktop.scrollHeight : 0, behavior: 'smooth' });
-            return;
-        }
-    }
-
     const modal = document.getElementById('modalListaCroquis');
+    const body = document.getElementById('drawerCroquisBody');
+    const sub = document.getElementById('drawerCroquisSub');
+    const exportBox = document.getElementById('croquis-export-acciones');
     if (!modal) return;
+
     modal.classList.remove('oculto');
     document.body.style.overflow = 'hidden';
 
-    const body = document.getElementById('drawerCroquisBody');
+    if (sub) {
+        sub.innerText = irAExportar
+            ? 'Exportar lámina PDF, enviar por WhatsApp o guardar en Nube'
+            : 'Resumen técnico 2.5D, tramos y listado de materiales';
+    }
+
     if (body) {
-        requestAnimationFrame(() => {
-            if (irAExportar) {
-                body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
-            } else {
-                body.scrollTop = 0;
-            }
-        });
+        body.scrollTop = irAExportar ? body.scrollHeight : 0;
+    }
+
+    if (exportBox) {
+        exportBox.classList.remove('is-highlighted');
+        if (irAExportar) {
+            exportBox.classList.add('is-highlighted');
+            setTimeout(() => exportBox.classList.remove('is-highlighted'), 1600);
+        }
     }
 }
 
