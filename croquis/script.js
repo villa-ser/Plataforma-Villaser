@@ -546,6 +546,9 @@ function deshacerCroquis() {
         if (tramoSeleccionadoId && !estadoCroquis.tramos.some(t => t.id === tramoSeleccionadoId)) {
             tramoSeleccionadoId = null;
         }
+        if (aberturaSeleccionadaIndex !== null && !estadoCroquis.aberturas[aberturaSeleccionadaIndex]) {
+            aberturaSeleccionadaIndex = null;
+        }
         origenConexionId = null;
 
         actualizarBotonDeshacer();
@@ -557,6 +560,7 @@ function deshacerCroquis() {
         actualizarBotonDeshacer();
     }
 }
+
 
 // ==========================================================================
 // ALTERNAR VISTA 3D CUBO / PLANTA 2D (DESDE ARRIBA)
@@ -740,6 +744,7 @@ function aplicarPlantillaCroquis(tipo) {
     materialesEditadosDesdeCatalogo = null;
     elementoSeleccionadoId = null;
     tramoSeleccionadoId = null;
+    aberturaSeleccionadaIndex = null;
     origenConexionId = null;
 
     if (tipo === 'dormitorio') {
@@ -754,7 +759,7 @@ function aplicarPlantillaCroquis(tipo) {
             canoDiam: '3/4" (Ø 20mm)',
             aberturas: [
                 { id: 'ab1', tipo: 'PUERTA',  pared: 'OESTE', offset: 0.25, ancho: 0.80 },
-                { id: 'ab2', tipo: 'VENTANA', pared: 'NORTE', offset: 1.50, ancho: 1.40 }
+                { id: 'ab2', tipo: 'VENTANA', pared: 'NORTE', offset: 1.50, ancho: 1.40, z: 0.90 }
             ],
             elementos: [
                 { id: 'el1', tag: 'B1',  tipo: 'BOCA_TECHO', x: 1.40, y: 1.50, z: 2.60, muro: 'TECHO', rot: 0,   circ: 'C1', nota: 'Centro cocina' },
@@ -780,7 +785,7 @@ function aplicarPlantillaCroquis(tipo) {
             canoDiam: '3/4" (Ø 20mm)',
             aberturas: [
                 { id: 'ab1', tipo: 'PUERTA',    pared: 'SUR',   offset: 0.20, ancho: 0.70 },
-                { id: 'ab2', tipo: 'VENTANUCO', pared: 'NORTE', offset: 0.90, ancho: 0.60 }
+                { id: 'ab2', tipo: 'VENTANUCO', pared: 'NORTE', offset: 0.90, ancho: 0.60, z: 1.60 }
             ],
             elementos: [
                 { id: 'el1', tag: 'B1',  tipo: 'BOCA_TECHO', x: 1.20, y: 0.90, z: 2.60, muro: 'TECHO', rot: 0,   circ: 'C1', nota: '' },
@@ -813,6 +818,7 @@ function aplicarPlantillaCroquis(tipo) {
     renderizarTodoCroquis();
     abrirModalEditarNombreAmbiente(true);
 }
+
 
 function abrirModalImportarPotencia() {
     const uid = obtenerUid();
@@ -1275,6 +1281,7 @@ function guardarConfigAmbiente() {
     });
 
     estadoCroquis.aberturas = (estadoCroquis.aberturas || []).filter(ab => idsMurosValidos.has(ab.pared));
+    aberturaSeleccionadaIndex = null;
 
     cerrarModalAmbiente();
     guardarEstadoLocal(true);
@@ -1339,7 +1346,93 @@ const ANCHOS_SUGERIDOS_ABERTURA = {
     VENTANUCO: 0.60
 };
 
-function abrirModalAbertura(idxEditar = null) {
+function cambiarPasoMedidaAbertura(paso) {
+    if (Math.abs(paso - 0.10) < 0.001) pasoMedidaAbertura = 0.10;
+    else if (Math.abs(paso - 0.05) < 0.001) pasoMedidaAbertura = 0.05;
+    else pasoMedidaAbertura = 0.01;
+
+    const btn10 = document.getElementById('btnPasoAb10');
+    const btn5  = document.getElementById('btnPasoAb5');
+    const btn1  = document.getElementById('btnPasoAb1');
+
+    if (btn10) btn10.className = Math.abs(pasoMedidaAbertura - 0.10) < 0.001 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+    if (btn5)  btn5.className  = Math.abs(pasoMedidaAbertura - 0.05) < 0.001 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+    if (btn1)  btn1.className  = Math.abs(pasoMedidaAbertura - 0.01) < 0.001 ? 'corp-btn-small primary-action' : 'corp-btn-small';
+}
+
+function iniciarAjusteMedidaAberturaContinuo(inputId, direccion, evt) {
+    if (evt) {
+        if (evt.pointerType === 'mouse' && evt.button !== 0) return;
+        evt.preventDefault();
+    }
+    detenerAjusteMedidaAberturaContinuo();
+    ajustarMedidaAbertura(inputId, direccion);
+
+    timerRepeatMedidaAb = setTimeout(() => {
+        intervalRepeatMedidaAb = setInterval(() => {
+            ajustarMedidaAbertura(inputId, direccion);
+        }, 95);
+    }, 360);
+}
+
+function detenerAjusteMedidaAberturaContinuo() {
+    if (timerRepeatMedidaAb) {
+        clearTimeout(timerRepeatMedidaAb);
+        timerRepeatMedidaAb = null;
+    }
+    if (intervalRepeatMedidaAb) {
+        clearInterval(intervalRepeatMedidaAb);
+        intervalRepeatMedidaAb = null;
+    }
+}
+
+function ajustarMedidaAbertura(inputId, direccion) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+
+    const paredId = document.getElementById('abPared')?.value;
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const muroObj = pol.muros.find(m => m.id === paredId) || pol.muros[0];
+    const maxLen = muroObj ? muroObj.longitud : 4.00;
+    const H = estadoCroquis.alto || 2.60;
+
+    let minVal = 0.00;
+    let maxVal = maxLen;
+
+    if (inputId === 'abAncho') {
+        minVal = 0.40;
+        maxVal = Math.max(0.40, +maxLen.toFixed(2));
+    } else if (inputId === 'abOffset') {
+        const anchoActual = parseFloat(document.getElementById('abAncho')?.value) || 0.80;
+        minVal = 0.00;
+        maxVal = Math.max(0.00, +(maxLen - anchoActual).toFixed(2));
+    } else if (inputId === 'abAlturaZ') {
+        minVal = 0.00;
+        maxVal = Math.max(0.30, +(H - 0.30).toFixed(2));
+    }
+
+    const actual = parseFloat(inp.value);
+    const baseVal = Number.isNaN(actual) ? minVal : actual;
+    const raw = baseVal + (direccion * pasoMedidaAbertura);
+    const redondeado = Math.round(raw * 100) / 100;
+    const clamped = Math.max(minVal, Math.min(maxVal, redondeado));
+
+    inp.value = clamped.toFixed(2);
+
+    if (inputId === 'abAncho') {
+        const inpOffset = document.getElementById('abOffset');
+        if (inpOffset) {
+            const maxOff = Math.max(0, +(maxLen - clamped).toFixed(2));
+            if ((parseFloat(inpOffset.value) || 0) > maxOff) {
+                inpOffset.value = maxOff.toFixed(2);
+            }
+        }
+    }
+}
+
+function abrirModalAbertura() {
+    indiceAberturaEditando = null;
+
     const selPared = document.getElementById('abPared');
     if (selPared) {
         const pol = obtenerGeometriaPoligonoAmbiente();
@@ -1348,194 +1441,237 @@ function abrirModalAbertura(idxEditar = null) {
         ).join('');
     }
 
-    if (idxEditar !== null && estadoCroquis.aberturas && estadoCroquis.aberturas[idxEditar]) {
-        editarAbertura(idxEditar);
-    } else {
-        cancelarEdicionAbertura(false);
-        renderizarListaAberturasModal();
-    }
+    const selTipo = document.getElementById('abTipo');
+    if (selTipo) selTipo.value = 'PUERTA';
+    if (selPared && selPared.options.length > 0) selPared.selectedIndex = 0;
 
+    const inpOffset = document.getElementById('abOffset');
+    const inpAncho = document.getElementById('abAncho');
+    const inpAlturaZ = document.getElementById('abAlturaZ');
+    if (inpOffset) inpOffset.value = '0.20';
+    if (inpAncho) inpAncho.value = '0.80';
+    if (inpAlturaZ) inpAlturaZ.value = '0.90';
+
+    document.getElementById('rowAbAlturaModal')?.classList.add('oculto');
+    cambiarPasoMedidaAbertura(0.10);
     document.getElementById('modalAbertura').classList.remove('oculto');
 }
 
 function cerrarModalAbertura() {
+    detenerAjusteMedidaAberturaContinuo();
     indiceAberturaEditando = null;
     document.getElementById('modalAbertura').classList.add('oculto');
 }
 
-function renderizarListaAberturasModal() {
-    const cont = document.getElementById('listaAberturasModal');
-    if (!cont) return;
-
-    if (!estadoCroquis.aberturas || estadoCroquis.aberturas.length === 0) {
-        cont.innerHTML = '<small style="color:var(--ngc-text-faded); text-align:center; padding:6px 0;">Sin aberturas cargadas.</small>';
-        return;
-    }
-
-    const pol = obtenerGeometriaPoligonoAmbiente();
-    cont.innerHTML = estadoCroquis.aberturas.map((ab, idx) => {
-        const mInfo = pol.muros.find(m => m.id === ab.pared);
-        const nombrePared = mInfo ? mInfo.nombre : ab.pared;
-        const nombreTipo = ETIQUETAS_ABERTURA[ab.tipo] || ab.tipo;
-        const editandoEsta = indiceAberturaEditando === idx;
-
-        return `
-            <div class="modal-list-item ${editandoEsta ? 'is-editing' : ''}">
-                <div>
-                    <h4>${escapeHtml(nombreTipo)} • ${escapeHtml(nombrePared)}</h4>
-                    <small>A ${ab.offset.toFixed(2)} m de esquina • Ancho ${ab.ancho.toFixed(2)} m</small>
-                </div>
-                <div style="display:flex; gap:5px; flex-shrink:0;">
-                    <button type="button" class="corp-btn-small primary-action" onclick="editarAbertura(${idx})" title="Editar abertura">
-                        <i class="fa-solid fa-pen"></i>
-                    </button>
-                    <button type="button" class="corp-btn-small danger" onclick="eliminarAbertura(${idx})" title="Eliminar abertura">
-                        <i class="fa-solid fa-trash"></i>
-                    </button>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-function editarAbertura(idx) {
-    const ab = (estadoCroquis.aberturas || [])[idx];
-    if (!ab) return;
-
-    indiceAberturaEditando = idx;
-
-    const selTipo = document.getElementById('abTipo');
-    const selPared = document.getElementById('abPared');
-    const inpOffset = document.getElementById('abOffset');
-    const inpAncho = document.getElementById('abAncho');
-
-    if (selTipo) selTipo.value = ab.tipo || 'PUERTA';
-    if (selPared) selPared.value = ab.pared || 'SUR';
-    if (inpOffset) inpOffset.value = (ab.offset ?? 0.20).toFixed(2);
-    if (inpAncho) inpAncho.value = (ab.ancho ?? 0.80).toFixed(2);
-
-    const pol = obtenerGeometriaPoligonoAmbiente();
-    const mInfo = pol.muros.find(m => m.id === ab.pared);
-    const nombrePared = mInfo ? mInfo.nombre : ab.pared;
-    const nombreTipo = ETIQUETAS_ABERTURA[ab.tipo] || ab.tipo;
-
-    const banner = document.getElementById('abEditBanner');
-    const bannerTxt = document.getElementById('abEditBannerTexto');
-    if (banner && bannerTxt) {
-        bannerTxt.innerHTML = `<i class="fa-solid fa-pen"></i> Editando: ${escapeHtml(nombreTipo)} (${escapeHtml(nombrePared)})`;
-        banner.classList.remove('oculto');
-    }
-
-    const btnCancelar = document.getElementById('btnCancelarEdicionAbertura');
-    const btnGuardar = document.getElementById('btnGuardarAbertura');
-    if (btnCancelar) btnCancelar.classList.remove('oculto');
-    if (btnGuardar) {
-        btnGuardar.className = 'corp-btn primary-action';
-        btnGuardar.innerHTML = '<i class="fa-solid fa-check"></i> Guardar Cambios';
-    }
-
-    renderizarListaAberturasModal();
-}
-
-function cancelarEdicionAbertura(reRender = true) {
-    indiceAberturaEditando = null;
-
-    const selTipo = document.getElementById('abTipo');
-    const selPared = document.getElementById('abPared');
-    const inpOffset = document.getElementById('abOffset');
-    const inpAncho = document.getElementById('abAncho');
-
-    if (selTipo) selTipo.value = 'PUERTA';
-    if (selPared && selPared.options.length > 0) selPared.selectedIndex = 0;
-    if (inpOffset) inpOffset.value = '0.20';
-    if (inpAncho) inpAncho.value = '0.80';
-
-    const banner = document.getElementById('abEditBanner');
-    if (banner) banner.classList.add('oculto');
-
-    const btnCancelar = document.getElementById('btnCancelarEdicionAbertura');
-    const btnGuardar = document.getElementById('btnGuardarAbertura');
-    if (btnCancelar) btnCancelar.classList.add('oculto');
-    if (btnGuardar) {
-        btnGuardar.className = 'corp-btn success-btn';
-        btnGuardar.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar Abertura';
-    }
-
-    if (reRender) renderizarListaAberturasModal();
-}
-
 function actualizarAnchoSugeridoAbertura() {
-    if (indiceAberturaEditando !== null) return;
-    const tipo = document.getElementById('abTipo')?.value;
+    const tipo = document.getElementById('abTipo')?.value || 'PUERTA';
     const inpAncho = document.getElementById('abAncho');
+    const rowAlt = document.getElementById('rowAbAlturaModal');
+    const inpAlt = document.getElementById('abAlturaZ');
+
     if (inpAncho && ANCHOS_SUGERIDOS_ABERTURA[tipo]) {
         inpAncho.value = ANCHOS_SUGERIDOS_ABERTURA[tipo].toFixed(2);
     }
+
+    const esVentana = tipo.startsWith('VENTAN');
+    if (rowAlt) rowAlt.classList.toggle('oculto', !esVentana);
+    if (esVentana && inpAlt) {
+        inpAlt.value = tipo === 'VENTANUCO' ? '1.60' : '0.90';
+    }
 }
 
-function guardarAbertura() {
+function agregarAbertura() {
     registrarHistorialCroquis();
     const tipo = document.getElementById('abTipo').value;
     const pared = document.getElementById('abPared').value;
     const pol = obtenerGeometriaPoligonoAmbiente();
     const muroObj = pol.muros.find(m => m.id === pared) || pol.muros[0];
     const maxLen = muroObj ? muroObj.longitud : 3.0;
+    const H = estadoCroquis.alto || 2.60;
 
     const ancho = Math.max(0.40, Math.min(maxLen, parseFloat(document.getElementById('abAncho').value) || 0.80));
     const offset = Math.max(0, Math.min(Math.max(0, maxLen - ancho), parseFloat(document.getElementById('abOffset').value) || 0.20));
+    const esVentana = tipo.startsWith('VENTAN');
+    const zDefault = tipo === 'VENTANUCO' ? 1.60 : 0.90;
+    const zVal = esVentana
+        ? Math.max(0, Math.min(H - 0.30, parseFloat(document.getElementById('abAlturaZ')?.value) ?? zDefault))
+        : 0;
 
     if (!estadoCroquis.aberturas) estadoCroquis.aberturas = [];
 
-    if (indiceAberturaEditando !== null && estadoCroquis.aberturas[indiceAberturaEditando]) {
-        const actual = estadoCroquis.aberturas[indiceAberturaEditando];
-        estadoCroquis.aberturas[indiceAberturaEditando] = {
-            ...actual,
-            tipo,
-            pared,
-            offset,
-            ancho
-        };
-        cancelarEdicionAbertura(false);
-        mostrarToast('Abertura Actualizada', 'Se guardaron las nuevas medidas y ubicación.');
-    } else {
-        estadoCroquis.aberturas.push({
-            id: 'ab_' + Date.now(),
-            tipo,
-            pared,
-            offset,
-            ancho
-        });
-        mostrarToast('Abertura Agregada', 'Se incorporó la abertura al plano.');
-    }
+    const nuevaAb = {
+        id: 'ab_' + Date.now(),
+        tipo,
+        pared,
+        offset,
+        ancho,
+        z: zVal,
+        fijado: false
+    };
 
-    renderizarListaAberturasModal();
+    estadoCroquis.aberturas.push(nuevaAb);
+    aberturaSeleccionadaIndex = estadoCroquis.aberturas.length - 1;
+    elementoSeleccionadoId = null;
+    tramoSeleccionadoId = null;
+
+    cerrarModalAbertura();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
+    mostrarToast('Abertura Agregada', `${ETIQUETAS_ABERTURA[tipo] || tipo} agregada. Configurala en el editor inferior.`);
 }
 
-function agregarAbertura() {
-    guardarAbertura();
+function guardarAbertura() {
+    agregarAbertura();
 }
 
 function eliminarAbertura(idx) {
+    if (!estadoCroquis.aberturas || !estadoCroquis.aberturas[idx]) return;
     registrarHistorialCroquis();
     estadoCroquis.aberturas.splice(idx, 1);
 
-    if (indiceAberturaEditando === idx) {
-        cancelarEdicionAbertura(false);
-    } else if (indiceAberturaEditando !== null && idx < indiceAberturaEditando) {
-        indiceAberturaEditando--;
+    if (aberturaSeleccionadaIndex === idx) {
+        aberturaSeleccionadaIndex = null;
+    } else if (aberturaSeleccionadaIndex !== null && idx < aberturaSeleccionadaIndex) {
+        aberturaSeleccionadaIndex--;
     }
 
-    renderizarListaAberturasModal();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
 }
 
 function alTocarAberturaSVG(evt, idx) {
+    if (elementoPendienteColocar) {
+        evt.stopPropagation();
+        ignorarClickLienzo = true;
+        colocarElementoEnCoordenada(evt.clientX, evt.clientY);
+        return;
+    }
+
     evt.stopPropagation();
     ignorarClickLienzo = true;
-    abrirModalAbertura(idx);
+
+    aberturaSeleccionadaIndex = idx;
+    elementoSeleccionadoId = null;
+    tramoSeleccionadoId = null;
+    origenConexionId = null;
+
+    const abTocada = (estadoCroquis.aberturas || [])[idx];
+    if (modoInteraccion === 'mover' && abTocada && !abTocada.fijado) {
+        arrastrandoAberturaIndex = idx;
+        arrastreSnapshotPendiente = crearSnapshotCroquis();
+        arrastreMovio = false;
+    } else {
+        arrastrandoAberturaIndex = null;
+    }
+
+    renderizarTodoCroquis();
+}
+
+function moverAberturaJoystick(dx, dy) {
+    if (aberturaSeleccionadaIndex === null) return;
+    const ab = (estadoCroquis.aberturas || [])[aberturaSeleccionadaIndex];
+    if (!ab) return;
+
+    if (ab.fijado) {
+        mostrarToast('Abertura Fijada', 'Tocá "Desfijar" para poder moverla.');
+        return;
+    }
+
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const muroObj = pol.muros.find(m => m.id === ab.pared);
+    if (!muroObj || muroObj.longitud <= 0.05) return;
+
+    const ux = (muroObj.x2 - muroObj.x1) / muroObj.longitud;
+    const uy = (muroObj.y2 - muroObj.y1) / muroObj.longitud;
+    const delta = (dx * ux + dy * uy) * pasoJoystick;
+
+    if (Math.abs(delta) < 0.0001) return;
+
+    const maxOffset = Math.max(0, +(muroObj.longitud - ab.ancho).toFixed(2));
+    const nuevoOffset = Math.max(0, Math.min(maxOffset, Math.round((ab.offset + delta) * 100) / 100));
+
+    if (Math.abs(nuevoOffset - ab.offset) < 0.0001) return;
+
+    registrarHistorialCroquis();
+    ab.offset = nuevoOffset;
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function ajustarAlturaAberturaSeleccionada(direccion) {
+    if (aberturaSeleccionadaIndex === null) return;
+    const ab = (estadoCroquis.aberturas || [])[aberturaSeleccionadaIndex];
+    if (!ab || !ab.tipo.startsWith('VENTAN')) return;
+
+    if (ab.fijado) {
+        mostrarToast('Ventana Fijada', 'Tocá "Desfijar" para ajustar la altura.');
+        return;
+    }
+
+    const H = estadoCroquis.alto || 2.60;
+    const zDefault = ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.90, H * 0.35);
+    const zActual = typeof ab.z === 'number' && !Number.isNaN(ab.z) ? ab.z : zDefault;
+    const maxZ = Math.max(0.30, +(H - 0.30).toFixed(2));
+    const nuevoZ = Math.max(0, Math.min(maxZ, Math.round((zActual + direccion * pasoJoystick) * 100) / 100));
+
+    if (Math.abs(nuevoZ - zActual) < 0.0001) return;
+
+    registrarHistorialCroquis();
+    ab.z = nuevoZ;
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function ajustarAnchoAberturaSeleccionada(direccion) {
+    if (aberturaSeleccionadaIndex === null) return;
+    const ab = (estadoCroquis.aberturas || [])[aberturaSeleccionadaIndex];
+    if (!ab) return;
+
+    if (ab.fijado) {
+        mostrarToast('Abertura Fijada', 'Tocá "Desfijar" para modificar el ancho.');
+        return;
+    }
+
+    const pol = obtenerGeometriaPoligonoAmbiente();
+    const muroObj = pol.muros.find(m => m.id === ab.pared);
+    const maxLen = muroObj ? muroObj.longitud : 4.00;
+    const nuevoAncho = Math.max(0.40, Math.min(+maxLen.toFixed(2), Math.round((ab.ancho + direccion * pasoJoystick) * 100) / 100));
+
+    if (Math.abs(nuevoAncho - ab.ancho) < 0.0001) return;
+
+    registrarHistorialCroquis();
+    ab.ancho = nuevoAncho;
+    const maxOffset = Math.max(0, +(maxLen - ab.ancho).toFixed(2));
+    if (ab.offset > maxOffset) {
+        ab.offset = maxOffset;
+    }
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
+function toggleFijarAberturaSeleccionada() {
+    if (aberturaSeleccionadaIndex === null) return;
+    const ab = (estadoCroquis.aberturas || [])[aberturaSeleccionadaIndex];
+    if (!ab) return;
+
+    registrarHistorialCroquis();
+    ab.fijado = !ab.fijado;
+    arrastrandoAberturaIndex = null;
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+
+    if (ab.fijado) {
+        mostrarToast('Abertura Fijada', 'Posición bloqueada. Tocá "Desfijar" para volver a moverla.');
+    } else {
+        mostrarToast('Abertura Desfijada', 'Abertura habilitada para desplazar con el joystick.');
+    }
+}
+
+function eliminarAberturaSeleccionada() {
+    if (aberturaSeleccionadaIndex === null) return;
+    eliminarAbertura(aberturaSeleccionadaIndex);
+    mostrarToast('Abertura Eliminada', 'Se quitó la abertura del plano.');
 }
 
 function actualizarBotonesColocacionPendiente() {
@@ -1922,6 +2058,7 @@ function alTocarTramoSVG(evt, id) {
 
     tramoSeleccionadoId = id;
     elementoSeleccionadoId = null;
+    aberturaSeleccionadaIndex = null;
     origenConexionId = null;
 
     const trTocado = estadoCroquis.tramos.find(t => t.id === id);
@@ -1941,6 +2078,7 @@ function alTocarTramoSVG(evt, id) {
 
     renderizarTodoCroquis();
 }
+
 
 function actualizarCurvaTramoPorPuntero(tr, clientX, clientY, svg) {
     if (!tr || tr.fijado || !svg) return false;
@@ -2532,13 +2670,14 @@ function inicializarZoomTactilPlano() {
             paneandoLienzo = false;
             arrastrandoId = null;
             arrastrandoCurvaTramoId = null;
+            arrastrandoAberturaIndex = null;
             const pts = Array.from(punterosActivos.values());
             distPinchInicial = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
             zoomPinchInicial = zoomCanvas;
             return;
         }
 
-        if (arrastrandoId || arrastrandoCurvaTramoId) return;
+        if (arrastrandoId || arrastrandoCurvaTramoId || arrastrandoAberturaIndex !== null) return;
 
         paneandoLienzo = true;
         panInicioX = e.clientX - panX;
@@ -2559,6 +2698,51 @@ function inicializarZoomTactilPlano() {
                 aplicarTransformZoomPlano();
             }
             ignorarClickLienzo = true;
+            return;
+        }
+
+        if (arrastrandoAberturaIndex !== null) {
+            const svg = wrap.querySelector('svg');
+            if (!svg) return;
+
+            const ab = (estadoCroquis.aberturas || [])[arrastrandoAberturaIndex];
+            if (!ab || ab.fijado) {
+                arrastrandoAberturaIndex = null;
+                return;
+            }
+
+            const pol = obtenerGeometriaPoligonoAmbiente();
+            const muroObj = pol.muros.find(m => m.id === ab.pared);
+            if (!muroObj || muroObj.longitud <= 0.05) return;
+
+            const rect = svg.getBoundingClientRect();
+            const vbW = 500;
+            const vbH = 490;
+            const px = ((e.clientX - rect.left) / rect.width) * vbW;
+            const py = ((e.clientY - rect.top) / rect.height) * vbH;
+
+            const geom = calcularGeometriaPlano(vbW, vbH);
+            const zRef = ab.tipo.startsWith('VENTAN') ? (ab.z ?? 0.90) : 0;
+            const fDrag = modoVista3D ? factorEscalaPerspectiva3D(zRef) : 1;
+            const cx = geom.ox + geom.roomW / 2;
+            const cy = geom.oy + geom.roomH / 2;
+            const planoX = cx + (px - cx) / fDrag;
+            const planoY = cy + (py - cy) / fDrag;
+
+            const rx = (planoX - geom.ox) / geom.scale;
+            const ry = (planoY - geom.oy) / geom.scale;
+
+            const ux = (muroObj.x2 - muroObj.x1) / muroObj.longitud;
+            const uy = (muroObj.y2 - muroObj.y1) / muroObj.longitud;
+            const proj = (rx - muroObj.x1) * ux + (ry - muroObj.y1) * uy - (ab.ancho / 2);
+            const maxOff = Math.max(0, +(muroObj.longitud - ab.ancho).toFixed(2));
+            const nuevoOff = Math.max(0, Math.min(maxOff, Math.round(proj * 20) / 20));
+
+            if (Math.abs(nuevoOff - ab.offset) > 0.001) {
+                ab.offset = nuevoOff;
+                arrastreMovio = true;
+                renderizarTodoCroquis();
+            }
             return;
         }
 
@@ -2664,6 +2848,17 @@ function inicializarZoomTactilPlano() {
 
         distPinchInicial = 0;
 
+        if (arrastrandoAberturaIndex !== null) {
+            ignorarClickLienzo = true;
+            if (arrastreMovio && arrastreSnapshotPendiente) {
+                registrarHistorialCroquis(arrastreSnapshotPendiente);
+            }
+            arrastrandoAberturaIndex = null;
+            arrastreSnapshotPendiente = null;
+            arrastreMovio = false;
+            guardarEstadoLocal(true);
+        }
+
         if (arrastrandoCurvaTramoId) {
             ignorarClickLienzo = true;
             if (arrastreMovio && arrastreSnapshotPendiente) {
@@ -2694,7 +2889,7 @@ function inicializarZoomTactilPlano() {
 
     wrap.addEventListener('pointerup', finalizarArrastre);
     wrap.addEventListener('pointercancel', finalizarArrastre);
-    }
+}
 
 function alTocarElementoSVG(evt, id) {
     if (elementoPendienteColocar) {
@@ -2711,6 +2906,7 @@ function alTocarElementoSVG(evt, id) {
             origenConexionId = id;
             elementoSeleccionadoId = id;
             tramoSeleccionadoId = null;
+            aberturaSeleccionadaIndex = null;
             renderizarTodoCroquis();
             mostrarToast('Origen Seleccionado', 'Ahora tocá la caja o codo de destino.');
         } else if (origenConexionId === id) {
@@ -2721,6 +2917,7 @@ function alTocarElementoSVG(evt, id) {
             origenConexionId = null;
             elementoSeleccionadoId = id;
             tramoSeleccionadoId = null;
+            aberturaSeleccionadaIndex = null;
             conectarDosCajas(desde, id);
         }
         return;
@@ -2728,6 +2925,7 @@ function alTocarElementoSVG(evt, id) {
 
     elementoSeleccionadoId = id;
     tramoSeleccionadoId = null;
+    aberturaSeleccionadaIndex = null;
 
     const elTocado = estadoCroquis.elementos.find(e => e.id === id);
     if (modoInteraccion === 'mover' && elTocado && !elTocado.fijado) {
@@ -2744,7 +2942,7 @@ function alTocarElementoSVG(evt, id) {
 }
 
 function alHacerClickLienzo(evt) {
-    if (arrastrandoId || ignorarClickLienzo) {
+    if (arrastrandoId || arrastrandoAberturaIndex !== null || ignorarClickLienzo) {
         ignorarClickLienzo = false;
         return;
     }
@@ -2754,50 +2952,11 @@ function alHacerClickLienzo(evt) {
     }
     elementoSeleccionadoId = null;
     tramoSeleccionadoId = null;
+    aberturaSeleccionadaIndex = null;
     origenConexionId = null;
     renderizarTodoCroquis();
-}
-
-function ajustarAParedCercana(rx, ry, precision = 0.05) {
-    const pol = obtenerGeometriaPoligonoAmbiente();
-    const ajustar = precision === 0.01 ? redondearCm : redondear05;
-
-    let mejorMuro = pol.muros[0];
-    let mejorX = pol.muros[0].x1;
-    let mejorY = pol.muros[0].y1;
-    let mejorDist = Infinity;
-
-    pol.muros.forEach(m => {
-        const dx = m.x2 - m.x1;
-        const dy = m.y2 - m.y1;
-        const lenSq = dx * dx + dy * dy;
-        let t = lenSq > 0 ? ((rx - m.x1) * dx + (ry - m.y1) * dy) / lenSq : 0;
-        t = Math.max(0, Math.min(1, t));
-
-        const px = m.x1 + t * dx;
-        const py = m.y1 + t * dy;
-        const dist = Math.hypot(rx - px, ry - py);
-
-        if (dist < mejorDist) {
-            mejorDist = dist;
-            mejorMuro = m;
-            mejorX = px;
-            mejorY = py;
-        }
-    });
-
-    const minX = Math.min(mejorMuro.x1, mejorMuro.x2);
-    const maxX = Math.max(mejorMuro.x1, mejorMuro.x2);
-    const minY = Math.min(mejorMuro.y1, mejorMuro.y2);
-    const maxY = Math.max(mejorMuro.y1, mejorMuro.y2);
-
-    return {
-        x: Math.max(minX, Math.min(maxX, ajustar(mejorX))),
-        y: Math.max(minY, Math.min(maxY, ajustar(mejorY))),
-        muro: mejorMuro.id,
-        rot: mejorMuro.rot
-    };
-}
+                }
+        
 
 function calcularGeometriaPlano(vbW, vbH) {
     const padX = 68;
@@ -2862,7 +3021,6 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
         s += `<polygon points="${ptsPiso}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linejoin="round"/>`;
 
-        // Aristas verticales de todos los vértices (4 en rectángulo, 6 en L)
         pol.vertices.forEach((v, idx) => {
             const topX = ox + v.x * scale;
             const topY = oy + v.y * scale;
@@ -2883,7 +3041,6 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `</g>`;
     }
 
-    // Reafirmar contorno superior de muros para que no quede tapado por el relleno del piso
     s += `<polygon points="${ptsTecho}" fill="none" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>`;
 
     // Cotas exteriores
@@ -2899,7 +3056,6 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `<line x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
     } else {
-        // Cotas adaptadas para los 4 lados exteriores de la L (W, L, w2 y l2)
         const topX1 = pol.invY ? ox : (pol.invX ? ox + (W - pol.w2) * scale : ox);
         const topX2 = pol.invY ? ox + roomW : (pol.invX ? ox + roomW : ox + pol.w2 * scale);
         const topVal = pol.invY ? W : pol.w2;
@@ -2916,26 +3072,22 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         const rightY2 = pol.invX ? oy + roomH : (pol.invY ? oy + pol.l2 * scale : oy + roomH);
         const rightVal = pol.invX ? L : pol.l2;
 
-        // Cota Superior
         s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 20}" x2="${topX2.toFixed(1)}" y2="${oy - 20}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 25}" x2="${topX1.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${topX2.toFixed(1)}" y1="${oy - 25}" x2="${topX2.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${((topX1 + topX2) / 2).toFixed(1)}" y="${oy - 24}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${topVal.toFixed(2)} m</text>`;
 
-        // Cota Inferior
         const yCotaBot = oy + roomH + 14;
         s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot}" x2="${botX2.toFixed(1)}" y2="${yCotaBot}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX1.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${botX2.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX2.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${((botX1 + botX2) / 2).toFixed(1)}" y="${yCotaBot + 11}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${botVal.toFixed(2)} m</text>`;
 
-        // Cota Izquierda
         s += `<line x1="${ox - 20}" y1="${leftY1.toFixed(1)}" x2="${ox - 20}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${ox - 25}" y1="${leftY1.toFixed(1)}" x2="${ox - 15}" y2="${leftY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${ox - 25}" y1="${leftY2.toFixed(1)}" x2="${ox - 15}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${ox - 26}" y="${((leftY1 + leftY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 26} ${((leftY1 + leftY2) / 2).toFixed(1)})">${leftVal.toFixed(2)} m</text>`;
 
-        // Cota Derecha
         const xCotaDer = ox + roomW + 20;
         s += `<line x1="${xCotaDer}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${xCotaDer - 5}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
@@ -2943,7 +3095,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `<text x="${xCotaDer + 11}" y="${((rightY1 + rightY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(90 ${xCotaDer + 11} ${((rightY1 + rightY2) / 2).toFixed(1)})">${rightVal.toFixed(2)} m</text>`;
     }
 
-    // Aberturas vectoriales compatibles con cualquier muro (rectangular o en L)
+    // Aberturas vectoriales (con resaltado de selección y altura dinámica en ventanas)
     (estadoCroquis.aberturas || []).forEach((ab, idxAb) => {
         const muroObj = pol.muros.find(m => m.id === ab.pared);
         if (!muroObj || muroObj.longitud <= 0.05) return;
@@ -2952,6 +3104,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         const lenM = Math.min(ab.ancho, maxMuro);
         const offM = Math.min(ab.offset, Math.max(0, maxMuro - lenM));
         const abW = lenM * scale;
+        const esAbSel = mostrarSeleccion && idxAb === aberturaSeleccionadaIndex;
 
         const ux = (muroObj.x2 - muroObj.x1) / muroObj.longitud;
         const uy = (muroObj.y2 - muroObj.y1) / muroObj.longitud;
@@ -2967,8 +3120,12 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
         if (modoVista3D) {
             if (ab.tipo.startsWith('VENTAN')) {
-                const zInf = ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.90, H * 0.35);
-                const zSup = Math.min(2.10, H - 0.15);
+                const zDefaultVent = ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.90, H * 0.35);
+                const zInf = typeof ab.z === 'number' && !Number.isNaN(ab.z)
+                    ? Math.max(0, Math.min(H - 0.30, ab.z))
+                    : zDefaultVent;
+                const altoVent = ab.tipo === 'VENTANUCO' ? 0.50 : 1.10;
+                const zSup = Math.min(H - 0.05, Math.max(zInf + 0.25, zInf + altoVent));
                 const zMid = (zInf + zSup) / 2;
 
                 const v1 = proyectarPunto3D(x1, y1, zInf, geom);
@@ -2978,8 +3135,13 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 const m1 = proyectarPunto3D(x1, y1, zMid, geom);
                 const m2 = proyectarPunto3D(x2, y2, zMid, geom);
 
-                s += `<polygon points="${v1.px},${v1.py} ${v2.px},${v2.py} ${v3.px},${v3.py} ${v4.px},${v4.py}" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.3"/>`;
+                if (esAbSel) {
+                    const selStroke = ab.fijado ? '#d97706' : '#2374E1';
+                    s += `<polygon points="${v1.px},${v1.py} ${v2.px},${v2.py} ${v3.px},${v3.py} ${v4.px},${v4.py}" fill="rgba(35,116,225,0.22)" stroke="${selStroke}" stroke-width="5"/>`;
+                }
+                s += `<polygon points="${v1.px},${v1.py} ${v2.px},${v2.py} ${v3.px},${v3.py} ${v4.px},${v4.py}" fill="#e0f2fe" stroke="${esAbSel ? '#1d4ed8' : '#0284c7'}" stroke-width="${esAbSel ? '2' : '1.3'}"/>`;
                 s += `<line x1="${m1.px}" y1="${m1.py}" x2="${m2.px}" y2="${m2.py}" stroke="#0284c7" stroke-width="1.2"/>`;
+                s += `<polygon points="${v1.px},${v1.py} ${v2.px},${v2.py} ${v3.px},${v3.py} ${v4.px},${v4.py}" fill="transparent" stroke="transparent" stroke-width="14"/>`;
             } else {
                 const zPuerta = Math.min(2.05, H - 0.10);
                 const d1 = proyectarPunto3D(x1, y1, 0, geom);
@@ -2989,9 +3151,14 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 const hEnd = proyectarPunto3D(x1 + nx * lenM, y1 + ny * lenM, 0, geom);
                 const rArc = abW * factorEscalaPerspectiva3D(0);
 
-                s += `<polygon points="${d1.px},${d1.py} ${d2.px},${d2.py} ${d3.px},${d3.py} ${d4.px},${d4.py}" fill="#ffffff" stroke="#0f172a" stroke-width="1.3"/>`;
+                if (esAbSel) {
+                    const selStroke = ab.fijado ? '#d97706' : '#2374E1';
+                    s += `<polygon points="${d1.px},${d1.py} ${d2.px},${d2.py} ${d3.px},${d3.py} ${d4.px},${d4.py}" fill="rgba(35,116,225,0.18)" stroke="${selStroke}" stroke-width="5"/>`;
+                }
+                s += `<polygon points="${d1.px},${d1.py} ${d2.px},${d2.py} ${d3.px},${d3.py} ${d4.px},${d4.py}" fill="#ffffff" stroke="${esAbSel ? '#1d4ed8' : '#0f172a'}" stroke-width="${esAbSel ? '2' : '1.3'}"/>`;
                 s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
                 s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 0 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
+                s += `<polygon points="${d1.px},${d1.py} ${d2.px},${d2.py} ${d3.px},${d3.py} ${d4.px},${d4.py}" fill="transparent" stroke="transparent" stroke-width="14"/>`;
             }
         } else {
             const px1 = ox + x1 * scale;
@@ -2999,23 +3166,38 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             const px2 = ox + x2 * scale;
             const py2 = oy + y2 * scale;
 
+            if (esAbSel) {
+                const selStroke = ab.fijado ? 'rgba(245, 158, 11, 0.45)' : 'rgba(35, 116, 225, 0.40)';
+                s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="${selStroke}" stroke-width="13" stroke-linecap="round"/>`;
+            }
+
             s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/>`;
             s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#0f172a" stroke-width="1"/>`;
 
             if (ab.tipo.startsWith('VENTAN')) {
-                s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="#0284c7" stroke-width="2.2"/>`;
+                s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="${esAbSel ? '#1d4ed8' : '#0284c7'}" stroke-width="${esAbSel ? '3' : '2.2'}"/>`;
             } else {
                 const hx = px1 + nx * abW;
                 const hy = py1 + ny * abW;
-                s += `<line x1="${px1}" y1="${py1}" x2="${hx}" y2="${hy}" stroke="#0f172a" stroke-width="1.5"/>`;
+                s += `<line x1="${px1}" y1="${py1}" x2="${hx}" y2="${hy}" stroke="${esAbSel ? '#1d4ed8' : '#0f172a'}" stroke-width="${esAbSel ? '2' : '1.5'}"/>`;
                 s += `<path d="M ${hx} ${hy} A ${abW} ${abW} 0 0 0 ${px2} ${py2}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
             }
+            s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="transparent" stroke-width="16"/>`;
+        }
+
+        // Cota dinámica de distancia a esquina cuando la abertura está seleccionada
+        if (esAbSel && offM > 0.02) {
+            const c0 = proyectarPunto3D(muroObj.x1, muroObj.y1, 0, geom);
+            const c1 = proyectarPunto3D(x1, y1, 0, geom);
+            s += `<line x1="${c0.px}" y1="${c0.py}" x2="${c1.px}" y2="${c1.py}" stroke="#2374E1" stroke-width="1.5" stroke-dasharray="2,2"/>`;
+            s += `<text x="${((c0.px + c1.px) / 2 + nx * 10).toFixed(1)}" y="${((c0.py + c1.py) / 2 + ny * 10).toFixed(1)}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${offM.toFixed(2)}m</text>`;
         }
 
         s += `</g>`;
     });
 
-    // Tramos de cañería proyectados en 3D o 2D (interactivos + curvatura flexible en TECHO)
+    
+        // Tramos de cañería proyectados en 3D o 2D
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
         const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
@@ -3211,6 +3393,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     s += `</svg>`;
     return s;
                     }
+                    
                                                
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
@@ -4546,83 +4729,21 @@ function redondearCm(val) {
     return Math.round(val * 100) / 100;
 }
 
-function cambiarPasoJoystick(nuevoPaso) {
-    pasoJoystick = nuevoPaso;
-    const b10 = document.getElementById('btnPaso10');
-    const b5 = document.getElementById('btnPaso5');
-    const b1 = document.getElementById('btnPaso1');
-    if (b10) b10.classList.toggle('active', Math.abs(nuevoPaso - 0.10) < 0.001);
-    if (b5) b5.classList.toggle('active', Math.abs(nuevoPaso - 0.05) < 0.001);
-    if (b1) b1.classList.toggle('active', Math.abs(nuevoPaso - 0.01) < 0.001);
-}
+function cambiarPasoJoystick(paso) {
+    if (Math.abs(paso - 0.10) < 0.001) pasoJoystick = 0.10;
+    else if (Math.abs(paso - 0.01) < 0.001) pasoJoystick = 0.01;
+    else pasoJoystick = 0.05;
 
-function moverElementoJoystick(dirX, dirY) {
-    const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
-    if (!el) return;
+    const pares = [
+        ['btnPaso10', 'btnPasoAbJoy10', Math.abs(pasoJoystick - 0.10) < 0.001],
+        ['btnPaso5',  'btnPasoAbJoy5',  Math.abs(pasoJoystick - 0.05) < 0.001],
+        ['btnPaso1',  'btnPasoAbJoy1',  Math.abs(pasoJoystick - 0.01) < 0.001]
+    ];
 
-    if (el.fijado) {
-        mostrarToast('Elemento Fijado', 'Tocá "Desfijar" para poder mover este elemento.');
-        return;
-    }
-
-    registrarHistorialCroquis();
-
-    const pol = obtenerGeometriaPoligonoAmbiente();
-    const dx = dirX * pasoJoystick;
-    const dy = dirY * pasoJoystick;
-    const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
-
-    if (!preset.pared) {
-        const pt = clampPuntoEnAmbiente(el.x + dx, el.y + dy, 0.01);
-        el.x = pt.x;
-        el.y = pt.y;
-    } else {
-        const muroActual = pol.muros.find(m => m.id === el.muro);
-        const esPerpAlInterior = muroActual && ((dirX !== 0 && dirX === muroActual.nx) || (dirY !== 0 && dirY === muroActual.ny));
-
-        if (esPerpAlInterior) {
-            // Lanzar rayo perpendicular hacia el interior para saltar a la pared opuesta de la L
-            let mejorMuro = null;
-            let minDist = Infinity;
-
-            pol.muros.forEach(m => {
-                if (m.id === muroActual.id) return;
-                if (dirX !== 0 && Math.abs(m.x1 - m.x2) < 0.001) {
-                    const dist = (m.x1 - el.x) * dirX;
-                    const yMin = Math.min(m.y1, m.y2) - 0.01;
-                    const yMax = Math.max(m.y1, m.y2) + 0.01;
-                    if (dist > 0.05 && el.y >= yMin && el.y <= yMax && dist < minDist) {
-                        minDist = dist;
-                        mejorMuro = m;
-                    }
-                } else if (dirY !== 0 && Math.abs(m.y1 - m.y2) < 0.001) {
-                    const dist = (m.y1 - el.y) * dirY;
-                    const xMin = Math.min(m.x1, m.x2) - 0.01;
-                    const xMax = Math.max(m.x1, m.x2) + 0.01;
-                    if (dist > 0.05 && el.x >= xMin && el.x <= xMax && dist < minDist) {
-                        minDist = dist;
-                        mejorMuro = m;
-                    }
-                }
-            });
-
-            if (mejorMuro) {
-                if (dirX !== 0) el.x = mejorMuro.x1;
-                if (dirY !== 0) el.y = mejorMuro.y1;
-                el.muro = mejorMuro.id;
-                el.rot = mejorMuro.rot;
-            }
-        } else {
-            const snap = ajustarAParedCercana(el.x + dx, el.y + dy, 0.01);
-            el.x = snap.x;
-            el.y = snap.y;
-            el.muro = snap.muro;
-            el.rot = snap.rot;
-        }
-    }
-
-    guardarEstadoLocal(true);
-    renderizarTodoCroquis();
+    pares.forEach(([idPunto, idAb, activo]) => {
+        document.getElementById(idPunto)?.classList.toggle('active', activo);
+        document.getElementById(idAb)?.classList.toggle('active', activo);
+    });
 }
 
 function toggleFijarElementoSeleccionado() {
