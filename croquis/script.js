@@ -2762,7 +2762,6 @@ function calcularLongitudTramo25D(tramo) {
 }
 
 function calcularComputo25D() {
-    // Si existen materiales editados/reemplazados desde el módulo Materiales, priorizarlos
     if (
         typeof materialesEditadosDesdeCatalogo !== 'undefined' &&
         Array.isArray(materialesEditadosDesdeCatalogo) &&
@@ -2797,12 +2796,13 @@ function calcularComputo25D() {
     let canoNeto = 0;
     let canoRectoNeto = 0;
 
-    // Acumuladores de conductores (en metros netos)
+    // Acumuladores de conductores por sección y color (en metros netos)
     const cables = {
-        f15: 0, n15: 0, pe15: 0, ret15: 0,
-        f25: 0, n25: 0, pe25: 0,
-        f40: 0, n40: 0, pe40: 0,
-        f60: 0, n60: 0, pe60: 0
+        f15: 0,  n15: 0,  pe15: 0,  ret15: 0,
+        f25: 0,  n25: 0,  pe25: 0,  ret25: 0,
+        f40: 0,  n40: 0,  pe40: 0,  ret40: 0,
+        f60: 0,  n60: 0,  pe60: 0,  ret60: 0,
+        f100: 0, n100: 0, pe100: 0
     };
 
     (estadoCroquis.tramos || []).forEach(tr => {
@@ -2820,25 +2820,35 @@ function calcularComputo25D() {
         }
 
         const Lhilo = L + 0.40; // 20 cm chicote por cada caja
-        const sec = String(tr.seccion || '');
+        const sec = String(tr.seccion || '1.5').replace(',', '.');
+        const cond = obtenerConductoresDeTramo(tr);
 
-        if (tr.rol === 'BAJADA_1P') {
-            cables.f15 += Lhilo; cables.ret15 += Lhilo;
-        } else if (tr.rol === 'BAJADA_2P') {
-            cables.f15 += Lhilo; cables.ret15 += Lhilo * 2;
-        } else if (tr.rol === 'BAJADA_3P') {
-            cables.f15 += Lhilo; cables.ret15 += Lhilo * 3;
-        } else if (tr.rol === 'COMBINACION') {
-            cables.ret15 += Lhilo * 3;
+        if (sec === '10' || sec === '10.0') {
+            cables.f100  += Lhilo * cond.f;
+            cables.n100  += Lhilo * cond.n;
+            cables.pe100 += Lhilo * cond.pe;
+            cables.ret40 += Lhilo * cond.r;
         } else if (sec === '6' || sec === '6.0') {
-            cables.f60 += Lhilo; cables.n60 += Lhilo; cables.pe60 += Lhilo;
-        } else if (tr.rol === 'ALIM_TUE' || sec === '4' || sec === '4.0') {
-            cables.f40 += Lhilo; cables.n40 += Lhilo; cables.pe40 += Lhilo;
-        } else if (tr.rol === 'ALIM_IUG' || sec === '1.5') {
-            cables.f15 += Lhilo; cables.n15 += Lhilo; cables.pe15 += Lhilo;
+            cables.f60   += Lhilo * cond.f;
+            cables.n60   += Lhilo * cond.n;
+            cables.pe60  += Lhilo * cond.pe;
+            cables.ret60 += Lhilo * cond.r;
+        } else if (sec === '4' || sec === '4.0') {
+            cables.f40   += Lhilo * cond.f;
+            cables.n40   += Lhilo * cond.n;
+            cables.pe40  += Lhilo * cond.pe;
+            cables.ret40 += Lhilo * cond.r;
+        } else if (sec === '2.5') {
+            cables.f25   += Lhilo * cond.f;
+            cables.n25   += Lhilo * cond.n;
+            cables.pe25  += Lhilo * cond.pe;
+            cables.ret25 += Lhilo * cond.r;
         } else {
-            // ALIM_TUG o sección 2,5 mm² por defecto
-            cables.f25 += Lhilo; cables.n25 += Lhilo; cables.pe25 += Lhilo;
+            // 1,5 mm² por defecto
+            cables.f15   += Lhilo * cond.f;
+            cables.n15   += Lhilo * cond.n;
+            cables.pe15  += Lhilo * cond.pe;
+            cables.ret15 += Lhilo * cond.r;
         }
     });
 
@@ -2916,12 +2926,12 @@ function calcularComputo25D() {
     if (modToma10 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 10A IRAM 2071', cant: modToma10, unid: 'UNID' });
     if (modToma20 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 20A Reforzado', cant: modToma20, unid: 'UNID' });
 
-    // Conductores discriminados por sección y color IRAM
     const addCable = (metros, desc) => {
         if (metros > 0) {
             items.push({ rubro: 'Conductores', desc, cant: Math.ceil(metros * factorDesp), unid: 'MTS' });
         }
     };
+
     addCable(cables.f15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Marrón - Fase)');
     addCable(cables.n15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Celeste - Neutro)');
     addCable(cables.ret15, 'Cable Unipolar 1,5 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
@@ -2929,22 +2939,30 @@ function calcularComputo25D() {
 
     addCable(cables.f25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Marrón - Fase)');
     addCable(cables.n25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.ret25, 'Cable Unipolar 2,5 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
     addCable(cables.pe25,  'Cable Unipolar 2,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
     addCable(cables.f40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Marrón - Fase)');
     addCable(cables.n40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.ret40, 'Cable Unipolar 4,0 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
     addCable(cables.pe40,  'Cable Unipolar 4,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
     addCable(cables.f60,   'Cable Unipolar 6,0 mm² IRAM 247-3 (Marrón - Fase)');
     addCable(cables.n60,   'Cable Unipolar 6,0 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.ret60, 'Cable Unipolar 6,0 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
     addCable(cables.pe60,  'Cable Unipolar 6,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
+
+    addCable(cables.f100,  'Cable Unipolar 10,0 mm² IRAM 247-3 (Marrón - Fase)');
+    addCable(cables.n100,  'Cable Unipolar 10,0 mm² IRAM 247-3 (Celeste - Neutro)');
+    addCable(cables.pe100, 'Cable Unipolar 10,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
 
     return {
         canoNeto: canoNeto + canoRectoNeto,
         canoTotal: canoTotal + canoRectoTotal,
         items
     };
-                                  }
+            }
+
         
 // ==========================================================================
 // INTERACCIÓN TÁCTIL Y CONVERSIÓN DE COORDENADAS SVG (2D Y 3D CUBO)
