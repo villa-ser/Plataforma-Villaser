@@ -4746,6 +4746,155 @@ function cambiarPasoJoystick(paso) {
     });
 }
 
+function actualizarBarraSeleccion() {
+    const barStandby  = document.getElementById('ui-barra-standby');
+    const barPunto    = document.getElementById('ui-barra-seleccion');
+    const barTramo    = document.getElementById('ui-barra-tramo');
+    const barAbertura = document.getElementById('ui-barra-abertura');
+
+    if (!barStandby || !barPunto || !barTramo) return;
+
+    barStandby.classList.add('oculto');
+    barPunto.classList.add('oculto');
+    barTramo.classList.add('oculto');
+    if (barAbertura) barAbertura.classList.add('oculto');
+
+    // 1. Abertura seleccionada
+    if (aberturaSeleccionadaIndex !== null && estadoCroquis.aberturas?.[aberturaSeleccionadaIndex]) {
+        const ab = estadoCroquis.aberturas[aberturaSeleccionadaIndex];
+        if (barAbertura) {
+            barAbertura.classList.remove('oculto');
+            const pol = obtenerGeometriaPoligonoAmbiente();
+            const mInfo = pol.muros.find(m => m.id === ab.pared);
+            const nombrePared = mInfo ? mInfo.nombre : ab.pared;
+            const nombreTipo = ETIQUETAS_ABERTURA[ab.tipo] || ab.tipo;
+            const esVentana = ab.tipo.startsWith('VENTAN');
+            const bloqueado = Boolean(ab.fijado);
+
+            const tituloEl = document.getElementById('ui-ab-titulo');
+            const subEl = document.getElementById('ui-ab-sub');
+            if (tituloEl) {
+                tituloEl.innerHTML = `${bloqueado ? '<i class="fa-solid fa-lock"></i> ' : ''}${escapeHtml(nombreTipo)} • ${escapeHtml(nombrePared)}`;
+            }
+            if (subEl) {
+                const H = estadoCroquis.alto || 2.60;
+                const zDefault = ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.90, H * 0.35);
+                const zVal = typeof ab.z === 'number' && !Number.isNaN(ab.z) ? ab.z : zDefault;
+                subEl.innerText = esVentana
+                    ? `Esq: ${ab.offset.toFixed(2).replace('.', ',')} m • Ancho: ${ab.ancho.toFixed(2).replace('.', ',')} m • Alt: ${zVal.toFixed(2).replace('.', ',')} m`
+                    : `Esq: ${ab.offset.toFixed(2).replace('.', ',')} m • Ancho: ${ab.ancho.toFixed(2).replace('.', ',')} m`;
+            }
+
+            const btnAltMenos = document.getElementById('btnAbZMenos');
+            const btnAltMas = document.getElementById('btnAbZMas');
+            const btnAncMenos = document.getElementById('btnAbAnchoMenos');
+            const btnAncMas = document.getElementById('btnAbAnchoMas');
+            const btnFijar = document.getElementById('btnFijarAbertura');
+            const joyCluster = document.getElementById('croqAbJoystickCluster');
+
+            if (btnAltMenos) btnAltMenos.disabled = !esVentana || bloqueado;
+            if (btnAltMas) btnAltMas.disabled = !esVentana || bloqueado;
+            if (btnAncMenos) btnAncMenos.disabled = bloqueado;
+            if (btnAncMas) btnAncMas.disabled = bloqueado;
+            if (joyCluster) joyCluster.classList.toggle('is-locked', bloqueado);
+
+            if (btnFijar) {
+                btnFijar.classList.toggle('is-locked', bloqueado);
+                btnFijar.innerHTML = bloqueado
+                    ? '<i class="fa-solid fa-lock"></i> Desfijar'
+                    : '<i class="fa-solid fa-lock-open"></i> Fijar';
+            }
+            return;
+        }
+    }
+
+    // 2. Caja / Punto eléctrico seleccionado
+    if (elementoSeleccionadoId) {
+        const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
+        if (el) {
+            barPunto.classList.remove('oculto');
+            const preset = PRESETS_ELEMENTOS[el.tipo] || { nombre: el.tipo };
+            const bloqueado = Boolean(el.fijado);
+
+            const tituloEl = document.getElementById('ui-sel-titulo');
+            const subEl = document.getElementById('ui-sel-sub');
+            if (tituloEl) {
+                tituloEl.innerHTML = `${bloqueado ? '<i class="fa-solid fa-lock"></i> ' : ''}[${escapeHtml(el.tag)}] ${escapeHtml(preset.nombre)}`;
+            }
+            if (subEl) {
+                subEl.innerText = `${el.muro || 'TECHO'} • X:${el.x.toFixed(2)} Y:${el.y.toFixed(2)} Z:${(el.z ?? 0).toFixed(2)}m`;
+            }
+
+            const btnZMenos = document.getElementById('btnZMenos');
+            const btnZMas = document.getElementById('btnZMas');
+            const btnFijar = document.getElementById('btnFijarElemento');
+            const joyCluster = document.getElementById('croqJoystickCluster');
+
+            if (btnZMenos) btnZMenos.disabled = bloqueado;
+            if (btnZMas) btnZMas.disabled = bloqueado;
+            if (joyCluster) joyCluster.classList.toggle('is-locked', bloqueado);
+
+            if (btnFijar) {
+                btnFijar.classList.toggle('is-locked', bloqueado);
+                btnFijar.innerHTML = bloqueado
+                    ? '<i class="fa-solid fa-lock"></i> Desfijar'
+                    : '<i class="fa-solid fa-lock-open"></i> Fijar';
+            }
+            return;
+        }
+    }
+
+    // 3. Tramo de cañería seleccionado
+    if (tramoSeleccionadoId) {
+        const tr = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
+        if (tr) {
+            barTramo.classList.remove('oculto');
+            const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
+            const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
+            const tagA = a ? a.tag : '?';
+            const tagB = b ? b.tag : '?';
+            const via = tr.via || inferirViaTramo(a, b);
+            const longM = calcularLongitudTramo25D(tr).toFixed(2).replace('.', ',');
+            const bloqueado = Boolean(tr.fijado);
+
+            const tituloEl = document.getElementById('ui-tramo-titulo');
+            const subEl = document.getElementById('ui-tramo-sub');
+            const notaEl = document.getElementById('ui-tramo-nota-preview');
+            if (tituloEl) {
+                tituloEl.innerHTML = `${bloqueado ? '<i class="fa-solid fa-lock"></i> ' : ''}Tramo ${escapeHtml(tagA)} → ${escapeHtml(tagB)} (${longM} m)`;
+            }
+            if (subEl) {
+                subEl.innerText = `${via} • ${tr.circuito || 'C1'} • ${String(tr.seccion || '2.5').replace('.', ',')} mm²`;
+            }
+            if (notaEl) {
+                notaEl.innerText = tr.nota
+                    ? tr.nota
+                    : (bloqueado ? 'Tramo fijado. Tocá "Desfijar" para modificar su curvatura.' : 'Arrastrá el arco en el plano para curvar o tocá Fijar.');
+            }
+
+            const btnCurvaMenos = document.getElementById('btnCurvaMenos');
+            const btnCurvaMas = document.getElementById('btnCurvaMas');
+            const btnVia = document.getElementById('btnViaTramo');
+            const btnFijarTr = document.getElementById('btnFijarTramo');
+
+            if (btnCurvaMenos) btnCurvaMenos.disabled = bloqueado || via !== 'TECHO';
+            if (btnCurvaMas) btnCurvaMas.disabled = bloqueado || via !== 'TECHO';
+            if (btnVia) btnVia.disabled = bloqueado;
+            if (btnFijarTr) {
+                btnFijarTr.classList.toggle('is-locked', bloqueado);
+                btnFijarTr.innerHTML = bloqueado
+                    ? '<i class="fa-solid fa-lock"></i> Desfijar'
+                    : '<i class="fa-solid fa-lock-open"></i> Fijar';
+            }
+            return;
+        }
+    }
+
+    // 4. Sin selección activa
+    barStandby.classList.remove('oculto');
+}
+
+
 function toggleFijarElementoSeleccionado() {
     const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
     if (!el) return;
