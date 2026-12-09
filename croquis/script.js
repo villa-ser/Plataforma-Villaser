@@ -2401,6 +2401,8 @@ function accionEditarSeleccionActual() {
         abrirModalEditarTramo();
     } else if (elementoSeleccionadoId) {
         abrirModalEditarElemento();
+    } else if (aberturaSeleccionadaIndex !== null) {
+        toggleFijarAberturaSeleccionada();
     }
 }
 
