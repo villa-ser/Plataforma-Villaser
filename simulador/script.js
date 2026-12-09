@@ -2737,11 +2737,14 @@ function buclePrincipal(now) {
         if (!estadoSim.simPaused) {
             ejecutarPasoSimulacion(dt);
             estadoSim.flowPhase = (estadoSim.flowPhase + dt * 0.045 * (estadoSim.simSpeed || 1)) % 32;
+            estadoSim.motorSpinPhase = ((estadoSim.motorSpinPhase || 0) + dt * 0.0085 * (estadoSim.simSpeed || 1)) % (Math.PI * 200);
         } else if (estadoSim.stepOnceRequested) {
             estadoSim.stepOnceRequested = false;
             ejecutarPasoSimulacion(70);
             estadoSim.flowPhase = (estadoSim.flowPhase + 6) % 32;
+            estadoSim.motorSpinPhase = ((estadoSim.motorSpinPhase || 0) + 0.55) % (Math.PI * 200);
         }
+        estadoSim.live.spinPhase = estadoSim.motorSpinPhase || 0;
     }
 
     dibujarEscenaCanvas();
@@ -4912,9 +4915,11 @@ function actualizarMonitorTiempoReal() {
         if (st.fault) {
             filas.push(`<div class="sim-diag-pill" style="border-color:var(--error-red); color:var(--error-red);"><span>Motor <b>${comp.tag}</b></span><span>${st.fault}</span></div>`);
         } else if (st.running) {
-            const giro = st.dir > 0 ? 'CW' : 'CCW';
+            const esDer = st.dir > 0;
+            const giro = esDer ? '↻ DER (CW)' : '↺ IZQ (CCW)';
+            const pillStyle = esDer ? '' : 'border-color:#06b6d4; color:#06b6d4; font-weight:700;';
             const mod = st.mode ? ` [${st.mode}]` : '';
-            filas.push(`<div class="sim-diag-pill active"><span>Motor <b>${comp.tag}</b>${mod} (${st.iReal}A • ${st.rpm}RPM)</span><span>${giro}</span></div>`);
+            filas.push(`<div class="sim-diag-pill active" style="${pillStyle}"><span>Motor <b>${comp.tag}</b>${mod} (${st.iReal}A • ${st.rpm}RPM)</span><span>${giro}</span></div>`);
         }
     });
 
