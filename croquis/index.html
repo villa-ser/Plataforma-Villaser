@@ -127,6 +127,135 @@
         .croq-medida-stepper input[type="number"] {
             -moz-appearance: textfield;
         }
+                    /* ============================================================== */
+        /* BARRA SUPERIOR DE AMBIENTE / PUNTOS EN MODO FOCO               */
+        /* ============================================================== */
+        body.croq-mobile-focus-mode .croq-workspace-stage,
+        body.croq-focus-mode .croq-workspace-stage {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 8px !important;
+            width: 100% !important;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar {
+            position: relative !important;
+            top: auto !important;
+            left: auto !important;
+            order: -1;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: none !important;
+            flex: 0 0 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 6px !important;
+            z-index: 25;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar.oculto {
+            display: none !important;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-col {
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: none !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 6px !important;
+            padding: 6px 8px !important;
+            background: var(--ngc-glass);
+            border: var(--ngc-border-glass);
+            border-radius: 10px;
+            box-sizing: border-box;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-col.oculto {
+            display: none !important;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-items {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            flex-wrap: nowrap !important;
+            gap: 6px !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-items::-webkit-scrollbar {
+            display: none;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-title {
+            writing-mode: horizontal-tb !important;
+            transform: none !important;
+            font-size: 0.68rem !important;
+            font-weight: 800 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--ngc-neon);
+            padding: 4px 6px !important;
+            flex-shrink: 0 !important;
+            white-space: nowrap !important;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-btn {
+            flex: 0 0 auto !important;
+            width: auto !important;
+            min-width: 38px !important;
+            height: 36px !important;
+            padding: 6px 9px !important;
+            display: inline-flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 5px !important;
+        }
+
+        #croqPinnedContainer.croq-pinned-top-bar .croq-pinned-unpin {
+            flex: 0 0 auto !important;
+            width: auto !important;
+            min-width: 34px !important;
+            height: 36px !important;
+            margin-top: 0 !important;
+            padding: 6px 8px !important;
+            display: inline-flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 4px !important;
+        }
+
+        body.croq-mobile-focus-mode #croqPinnedContainer.croq-pinned-top-bar .croq-pin-label {
+            display: none !important;
+        }
+
+        body.croq-focus-mode #croqPinnedContainer.croq-pinned-top-bar .croq-pin-label {
+            display: inline !important;
+            font-size: 0.72rem !important;
+            white-space: nowrap !important;
+        }
+
+        body.croq-mobile-focus-mode .croq-canvas-col,
+        body.croq-focus-mode .croq-canvas-col {
+            width: 100% !important;
+            max-width: 100% !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            }
+            
             
         </style>
 </head>
