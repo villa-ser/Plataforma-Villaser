@@ -32,26 +32,82 @@ const PRESETS_ELEMENTOS = {
 };
 
 const ROLES_TRAMO_LABEL = {
-    ALIM_IUG:    'Troncal Iluminación (F + N + PE)',
-    ALIM_TUG:    'Troncal Tomas Gen. (F + N + PE)',
-    ALIM_TUE:    'Troncal Especial (F + N + PE)',
-    BAJADA_1P:   'Bajada 1 Punto (F + 1 Retorno)',
-    BAJADA_2P:   'Bajada 2 Puntos (F + 2 Retornos)',
-    BAJADA_3P:   'Bajada 3 Puntos (F + 3 Retornos)',
-    COMBINACION: 'Combinación (2 Puentes + Retorno)',
-    BIFILAR:     'Alimentación Bipolo (F + N)'
+    ALIM_IUG:        'Troncal Iluminación (F + N + PE)',
+    ALIM_TUG:        'Troncal Tomas Gen. (F + N + PE)',
+    ALIM_TUE:        'Troncal Especial (F + N + PE)',
+    BAJADA_1P:       'Bajada 1 Punto (F + 1 Retorno)',
+    BAJADA_2P:       'Bajada 2 Puntos (F + 2 Retornos)',
+    BAJADA_3P:       'Bajada 3 Puntos (F + 3 Retornos)',
+    DERIV_LUM_1R:    'Derivación Luminaria (N + 1 Retorno)',
+    DERIV_LUM_1R_PE: 'Derivación Luminaria + PE (N + 1 Retorno + PE)',
+    DERIV_LUM_2R:    'Paso a Luminarias (N + 2 Retornos)',
+    DERIV_LUM_2R_PE: 'Paso a Luminarias + PE (N + 2 Retornos + PE)',
+    ALIM_RET_1:      'Alimentación + Retorno (F + N + 1 Retorno + PE)',
+    COMBINACION:     'Combinación (2 Puentes + Retorno)',
+    BIFILAR:         'Alimentación Bipolo (F + N)',
+    PERSONALIZADO:   'Configuración Libre por Hilos'
 };
 
 const CONFIG_DEFAULT_POR_ROL = {
-    ALIM_IUG:    { seccion: '1.5', circuito: 'C1' },
-    ALIM_TUG:    { seccion: '2.5', circuito: 'C2' },
-    ALIM_TUE:    { seccion: '4',   circuito: 'C3' },
-    BAJADA_1P:   { seccion: '1.5', circuito: 'C1' },
-    BAJADA_2P:   { seccion: '1.5', circuito: 'C1' },
-    BAJADA_3P:   { seccion: '1.5', circuito: 'C1' },
-    COMBINACION: { seccion: '1.5', circuito: 'C1' },
-    BIFILAR:     { seccion: '2.5', circuito: 'C2' }
+    ALIM_IUG:        { seccion: '1.5', circuito: 'C1' },
+    ALIM_TUG:        { seccion: '2.5', circuito: 'C2' },
+    ALIM_TUE:        { seccion: '4',   circuito: 'C3' },
+    BAJADA_1P:       { seccion: '1.5', circuito: 'C1' },
+    BAJADA_2P:       { seccion: '1.5', circuito: 'C1' },
+    BAJADA_3P:       { seccion: '1.5', circuito: 'C1' },
+    DERIV_LUM_1R:    { seccion: '1.5', circuito: 'C1' },
+    DERIV_LUM_1R_PE: { seccion: '1.5', circuito: 'C1' },
+    DERIV_LUM_2R:    { seccion: '1.5', circuito: 'C1' },
+    DERIV_LUM_2R_PE: { seccion: '1.5', circuito: 'C1' },
+    ALIM_RET_1:      { seccion: '1.5', circuito: 'C1' },
+    COMBINACION:     { seccion: '1.5', circuito: 'C1' },
+    BIFILAR:         { seccion: '2.5', circuito: 'C2' }
 };
+
+function obtenerConductoresDeTramo(tr) {
+    const rol = tr?.rol || 'ALIM_TUG';
+
+    if (rol === 'PERSONALIZADO') {
+        const h = tr?.hilos || { f: 0, n: 1, r: 1, pe: 0 };
+        const f  = Math.max(0, Math.min(10, parseInt(h.f, 10)  || 0));
+        const n  = Math.max(0, Math.min(10, parseInt(h.n, 10)  || 0));
+        const r  = Math.max(0, Math.min(10, parseInt(h.r, 10)  || 0));
+        const pe = Math.max(0, Math.min(10, parseInt(h.pe, 10) || 0));
+
+        const partes = [];
+        if (f > 0)  partes.push(`${f}F`);
+        if (n > 0)  partes.push(`${n}N`);
+        if (r > 0)  partes.push(`${r}R`);
+        if (pe > 0) partes.push(`${pe}PE`);
+
+        return {
+            f,
+            n,
+            r,
+            pe,
+            resumenCorto: partes.length > 0 ? partes.join('+') : 'Sin hilos'
+        };
+    }
+
+    const mapa = {
+        ALIM_IUG:        { f: 1, n: 1, r: 0, pe: 1, resumenCorto: 'F+N+PE' },
+        ALIM_TUG:        { f: 1, n: 1, r: 0, pe: 1, resumenCorto: 'F+N+PE' },
+        ALIM_TUE:        { f: 1, n: 1, r: 0, pe: 1, resumenCorto: 'F+N+PE' },
+        BAJADA_1P:       { f: 1, n: 0, r: 1, pe: 0, resumenCorto: 'F+1R' },
+        BAJADA_2P:       { f: 1, n: 0, r: 2, pe: 0, resumenCorto: 'F+2R' },
+        BAJADA_3P:       { f: 1, n: 0, r: 3, pe: 0, resumenCorto: 'F+3R' },
+        DERIV_LUM_1R:    { f: 0, n: 1, r: 1, pe: 0, resumenCorto: 'N+1R' },
+        DERIV_LUM_1R_PE: { f: 0, n: 1, r: 1, pe: 1, resumenCorto: 'N+1R+PE' },
+        DERIV_LUM_2R:    { f: 0, n: 1, r: 2, pe: 0, resumenCorto: 'N+2R' },
+        DERIV_LUM_2R_PE: { f: 0, n: 1, r: 2, pe: 1, resumenCorto: 'N+2R+PE' },
+        ALIM_RET_1:      { f: 1, n: 1, r: 1, pe: 1, resumenCorto: 'F+N+1R+PE' },
+        COMBINACION:     { f: 0, n: 0, r: 3, pe: 0, resumenCorto: '2P+R' },
+        BIFILAR:         { f: 1, n: 1, r: 0, pe: 0, resumenCorto: 'F+N' }
+    };
+
+    return mapa[rol] || { f: 1, n: 1, r: 0, pe: 1, resumenCorto: 'F+N+PE' };
+}
+
 
 // ==========================================================================
 // MOTOR GEOMÉTRICO DE AMBIENTES (RECTANGULAR Y EN FORMA DE L)
