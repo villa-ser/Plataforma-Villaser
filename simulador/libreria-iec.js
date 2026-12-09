@@ -407,16 +407,34 @@ function dibujarMotor1FCompleto(ctx, c, st, sim) {
     const running = Boolean(mState && mState.running);
     const fault = Boolean(mState && mState.fault);
 
-    ctx.strokeStyle = st.stroke;
-    [-20, 0].forEach(x => {
-        ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -18); ctx.stroke();
-    });
-    ctx.strokeStyle = '#22c55e';
-    ctx.beginPath(); ctx.moveTo(20, -40); ctx.lineTo(20, -12); ctx.stroke();
+    const cy = 6;
+    const r = 22;
+    const yLat = cy - Math.sqrt(r * r - 20 * 20); // Intersección exacta en x = ±20
 
+    ctx.strokeStyle = st.stroke;
+    // Borne U1 (x = -20) hasta el borde exacto del círculo
     ctx.beginPath();
-    ctx.arc(0, 6, 22, 0, Math.PI * 2);
-    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.2)' : 'transparent');
+    ctx.moveTo(-20, -40);
+    ctx.lineTo(-20, yLat);
+    ctx.stroke();
+
+    // Borne U2 (x = 0) hasta el punto superior del círculo
+    ctx.beginPath();
+    ctx.moveTo(0, -40);
+    ctx.lineTo(0, cy - r);
+    ctx.stroke();
+
+    // Borne Tierra PE (x = 20) hasta el borde exacto del círculo
+    ctx.strokeStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.moveTo(20, -40);
+    ctx.lineTo(20, yLat);
+    ctx.stroke();
+
+    // Cuerpo del motor
+    ctx.beginPath();
+    ctx.arc(0, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.18)' : 'transparent');
     ctx.fill();
     ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
     ctx.stroke();
@@ -426,8 +444,8 @@ function dibujarMotor1FCompleto(ctx, c, st, sim) {
     ctx.textAlign = 'center';
     ctx.fillText('M 1~', 0, 10);
 
-    dibujarExtrasMotorIEC(ctx, c, st, sim, 6, 22);
-    if (running) dibujarFlechaGiro(ctx, 0, 6, 28, mState.dir || 1);
+    dibujarExtrasMotorIEC(ctx, c, st, sim, cy, r);
+    if (running) dibujarFlechaGiro(ctx, 0, cy, r, mState.dir || 1, sim, mState);
 }
 
 function dibujarMotor3FCompleto(ctx, c, st, sim) {
@@ -435,27 +453,46 @@ function dibujarMotor3FCompleto(ctx, c, st, sim) {
     const running = Boolean(mState && mState.running);
     const fault = Boolean(mState && mState.fault);
 
+    const cy = 6;
+    const r = 24;
+    const yLat = cy - Math.sqrt(r * r - 20 * 20); // Intersección exacta en x = ±20
+
+    // Bornes de fase U (x = -20), V (x = 0) y W (x = 20)
     ctx.strokeStyle = st.stroke;
     [-20, 0, 20].forEach(x => {
-        ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -18); ctx.stroke();
+        const yEnd = x === 0 ? (cy - r) : yLat;
+        ctx.beginPath();
+        ctx.moveTo(x, -40);
+        ctx.lineTo(x, yEnd);
+        ctx.stroke();
     });
-    ctx.strokeStyle = '#22c55e';
-    ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(40, -10); ctx.lineTo(22, 6); ctx.stroke();
 
+    // Borne Tierra PE (x = 40) conectado al borde derecho exacto del círculo
+    ctx.strokeStyle = '#22c55e';
     ctx.beginPath();
-    ctx.arc(0, 6, 24, 0, Math.PI * 2);
-    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
-    ctx.fill();
-    ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
+    ctx.moveTo(40, -40);
+    ctx.lineTo(40, cy);
+    ctx.lineTo(r, cy);
     ctx.stroke();
 
-    ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
+    // Cuerpo del motor
+    const colGiro = (mState && mState.dir < 0) ? '#06b6d4' : '#22c55e';
+    ctx.beginPath();
+    ctx.arc(0, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = fault
+        ? 'rgba(239, 68, 68, 0.22)'
+        : (running ? (mState.dir < 0 ? 'rgba(6, 182, 212, 0.20)' : 'rgba(34, 197, 94, 0.20)') : 'transparent');
+    ctx.fill();
+    ctx.strokeStyle = fault ? '#ef4444' : (running ? colGiro : st.stroke);
+    ctx.stroke();
+
+    ctx.fillStyle = fault ? '#ef4444' : (running ? colGiro : st.text);
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('M 3~', 0, 10);
 
-    dibujarExtrasMotorIEC(ctx, c, st, sim, 6, 24);
-    if (running && mState.dir) dibujarFlechaGiro(ctx, 0, 6, 30, mState.dir);
+    dibujarExtrasMotorIEC(ctx, c, st, sim, cy, r);
+    if (running && mState.dir) dibujarFlechaGiro(ctx, 0, cy, r, mState.dir, sim, mState);
 }
 
 function dibujarMotor3F6BCompleto(ctx, c, st, sim) {
@@ -463,31 +500,79 @@ function dibujarMotor3F6BCompleto(ctx, c, st, sim) {
     const running = Boolean(mState && mState.running);
     const fault = Boolean(mState && mState.fault);
 
+    const cy = 0;
+    const r = 23;
+    const yLat = Math.sqrt(r * r - 20 * 20); // Intersección exacta arriba/abajo en x = ±20
+
+    // Bornes superiores (U1, V1, W1) e inferiores (W2, U2, V2) hasta el borde exacto del círculo
     ctx.strokeStyle = st.stroke;
     [-20, 0, 20].forEach(x => {
-        ctx.beginPath(); ctx.moveTo(x, -40); ctx.lineTo(x, -22); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x, 22);  ctx.lineTo(x, 40);  ctx.stroke();
-    });
-    ctx.strokeStyle = '#22c55e';
-    ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(40, -10); ctx.lineTo(22, 0); ctx.stroke();
+        const yEdge = x === 0 ? r : yLat;
+        ctx.beginPath();
+        ctx.moveTo(x, -40);
+        ctx.lineTo(x, -yEdge);
+        ctx.stroke();
 
+        ctx.beginPath();
+        ctx.moveTo(x, yEdge);
+        ctx.lineTo(x, 40);
+        ctx.stroke();
+    });
+
+    // Borne Tierra PE (x = 40) conectado al borde derecho exacto del círculo
+    ctx.strokeStyle = '#22c55e';
     ctx.beginPath();
-    ctx.arc(0, 0, 23, 0, Math.PI * 2);
-    ctx.fillStyle = fault ? 'rgba(239, 68, 68, 0.22)' : (running ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
-    ctx.fill();
-    ctx.strokeStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.stroke);
+    ctx.moveTo(40, -40);
+    ctx.lineTo(40, 0);
+    ctx.lineTo(r, 0);
     ctx.stroke();
 
-    ctx.fillStyle = fault ? '#ef4444' : (running ? '#22c55e' : st.text);
+    // Dibujo visual de puentes internos si fueron seleccionados en la bornera
+    const bridge = c.terminalBridge || 'EXTERNO';
+    if (bridge === 'PUENTE_Y') {
+        ctx.save();
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-20, 32);
+        ctx.lineTo(20, 32);
+        ctx.stroke();
+        ctx.restore();
+    } else if (bridge === 'PUENTE_D') {
+        ctx.save();
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 2]);
+        [-20, 0, 20].forEach(x => {
+            ctx.beginPath();
+            ctx.moveTo(x, -30);
+            ctx.lineTo(x, 30);
+            ctx.stroke();
+        });
+        ctx.restore();
+    }
+
+    // Cuerpo del motor
+    const colGiro = (mState && mState.dir < 0) ? '#06b6d4' : '#22c55e';
+    ctx.beginPath();
+    ctx.arc(0, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = fault
+        ? 'rgba(239, 68, 68, 0.22)'
+        : (running ? (mState.dir < 0 ? 'rgba(6, 182, 212, 0.20)' : 'rgba(34, 197, 94, 0.20)') : 'transparent');
+    ctx.fill();
+    ctx.strokeStyle = fault ? '#ef4444' : (running ? colGiro : st.stroke);
+    ctx.stroke();
+
+    ctx.fillStyle = fault ? '#ef4444' : (running ? colGiro : st.text);
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     const modeTxt = mState && mState.mode ? `M3~ ${mState.mode}` : 'M 3~';
     ctx.fillText(modeTxt, 0, 4);
 
-    dibujarExtrasMotorIEC(ctx, c, st, sim, 0, 23);
-    if (running && mState.dir) dibujarFlechaGiro(ctx, 0, 0, 29, mState.dir);
-    }
-                               
+    dibujarExtrasMotorIEC(ctx, c, st, sim, cy, r);
+    if (running && mState.dir) dibujarFlechaGiro(ctx, 0, cy, r, mState.dir, sim, mState);
+        }
+                         
 
 const IEC_CATALOGO = {
     // --- 1. ALIMENTACIÓN (CA Y CD) ---
