@@ -259,6 +259,11 @@ let panelesFijados = (() => {
 let modoFoco = false;
 let pasoJoystick = 0.05; // Paso por defecto: 5 cm (0.05 m)
 let indiceAberturaEditando = null;
+let aberturaSeleccionadaIndex = null;
+let arrastrandoAberturaIndex = null;
+let pasoMedidaAbertura = 0.10;
+let timerRepeatMedidaAb = null;
+let intervalRepeatMedidaAb = null;
 let materialesEditadosDesdeCatalogo = null;
 
 // ==========================================================================
