@@ -488,12 +488,23 @@ function normalizarTramo(tr, elementosRef = []) {
         ? Math.max(-0.90, Math.min(0.90, tr.curva))
         : 0.12;
 
+    let hilosNorm = null;
+    if (tr?.hilos && typeof tr.hilos === 'object') {
+        hilosNorm = {
+            f:  Math.max(0, Math.min(10, parseInt(tr.hilos.f, 10)  || 0)),
+            n:  Math.max(0, Math.min(10, parseInt(tr.hilos.n, 10)  || 0)),
+            r:  Math.max(0, Math.min(10, parseInt(tr.hilos.r, 10)  || 0)),
+            pe: Math.max(0, Math.min(10, parseInt(tr.hilos.pe, 10) || 0))
+        };
+    }
+
     return {
         id: tr?.id || ('tr_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
         desde: tr?.desde || '',
         hasta: tr?.hasta || '',
         via: tr?.via || inferirViaTramo(a, b),
         rol,
+        hilos: hilosNorm,
         circuito: circInferido,
         seccion: ['1.5', '2.5', '4', '6', '10'].includes(secStr) ? secStr : defRol.seccion,
         curva: curvaNum,
@@ -501,6 +512,7 @@ function normalizarTramo(tr, elementosRef = []) {
         nota: String(tr?.nota || '')
     };
 }
+
 
 function normalizarEstadoCroquis(raw) {
     const base = crearPlantillaDormitorio();
