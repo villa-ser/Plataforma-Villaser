@@ -5570,7 +5570,6 @@ function sincronizarPanelesFijados() {
     }
 }
 
-
 function inicializarRibbonCroquis() {
     sincronizarPanelesFijados();
 
