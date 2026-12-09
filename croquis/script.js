@@ -2154,8 +2154,88 @@ function inferirViaTramo(a, b) {
     return 'TECHO';
 }
 
+function actualizarResumenHilosLibre(prefijo) {
+    const mapIds = prefijo === 'editTramo'
+        ? { f: 'editTramoHiloF', n: 'editTramoHiloN', r: 'editTramoHiloR', pe: 'editTramoHiloPE', res: 'resumenHilosLibreEditTramo' }
+        : { f: 'tramoHiloF',     n: 'tramoHiloN',     r: 'tramoHiloR',     pe: 'tramoHiloPE',     res: 'resumenHilosLibreTramo' };
+
+    const f  = parseInt(document.getElementById(mapIds.f)?.innerText, 10)  || 0;
+    const n  = parseInt(document.getElementById(mapIds.n)?.innerText, 10)  || 0;
+    const r  = parseInt(document.getElementById(mapIds.r)?.innerText, 10)  || 0;
+    const pe = parseInt(document.getElementById(mapIds.pe)?.innerText, 10) || 0;
+    const total = f + n + r + pe;
+
+    const partes = [];
+    if (f > 0)  partes.push(`${f}F`);
+    if (n > 0)  partes.push(`${n}N`);
+    if (r > 0)  partes.push(`${r}R`);
+    if (pe > 0) partes.push(`${pe}PE`);
+
+    const elRes = document.getElementById(mapIds.res);
+    if (elRes) {
+        elRes.innerText = total > 0
+            ? `${total} ${total === 1 ? 'hilo' : 'hilos'} (${partes.join(' + ')})`
+            : '0 hilos (elegí al menos 1)';
+    }
+}
+
+function cargarHilosEnPanelLibre(prefijo, hilosObj) {
+    const h = hilosObj || { f: 0, n: 1, r: 1, pe: 0 };
+    const mapIds = prefijo === 'editTramo'
+        ? { f: 'editTramoHiloF', n: 'editTramoHiloN', r: 'editTramoHiloR', pe: 'editTramoHiloPE' }
+        : { f: 'tramoHiloF',     n: 'tramoHiloN',     r: 'tramoHiloR',     pe: 'tramoHiloPE' };
+
+    const elF  = document.getElementById(mapIds.f);
+    const elN  = document.getElementById(mapIds.n);
+    const elR  = document.getElementById(mapIds.r);
+    const elPE = document.getElementById(mapIds.pe);
+
+    if (elF)  elF.innerText  = String(Math.max(0, Math.min(10, parseInt(h.f, 10)  || 0)));
+    if (elN)  elN.innerText  = String(Math.max(0, Math.min(10, parseInt(h.n, 10)  || 0)));
+    if (elR)  elR.innerText  = String(Math.max(0, Math.min(10, parseInt(h.r, 10)  || 0)));
+    if (elPE) elPE.innerText = String(Math.max(0, Math.min(10, parseInt(h.pe, 10) || 0)));
+
+    actualizarResumenHilosLibre(prefijo);
+}
+
+function leerHilosDesdePanelLibre(prefijo) {
+    const mapIds = prefijo === 'editTramo'
+        ? { f: 'editTramoHiloF', n: 'editTramoHiloN', r: 'editTramoHiloR', pe: 'editTramoHiloPE' }
+        : { f: 'tramoHiloF',     n: 'tramoHiloN',     r: 'tramoHiloR',     pe: 'tramoHiloPE' };
+
+    return {
+        f:  Math.max(0, Math.min(10, parseInt(document.getElementById(mapIds.f)?.innerText, 10)  || 0)),
+        n:  Math.max(0, Math.min(10, parseInt(document.getElementById(mapIds.n)?.innerText, 10)  || 0)),
+        r:  Math.max(0, Math.min(10, parseInt(document.getElementById(mapIds.r)?.innerText, 10)  || 0)),
+        pe: Math.max(0, Math.min(10, parseInt(document.getElementById(mapIds.pe)?.innerText, 10) || 0))
+    };
+}
+
+function ajustarHiloLibre(prefijo, conductor, delta) {
+    const sufijoMap = { f: 'HiloF', n: 'HiloN', r: 'HiloR', pe: 'HiloPE' };
+    const el = document.getElementById(`${prefijo}${sufijoMap[conductor]}`);
+    if (!el) return;
+
+    const actual = parseInt(el.innerText, 10) || 0;
+    const nuevo = Math.max(0, Math.min(10, actual + delta));
+    el.innerText = String(nuevo);
+    actualizarResumenHilosLibre(prefijo);
+}
+
 function sincronizarSeccionPorRol(idRol, idSeccion, idCircuito) {
     const rol = document.getElementById(idRol)?.value;
+    const prefijo = idRol === 'editTramoRol' ? 'editTramo' : 'tramo';
+    const panelLibre = document.getElementById(
+        idRol === 'editTramoRol' ? 'panelHilosLibreEditTramo' : 'panelHilosLibreTramo'
+    );
+
+    if (panelLibre) {
+        panelLibre.classList.toggle('oculto', rol !== 'PERSONALIZADO');
+        if (rol === 'PERSONALIZADO') {
+            actualizarResumenHilosLibre(prefijo);
+        }
+    }
+
     const cfg = CONFIG_DEFAULT_POR_ROL[rol];
     if (!cfg) return;
     const selSec = document.getElementById(idSeccion);
@@ -2185,14 +2265,29 @@ function conectarDosCajas(idA, idB) {
     const elAlim = a.tipo === 'ALIM_AMBIENTE' ? a : (b.tipo === 'ALIM_AMBIENTE' ? b : null);
     let rol = 'ALIM_TUG';
     const tipos = [a.tipo, b.tipo];
+    const esLumA = a.tipo === 'BOCA_TECHO' || a.tipo === 'APLIQUE';
+    const esLumB = b.tipo === 'BOCA_TECHO' || b.tipo === 'APLIQUE';
+
     if (tipos.includes('LLAVE_3P')) rol = 'BAJADA_3P';
     else if (tipos.includes('LLAVE_2P')) rol = 'BAJADA_2P';
     else if (tipos.includes('LLAVE_1P')) rol = 'BAJADA_1P';
     else if (tipos.includes('LLAVE_COMB')) rol = 'COMBINACION';
     else if (tipos.includes('TOMA_LLAVE_BANO')) rol = 'ALIM_TUG';
-    else if (tipos.includes('BOCA_TECHO') || tipos.includes('APLIQUE')) rol = 'ALIM_IUG';
-    else if (tipos.includes('TOMA_20A')) rol = 'ALIM_TUE';
-    else if (elAlim) {
+    else if (esLumA && esLumB) {
+        // Si una luminaria ya tiene bajada de llave múltiple, el salto a la siguiente lleva Neutro + Retorno
+        const tieneLlaveMultiple = (idBoca) => estadoCroquis.tramos.some(t => {
+            if (t.desde !== idBoca && t.hasta !== idBoca) return false;
+            const otroId = t.desde === idBoca ? t.hasta : t.desde;
+            const otroEl = estadoCroquis.elementos.find(e => e.id === otroId);
+            return otroEl && (otroEl.tipo === 'LLAVE_2P' || otroEl.tipo === 'LLAVE_3P')
+                || t.rol === 'BAJADA_2P' || t.rol === 'BAJADA_3P';
+        });
+        rol = (tieneLlaveMultiple(a.id) || tieneLlaveMultiple(b.id)) ? 'DERIV_LUM_1R' : 'ALIM_IUG';
+    } else if (esLumA || esLumB) {
+        rol = 'ALIM_IUG';
+    } else if (tipos.includes('TOMA_20A')) {
+        rol = 'ALIM_TUE';
+    } else if (elAlim) {
         if (elAlim.circ === 'C1') rol = 'ALIM_IUG';
         else if (elAlim.circ === 'C3' || elAlim.circ === 'C4') rol = 'ALIM_TUE';
         else rol = 'ALIM_TUG';
@@ -2206,6 +2301,7 @@ function conectarDosCajas(idA, idB) {
         hasta: idB,
         via,
         rol,
+        hilos: null,
         circuito: elAlim?.circ || a.circ || b.circ || cfgRol.circuito,
         seccion: cfgRol.seccion,
         curva: 0.12,
@@ -2219,8 +2315,10 @@ function conectarDosCajas(idA, idB) {
 
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
-    mostrarToast('Tramo Conectado', `${a.tag} → ${b.tag} (${via} • ${nuevoTramo.seccion} mm²)`);
-        }
+    const cond = obtenerConductoresDeTramo(nuevoTramo);
+    mostrarToast('Tramo Conectado', `${a.tag} → ${b.tag} (${via} • ${cond.resumenCorto} • ${nuevoTramo.seccion} mm²)`);
+}
+
 
 function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length < 2) {
