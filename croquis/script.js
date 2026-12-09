@@ -5527,6 +5527,9 @@ function quitarPanelLateral(tipo) {
 
 function sincronizarPanelesFijados() {
     const esDesktop = window.innerWidth >= 992;
+    const enTrabajo = !document.getElementById('step-trabajo')?.classList.contains('oculto');
+    const enFocoActivo = Boolean(modoFoco && enTrabajo);
+
     if (!esDesktop && panelesFijados.length > 1) {
         panelesFijados = [panelesFijados[panelesFijados.length - 1]];
         localStorage.setItem('croq_pinned_panels', JSON.stringify(panelesFijados));
@@ -5542,9 +5545,13 @@ function sincronizarPanelesFijados() {
 
     if (colAmb) colAmb.classList.toggle('oculto', !tieneAmb);
     if (colPts) colPts.classList.toggle('oculto', !tienePts);
-    if (rail) rail.classList.toggle('oculto', !hayFijados);
+    if (rail) {
+        rail.classList.toggle('oculto', !hayFijados);
+        rail.classList.toggle('croq-pinned-top-bar', hayFijados && enFocoActivo);
+    }
 
-    document.body.classList.toggle('croq-has-pinned', hayFijados);
+    document.body.classList.toggle('croq-has-pinned', hayFijados && !enFocoActivo);
+    document.body.classList.toggle('croq-has-pinned-top', hayFijados && enFocoActivo);
 
     const btnPinAmb = document.getElementById('btnFijarAmbiente');
     if (btnPinAmb) {
@@ -5562,6 +5569,52 @@ function sincronizarPanelesFijados() {
             : '<i class="fa-solid fa-thumbtack"></i> Fijar';
     }
 }
+
+function sincronizarPanelesFijados() {
+    const esDesktop = window.innerWidth >= 992;
+    const enTrabajo = !document.getElementById('step-trabajo')?.classList.contains('oculto');
+    const enFocoActivo = Boolean(modoFoco && enTrabajo);
+
+    if (!esDesktop && panelesFijados.length > 1) {
+        panelesFijados = [panelesFijados[panelesFijados.length - 1]];
+        localStorage.setItem('croq_pinned_panels', JSON.stringify(panelesFijados));
+    }
+
+    const tieneAmb = panelesFijados.includes('ambiente');
+    const tienePts = panelesFijados.includes('puntos');
+    const hayFijados = tieneAmb || tienePts;
+
+    const rail = document.getElementById('croqPinnedContainer');
+    const colAmb = document.getElementById('pinnedColAmbiente');
+    const colPts = document.getElementById('pinnedColPuntos');
+
+    if (colAmb) colAmb.classList.toggle('oculto', !tieneAmb);
+    if (colPts) colPts.classList.toggle('oculto', !tienePts);
+    if (rail) {
+        rail.classList.toggle('oculto', !hayFijados);
+        rail.classList.toggle('croq-pinned-top-bar', hayFijados && enFocoActivo);
+    }
+
+    document.body.classList.toggle('croq-has-pinned', hayFijados && !enFocoActivo);
+    document.body.classList.toggle('croq-has-pinned-top', hayFijados && enFocoActivo);
+
+    const btnPinAmb = document.getElementById('btnFijarAmbiente');
+    if (btnPinAmb) {
+        btnPinAmb.classList.toggle('active', tieneAmb);
+        btnPinAmb.innerHTML = tieneAmb
+            ? '<i class="fa-solid fa-thumbtack"></i> Fijado'
+            : '<i class="fa-solid fa-thumbtack"></i> Fijar';
+    }
+
+    const btnPinPts = document.getElementById('btnFijarPuntos');
+    if (btnPinPts) {
+        btnPinPts.classList.toggle('active', tienePts);
+        btnPinPts.innerHTML = tienePts
+            ? '<i class="fa-solid fa-thumbtack"></i> Fijado'
+            : '<i class="fa-solid fa-thumbtack"></i> Fijar';
+    }
+}
+
 
 function inicializarRibbonCroquis() {
     sincronizarPanelesFijados();
