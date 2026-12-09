@@ -1513,23 +1513,97 @@ function dibujarBobinaBase(ctx, on, strokeDefault, subTipo, progress = 0) {
     }
 }
 
-function dibujarFlechaGiro(ctx, cx, cy, r, dir) {
+function dibujarFlechaGiro(ctx, cx, cy, r, dir, sim = null, mState = null) {
     ctx.save();
-    ctx.strokeStyle = '#22c55e';
-    ctx.lineWidth = 2;
-    const phase = (performance.now() / 320) * (dir > 0 ? 1 : -1);
+
+    // Caso de rotor bloqueado (carga mecánica >= 200%, 0 RPM)
+    if (mState && mState.rpm === 0) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return;
+    }
+
+    const esHorario = dir > 0;
+    const colorGiro = esHorario ? '#22c55e' : '#06b6d4'; // Verde = Derecha (CW) | Cian = Izquierda (CCW)
+
+    // Velocidad angular proporcional a RPM reales y velocidad de simulación (1x / 0.25x / 0.05x)
+    const rpmFactor = mState && mState.rpm ? Math.max(0.4, mState.rpm / 1450) : 1;
+    const basePhase = (sim && typeof sim.spinPhase === 'number')
+        ? sim.spinPhase
+        : (performance.now() / 120);
+    const rotAngle = basePhase * rpmFactor * (esHorario ? 1 : -1);
+
+    // 1. Rotor interno giratorio continuo (muestra el sentido físico real del eje)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotAngle);
+    ctx.strokeStyle = colorGiro;
+    ctx.lineWidth = 2.1;
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
-    ctx.arc(cx, cy, r, -Math.PI * 0.78, -Math.PI * 0.22);
+    ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
     ctx.stroke();
-    const ang = -Math.PI * 0.5 + Math.sin(phase) * 0.85;
-    const ax = cx + Math.cos(ang) * r;
-    const ay = cy + Math.sin(ang) * r;
+    ctx.restore();
+
+    // 2. Arco direccional exterior con punta de flecha sólida en el flanco izquierdo (libre de cables)
+    const rArc = r + 5.5;
+    const angStart = Math.PI * 0.72;
+    const angEnd = Math.PI * 1.28;
+
+    ctx.strokeStyle = colorGiro;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(ax, ay, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#22c55e';
+    ctx.arc(cx, cy, rArc, angStart, angEnd);
+    ctx.stroke();
+
+    // Punta de flecha triangular orientada tangencialmente según sentido de giro
+    const tipAng = esHorario ? angEnd : angStart;
+    const tipX = cx + Math.cos(tipAng) * rArc;
+    const tipY = cy + Math.sin(tipAng) * rArc;
+
+    // Vector tangente unitario: en Canvas (Y hacia abajo), +theta es horario
+    const tx = (esHorario ? 1 : -1) * (-Math.sin(tipAng));
+    const ty = (esHorario ? 1 : -1) * Math.cos(tipAng);
+    const nx = Math.cos(tipAng);
+    const ny = Math.sin(tipAng);
+
+    const arrowLen = 6.5;
+    const arrowHalfW = 3.4;
+    const baseX = tipX - tx * arrowLen;
+    const baseY = tipY - ty * arrowLen;
+
+    ctx.fillStyle = colorGiro;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(baseX + nx * arrowHalfW, baseY + ny * arrowHalfW);
+    ctx.lineTo(baseX - nx * arrowHalfW, baseY - ny * arrowHalfW);
+    ctx.closePath();
     ctx.fill();
+
+    // 3. Pulso luminoso viajando desde la cola hacia la punta de la flecha
+    const tProg = ((basePhase * rpmFactor * 0.35) % 1 + 1) % 1;
+    const pulseAng = esHorario
+        ? angStart + tProg * (angEnd - angStart)
+        : angEnd - tProg * (angEnd - angStart);
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(pulseAng) * rArc, cy + Math.sin(pulseAng) * rArc, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    // 4. Indicador compacto de sentido junto al arco (↻ DER / ↺ IZQ)
+    ctx.font = 'bold 8.5px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = colorGiro;
+    ctx.fillText(esHorario ? '↻ DER' : '↺ IZQ', cx - rArc - 4, cy + 3);
+
     ctx.restore();
 }
+
 
 // ==========================================================================
 // PLANTILLAS DE CIRCUITOS (TODAS EN MÚLTIPLOS EXACTOS DE 20PX)
