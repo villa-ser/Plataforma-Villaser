@@ -2319,7 +2319,6 @@ function conectarDosCajas(idA, idB) {
     mostrarToast('Tramo Conectado', `${a.tag} → ${b.tag} (${via} • ${cond.resumenCorto} • ${nuevoTramo.seccion} mm²)`);
 }
 
-
 function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length < 2) {
         mostrarAlertaCorp('Faltan Cajas', 'Necesitás al menos 2 cajas ubicadas en el plano para conectar un caño.');
@@ -2333,6 +2332,7 @@ function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length >= 2) {
         document.getElementById('tramoHasta').selectedIndex = 1;
     }
+    cargarHilosEnPanelLibre('tramo', { f: 0, n: 1, r: 1, pe: 0 });
     sincronizarSeccionPorRol('tramoRol', 'tramoSeccion', 'tramoCircuito');
     document.getElementById('modalTramo').classList.remove('oculto');
 }
@@ -2354,6 +2354,15 @@ function guardarTramoManual() {
         return;
     }
 
+    let hilos = null;
+    if (rol === 'PERSONALIZADO') {
+        hilos = leerHilosDesdePanelLibre('tramo');
+        if ((hilos.f + hilos.n + hilos.r + hilos.pe) === 0) {
+            mostrarAlertaCorp('Sin Conductores', 'Seleccioná al menos 1 conductor en la configuración libre.');
+            return;
+        }
+    }
+
     registrarHistorialCroquis();
     const nuevoTramo = {
         id: 'tr_' + Date.now(),
@@ -2361,6 +2370,7 @@ function guardarTramoManual() {
         hasta,
         via,
         rol,
+        hilos,
         circuito,
         seccion,
         curva: 0.12,
@@ -2532,8 +2542,17 @@ function abrirModalEditarTramo(idOpcional = null) {
     document.getElementById('editTramoSeccion').value = String(tr.seccion || '2.5');
     document.getElementById('editTramoRol').value = tr.rol || 'ALIM_TUG';
     document.getElementById('editTramoNota').value = tr.nota || '';
-    actualizarPreviewLongitudEditTramo();
 
+    // Pre-cargar los hilos actuales (si pasa a Personalizado, ya arranca con la base del tramo)
+    const condActual = obtenerConductoresDeTramo(tr);
+    cargarHilosEnPanelLibre('editTramo', tr.hilos || condActual);
+
+    const panelLibre = document.getElementById('panelHilosLibreEditTramo');
+    if (panelLibre) {
+        panelLibre.classList.toggle('oculto', tr.rol !== 'PERSONALIZADO');
+    }
+
+    actualizarPreviewLongitudEditTramo();
     document.getElementById('modalEditarTramo').classList.remove('oculto');
 }
 
@@ -2559,6 +2578,17 @@ function guardarEdicionTramo() {
     const tr = estadoCroquis.tramos.find(t => t.id === tramoSeleccionadoId);
     if (!tr) return;
 
+    const nuevoRol = document.getElementById('editTramoRol').value || 'ALIM_TUG';
+    let nuevosHilos = null;
+
+    if (nuevoRol === 'PERSONALIZADO') {
+        nuevosHilos = leerHilosDesdePanelLibre('editTramo');
+        if ((nuevosHilos.f + nuevosHilos.n + nuevosHilos.r + nuevosHilos.pe) === 0) {
+            mostrarAlertaCorp('Sin Conductores', 'Seleccioná al menos 1 conductor en la configuración libre.');
+            return;
+        }
+    }
+
     registrarHistorialCroquis();
     if (!tr.fijado) {
         tr.via = document.getElementById('editTramoVia').value || 'TECHO';
@@ -2568,13 +2598,16 @@ function guardarEdicionTramo() {
     }
     tr.circuito = document.getElementById('editTramoCircuito').value || 'C1';
     tr.seccion = document.getElementById('editTramoSeccion').value || '2.5';
-    tr.rol = document.getElementById('editTramoRol').value || 'ALIM_TUG';
+    tr.rol = nuevoRol;
+    tr.hilos = nuevosHilos;
     tr.nota = document.getElementById('editTramoNota').value.trim();
 
     cerrarModalEditarTramo();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
-    mostrarToast('Cable Configurado', `Recorrido ${tr.via} • ${tr.circuito} • ${tr.seccion.replace('.', ',')} mm²`);
+
+    const cond = obtenerConductoresDeTramo(tr);
+    mostrarToast('Cable Configurado', `${tr.via} • ${cond.resumenCorto} • ${tr.seccion.replace('.', ',')} mm²`);
 }
 
 function eliminarTramoSeleccionado() {
