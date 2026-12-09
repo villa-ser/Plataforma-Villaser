@@ -4962,6 +4962,57 @@ function cambiarPasoJoystick(paso) {
     });
 }
 
+function moverElementoJoystick(dx, dy) {
+    if (!elementoSeleccionadoId) return;
+    const el = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
+    if (!el) return;
+
+    if (el.fijado) {
+        mostrarToast('Elemento Fijado', 'Tocá "Desfijar" para poder moverlo.');
+        return;
+    }
+
+    const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
+    const targetX = el.x + dx * pasoJoystick;
+    const targetY = el.y + dy * pasoJoystick;
+
+    let nuevoX = el.x;
+    let nuevoY = el.y;
+    let nuevoMuro = el.muro;
+    let nuevaRot = el.rot;
+
+    if (preset.pared) {
+        const snap = ajustarAParedCercana(targetX, targetY, 0.01);
+        nuevoX = snap.x;
+        nuevoY = snap.y;
+        nuevoMuro = snap.muro;
+        nuevaRot = snap.rot;
+    } else {
+        const pt = clampPuntoEnAmbiente(targetX, targetY, 0.01);
+        nuevoX = pt.x;
+        nuevoY = pt.y;
+        nuevoMuro = el.tipo === 'CODO_CANERIA' ? 'LOSA / RECTA' : 'TECHO';
+        nuevaRot = 0;
+    }
+
+    if (
+        Math.abs(nuevoX - el.x) < 0.0001 &&
+        Math.abs(nuevoY - el.y) < 0.0001 &&
+        nuevoMuro === el.muro
+    ) {
+        return;
+    }
+
+    registrarHistorialCroquis();
+    el.x = nuevoX;
+    el.y = nuevoY;
+    el.muro = nuevoMuro;
+    el.rot = nuevaRot;
+
+    guardarEstadoLocal(true);
+    renderizarTodoCroquis();
+}
+
 
 function actualizarBarraSeleccion() {
     const barStandby  = document.getElementById('ui-barra-standby');
