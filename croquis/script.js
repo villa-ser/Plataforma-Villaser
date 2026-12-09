@@ -198,6 +198,58 @@ function clampPuntoEnAmbiente(x, y, precision = 0.05, cfg = estadoCroquis) {
     return { x: ajustar(cx), y: ajustar(cy) };
             }
 
+function ajustarAParedCercana(x, y, precision = 0.05, cfg = estadoCroquis) {
+    const pol = obtenerGeometriaPoligonoAmbiente(cfg);
+    const ajustar = precision === 0.01 ? redondearCm : redondear05;
+
+    let mejorMuro = pol.muros[0];
+    let mejorDistSq = Infinity;
+    let mejorPx = mejorMuro.x1;
+    let mejorPy = mejorMuro.y1;
+
+    pol.muros.forEach(m => {
+        const dx = m.x2 - m.x1;
+        const dy = m.y2 - m.y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq <= 0) return;
+
+        const tRaw = ((x - m.x1) * dx + (y - m.y1) * dy) / lenSq;
+        const t = Math.max(0, Math.min(1, tRaw));
+        const px = m.x1 + t * dx;
+        const py = m.y1 + t * dy;
+        const distSq = (x - px) * (x - px) + (y - py) * (y - py);
+
+        if (distSq < mejorDistSq) {
+            mejorDistSq = distSq;
+            mejorMuro = m;
+            mejorPx = px;
+            mejorPy = py;
+        }
+    });
+
+    const esHoriz = Math.abs(mejorMuro.y2 - mejorMuro.y1) < 0.001;
+    let finalX;
+    let finalY;
+
+    if (esHoriz) {
+        const minX = Math.min(mejorMuro.x1, mejorMuro.x2);
+        const maxX = Math.max(mejorMuro.x1, mejorMuro.x2);
+        finalX = Math.max(minX, Math.min(maxX, ajustar(mejorPx)));
+        finalY = redondearCm(mejorMuro.y1);
+    } else {
+        const minY = Math.min(mejorMuro.y1, mejorMuro.y2);
+        const maxY = Math.max(mejorMuro.y1, mejorMuro.y2);
+        finalX = redondearCm(mejorMuro.x1);
+        finalY = Math.max(minY, Math.min(maxY, ajustar(mejorPy)));
+    }
+
+    return {
+        x: finalX,
+        y: finalY,
+        muro: mejorMuro.id,
+        rot: mejorMuro.rot
+    };
+}
 
 function crearPlantillaDormitorio() {
     return {
