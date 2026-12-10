@@ -2395,6 +2395,9 @@ function alTocarTramoSVG(evt, id) {
         return;
     }
 
+    evt.stopPropagation();
+    ignorarClickLienzo = true;
+
     tramoSeleccionadoId = id;
     elementoSeleccionadoId = null;
     aberturaSeleccionadaIndex = null;
@@ -2406,8 +2409,6 @@ function alTocarTramoSVG(evt, id) {
     const via = trTocado ? (trTocado.via || inferirViaTramo(a, b)) : 'TECHO';
 
     if (trTocado && via === 'TECHO' && !trTocado.fijado) {
-        evt.stopPropagation();
-        ignorarClickLienzo = true;
         arrastrandoCurvaTramoId = id;
         arrastreSnapshotPendiente = crearSnapshotCroquis();
         arrastreMovio = false;
@@ -2417,7 +2418,6 @@ function alTocarTramoSVG(evt, id) {
 
     renderizarTodoCroquis();
 }
-
 
 function actualizarCurvaTramoPorPuntero(tr, clientX, clientY, svg) {
     if (!tr || tr.fijado || !svg) return false;
