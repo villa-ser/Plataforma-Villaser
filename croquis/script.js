@@ -3857,8 +3857,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `</g>`;
     });
 
-    
-        // Tramos de cañería proyectados en 3D o 2D
+    // Tramos de cañería proyectados en 3D o 2D
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
         const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
@@ -3952,22 +3951,64 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `</g>`;
     });
 
-    // Cotas dinámicas del elemento seleccionado
+    // Cotas dinámicas del elemento seleccionado (Izquierda, Derecha, Arriba y Abajo)
     if (mostrarSeleccion && elementoSeleccionadoId) {
         const sel = estadoCroquis.elementos.find(e => e.id === elementoSeleccionadoId);
         if (sel) {
             const zSel = sel.z ?? 0;
-            const ptSel = proyectarPunto3D(sel.x, sel.y, zSel, geom);
-            const ptRefX = proyectarPunto3D(0, sel.y, zSel, geom);
-            const ptRefY = proyectarPunto3D(sel.x, 0, zSel, geom);
 
-            if (sel.x > 0.05) {
-                s += `<line x1="${ptRefX.px}" y1="${ptRefX.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
-                s += `<text x="${(ptRefX.px + ptSel.px) / 2}" y="${(ptRefX.py + ptSel.py) / 2 - 4}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${sel.x.toFixed(2)}m</text>`;
+            let xIzq = 0;
+            let xDer = W;
+            let yArr = 0;
+            let yAbj = L;
+
+            if (esL && pol.hueco) {
+                const h = pol.hueco;
+                const enRangoYHueco = (!pol.invY && sel.y < h.y2 - 0.001) || (pol.invY && sel.y > h.y1 + 0.001);
+                const enRangoXHueco = (!pol.invX && sel.x > h.x1 + 0.001) || (pol.invX && sel.x < h.x2 - 0.001);
+
+                if (enRangoYHueco) {
+                    if (!pol.invX) xDer = h.x1;
+                    else xIzq = h.x2;
+                }
+                if (enRangoXHueco) {
+                    if (!pol.invY) yArr = h.y2;
+                    else yAbj = h.y1;
+                }
             }
-            if (sel.y > 0.05) {
-                s += `<line x1="${ptRefY.px}" y1="${ptRefY.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
-                s += `<text x="${(ptRefY.px + ptSel.px) / 2 + 5}" y="${(ptRefY.py + ptSel.py) / 2}" fill="#1d4ed8" font-size="8.5" font-weight="bold">${sel.y.toFixed(2)}m</text>`;
+
+            const distIzq = Math.max(0, sel.x - xIzq);
+            const distDer = Math.max(0, xDer - sel.x);
+            const distArr = Math.max(0, sel.y - yArr);
+            const distAbj = Math.max(0, yAbj - sel.y);
+
+            const ptSel = proyectarPunto3D(sel.x, sel.y, zSel, geom);
+            const ptRefIzq = proyectarPunto3D(xIzq, sel.y, zSel, geom);
+            const ptRefDer = proyectarPunto3D(xDer, sel.y, zSel, geom);
+            const ptRefArr = proyectarPunto3D(sel.x, yArr, zSel, geom);
+            const ptRefAbj = proyectarPunto3D(sel.x, yAbj, zSel, geom);
+
+            if (distIzq > 0.05) {
+                s += `<line x1="${ptRefIzq.px}" y1="${ptRefIzq.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
+                s += `<text x="${(ptRefIzq.px + ptSel.px) / 2}" y="${(ptRefIzq.py + ptSel.py) / 2 - 4}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${distIzq.toFixed(2)}m</text>`;
+            }
+            if (distDer > 0.05) {
+                s += `<line x1="${ptSel.px}" y1="${ptSel.py}" x2="${ptRefDer.px}" y2="${ptRefDer.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
+                s += `<text x="${(ptSel.px + ptRefDer.px) / 2}" y="${(ptSel.py + ptRefDer.py) / 2 - 4}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${distDer.toFixed(2)}m</text>`;
+            }
+            if (distArr > 0.05) {
+                const alinearIzqArr = distDer <= 0.05;
+                const offsetArrX = alinearIzqArr ? -5 : 5;
+                const anchorArr = alinearIzqArr ? 'end' : 'start';
+                s += `<line x1="${ptRefArr.px}" y1="${ptRefArr.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
+                s += `<text x="${(ptRefArr.px + ptSel.px) / 2 + offsetArrX}" y="${(ptRefArr.py + ptSel.py) / 2}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="${anchorArr}">${distArr.toFixed(2)}m</text>`;
+            }
+            if (distAbj > 0.05) {
+                const alinearDerAbj = distIzq <= 0.05;
+                const offsetAbjX = alinearDerAbj ? 5 : -5;
+                const anchorAbj = alinearDerAbj ? 'start' : 'end';
+                s += `<line x1="${ptSel.px}" y1="${ptSel.py}" x2="${ptRefAbj.px}" y2="${ptRefAbj.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
+                s += `<text x="${(ptSel.px + ptRefAbj.px) / 2 + offsetAbjX}" y="${(ptSel.py + ptRefAbj.py) / 2}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="${anchorAbj}">${distAbj.toFixed(2)}m</text>`;
             }
             if (modoVista3D && zSel > 0.05) {
                 const ptPiso = proyectarPunto3D(sel.x, sel.y, 0, geom);
@@ -4053,9 +4094,8 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
     s += `</svg>`;
     return s;
-                    }
-                    
-                                               
+}
+                                                              
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
