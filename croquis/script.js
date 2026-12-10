@@ -2629,18 +2629,36 @@ function abrirModalEditarTramo(idOpcional = null) {
     selVia.value = tr.via || 'TECHO';
     selVia.disabled = Boolean(tr.fijado);
 
+    const selTipoCano = document.getElementById('editTramoTipoCano');
+    if (selTipoCano) {
+        selTipoCano.value = (tr.tipoCano && TIPOS_CANO_LABEL[tr.tipoCano])
+            ? tr.tipoCano
+            : (tr.via === 'CABLE_CANAL' ? 'CABLE_CANAL' : 'CORRUGADO');
+    }
+
+    const chkCanoEx = document.getElementById('editTramoCanoExistente');
+    const chkCablesEx = document.getElementById('editTramoCablesExistentes');
+    if (chkCanoEx) chkCanoEx.checked = Boolean(tr.canoExistente);
+    if (chkCablesEx) chkCablesEx.checked = Boolean(tr.cablesExistentes);
+    actualizarEstadoExistenteTramo('editTramo');
+
     document.getElementById('editTramoCircuito').value = tr.circuito || 'C1';
     document.getElementById('editTramoSeccion').value = String(tr.seccion || '2.5');
     document.getElementById('editTramoRol').value = tr.rol || 'ALIM_TUG';
     document.getElementById('editTramoNota').value = tr.nota || '';
 
-    // Pre-cargar los hilos actuales (si pasa a Personalizado, ya arranca con la base del tramo)
+    const esLibre = tr.rol === 'PERSONALIZADO';
     const condActual = obtenerConductoresDeTramo(tr);
     cargarHilosEnPanelLibre('editTramo', tr.hilos || condActual);
 
     const panelLibre = document.getElementById('panelHilosLibreEditTramo');
     if (panelLibre) {
-        panelLibre.classList.toggle('oculto', tr.rol !== 'PERSONALIZADO');
+        panelLibre.classList.toggle('oculto', !esLibre);
+    }
+
+    const btnDirecto = document.getElementById('btnEditTramoLibreDirecto');
+    if (btnDirecto) {
+        btnDirecto.classList.toggle('primary-action', esLibre);
     }
 
     actualizarPreviewLongitudEditTramo();
@@ -2670,11 +2688,13 @@ function guardarEdicionTramo() {
     if (!tr) return;
 
     const nuevoRol = document.getElementById('editTramoRol').value || 'ALIM_TUG';
+    const canoExistente = Boolean(document.getElementById('editTramoCanoExistente')?.checked);
+    const cablesExistentes = Boolean(document.getElementById('editTramoCablesExistentes')?.checked);
     let nuevosHilos = null;
 
     if (nuevoRol === 'PERSONALIZADO') {
         nuevosHilos = leerHilosDesdePanelLibre('editTramo');
-        if ((nuevosHilos.f + nuevosHilos.n + nuevosHilos.r + nuevosHilos.pe) === 0) {
+        if ((nuevosHilos.f + nuevosHilos.n + nuevosHilos.r + nuevosHilos.pe) === 0 && !cablesExistentes) {
             mostrarAlertaCorp('Sin Conductores', 'Seleccioná al menos 1 conductor en la configuración libre.');
             return;
         }
@@ -2687,6 +2707,9 @@ function guardarEdicionTramo() {
             tr.curva = 0.12;
         }
     }
+    tr.tipoCano = document.getElementById('editTramoTipoCano')?.value || 'CORRUGADO';
+    tr.canoExistente = canoExistente;
+    tr.cablesExistentes = cablesExistentes;
     tr.circuito = document.getElementById('editTramoCircuito').value || 'C1';
     tr.seccion = document.getElementById('editTramoSeccion').value || '2.5';
     tr.rol = nuevoRol;
@@ -2698,7 +2721,8 @@ function guardarEdicionTramo() {
     renderizarTodoCroquis();
 
     const cond = obtenerConductoresDeTramo(tr);
-    mostrarToast('Cable Configurado', `${tr.via} • ${cond.resumenCorto} • ${tr.seccion.replace('.', ',')} mm²`);
+    const nombreCano = TIPOS_CANO_LABEL[tr.tipoCano] || tr.tipoCano;
+    mostrarToast('Tramo Actualizado', `${nombreCano} • ${cond.resumenCorto} • ${tr.seccion.replace('.', ',')} mm²`);
 }
 
 function eliminarTramoSeleccionado() {
