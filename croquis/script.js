@@ -2796,7 +2796,6 @@ function calcularComputo25D() {
     let canoNeto = 0;
     let canoRectoNeto = 0;
 
-    // Acumuladores de conductores por sección y color (en metros netos)
     const cables = {
         f15: 0,  n15: 0,  pe15: 0,  ret15: 0,
         f25: 0,  n25: 0,  pe25: 0,  ret25: 0,
@@ -2809,8 +2808,8 @@ function calcularComputo25D() {
         const L = calcularLongitudTramo25D(tr);
         if (L <= 0) return;
 
-        const elA = estadoCroquis.elementos.find(e => e.id === tr.desde);
-        const elB = estadoCroquis.elementos.find(e => e.id === tr.hasta);
+        const elA = (estadoCroquis.elementos || []).find(e => e.id === tr.desde);
+        const elB = (estadoCroquis.elementos || []).find(e => e.id === tr.hasta);
         const via = tr.via || inferirViaTramo(elA, elB);
 
         if (via === 'CABLE_CANAL') {
@@ -2819,7 +2818,7 @@ function calcularComputo25D() {
             canoNeto += L;
         }
 
-        const Lhilo = L + 0.40; // 20 cm chicote por cada caja
+        const Lhilo = L + 0.40;
         const sec = String(tr.seccion || '1.5').replace(',', '.');
         const cond = obtenerConductoresDeTramo(tr);
 
@@ -2844,7 +2843,6 @@ function calcularComputo25D() {
             cables.pe25  += Lhilo * cond.pe;
             cables.ret25 += Lhilo * cond.r;
         } else {
-            // 1,5 mm² por defecto
             cables.f15   += Lhilo * cond.f;
             cables.n15   += Lhilo * cond.n;
             cables.pe15  += Lhilo * cond.pe;
@@ -2852,7 +2850,6 @@ function calcularComputo25D() {
         }
     });
 
-    // Conteo de cajas, accesorios y mecanismos
     let octoGrandes = 0, octoChicas = 0, rect10x5 = 0, cajasPaso = 0, gabinetes = 0, codosAccesorios = 0;
     let modPunto = 0, modComb = 0, modToma10 = 0, modToma20 = 0;
 
@@ -2863,7 +2860,7 @@ function calcularComputo25D() {
         else if (el.tipo === 'TABLERO') gabinetes++;
         else if (el.tipo === 'CODO_CANERIA') codosAccesorios++;
         else if (el.tipo === 'ALIM_AMBIENTE') {
-            // Punto de acometida / llegada de circuito
+            // Punto de acometida / llegada de alimentación
         } else {
             rect10x5++;
             if (el.tipo === 'LLAVE_1P') modPunto += 1;
@@ -2919,50 +2916,56 @@ function calcularComputo25D() {
         items.push({ rubro: 'Mecanismos', desc: 'Conjunto Bastidor + Tapa 10×5 cm', cant: rect10x5, unid: 'UNID' });
     }
     if (cajasPaso > 0) items.push({ rubro: 'Cajas', desc: 'Caja de Paso / Derivación con Tapa', cant: cajasPaso, unid: 'UNID' });
-    if (gabinetes > 0) items.push({ rubro: 'Tableros', desc: 'Gabinete Seccional DIN Embutir/Sup.', cant: gabinetes, unid: 'UNID' });
+    if (gabinetes > 0) items.push({ rubro: 'Tableros', desc: 'Gabinete Seccional DIN Embutir', cant: gabinetes, unid: 'UNID' });
 
-    if (modPunto > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Interruptor Unipolar 1 Punto 10A', cant: modPunto, unid: 'UNID' });
-    if (modComb > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Interruptor Combinación 10A', cant: modComb, unid: 'UNID' });
-    if (modToma10 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 10A IRAM 2071', cant: modToma10, unid: 'UNID' });
-    if (modToma20 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 20A Reforzado', cant: modToma20, unid: 'UNID' });
+    const definicionConductores = [
+        { key: 'f15',   desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n15',   desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret15', desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Retorno / Puente (Negro/Blanco)' },
+        { key: 'pe15',  desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f25',   desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n25',   desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret25', desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Retorno (Negro/Blanco)' },
+        { key: 'pe25',  desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f40',   desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n40',   desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret40', desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
+        { key: 'pe40',  desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f60',   desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n60',   desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret60', desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
+        { key: 'pe60',  desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f100',  desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n100',  desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'pe100', desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' }
+    ];
 
-    const addCable = (metros, desc) => {
-        if (metros > 0) {
-            items.push({ rubro: 'Conductores', desc, cant: Math.ceil(metros * factorDesp), unid: 'MTS' });
+    definicionConductores.forEach(c => {
+        const mts = Math.ceil((cables[c.key] || 0) * factorDesp);
+        if (mts > 0) {
+            items.push({
+                rubro: 'Conductores',
+                desc: c.desc,
+                cant: mts,
+                unid: 'MTS'
+            });
         }
-    };
+    });
 
-    addCable(cables.f15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Marrón - Fase)');
-    addCable(cables.n15,   'Cable Unipolar 1,5 mm² IRAM 247-3 (Celeste - Neutro)');
-    addCable(cables.ret15, 'Cable Unipolar 1,5 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
-    addCable(cables.pe15,  'Cable Unipolar 1,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
+    if (modPunto > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Interruptor 1 Punto 10A', cant: modPunto, unid: 'UNID' });
+    if (modComb > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Interruptor Combinación 10A', cant: modComb, unid: 'UNID' });
+    if (modToma10 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 10A', cant: modToma10, unid: 'UNID' });
+    if (modToma20 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 20A', cant: modToma20, unid: 'UNID' });
 
-    addCable(cables.f25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Marrón - Fase)');
-    addCable(cables.n25,   'Cable Unipolar 2,5 mm² IRAM 247-3 (Celeste - Neutro)');
-    addCable(cables.ret25, 'Cable Unipolar 2,5 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
-    addCable(cables.pe25,  'Cable Unipolar 2,5 mm² IRAM 247-3 (Verde/Amarillo - PE)');
-
-    addCable(cables.f40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Marrón - Fase)');
-    addCable(cables.n40,   'Cable Unipolar 4,0 mm² IRAM 247-3 (Celeste - Neutro)');
-    addCable(cables.ret40, 'Cable Unipolar 4,0 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
-    addCable(cables.pe40,  'Cable Unipolar 4,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
-
-    addCable(cables.f60,   'Cable Unipolar 6,0 mm² IRAM 247-3 (Marrón - Fase)');
-    addCable(cables.n60,   'Cable Unipolar 6,0 mm² IRAM 247-3 (Celeste - Neutro)');
-    addCable(cables.ret60, 'Cable Unipolar 6,0 mm² IRAM 247-3 (Negro/Blanco - Retorno)');
-    addCable(cables.pe60,  'Cable Unipolar 6,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
-
-    addCable(cables.f100,  'Cable Unipolar 10,0 mm² IRAM 247-3 (Marrón - Fase)');
-    addCable(cables.n100,  'Cable Unipolar 10,0 mm² IRAM 247-3 (Celeste - Neutro)');
-    addCable(cables.pe100, 'Cable Unipolar 10,0 mm² IRAM 247-3 (Verde/Amarillo - PE)');
+    const sumaCanoTotal = canoTotal + canoRectoTotal;
+    const sumaCanoNeto = +(canoNeto + canoRectoNeto).toFixed(2);
 
     return {
-        canoNeto: canoNeto + canoRectoNeto,
-        canoTotal: canoTotal + canoRectoTotal,
+        canoNeto: sumaCanoNeto,
+        canoTotal: sumaCanoTotal,
         items
     };
-            }
-
+        }
         
 // ==========================================================================
 // INTERACCIÓN TÁCTIL Y CONVERSIÓN DE COORDENADAS SVG (2D Y 3D CUBO)
