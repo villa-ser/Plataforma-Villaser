@@ -4086,39 +4086,46 @@ function dibujarSimboloCroquis(el, x, y) {
 // ==========================================================================
 // RENDERIZADO GENERAL DE INTERFAZ, DOCK Y CAJÓN FULLSCREEN
 // ==========================================================================
-function actualizarDockCroquis() {
-    const computo = calcularComputo25D();
-    const cantCajas = (estadoCroquis.elementos || []).length;
-    const cantTramos = (estadoCroquis.tramos || []).length;
-    const cantItems = (computo.items || []).length;
-    const metrosCano = Math.round(computo.canoTotal || 0);
+function actualizarDockCroquis(computoPrecalc = null) {
+    const computo = computoPrecalc || calcularComputo25D();
+    const elementos = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos : [];
+    const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
+
+    const totalCajas = elementos.filter(e => e.tipo !== 'CODO_CANERIA' && e.tipo !== 'ALIM_AMBIENTE').length;
+    const totalTramos = tramos.length;
+    const totalCano = computo.canoTotal || 0;
+    const totalItems = Array.isArray(computo.items) ? computo.items.length : 0;
 
     const txtTop = document.getElementById('dockUltimoCroquisTexto');
-    const txtCount = document.getElementById('dockCountText');
-    const txtResumen = document.getElementById('dockResumenCano');
-    const badgeCat = document.getElementById('dockBadgeCatalogo');
-    const btnEditar = document.getElementById('btnDockAccion2');
-    const subExport = document.getElementById('dockExportSub');
-
     if (txtTop) {
-        txtTop.innerHTML = `<span>Plano:</span> <strong>${cantCajas} cajas · ${cantTramos} tramos</strong>`;
+        txtTop.innerHTML = `<span>Plano:</span> <strong>${totalCajas} cajas · ${totalTramos} tramos</strong>`;
     }
+
+    const txtCount = document.getElementById('dockCountText');
     if (txtCount) {
-        txtCount.innerText = `Cómputo y Tramos (${cantItems})`;
+        txtCount.innerText = `Cómputo y Tramos (${totalItems})`;
     }
+
+    const txtResumen = document.getElementById('dockResumenCano');
     if (txtResumen) {
-        txtResumen.innerText = `${cantCajas} cajas · ${cantTramos} tramos · ${metrosCano} m caño`;
+        txtResumen.innerText = `${totalCajas} cajas · ${totalTramos} tramos · ${totalCano} m caño`;
     }
+
+    const subDrawer = document.getElementById('drawerCroquisSub');
+    if (subDrawer) {
+        subDrawer.innerText = `${estadoCroquis.nombre || 'Ambiente'} • ${totalCajas} cajas · ${totalTramos} tramos · ${totalCano} m caño`;
+    }
+
+    const badgeCat = document.getElementById('dockBadgeCatalogo');
     if (badgeCat) {
-        const hayCatalogo = Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0;
-        badgeCat.classList.toggle('oculto', !hayCatalogo);
+        const activoCat = Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0;
+        badgeCat.classList.toggle('oculto', !activoCat);
     }
-    if (btnEditar) {
-        const haySel = Boolean(elementoSeleccionadoId || tramoSeleccionadoId);
-        btnEditar.classList.toggle('oculto', !haySel);
-    }
-    if (subExport) {
-        subExport.innerText = permiteGuardarNube && clienteDesdeAgenda ? 'PDF · Wsp · Nube' : 'PDF · WhatsApp';
+
+    const btnAccion2 = document.getElementById('btnDockAccion2');
+    if (btnAccion2) {
+        const haySel = Boolean(elementoSeleccionadoId || tramoSeleccionadoId || aberturaSeleccionadaIndex !== null);
+        btnAccion2.classList.toggle('oculto', !haySel);
     }
 }
 
@@ -5794,30 +5801,35 @@ function sincronizarLayoutDispositivo() {
 
 function abrirCajonCroquis(irAExportar = false) {
     const modal = document.getElementById('modalListaCroquis');
-    const body = document.getElementById('drawerCroquisBody');
-    const sub = document.getElementById('drawerCroquisSub');
-    const exportBox = document.getElementById('croquis-export-acciones');
     if (!modal) return;
+
+    const bodyDrawer = document.getElementById('drawerCroquisBody');
+    const footerDrawer = document.getElementById('drawerCroquisFooterMount');
+    const bloqueContenido = document.getElementById('croquis-computo-contenido');
+    const bloqueAcciones = document.getElementById('croquis-export-acciones');
+
+    if (bodyDrawer && bloqueContenido && bloqueContenido.parentElement !== bodyDrawer) {
+        bodyDrawer.appendChild(bloqueContenido);
+    }
+    if (footerDrawer && bloqueAcciones && bloqueAcciones.parentElement !== footerDrawer) {
+        footerDrawer.appendChild(bloqueAcciones);
+    }
+
+    const computo = calcularComputo25D();
+    renderizarListaTramos();
+    renderizarListaComputo(computo);
+    actualizarDockCroquis(computo);
 
     modal.classList.remove('oculto');
     document.body.style.overflow = 'hidden';
 
-    if (sub) {
-        sub.innerText = irAExportar
-            ? 'Exportar lámina PDF, enviar por WhatsApp o guardar en Nube'
-            : 'Resumen técnico 2.5D, tramos y listado de materiales';
-    }
-
-    if (body) {
-        body.scrollTop = irAExportar ? body.scrollHeight : 0;
-    }
-
-    if (exportBox) {
-        exportBox.classList.remove('is-highlighted');
-        if (irAExportar) {
-            exportBox.classList.add('is-highlighted');
-            setTimeout(() => exportBox.classList.remove('is-highlighted'), 1600);
-        }
+    if (irAExportar && bloqueAcciones) {
+        requestAnimationFrame(() => {
+            bloqueAcciones.classList.add('is-highlighted');
+            setTimeout(() => bloqueAcciones.classList.remove('is-highlighted'), 1400);
+        });
+    } else if (bodyDrawer) {
+        bodyDrawer.scrollTop = 0;
     }
 }
 
