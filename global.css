@@ -5159,11 +5159,51 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
 /* ============================================================== */
 /* CROQUIS: INDICADORES EN DOCK Y EDITOR DE ABERTURAS             */
 /* ============================================================== */
+#btnDockVerCroquis {
+    overflow: hidden;
+    min-width: 0;
+}
+
+#btnDockVerCroquis > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+#dockCountText,
+#dockResumenCano {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .croq-dock-export-btn {
-    padding: 8px 11px !important;
-    gap: 7px !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
     text-align: left;
+    flex-shrink: 0;
     border-color: rgba(35, 116, 225, 0.35) !important;
+}
+
+@media (max-width: 420px) {
+    #btnDockVerCroquis {
+        padding: 8px 9px !important;
+        gap: 6px !important;
+    }
+
+    #dockCountText {
+        font-size: 0.78rem !important;
+    }
+
+    #dockResumenCano {
+        font-size: 0.65rem !important;
+    }
+
+    .croq-dock-export-btn {
+        padding: 7px 8px !important;
+        gap: 5px !important;
+    }
 }
 
 .croq-sel-actions-row .corp-btn-small:disabled {
