@@ -3418,9 +3418,10 @@ function alTocarElementoSVG(evt, id) {
         return;
     }
 
+    evt.stopPropagation();
+    ignorarClickLienzo = true;
+
     if (modoInteraccion === 'conectar') {
-        evt.stopPropagation();
-        ignorarClickLienzo = true;
         if (!origenConexionId) {
             origenConexionId = id;
             elementoSeleccionadoId = id;
@@ -3448,8 +3449,6 @@ function alTocarElementoSVG(evt, id) {
 
     const elTocado = estadoCroquis.elementos.find(e => e.id === id);
     if (modoInteraccion === 'mover' && elTocado && !elTocado.fijado) {
-        evt.stopPropagation();
-        ignorarClickLienzo = true;
         arrastrandoId = id;
         arrastreSnapshotPendiente = crearSnapshotCroquis();
         arrastreMovio = false;
@@ -3461,7 +3460,7 @@ function alTocarElementoSVG(evt, id) {
 }
 
 function alHacerClickLienzo(evt) {
-    if (arrastrandoId || arrastrandoAberturaIndex !== null || ignorarClickLienzo) {
+    if (arrastrandoId || arrastrandoCurvaTramoId || arrastrandoAberturaIndex !== null || ignorarClickLienzo) {
         ignorarClickLienzo = false;
         return;
     }
@@ -3474,9 +3473,8 @@ function alHacerClickLienzo(evt) {
     aberturaSeleccionadaIndex = null;
     origenConexionId = null;
     renderizarTodoCroquis();
-                }
+}
         
-
 function calcularGeometriaPlano(vbW, vbH) {
     const padX = 68;
     const padTop = 58;
