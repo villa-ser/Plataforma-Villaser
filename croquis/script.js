@@ -4130,269 +4130,61 @@ function actualizarDockCroquis(computoPrecalc = null) {
 }
 
 function renderizarTodoCroquis() {
-    if (typeof actualizarBotonVista3D === 'function') actualizarBotonVista3D();
-    if (typeof actualizarBotonDeshacer === 'function') actualizarBotonDeshacer();
-    if (typeof sincronizarControlesModoInteraccion === 'function') sincronizarControlesModoInteraccion();
+    try {
+        const cliNom = document.getElementById('cliNombre')?.value.trim() || 'Cliente';
+        const cliDir = document.getElementById('cliDireccion')?.value.trim() || '';
+        const cliProy = document.getElementById('cliProyecto')?.value.trim() || '';
 
-    const polAmb = (typeof obtenerGeometriaPoligonoAmbiente === 'function')
-        ? obtenerGeometriaPoligonoAmbiente()
-        : null;
-    const supNum = (polAmb && typeof polAmb.area === 'number')
-        ? polAmb.area
-        : (Number(estadoCroquis.ancho || 3.50) * Number(estadoCroquis.largo || 3.20));
-    const supTxt = supNum.toFixed(2).replace('.', ',');
-    const altoTxt = Number(estadoCroquis.alto || 2.60).toFixed(2).replace('.', ',');
-    const anchoTxt = Number(estadoCroquis.ancho || 3.50).toFixed(2).replace('.', ',');
-    const largoTxt = Number(estadoCroquis.largo || 3.20).toFixed(2).replace('.', ',');
+        const elProyCli = document.getElementById('ui-proyecto-cliente');
+        if (elProyCli) elProyCli.innerText = cliNom;
 
-    const elAmbResumen = document.getElementById('ui-amb-resumen');
-    if (elAmbResumen) {
-        const dimDetalle = estadoCroquis.forma === 'L'
-            ? `Planta L • ${supTxt} m²`
-            : `${anchoTxt} × ${largoTxt} m (${supTxt} m²)`;
-        elAmbResumen.innerText = `${estadoCroquis.nombre || 'Ambiente'} • ${dimDetalle} • H: ${altoTxt} m`;
+        const elProyDet = document.getElementById('ui-proyecto-detalle');
+        if (elProyDet) {
+            const partes = [estadoCroquis.nombre || 'Ambiente', cliProy, cliDir].filter(Boolean);
+            elProyDet.innerText = partes.join(' • ');
+        }
+
+        const elAmbRes = document.getElementById('ui-amb-resumen');
+        if (elAmbRes) {
+            const wTxt = (estadoCroquis.ancho || 3.5).toFixed(2).replace('.', ',');
+            const lTxt = (estadoCroquis.largo || 3.2).toFixed(2).replace('.', ',');
+            const hTxt = (estadoCroquis.alto || 2.6).toFixed(2).replace('.', ',');
+            const sufijoL = estadoCroquis.forma === 'L' ? ' [L]' : '';
+            elAmbRes.innerText = `${estadoCroquis.nombre || 'Ambiente'}${sufijoL} • ${wTxt} × ${lTxt} m (H: ${hTxt} m)`;
+        }
+    } catch (e) {
+        console.warn('Error actualizando encabezados de croquis:', e);
     }
 
-    const contSvg = document.getElementById('ui-svg-croquis');
-    if (contSvg && typeof generarSVGCroquis === 'function') {
-        contSvg.innerHTML = generarSVGCroquis(true);
-        if (typeof aplicarTransformZoomPlano === 'function') {
-            aplicarTransformZoomPlano();
+    try {
+        if (typeof renderizarSVGPlano === 'function') {
+            renderizarSVGPlano();
         }
+    } catch (e) {
+        console.warn('Error renderizando SVG del plano:', e);
     }
 
-    const elSel = elementoSeleccionadoId
-        ? (estadoCroquis.elementos || []).find(e => e.id === elementoSeleccionadoId) || null
-        : null;
-    if (elementoSeleccionadoId && !elSel) {
-        elementoSeleccionadoId = null;
+    try {
+        sincronizarBarrasContextualesCroquis();
+        if (typeof actualizarBarraElementoSeleccionado === 'function') {
+            actualizarBarraElementoSeleccionado();
+        }
+        if (typeof actualizarBarraTramoSeleccionado === 'function') {
+            actualizarBarraTramoSeleccionado();
+        }
+    } catch (e) {
+        console.warn('Error sincronizando barras contextuales:', e);
     }
 
-    const trSel = tramoSeleccionadoId
-        ? (estadoCroquis.tramos || []).find(t => t.id === tramoSeleccionadoId) || null
-        : null;
-    if (tramoSeleccionadoId && !trSel) {
-        tramoSeleccionadoId = null;
+    try {
+        const computo = calcularComputo25D();
+        renderizarListaTramos();
+        renderizarListaComputo(computo);
+        actualizarDockCroquis(computo);
+    } catch (e) {
+        console.warn('Error calculando o renderizando cómputo 2.5D:', e);
     }
-
-    const abSel = (aberturaSeleccionadaIndex !== null && Array.isArray(estadoCroquis.aberturas))
-        ? (estadoCroquis.aberturas[aberturaSeleccionadaIndex] || null)
-        : null;
-    if (aberturaSeleccionadaIndex !== null && !abSel) {
-        aberturaSeleccionadaIndex = null;
-    }
-
-    const barraStandby = document.getElementById('ui-barra-standby');
-    const barraEl = document.getElementById('ui-barra-seleccion');
-    const barraTr = document.getElementById('ui-barra-tramo');
-    const barraAb = document.getElementById('ui-barra-abertura');
-
-    if (elSel) {
-        if (barraStandby) barraStandby.classList.add('oculto');
-        if (barraTr) barraTr.classList.add('oculto');
-        if (barraAb) barraAb.classList.add('oculto');
-        if (barraEl) barraEl.classList.remove('oculto');
-
-        const preset = PRESETS_ELEMENTOS[elSel.tipo] || { nombre: elSel.tipo };
-        const bloqueadoEl = Boolean(elSel.fijado);
-
-        const selTitulo = document.getElementById('ui-sel-titulo');
-        if (selTitulo) {
-            selTitulo.innerText = `[${elSel.tag}] ${preset.nombre}${bloqueadoEl ? ' (Fijado)' : ''}`;
-        }
-
-        const selSub = document.getElementById('ui-sel-sub');
-        if (selSub) {
-            const xStr = Number(elSel.x || 0).toFixed(2).replace('.', ',');
-            const yStr = Number(elSel.y || 0).toFixed(2).replace('.', ',');
-            const zStr = Number(elSel.z || 0).toFixed(2).replace('.', ',');
-            selSub.innerText = `${elSel.muro || 'TECHO'} • X:${xStr} Y:${yStr} Z:${zStr}m`;
-        }
-
-        const btnFijarEl = document.getElementById('btnFijarElemento');
-        if (btnFijarEl) {
-            btnFijarEl.classList.toggle('is-locked', bloqueadoEl);
-            btnFijarEl.innerHTML = bloqueadoEl
-                ? '<i class="fa-solid fa-lock"></i> Desfijar'
-                : '<i class="fa-solid fa-lock-open"></i> Fijar';
-        }
-
-        const joyEl = document.getElementById('croqJoystickCluster');
-        if (joyEl) {
-            joyEl.classList.toggle('is-locked', bloqueadoEl);
-        }
-
-        if (typeof pasoJoystick === 'number') {
-            const b10 = document.getElementById('btnPaso10');
-            const b5 = document.getElementById('btnPaso5');
-            const b1 = document.getElementById('btnPaso1');
-            if (b10) b10.classList.toggle('active', Math.abs(pasoJoystick - 0.10) < 0.001);
-            if (b5) b5.classList.toggle('active', Math.abs(pasoJoystick - 0.05) < 0.001);
-            if (b1) b1.classList.toggle('active', Math.abs(pasoJoystick - 0.01) < 0.001);
-        }
-    } else if (trSel) {
-        if (barraStandby) barraStandby.classList.add('oculto');
-        if (barraEl) barraEl.classList.add('oculto');
-        if (barraAb) barraAb.classList.add('oculto');
-        if (barraTr) barraTr.classList.remove('oculto');
-
-        const elA = (estadoCroquis.elementos || []).find(e => e.id === trSel.desde);
-        const elB = (estadoCroquis.elementos || []).find(e => e.id === trSel.hasta);
-        const via = trSel.via || (typeof inferirViaTramo === 'function' ? inferirViaTramo(elA, elB) : 'TECHO');
-        const mapVias = { TECHO: 'TECHO', PARED: 'PARED', CONTRAPISO: 'PISO', CABLE_CANAL: 'RECTA' };
-        const longTramo = typeof calcularLongitudTramo25D === 'function' ? calcularLongitudTramo25D(trSel) : 0;
-        const bloqueadoTr = Boolean(trSel.fijado);
-        const condInfo = obtenerConductoresDeTramo(trSel);
-
-        const trTitulo = document.getElementById('ui-tramo-titulo');
-        if (trTitulo) {
-            trTitulo.innerText = `Tramo ${elA ? elA.tag : '?'} → ${elB ? elB.tag : '?'}${bloqueadoTr ? ' (Fijado)' : ''}`;
-        }
-
-        const trSub = document.getElementById('ui-tramo-sub');
-        if (trSub) {
-            const secTxt = String(trSel.seccion || '1.5').replace('.', ',');
-            const longTxt = longTramo.toFixed(2).replace('.', ',');
-            trSub.innerText = `${mapVias[via] || via} • ${trSel.circuito || 'C1'} • ${secTxt} mm² [${condInfo.resumenCorto}] (${longTxt} m)`;
-        }
-
-        const trNota = document.getElementById('ui-tramo-nota-preview');
-        if (trNota) {
-            if (trSel.nota && trSel.nota.trim()) {
-                trNota.innerText = trSel.nota.trim();
-            } else if (bloqueadoTr) {
-                trNota.innerText = 'Tramo fijado. Tocá Desfijar para modificar curvatura o vía.';
-            } else if (via === 'TECHO') {
-                trNota.innerText = 'Arrastrá el arco en el plano para curvar o tocá Fijar.';
-            } else {
-                trNota.innerText = 'Trazado ortogonal automático según recorrido seleccionado.';
-            }
-        }
-
-        const btnCurvMenos = document.getElementById('btnCurvaMenos');
-        const btnCurvMas = document.getElementById('btnCurvaMas');
-        if (btnCurvMenos) btnCurvMenos.disabled = bloqueadoTr || via !== 'TECHO';
-        if (btnCurvMas) btnCurvMas.disabled = bloqueadoTr || via !== 'TECHO';
-
-        const btnFijarTr = document.getElementById('btnFijarTramo');
-        if (btnFijarTr) {
-            btnFijarTr.classList.toggle('is-locked', bloqueadoTr);
-            btnFijarTr.innerHTML = bloqueadoTr
-                ? '<i class="fa-solid fa-lock"></i> Desfijar'
-                : '<i class="fa-solid fa-lock-open"></i> Fijar';
-        }
-
-        const btnViaTr = document.getElementById('btnViaTramo');
-        if (btnViaTr) btnViaTr.disabled = bloqueadoTr;
-    } else if (abSel) {
-        if (barraStandby) barraStandby.classList.add('oculto');
-        if (barraEl) barraEl.classList.add('oculto');
-        if (barraTr) barraTr.classList.add('oculto');
-        if (barraAb) barraAb.classList.remove('oculto');
-
-        if (typeof actualizarBarraAberturaContextual === 'function') {
-            actualizarBarraAberturaContextual();
-        }
-    } else {
-        if (barraEl) barraEl.classList.add('oculto');
-        if (barraTr) barraTr.classList.add('oculto');
-        if (barraAb) barraAb.classList.add('oculto');
-        if (barraStandby) barraStandby.classList.remove('oculto');
-    }
-
-    const comp = typeof calcularComputo25D === 'function'
-        ? calcularComputo25D()
-        : { canoNeto: 0, canoTotal: 0, items: [] };
-
-    const kpiCajas = document.getElementById('ui-kpi-cajas');
-    if (kpiCajas) kpiCajas.innerText = String((estadoCroquis.elementos || []).length);
-
-    const kpiTramos = document.getElementById('ui-kpi-tramos');
-    if (kpiTramos) kpiTramos.innerText = String((estadoCroquis.tramos || []).length);
-
-    const kpiCano = document.getElementById('ui-kpi-cano');
-    if (kpiCano) kpiCano.innerText = `${comp.canoTotal} m`;
-
-    const kpiSup = document.getElementById('ui-kpi-superficie');
-    if (kpiSup) kpiSup.innerText = `${supTxt} m²`;
-
-    const editadoCat = Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0;
-    const pillResumen = document.getElementById('ui-resumen-computo-pill');
-    if (pillResumen) {
-        const desp = estadoCroquis.desperdicio ?? 10;
-        const tagEdit = editadoCat
-            ? ' • <strong style="color:var(--ngc-warning);">Editado en Materiales</strong>'
-            : '';
-        pillResumen.innerHTML = `${comp.items.length} ítems • ${comp.canoTotal} m caño (+${desp}%)${tagEdit}`;
-    }
-
-    const contTramos = document.getElementById('ui-lista-tramos');
-    if (contTramos) {
-        const tramos = estadoCroquis.tramos || [];
-        if (tramos.length === 0) {
-            contTramos.innerHTML = '<div style="text-align:center; padding:10px; font-size:0.78rem; color:var(--ngc-text-faded);">Aún no hay cañerías trazadas. Usá <b>Conectar</b> en el plano.</div>';
-        } else {
-            contTramos.innerHTML = tramos.map((tr, idx) => {
-                const a = (estadoCroquis.elementos || []).find(e => e.id === tr.desde);
-                const b = (estadoCroquis.elementos || []).find(e => e.id === tr.hasta);
-                const viaActual = tr.via || (typeof inferirViaTramo === 'function' ? inferirViaTramo(a, b) : 'TECHO');
-                const L = typeof calcularLongitudTramo25D === 'function' ? calcularLongitudTramo25D(tr) : 0;
-                const candadoIcon = tr.fijado ? ' <i class="fa-solid fa-lock" style="color:var(--ngc-warning); font-size:0.7rem;"></i>' : '';
-                const cond = obtenerConductoresDeTramo(tr);
-
-                return `
-                    <div class="uni-circ-item" style="padding: 8px 10px;">
-                        <div class="uni-circ-top" style="gap: 6px; align-items: center;">
-                            <span style="font-size:0.8rem; font-weight:700; color:var(--ngc-text-main); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                                ${escapeHtml(a ? a.tag : '?')} → ${escapeHtml(b ? b.tag : '?')}${candadoIcon} <small style="color:var(--ngc-neon);">[${escapeHtml(cond.resumenCorto)}]</small>
-                            </span>
-                            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-                                <select class="corp-input" style="padding:3px 6px; font-size:0.72rem; height:26px; width:auto;" onchange="cambiarViaTramo(${idx}, this.value)">
-                                    <option value="TECHO" ${viaActual === 'TECHO' ? 'selected' : ''}>Techo</option>
-                                    <option value="PARED" ${viaActual === 'PARED' ? 'selected' : ''}>Pared</option>
-                                    <option value="CONTRAPISO" ${viaActual === 'CONTRAPISO' ? 'selected' : ''}>Piso</option>
-                                    <option value="CABLE_CANAL" ${viaActual === 'CABLE_CANAL' ? 'selected' : ''}>Recta</option>
-                                </select>
-                                <span class="uni-circ-pill">${L.toFixed(2).replace('.', ',')} m</span>
-                                <button type="button" class="corp-btn-small danger" style="padding:4px 7px;" onclick="eliminarTramo(${idx})" title="Eliminar tramo">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-    }
-
-    const contComp = document.getElementById('ui-lista-computo');
-    if (contComp) {
-        if (!comp.items || comp.items.length === 0) {
-            contComp.innerHTML = '<div style="text-align:center; padding:10px; font-size:0.78rem; color:var(--ngc-text-faded);">Agregá elementos y tramos para ver el cómputo de materiales.</div>';
-        } else {
-            const barraRecalcular = editadoCat
-                ? `<div style="display:flex; justify-content:space-between; align-items:center; background:rgba(245,195,59,0.12); border:1px solid rgba(245,195,59,0.35); border-radius:8px; padding:7px 10px; margin-bottom:6px; gap:8px;">
-                    <span style="font-size:0.74rem; color:var(--ngc-warning); font-weight:700;"><i class="fa-solid fa-pen-to-square"></i> Listado editado en Materiales</span>
-                    <button type="button" class="corp-btn-small" onclick="restaurarComputoDesdePlano()" style="font-size:0.7rem; flex-shrink:0;">Recalcular 3D</button>
-                   </div>`
-                : '';
-
-            contComp.innerHTML = barraRecalcular + comp.items.map(it => `
-                <div class="uni-circ-item" style="padding: 8px 10px;">
-                    <div class="uni-circ-top">
-                        <span style="font-size:0.8rem; font-weight:700; color:var(--ngc-text-main);">${escapeHtml(it.desc)}</span>
-                        <span class="uni-circ-pill">${it.cant} ${escapeHtml(it.unid)}</span>
-                    </div>
-                </div>
-            `).join('');
-        }
-    }
-
-    if (typeof actualizarDockCroquis === 'function') {
-        actualizarDockCroquis(comp, elSel, trSel, abSel);
-    }
-            }
-                                                   
+}
 
 // ==========================================================================
 // PUENTE BIDIRECCIONAL: CROQUIS <-> MATERIALES
