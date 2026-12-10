@@ -2239,18 +2239,73 @@ function ajustarHiloLibre(prefijo, conductor, delta) {
     actualizarResumenHilosLibre(prefijo);
 }
 
+function actualizarEstadoExistenteTramo(prefijo) {
+    const chkCano = document.getElementById(`${prefijo}CanoExistente`);
+    const chkCables = document.getElementById(`${prefijo}CablesExistentes`);
+    const selTipoCano = document.getElementById(`${prefijo}TipoCano`);
+    const avisoEl = document.getElementById(
+        prefijo === 'editTramo' ? 'avisoExistenteEditTramo' : 'avisoExistenteTramo'
+    );
+
+    const canoEx = Boolean(chkCano?.checked);
+    const cablesEx = Boolean(chkCables?.checked);
+
+    if (selTipoCano) {
+        selTipoCano.style.opacity = canoEx ? '0.55' : '1';
+    }
+
+    if (avisoEl) {
+        const msgs = [];
+        if (canoEx) msgs.push('El caño no se sumará al cómputo de materiales.');
+        if (cablesEx) msgs.push('Los conductores no se sumarán al cómputo de materiales.');
+        if (msgs.length > 0) {
+            avisoEl.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${msgs.join(' ')}`;
+            avisoEl.classList.remove('oculto');
+        } else {
+            avisoEl.classList.add('oculto');
+            avisoEl.innerHTML = '';
+        }
+    }
+}
+
+function activarConfiguracionLibreTramo(prefijo) {
+    const idRol = prefijo === 'editTramo' ? 'editTramoRol' : 'tramoRol';
+    const idSec = prefijo === 'editTramo' ? 'editTramoSeccion' : 'tramoSeccion';
+    const idCirc = prefijo === 'editTramo' ? 'editTramoCircuito' : 'tramoCircuito';
+    const selRol = document.getElementById(idRol);
+    if (!selRol) return;
+
+    selRol.value = 'PERSONALIZADO';
+    sincronizarSeccionPorRol(idRol, idSec, idCirc);
+
+    const panel = document.getElementById(
+        prefijo === 'editTramo' ? 'panelHilosLibreEditTramo' : 'panelHilosLibreTramo'
+    );
+    if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
 function sincronizarSeccionPorRol(idRol, idSeccion, idCircuito) {
     const rol = document.getElementById(idRol)?.value;
     const prefijo = idRol === 'editTramoRol' ? 'editTramo' : 'tramo';
-    const panelLibre = document.getElementById(
-        idRol === 'editTramoRol' ? 'panelHilosLibreEditTramo' : 'panelHilosLibreTramo'
-    );
+    const esLibre = rol === 'PERSONALIZADO';
 
+    const panelLibre = document.getElementById(
+        prefijo === 'editTramo' ? 'panelHilosLibreEditTramo' : 'panelHilosLibreTramo'
+    );
     if (panelLibre) {
-        panelLibre.classList.toggle('oculto', rol !== 'PERSONALIZADO');
-        if (rol === 'PERSONALIZADO') {
+        panelLibre.classList.toggle('oculto', !esLibre);
+        if (esLibre) {
             actualizarResumenHilosLibre(prefijo);
         }
+    }
+
+    const btnDirecto = document.getElementById(
+        prefijo === 'editTramo' ? 'btnEditTramoLibreDirecto' : 'btnTramoLibreDirecto'
+    );
+    if (btnDirecto) {
+        btnDirecto.classList.toggle('primary-action', esLibre);
     }
 
     const cfg = CONFIG_DEFAULT_POR_ROL[rol];
@@ -2291,12 +2346,11 @@ function conectarDosCajas(idA, idB) {
     else if (tipos.includes('LLAVE_COMB')) rol = 'COMBINACION';
     else if (tipos.includes('TOMA_LLAVE_BANO')) rol = 'ALIM_TUG';
     else if (esLumA && esLumB) {
-        // Si una luminaria ya tiene bajada de llave múltiple, el salto a la siguiente lleva Neutro + Retorno
         const tieneLlaveMultiple = (idBoca) => estadoCroquis.tramos.some(t => {
             if (t.desde !== idBoca && t.hasta !== idBoca) return false;
             const otroId = t.desde === idBoca ? t.hasta : t.desde;
             const otroEl = estadoCroquis.elementos.find(e => e.id === otroId);
-            return otroEl && (otroEl.tipo === 'LLAVE_2P' || otroEl.tipo === 'LLAVE_3P')
+            return (otroEl && (otroEl.tipo === 'LLAVE_2P' || otroEl.tipo === 'LLAVE_3P'))
                 || t.rol === 'BAJADA_2P' || t.rol === 'BAJADA_3P';
         });
         rol = (tieneLlaveMultiple(a.id) || tieneLlaveMultiple(b.id)) ? 'DERIV_LUM_1R' : 'ALIM_IUG';
@@ -2317,6 +2371,9 @@ function conectarDosCajas(idA, idB) {
         desde: idA,
         hasta: idB,
         via,
+        tipoCano: via === 'CABLE_CANAL' ? 'CABLE_CANAL' : 'CORRUGADO',
+        canoExistente: false,
+        cablesExistentes: false,
         rol,
         hilos: null,
         circuito: elAlim?.circ || a.circ || b.circ || cfgRol.circuito,
@@ -2349,6 +2406,16 @@ function abrirModalTramoManual() {
     if (estadoCroquis.elementos.length >= 2) {
         document.getElementById('tramoHasta').selectedIndex = 1;
     }
+
+    const selTipoCano = document.getElementById('tramoTipoCano');
+    if (selTipoCano) selTipoCano.value = 'CORRUGADO';
+
+    const chkCanoEx = document.getElementById('tramoCanoExistente');
+    const chkCablesEx = document.getElementById('tramoCablesExistentes');
+    if (chkCanoEx) chkCanoEx.checked = false;
+    if (chkCablesEx) chkCablesEx.checked = false;
+    actualizarEstadoExistenteTramo('tramo');
+
     cargarHilosEnPanelLibre('tramo', { f: 0, n: 1, r: 1, pe: 0 });
     sincronizarSeccionPorRol('tramoRol', 'tramoSeccion', 'tramoCircuito');
     document.getElementById('modalTramo').classList.remove('oculto');
@@ -2362,6 +2429,9 @@ function guardarTramoManual() {
     const desde = document.getElementById('tramoDesde').value;
     const hasta = document.getElementById('tramoHasta').value;
     const via = document.getElementById('tramoVia')?.value || 'TECHO';
+    const tipoCano = document.getElementById('tramoTipoCano')?.value || 'CORRUGADO';
+    const canoExistente = Boolean(document.getElementById('tramoCanoExistente')?.checked);
+    const cablesExistentes = Boolean(document.getElementById('tramoCablesExistentes')?.checked);
     const circuito = document.getElementById('tramoCircuito')?.value || 'C2';
     const seccion = document.getElementById('tramoSeccion')?.value || '2.5';
     const rol = document.getElementById('tramoRol')?.value || 'ALIM_TUG';
@@ -2374,7 +2444,7 @@ function guardarTramoManual() {
     let hilos = null;
     if (rol === 'PERSONALIZADO') {
         hilos = leerHilosDesdePanelLibre('tramo');
-        if ((hilos.f + hilos.n + hilos.r + hilos.pe) === 0) {
+        if ((hilos.f + hilos.n + hilos.r + hilos.pe) === 0 && !cablesExistentes) {
             mostrarAlertaCorp('Sin Conductores', 'Seleccioná al menos 1 conductor en la configuración libre.');
             return;
         }
@@ -2386,6 +2456,9 @@ function guardarTramoManual() {
         desde,
         hasta,
         via,
+        tipoCano,
+        canoExistente,
+        cablesExistentes,
         rol,
         hilos,
         circuito,
@@ -2402,7 +2475,8 @@ function guardarTramoManual() {
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
     mostrarToast('Tramo Agregado', 'Canalización 2.5D incorporada al cómputo.');
-}
+        }
+    
 
 function alTocarTramoSVG(evt, id) {
     if (elementoPendienteColocar) {
