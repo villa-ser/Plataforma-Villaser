@@ -5805,27 +5805,15 @@ function moverSeleccionadoConTeclado(dx, dy) {
 }
 
 function inicializarControlesDesktopCroquis() {
-    const wrap = document.getElementById('croquis-canvas-wrap');
-    if (wrap && !wrap.dataset.wheelReady) {
-        wrap.dataset.wheelReady = '1';
-        wrap.addEventListener('wheel', e => {
-            e.preventDefault();
-            zoomPlano(e.deltaY < 0 ? 0.12 : -0.12);
-        }, { passive: false });
-    }
-
-    if (window._croqKeysReady) return;
-    window._croqKeysReady = true;
+    if (window._croqKeyboardReady) return;
+    window._croqKeyboardReady = true;
 
     document.addEventListener('keydown', e => {
-        const stepTrabajo = document.getElementById('step-trabajo');
-        if (!stepTrabajo || stepTrabajo.classList.contains('oculto')) return;
+        const tag = (e.target?.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-        const tag = (e.target.tagName || '').toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-        const hayModalAbierto = Array.from(document.querySelectorAll('.modal-overlay'))
-            .some(m => m.id !== 'modalListaCroquis' && !m.classList.contains('oculto'));
-        if (hayModalAbierto) return;
+        const enTrabajo = !document.getElementById('step-trabajo')?.classList.contains('oculto');
+        if (!enTrabajo) return;
 
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
             e.preventDefault();
@@ -5833,43 +5821,28 @@ function inicializarControlesDesktopCroquis() {
             return;
         }
 
-        const paso = e.shiftKey ? 0.25 : 0.05;
-
         if (e.key === 'Escape') {
-            cerrarAcordeonRibbon();
-            elementoSeleccionadoId = null;
-            tramoSeleccionadoId = null;
-            origenConexionId = null;
-            cancelarColocacionElemento(true);
-            renderizarTodoCroquis();
-        } else if ((e.key === 'Delete' || e.key === 'Backspace') && (elementoSeleccionadoId || tramoSeleccionadoId)) {
-            e.preventDefault();
-            if (tramoSeleccionadoId) {
-                eliminarTramoSeleccionado();
-            } else {
-                eliminarElementoSeleccionado();
-            }
-        } else if (e.key === 'ArrowLeft' && elementoSeleccionadoId) {
-            e.preventDefault();
-            moverSeleccionadoConTeclado(-paso, 0);
-        } else if (e.key === 'ArrowRight' && elementoSeleccionadoId) {
-            e.preventDefault();
-            moverSeleccionadoConTeclado(paso, 0);
-        } else if (e.key === 'ArrowUp' && elementoSeleccionadoId) {
-            e.preventDefault();
-            moverSeleccionadoConTeclado(0, -paso);
-        } else if (e.key === 'ArrowDown' && elementoSeleccionadoId) {
-            e.preventDefault();
-            moverSeleccionadoConTeclado(0, paso);
-        } else if (e.key === 'm' || e.key === 'M') {
-            cambiarModoInteraccion('mover');
-        } else if (e.key === 'c' || e.key === 'C') {
-            cambiarModoInteraccion('conectar');
-        } else if (e.key === 'v' || e.key === 'V') {
-            alternarModoVista3D();
-        } else if (e.key === 'f' || e.key === 'F') {
-            toggleModoFocoCroquis();
+            cancelarColocacionElemento(false);
+            return;
         }
+
+        const tecla = e.key.toLowerCase();
+        if (tecla === 'm') { cambiarModoInteraccion('mover'); return; }
+        if (tecla === 'c') { cambiarModoInteraccion('conectar'); return; }
+        if (tecla === 'v') { alternarModoVista3D(); return; }
+        if (tecla === 'f') { toggleModoFocoCroquis(); return; }
+
+        if (e.key === 'Delete' || e.key === 'Supr') {
+            if (elementoSeleccionadoId) eliminarElementoSeleccionado();
+            else if (tramoSeleccionadoId) eliminarTramoSeleccionado();
+            else if (aberturaSeleccionadaIndex !== null) eliminarAberturaSeleccionada();
+            return;
+        }
+
+        const paso = e.shiftKey ? 0.01 : pasoJoystick;
+        if (e.key === 'ArrowUp')    { e.preventDefault(); moverSeleccionadoConTeclado(0, -paso); }
+        if (e.key === 'ArrowDown')  { e.preventDefault(); moverSeleccionadoConTeclado(0, paso); }
+        if (e.key === 'ArrowLeft')  { e.preventDefault(); moverSeleccionadoConTeclado(-paso, 0); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); moverSeleccionadoConTeclado(paso, 0); }
     });
-    }
-                   
+}
