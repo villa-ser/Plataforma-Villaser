@@ -1417,15 +1417,44 @@
                 <select id="tramoHasta" class="corp-input"></select>
             </div>
         </div>
-        <div class="row-group">
-            <label>Recorrido / Trazado de Cañería</label>
-            <select id="tramoVia" class="corp-input">
-                <option value="PARED">Por Pared (Horizontal / Dobla en Esquina)</option>
-                <option value="TECHO">Por Techo / Losa (Sube y Baja por Muro)</option>
-                <option value="CONTRAPISO">Por Contrapiso / Piso (Baja a Z=0 y Sube)</option>
-                <option value="CABLE_CANAL">Cañería Recta / Cable Canal (Bajo Losa/Vista)</option>
-            </select>
+
+        <div class="row-group-stretch">
+            <div class="flex-1">
+                <label>Recorrido / Trazado</label>
+                <select id="tramoVia" class="corp-input">
+                    <option value="PARED">Por Pared (Horizontal / Esquina)</option>
+                    <option value="TECHO">Por Techo / Losa (Sube y Baja)</option>
+                    <option value="CONTRAPISO">Por Contrapiso / Piso (Z=0)</option>
+                    <option value="CABLE_CANAL">Recto / Bajo Losa / Vista</option>
+                </select>
+            </div>
+            <div class="flex-1">
+                <label>Tipo de Cañería</label>
+                <select id="tramoTipoCano" class="corp-input">
+                    <option value="CORRUGADO" selected>Caño Corrugado Ignífugo</option>
+                    <option value="PVC_RIGIDO">Caño PVC Rígido</option>
+                    <option value="CABLE_CANAL">Cable Canal PVC</option>
+                    <option value="ACERO_LIVIANO">Caño de Acero Liviano</option>
+                    <option value="ACERO_SEMIPESADO">Caño de Acero Semipesado</option>
+                    <option value="ACERO_GALVANIZADO">Caño de Acero Galvanizado</option>
+                    <option value="FLEXIBLE_METALICO">Caño Flexible Metálico</option>
+                </select>
+            </div>
         </div>
+
+        <!-- CASILLEROS DE EXISTENCIA (INSTALACIÓN NUEVA VS EXISTENTE) -->
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 8px 10px;">
+            <label style="display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
+                <input type="checkbox" id="tramoCanoExistente" onchange="actualizarEstadoExistenteTramo('tramo')" style="width: 16px; height: 16px; accent-color: var(--ngc-warning); cursor: pointer;">
+                <span>Caño existente</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
+                <input type="checkbox" id="tramoCablesExistentes" onchange="actualizarEstadoExistenteTramo('tramo')" style="width: 16px; height: 16px; accent-color: var(--ngc-warning); cursor: pointer;">
+                <span>Conductores existentes</span>
+            </label>
+            <div id="avisoExistenteTramo" class="oculto" style="grid-column: 1 / -1; font-size: 0.71rem; color: var(--ngc-warning); font-weight: 600;"></div>
+        </div>
+
         <div class="row-group-stretch">
             <div class="flex-1">
                 <label>Circuito</label>
@@ -1448,8 +1477,14 @@
                 </select>
             </div>
         </div>
-                <div class="row-group">
-            <label>Configuración de Conductores / Función</label>
+
+        <div class="row-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px;">
+                <label style="margin: 0;">Configuración de Conductores / Función</label>
+                <button type="button" id="btnTramoLibreDirecto" class="corp-btn-small" onclick="activarConfiguracionLibreTramo('tramo')" style="padding: 4px 9px; font-size: 0.73rem; flex-shrink: 0;" title="Elegir cantidad manual de hilos">
+                    <i class="fa-solid fa-sliders"></i> Config. Libre
+                </button>
+            </div>
             <select id="tramoRol" class="corp-input" onchange="sincronizarSeccionPorRol('tramoRol', 'tramoSeccion', 'tramoCircuito')">
                 <option value="ALIM_TUG">Troncal Tomas (3 hilos: Fase + Neutro + PE)</option>
                 <option value="ALIM_IUG">Troncal Iluminación (3 hilos: Fase + Neutro + PE)</option>
@@ -1511,13 +1546,14 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="corp-modal-actions" style="flex-direction: row; gap: 10px; margin-top: 12px;">
             <button type="button" class="corp-btn" style="flex: 1;" onclick="cerrarModalTramo()">Cancelar</button>
             <button type="button" class="corp-btn success-btn" style="flex: 1;" onclick="guardarTramoManual()">Conectar</button>
         </div>
     </div>
-</div>
+    </div>
+                    
 
 <!-- MODAL: EDITAR / CONFIGURAR CABLE Y TRAMO EXISTENTE -->
 <div id="modalEditarTramo" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
@@ -1526,14 +1562,44 @@
         <div id="editTramoHeaderInfo" style="background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; font-size: 0.82rem; font-weight: 700; text-align: center; color: var(--ngc-neon);">
             B1 → LL1 • Longitud 2.5D: 3,85 m
         </div>
-        <div class="row-group">
-            <label>Recorrido / Trazado de Cañería</label>
-            <select id="editTramoVia" class="corp-input" onchange="actualizarPreviewLongitudEditTramo()">
-                <option value="PARED">Por Pared (Horizontal / Dobla en Esquina)</option>
-                <option value="TECHO">Por Techo / Losa (Sube y Baja por Muro)</option>
-                <option value="CONTRAPISO">Por Contrapiso / Piso (Baja a Z=0 y Sube)</option>
-            </select>
+
+        <div class="row-group-stretch">
+            <div class="flex-1">
+                <label>Recorrido / Trazado</label>
+                <select id="editTramoVia" class="corp-input" onchange="actualizarPreviewLongitudEditTramo()">
+                    <option value="PARED">Por Pared (Horizontal / Esquina)</option>
+                    <option value="TECHO">Por Techo / Losa (Sube y Baja)</option>
+                    <option value="CONTRAPISO">Por Contrapiso / Piso (Z=0)</option>
+                    <option value="CABLE_CANAL">Recto / Bajo Losa / Vista</option>
+                </select>
+            </div>
+            <div class="flex-1">
+                <label>Tipo de Cañería</label>
+                <select id="editTramoTipoCano" class="corp-input">
+                    <option value="CORRUGADO">Caño Corrugado Ignífugo</option>
+                    <option value="PVC_RIGIDO">Caño PVC Rígido</option>
+                    <option value="CABLE_CANAL">Cable Canal PVC</option>
+                    <option value="ACERO_LIVIANO">Caño de Acero Liviano</option>
+                    <option value="ACERO_SEMIPESADO">Caño de Acero Semipesado</option>
+                    <option value="ACERO_GALVANIZADO">Caño de Acero Galvanizado</option>
+                    <option value="FLEXIBLE_METALICO">Caño Flexible Metálico</option>
+                </select>
+            </div>
         </div>
+
+        <!-- CASILLEROS DE EXISTENCIA (INSTALACIÓN NUEVA VS EXISTENTE) -->
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 8px; padding: 8px 10px;">
+            <label style="display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
+                <input type="checkbox" id="editTramoCanoExistente" onchange="actualizarEstadoExistenteTramo('editTramo')" style="width: 16px; height: 16px; accent-color: var(--ngc-warning); cursor: pointer;">
+                <span>Caño existente</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
+                <input type="checkbox" id="editTramoCablesExistentes" onchange="actualizarEstadoExistenteTramo('editTramo')" style="width: 16px; height: 16px; accent-color: var(--ngc-warning); cursor: pointer;">
+                <span>Conductores existentes</span>
+            </label>
+            <div id="avisoExistenteEditTramo" class="oculto" style="grid-column: 1 / -1; font-size: 0.71rem; color: var(--ngc-warning); font-weight: 600;"></div>
+        </div>
+
         <div class="row-group-stretch">
             <div class="flex-1">
                 <label>Circuito Asignado</label>
@@ -1556,8 +1622,14 @@
                 </select>
             </div>
         </div>
-                <div class="row-group">
-            <label>Configuración de Conductores / Función</label>
+
+        <div class="row-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px;">
+                <label style="margin: 0;">Configuración de Conductores / Función</label>
+                <button type="button" id="btnEditTramoLibreDirecto" class="corp-btn-small" onclick="activarConfiguracionLibreTramo('editTramo')" style="padding: 4px 9px; font-size: 0.73rem; flex-shrink: 0;" title="Elegir cantidad manual de hilos">
+                    <i class="fa-solid fa-sliders"></i> Config. Libre
+                </button>
+            </div>
             <select id="editTramoRol" class="corp-input" onchange="sincronizarSeccionPorRol('editTramoRol', 'editTramoSeccion', 'editTramoCircuito')">
                 <option value="ALIM_IUG">Troncal Iluminación (3 hilos: Fase + Neutro + PE)</option>
                 <option value="ALIM_TUG">Troncal Tomas Gen. (3 hilos: Fase + Neutro + PE)</option>
@@ -1619,7 +1691,7 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="row-group">
             <label>Nota / Referencia del Tramo</label>
             <input type="text" id="editTramoNota" class="corp-input" placeholder="Ej: Caño 3/4 por viga / Paso bajo puerta">
@@ -1632,8 +1704,7 @@
             <button type="button" class="corp-btn success-btn" style="flex: 1;" onclick="guardarEdicionTramo()">Guardar</button>
         </div>
     </div>
-</div>
-
+                                                    
 <!-- MODAL: IMPORTAR AMBIENTE DESDE POTENCIA -->
 <div id="modalImportarPotencia" class="modal-overlay oculto gpu-accel" style="z-index: 10015;">
     <div class="corp-modal-card" style="max-height: 82vh; display: flex; flex-direction: column;">
