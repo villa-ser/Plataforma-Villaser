@@ -64,6 +64,16 @@ const CONFIG_DEFAULT_POR_ROL = {
     BIFILAR:         { seccion: '2.5', circuito: 'C2' }
 };
 
+const TIPOS_CANO_LABEL = {
+    CORRUGADO:         'Caño Corrugado Ignífugo',
+    PVC_RIGIDO:        'Caño PVC Rígido',
+    CABLE_CANAL:       'Cable Canal PVC',
+    ACERO_LIVIANO:     'Caño de Acero Liviano',
+    ACERO_SEMIPESADO:  'Caño de Acero Semipesado',
+    ACERO_GALVANIZADO: 'Caño de Acero Galvanizado',
+    FLEXIBLE_METALICO: 'Caño Flexible Metálico'
+};
+
 function obtenerConductoresDeTramo(tr) {
     const rol = tr?.rol || 'ALIM_TUG';
 
@@ -482,11 +492,16 @@ function normalizarTramo(tr, elementosRef = []) {
     const defRol = CONFIG_DEFAULT_POR_ROL[rol] || { seccion: '2.5', circuito: 'C2' };
     const a = elementosRef.find(e => e.id === tr?.desde);
     const b = elementosRef.find(e => e.id === tr?.hasta);
+    const viaNorm = tr?.via || inferirViaTramo(a, b);
     const circInferido = tr?.circuito || a?.circ || b?.circ || defRol.circuito;
     const secStr = String(tr?.seccion || defRol.seccion).replace(',', '.');
     const curvaNum = typeof tr?.curva === 'number' && !Number.isNaN(tr.curva)
         ? Math.max(-0.90, Math.min(0.90, tr.curva))
         : 0.12;
+
+    const tipoCanoNorm = (tr?.tipoCano && TIPOS_CANO_LABEL[tr.tipoCano])
+        ? tr.tipoCano
+        : (viaNorm === 'CABLE_CANAL' ? 'CABLE_CANAL' : 'CORRUGADO');
 
     let hilosNorm = null;
     if (tr?.hilos && typeof tr.hilos === 'object') {
@@ -502,7 +517,10 @@ function normalizarTramo(tr, elementosRef = []) {
         id: tr?.id || ('tr_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
         desde: tr?.desde || '',
         hasta: tr?.hasta || '',
-        via: tr?.via || inferirViaTramo(a, b),
+        via: viaNorm,
+        tipoCano: tipoCanoNorm,
+        canoExistente: Boolean(tr?.canoExistente),
+        cablesExistentes: Boolean(tr?.cablesExistentes),
         rol,
         hilos: hilosNorm,
         circuito: circInferido,
@@ -512,7 +530,6 @@ function normalizarTramo(tr, elementosRef = []) {
         nota: String(tr?.nota || '')
     };
 }
-
 
 function normalizarEstadoCroquis(raw) {
     const base = crearPlantillaDormitorio();
