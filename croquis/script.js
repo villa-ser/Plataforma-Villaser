@@ -2888,7 +2888,7 @@ function calcularComputo25D() {
             cant: Number(it.cantidad || 1),
             unid: it.unidad || 'UNID'
         }));
-        const canoItem = itemsAdaptados.find(i => i.desc.toLowerCase().includes('caño'));
+        const canoItem = itemsAdaptados.find(i => i.desc.toLowerCase().includes('caño') || i.desc.toLowerCase().includes('cable canal'));
         const canoTotal = canoItem ? canoItem.cant : 0;
         return { canoNeto: canoTotal, canoTotal, items: itemsAdaptados };
     }
@@ -2908,8 +2908,17 @@ function calcularComputo25D() {
     }
 
     const factorDesp = 1 + ((estadoCroquis.desperdicio || 10) / 100);
-    let canoNeto = 0;
-    let canoRectoNeto = 0;
+    let canoNetoTotal = 0;
+
+    const metrosPorTipoCano = {
+        CORRUGADO: 0,
+        PVC_RIGIDO: 0,
+        CABLE_CANAL: 0,
+        ACERO_LIVIANO: 0,
+        ACERO_SEMIPESADO: 0,
+        ACERO_GALVANIZADO: 0,
+        FLEXIBLE_METALICO: 0
+    };
 
     const cables = {
         f15: 0,  n15: 0,  pe15: 0,  ret15: 0,
@@ -2927,41 +2936,47 @@ function calcularComputo25D() {
         const elB = (estadoCroquis.elementos || []).find(e => e.id === tr.hasta);
         const via = tr.via || inferirViaTramo(elA, elB);
 
-        if (via === 'CABLE_CANAL') {
-            canoRectoNeto += L;
-        } else {
-            canoNeto += L;
+        // 1. Sumar cañería SOLO si NO está marcada como existente
+        if (!tr.canoExistente) {
+            canoNetoTotal += L;
+            const tipoCano = (tr.tipoCano && metrosPorTipoCano.hasOwnProperty(tr.tipoCano))
+                ? tr.tipoCano
+                : (via === 'CABLE_CANAL' ? 'CABLE_CANAL' : 'CORRUGADO');
+            metrosPorTipoCano[tipoCano] += L;
         }
 
-        const Lhilo = L + 0.40;
-        const sec = String(tr.seccion || '1.5').replace(',', '.');
-        const cond = obtenerConductoresDeTramo(tr);
+        // 2. Sumar conductores SOLO si NO están marcados como existentes
+        if (!tr.cablesExistentes) {
+            const Lhilo = L + 0.40;
+            const sec = String(tr.seccion || '1.5').replace(',', '.');
+            const cond = obtenerConductoresDeTramo(tr);
 
-        if (sec === '10' || sec === '10.0') {
-            cables.f100  += Lhilo * cond.f;
-            cables.n100  += Lhilo * cond.n;
-            cables.pe100 += Lhilo * cond.pe;
-            cables.ret40 += Lhilo * cond.r;
-        } else if (sec === '6' || sec === '6.0') {
-            cables.f60   += Lhilo * cond.f;
-            cables.n60   += Lhilo * cond.n;
-            cables.pe60  += Lhilo * cond.pe;
-            cables.ret60 += Lhilo * cond.r;
-        } else if (sec === '4' || sec === '4.0') {
-            cables.f40   += Lhilo * cond.f;
-            cables.n40   += Lhilo * cond.n;
-            cables.pe40  += Lhilo * cond.pe;
-            cables.ret40 += Lhilo * cond.r;
-        } else if (sec === '2.5') {
-            cables.f25   += Lhilo * cond.f;
-            cables.n25   += Lhilo * cond.n;
-            cables.pe25  += Lhilo * cond.pe;
-            cables.ret25 += Lhilo * cond.r;
-        } else {
-            cables.f15   += Lhilo * cond.f;
-            cables.n15   += Lhilo * cond.n;
-            cables.pe15  += Lhilo * cond.pe;
-            cables.ret15 += Lhilo * cond.r;
+            if (sec === '10' || sec === '10.0') {
+                cables.f100  += Lhilo * cond.f;
+                cables.n100  += Lhilo * cond.n;
+                cables.pe100 += Lhilo * cond.pe;
+                cables.ret40 += Lhilo * cond.r;
+            } else if (sec === '6' || sec === '6.0') {
+                cables.f60   += Lhilo * cond.f;
+                cables.n60   += Lhilo * cond.n;
+                cables.pe60  += Lhilo * cond.pe;
+                cables.ret60 += Lhilo * cond.r;
+            } else if (sec === '4' || sec === '4.0') {
+                cables.f40   += Lhilo * cond.f;
+                cables.n40   += Lhilo * cond.n;
+                cables.pe40  += Lhilo * cond.pe;
+                cables.ret40 += Lhilo * cond.r;
+            } else if (sec === '2.5') {
+                cables.f25   += Lhilo * cond.f;
+                cables.n25   += Lhilo * cond.n;
+                cables.pe25  += Lhilo * cond.pe;
+                cables.ret25 += Lhilo * cond.r;
+            } else {
+                cables.f15   += Lhilo * cond.f;
+                cables.n15   += Lhilo * cond.n;
+                cables.pe15  += Lhilo * cond.pe;
+                cables.ret15 += Lhilo * cond.r;
+            }
         }
     });
 
@@ -2993,27 +3008,38 @@ function calcularComputo25D() {
     });
 
     const items = [];
-    const canoTotal = Math.ceil(canoNeto * factorDesp);
-    if (canoTotal > 0) {
-        const rollos = Math.ceil(canoTotal / 25);
-        items.push({
-            rubro: 'Canalización',
-            desc: `Caño Corrugado Ignífugo ${estadoCroquis.canoDiam} (~${rollos} rollo/s × 25m)`,
-            cant: canoTotal,
-            unid: 'MTS'
-        });
-    }
+    let sumaCanoTotal = 0;
 
-    const canoRectoTotal = Math.ceil(canoRectoNeto * factorDesp);
-    if (canoRectoTotal > 0) {
-        const tiras = Math.ceil(canoRectoTotal / 2);
+    const definicionCanos = [
+        { key: 'CORRUGADO',         rubro: 'Canalización',       largoComercial: 25, unidComercial: 'rollo/s × 25m', usaDiam: true },
+        { key: 'PVC_RIGIDO',        rubro: 'Canalización',       largoComercial: 3,  unidComercial: 'tira/s × 3m',   usaDiam: true },
+        { key: 'CABLE_CANAL',       rubro: 'Canalización Recta', largoComercial: 2,  unidComercial: 'tira/s × 2m',   usaDiam: false },
+        { key: 'ACERO_LIVIANO',     rubro: 'Canalización Acero', largoComercial: 3,  unidComercial: 'tira/s × 3m',   usaDiam: true },
+        { key: 'ACERO_SEMIPESADO',  rubro: 'Canalización Acero', largoComercial: 3,  unidComercial: 'tira/s × 3m',   usaDiam: true },
+        { key: 'ACERO_GALVANIZADO', rubro: 'Canalización Acero', largoComercial: 3,  unidComercial: 'tira/s × 3m',   usaDiam: true },
+        { key: 'FLEXIBLE_METALICO', rubro: 'Canalización',       largoComercial: 0,  unidComercial: '',              usaDiam: true }
+    ];
+
+    definicionCanos.forEach(def => {
+        const neto = metrosPorTipoCano[def.key] || 0;
+        if (neto <= 0) return;
+
+        const totalMts = Math.ceil(neto * factorDesp);
+        sumaCanoTotal += totalMts;
+
+        const baseNombre = TIPOS_CANO_LABEL[def.key] || def.key;
+        const diamTxt = def.usaDiam ? ` ${estadoCroquis.canoDiam}` : '';
+        const envaseTxt = def.largoComercial > 0
+            ? ` (~${Math.ceil(totalMts / def.largoComercial)} ${def.unidComercial})`
+            : '';
+
         items.push({
-            rubro: 'Canalización Recta',
-            desc: `Caño Rígido / Cable Canal Recto (~${tiras} tira/s × 2m)`,
-            cant: canoRectoTotal,
+            rubro: def.rubro,
+            desc: `${baseNombre}${diamTxt}${envaseTxt}`,
+            cant: totalMts,
             unid: 'MTS'
         });
-    }
+    });
 
     if (codosAccesorios > 0) {
         items.push({
@@ -3072,16 +3098,12 @@ function calcularComputo25D() {
     if (modToma10 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 10A', cant: modToma10, unid: 'UNID' });
     if (modToma20 > 0) items.push({ rubro: 'Mecanismos', desc: 'Módulo Tomacorriente 2P+T 20A', cant: modToma20, unid: 'UNID' });
 
-    const sumaCanoTotal = canoTotal + canoRectoTotal;
-    const sumaCanoNeto = +(canoNeto + canoRectoNeto).toFixed(2);
-
     return {
-        canoNeto: sumaCanoNeto,
+        canoNeto: +canoNetoTotal.toFixed(2),
         canoTotal: sumaCanoTotal,
         items
     };
-        }
-
+}
 
 function renderizarListaTramos() {
     const cont = document.getElementById('ui-lista-tramos');
@@ -3108,10 +3130,16 @@ function renderizarListaTramos() {
         const longM = calcularLongitudTramo25D(tr);
         const cond = obtenerConductoresDeTramo(tr);
         const secTxt = String(tr.seccion || '2.5').replace('.', ',');
+        const nombreCano = TIPOS_CANO_LABEL[tr.tipoCano] || 'Caño Corrugado';
         const seleccionado = tr.id === tramoSeleccionadoId;
         const bordeEstilo = seleccionado
             ? 'border-color: var(--ngc-warning); background: rgba(245, 195, 59, 0.1);'
             : 'border-color: var(--ngc-privacy-border); background: var(--ngc-glass);';
+
+        const badgesExist = [
+            tr.canoExistente ? '<span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; background: rgba(245, 158, 11, 0.18); color: var(--ngc-warning);">Caño exist.</span>' : '',
+            tr.cablesExistentes ? '<span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; background: rgba(245, 158, 11, 0.18); color: var(--ngc-warning);">Cables exist.</span>' : ''
+        ].filter(Boolean).join(' ');
 
         return `
             <div style="border: 1px solid; ${bordeEstilo} border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
@@ -3125,10 +3153,11 @@ function renderizarListaTramos() {
                             <span style="font-size: 0.7rem; padding: 1px 6px; border-radius: 4px; background: rgba(49, 162, 76, 0.14); color: var(--success-green);">
                                 ${escapeHtml(tr.circuito || 'C1')}
                             </span>
+                            ${badgesExist}
                             ${tr.fijado ? '<i class="fa-solid fa-lock" style="font-size: 0.7rem; color: var(--ngc-warning);" title="Tramo fijado"></i>' : ''}
                         </div>
                         <div style="font-size: 0.72rem; color: var(--ngc-text-faded); margin-top: 2px;">
-                            ${escapeHtml(cond.resumenCorto)} • ${secTxt} mm²${tr.nota ? ' • ' + escapeHtml(tr.nota) : ''}
+                            ${escapeHtml(nombreCano)} • ${escapeHtml(cond.resumenCorto)} • ${secTxt} mm²${tr.nota ? ' • ' + escapeHtml(tr.nota) : ''}
                         </div>
                     </div>
 
@@ -3150,8 +3179,8 @@ function renderizarListaTramos() {
             </div>
         `;
     }).join('');
-                                   }
-
+            }
+                    
 
 function renderizarListaComputo(computoPrecalc = null) {
     const computo = computoPrecalc || calcularComputo25D();
