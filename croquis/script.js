@@ -2966,7 +2966,78 @@ function calcularComputo25D() {
         items
     };
         }
-        
+
+
+function renderizarListaTramos() {
+    const cont = document.getElementById('ui-lista-tramos');
+    if (!cont) return;
+
+    const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
+    const elementos = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos : [];
+
+    if (tramos.length === 0) {
+        cont.innerHTML = `
+            <div style="text-align: center; padding: 12px 8px; font-size: 0.78rem; color: var(--ngc-text-faded); border: 1px dashed var(--ngc-privacy-border); border-radius: 8px;">
+                Aún no hay tramos conectados. Usá <b>Conectar</b> en el plano o tocá <b>+ Conectar Tramo</b>.
+            </div>
+        `;
+        return;
+    }
+
+    cont.innerHTML = tramos.map((tr, idx) => {
+        const elA = elementos.find(e => e.id === tr.desde);
+        const elB = elementos.find(e => e.id === tr.hasta);
+        const tagA = elA ? elA.tag : '?';
+        const tagB = elB ? elB.tag : '?';
+        const via = tr.via || inferirViaTramo(elA, elB);
+        const longM = calcularLongitudTramo25D(tr);
+        const cond = obtenerConductoresDeTramo(tr);
+        const secTxt = String(tr.seccion || '2.5').replace('.', ',');
+        const seleccionado = tr.id === tramoSeleccionadoId;
+        const bordeEstilo = seleccionado
+            ? 'border-color: var(--ngc-warning); background: rgba(245, 195, 59, 0.1);'
+            : 'border-color: var(--ngc-privacy-border); background: var(--ngc-glass);';
+
+        return `
+            <div style="border: 1px solid; ${bordeEstilo} border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <div style="min-width: 0; flex: 1;">
+                        <div style="font-size: 0.82rem; font-weight: 800; color: var(--ngc-text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span>${escapeHtml(tagA)} → ${escapeHtml(tagB)}</span>
+                            <span style="font-size: 0.72rem; padding: 1px 6px; border-radius: 4px; background: rgba(35, 116, 225, 0.15); color: var(--ngc-neon);">
+                                ${longM.toFixed(2).replace('.', ',')} m
+                            </span>
+                            <span style="font-size: 0.7rem; padding: 1px 6px; border-radius: 4px; background: rgba(49, 162, 76, 0.14); color: var(--success-green);">
+                                ${escapeHtml(tr.circuito || 'C1')}
+                            </span>
+                            ${tr.fijado ? '<i class="fa-solid fa-lock" style="font-size: 0.7rem; color: var(--ngc-warning);" title="Tramo fijado"></i>' : ''}
+                        </div>
+                        <div style="font-size: 0.72rem; color: var(--ngc-text-faded); margin-top: 2px;">
+                            ${escapeHtml(cond.resumenCorto)} • ${secTxt} mm²${tr.nota ? ' • ' + escapeHtml(tr.nota) : ''}
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                        <select class="corp-input" style="padding: 4px 6px; font-size: 0.72rem; width: auto; height: 28px;" onchange="cambiarViaTramo(${idx}, this.value)" ${tr.fijado ? 'disabled' : ''}>
+                            <option value="TECHO" ${via === 'TECHO' ? 'selected' : ''}>Techo</option>
+                            <option value="PARED" ${via === 'PARED' ? 'selected' : ''}>Pared</option>
+                            <option value="CONTRAPISO" ${via === 'CONTRAPISO' ? 'selected' : ''}>Piso</option>
+                            <option value="CABLE_CANAL" ${via === 'CABLE_CANAL' ? 'selected' : ''}>Recta</option>
+                        </select>
+                        <button type="button" class="corp-btn-small primary-action" style="padding: 4px 7px; height: 28px;" onclick="abrirModalEditarTramo('${escapeJs(tr.id)}')" title="Configurar tramo">
+                            <i class="fa-solid fa-sliders"></i>
+                        </button>
+                        <button type="button" class="corp-btn-small danger" style="padding: 4px 7px; height: 28px;" onclick="eliminarTramo(${idx})" title="Eliminar tramo">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+                                   }
+
+
 // ==========================================================================
 // INTERACCIÓN TÁCTIL Y CONVERSIÓN DE COORDENADAS SVG (2D Y 3D CUBO)
 // ==========================================================================
