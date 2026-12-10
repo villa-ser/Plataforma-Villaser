@@ -5550,6 +5550,9 @@ function sincronizarLayoutDispositivo() {
     document.body.classList.toggle('croq-mobile-focus-mode', !esDesktop && enTrabajo && modoFoco);
     document.body.classList.toggle('croq-focus-mode', enTrabajo && modoFoco);
 
+    actualizarControlesPanelesResponsive();
+    sincronizarPanelesFijados();
+
     const bodyDrawer = document.getElementById('drawerCroquisBody');
     const footerDrawer = document.getElementById('drawerCroquisFooterMount');
     const mountDesktopBody = document.getElementById('desktopInspectorMount');
