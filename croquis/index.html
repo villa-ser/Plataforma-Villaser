@@ -757,21 +757,21 @@
             </div>
         </div>
 
-        <div class="mat-dock-main-row">
+                <div class="mat-dock-main-row">
             <button type="button" id="btnDockVerCroquis" class="mat-dock-btn-lista" onclick="abrirCajonCroquis(false)">
-                <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow: hidden;">
                     <i class="fa-solid fa-layer-group" style="font-size: 1rem; flex-shrink: 0;"></i>
-                    <div style="min-width: 0; text-align: left;">
-                        <div id="dockCountText" style="font-size: 0.84rem; font-weight: 800; line-height: 1.15; white-space: nowrap;">
+                    <div style="flex: 1; min-width: 0; overflow: hidden; text-align: left;">
+                        <div id="dockCountText" style="font-size: 0.82rem; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                             Cómputo y Tramos (0)
                         </div>
-                        <div id="dockResumenCano" style="font-size: 0.68rem; opacity: 0.92; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        <div id="dockResumenCano" style="font-size: 0.67rem; opacity: 0.92; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                             0 cajas · 0 tramos · 0 m caño
                         </div>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                    <span id="dockBadgeCatalogo" class="oculto" style="font-size: 0.65rem; font-weight: 800; padding: 3px 7px; border-radius: 6px; background: rgba(255,255,255,0.2); white-space: nowrap;">
+                <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+                    <span id="dockBadgeCatalogo" class="oculto" style="font-size: 0.64rem; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.2); white-space: nowrap;">
                         Catálogo
                     </span>
                     <i class="fa-solid fa-chevron-up" style="font-size: 0.72rem; opacity: 0.85;"></i>
@@ -779,14 +779,15 @@
             </button>
 
             <button type="button" id="btnDockExportarCroquis" class="mat-dock-btn-export croq-dock-export-btn" onclick="abrirCajonCroquis(true)" title="Ir a PDF, WhatsApp y Nube">
-                <i class="fa-solid fa-share-from-square" style="color: var(--ngc-neon); font-size: 0.98rem; flex-shrink: 0;"></i>
+                <i class="fa-solid fa-share-from-square" style="color: var(--ngc-neon); font-size: 0.96rem; flex-shrink: 0;"></i>
                 <div style="text-align: left; line-height: 1.15;">
-                    <div style="font-size: 0.82rem; font-weight: 800; color: var(--ngc-text-main);">Exportar</div>
-                    <div id="dockExportSub" style="font-size: 0.65rem; font-weight: 600; color: var(--ngc-text-faded); white-space: nowrap;">PDF · Wsp · Nube</div>
+                    <div style="font-size: 0.8rem; font-weight: 800; color: var(--ngc-text-main);">Exportar</div>
+                    <div id="dockExportSub" style="font-size: 0.64rem; font-weight: 600; color: var(--ngc-text-faded); white-space: nowrap;">PDF · Wsp · Nube</div>
                 </div>
                 <i class="fa-solid fa-chevron-up" style="font-size: 0.68rem; color: var(--ngc-text-faded); flex-shrink: 0;"></i>
             </button>
-        </div>
+                </div>
+        
     </div>
 </div>
     
