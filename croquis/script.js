@@ -5751,51 +5751,35 @@ function actualizarControlesPanelesResponsive() {
 
 function sincronizarLayoutDispositivo() {
     const esDesktop = window.innerWidth >= 992;
-    const enTrabajo = !document.getElementById('step-trabajo')?.classList.contains('oculto');
-    const activoPC = esDesktop && enTrabajo;
-    const activoMovil = !esDesktop && enTrabajo;
+    const pasoTrabajo = document.getElementById('step-trabajo');
+    const enTrabajo = pasoTrabajo && !pasoTrabajo.classList.contains('oculto');
 
-    document.body.classList.toggle('croq-desktop-workstation', activoPC);
-    document.body.classList.toggle('croq-focus-mode', activoPC && modoFoco);
-    document.body.classList.toggle('croq-mobile-focus-mode', activoMovil && modoFoco);
+    document.body.classList.toggle('croq-desktop-workstation', esDesktop && enTrabajo);
+    document.body.classList.toggle('croq-mobile-focus-mode', !esDesktop && enTrabajo && modoFoco);
+    document.body.classList.toggle('croq-focus-mode', enTrabajo && modoFoco);
 
-    const slotContextual = document.getElementById('croq-editor-contextual-slot');
-    if (slotContextual) {
-        slotContextual.classList.remove('oculto');
-        slotContextual.classList.toggle('is-focus-fixed', Boolean(modoFoco && enTrabajo));
-    }
-
-    sincronizarPanelesFijados();
-    actualizarControlesPanelesResponsive();
-
-    const bloqueContenido = document.getElementById('croquis-computo-contenido');
-    const bloqueAcciones = document.getElementById('croquis-export-acciones');
+    const bodyDrawer = document.getElementById('drawerCroquisBody');
+    const footerDrawer = document.getElementById('drawerCroquisFooterMount');
     const mountDesktopBody = document.getElementById('desktopInspectorMount');
     const mountDesktopFooter = document.getElementById('desktopInspectorFooterMount');
-    const mountDrawerBody = document.getElementById('drawerCroquisBody');
-    const mountDrawerFooter = document.getElementById('drawerCroquisFooterMount');
+    const bloqueContenido = document.getElementById('croquis-computo-contenido');
+    const bloqueAcciones = document.getElementById('croquis-export-acciones');
 
-    if (bloqueContenido && bloqueAcciones && mountDesktopBody && mountDrawerBody) {
-        if (esDesktop) {
-            cerrarCajonCroquis();
-            if (bloqueContenido.parentElement !== mountDesktopBody) {
-                mountDesktopBody.appendChild(bloqueContenido);
-            }
-            if (bloqueAcciones.parentElement !== mountDesktopFooter) {
-                mountDesktopFooter.appendChild(bloqueAcciones);
-            }
-        } else {
-            if (bloqueContenido.parentElement !== mountDrawerBody) {
-                mountDrawerBody.appendChild(bloqueContenido);
-            }
-            if (bloqueAcciones.parentElement !== mountDrawerFooter) {
-                mountDrawerFooter.appendChild(bloqueAcciones);
-            }
+    if (esDesktop) {
+        cerrarCajonCroquis();
+        if (mountDesktopBody && bloqueContenido && bloqueContenido.parentElement !== mountDesktopBody) {
+            mountDesktopBody.appendChild(bloqueContenido);
         }
-    }
-
-    if (typeof aplicarTransformZoomPlano === 'function') {
-        aplicarTransformZoomPlano();
+        if (mountDesktopFooter && bloqueAcciones && bloqueAcciones.parentElement !== mountDesktopFooter) {
+            mountDesktopFooter.appendChild(bloqueAcciones);
+        }
+    } else {
+        if (bodyDrawer && bloqueContenido && bloqueContenido.parentElement !== bodyDrawer) {
+            bodyDrawer.appendChild(bloqueContenido);
+        }
+        if (footerDrawer && bloqueAcciones && bloqueAcciones.parentElement !== footerDrawer) {
+            footerDrawer.appendChild(bloqueAcciones);
+        }
     }
 }
 
