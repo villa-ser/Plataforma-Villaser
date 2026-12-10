@@ -5309,7 +5309,6 @@ function moverElementoJoystick(dx, dy) {
     renderizarTodoCroquis();
 }
 
-
 function actualizarBarraSeleccion() {
     const barStandby  = document.getElementById('ui-barra-standby');
     const barPunto    = document.getElementById('ui-barra-seleccion');
@@ -5420,6 +5419,13 @@ function actualizarBarraSeleccion() {
             const via = tr.via || inferirViaTramo(a, b);
             const longM = calcularLongitudTramo25D(tr).toFixed(2).replace('.', ',');
             const bloqueado = Boolean(tr.fijado);
+            const cond = obtenerConductoresDeTramo(tr);
+            const nombreCano = TIPOS_CANO_LABEL[tr.tipoCano] || 'Corrugado';
+
+            const tagsExist = [
+                tr.canoExistente ? 'Caño exist.' : '',
+                tr.cablesExistentes ? 'Cables exist.' : ''
+            ].filter(Boolean).join(' · ');
 
             const tituloEl = document.getElementById('ui-tramo-titulo');
             const subEl = document.getElementById('ui-tramo-sub');
@@ -5428,12 +5434,16 @@ function actualizarBarraSeleccion() {
                 tituloEl.innerHTML = `${bloqueado ? '<i class="fa-solid fa-lock"></i> ' : ''}Tramo ${escapeHtml(tagA)} → ${escapeHtml(tagB)} (${longM} m)`;
             }
             if (subEl) {
-                subEl.innerText = `${via} • ${tr.circuito || 'C1'} • ${String(tr.seccion || '2.5').replace('.', ',')} mm²`;
+                subEl.innerText = `${via} • ${nombreCano} • ${cond.resumenCorto} (${String(tr.seccion || '2.5').replace('.', ',')} mm²)`;
             }
             if (notaEl) {
-                notaEl.innerText = tr.nota
-                    ? tr.nota
-                    : (bloqueado ? 'Tramo fijado. Tocá "Desfijar" para modificar su curvatura.' : 'Arrastrá el arco en el plano para curvar o tocá Fijar.');
+                if (tagsExist) {
+                    notaEl.innerText = `${tagsExist}${tr.nota ? ' • ' + tr.nota : ''}`;
+                } else {
+                    notaEl.innerText = tr.nota
+                        ? tr.nota
+                        : (bloqueado ? 'Tramo fijado. Tocá "Desfijar" para modificar su curvatura.' : 'Arrastrá el arco en el plano para curvar o tocá Fijar.');
+                }
             }
 
             const btnCurvaMenos = document.getElementById('btnCurvaMenos');
@@ -5456,7 +5466,7 @@ function actualizarBarraSeleccion() {
 
     // 4. Sin selección activa
     barStandby.classList.remove('oculto');
-}
+                    }
 
 
 function toggleFijarElementoSeleccionado() {
