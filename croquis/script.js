@@ -3038,6 +3038,69 @@ function renderizarListaTramos() {
                                    }
 
 
+function renderizarListaComputo(computoPrecalc = null) {
+    const computo = computoPrecalc || calcularComputo25D();
+    const elementos = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos : [];
+    const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
+
+    const totalCajas = elementos.filter(e => e.tipo !== 'CODO_CANERIA' && e.tipo !== 'ALIM_AMBIENTE').length;
+    const totalTramos = tramos.length;
+    const totalCano = computo.canoTotal || 0;
+    const totalItems = Array.isArray(computo.items) ? computo.items.length : 0;
+
+    const kpiCajas = document.getElementById('kpiCajasTotal');
+    const kpiTramos = document.getElementById('kpiTramosTotal');
+    const kpiCano = document.getElementById('kpiCanoTotal');
+    const kpiItems = document.getElementById('kpiItemsComputo');
+
+    if (kpiCajas) kpiCajas.innerText = String(totalCajas);
+    if (kpiTramos) kpiTramos.innerText = String(totalTramos);
+    if (kpiCano) kpiCano.innerText = `${totalCano} m`;
+    if (kpiItems) kpiItems.innerText = String(totalItems);
+
+    const esEditadoCatalogo = Boolean(
+        (Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0) ||
+        computo.editadoEnMateriales
+    );
+    const bannerCat = document.getElementById('bannerMaterialesCatalogo');
+    const btnRecalc = document.getElementById('btnRecalcularGeometria');
+    if (bannerCat) bannerCat.classList.toggle('oculto', !esEditadoCatalogo);
+    if (btnRecalc) btnRecalc.classList.toggle('oculto', !esEditadoCatalogo);
+
+    const cont = document.getElementById('ui-lista-computo');
+    if (!cont) return;
+
+    if (totalItems === 0) {
+        cont.innerHTML = `
+            <div style="text-align: center; padding: 12px 8px; font-size: 0.78rem; color: var(--ngc-text-faded); border: 1px dashed var(--ngc-privacy-border); border-radius: 8px;">
+                Agregá puntos o conectá tramos en el plano para calcular automáticamente caños, cables, cajas y módulos.
+            </div>
+        `;
+        return;
+    }
+
+    cont.innerHTML = `
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+            ${computo.items.map(it => `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--ngc-glass); border: 1px solid var(--ngc-privacy-border); border-radius: 7px; padding: 7px 9px;">
+                    <div style="min-width: 0; flex: 1;">
+                        <span style="display: inline-block; font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ngc-neon); margin-bottom: 1px;">
+                            ${escapeHtml(it.rubro || 'Material')}
+                        </span>
+                        <div style="font-size: 0.78rem; font-weight: 600; color: var(--ngc-text-main); line-height: 1.3;">
+                            ${escapeHtml(it.desc || '')}
+                        </div>
+                    </div>
+                    <div style="flex-shrink: 0; text-align: right; background: var(--ngc-bg-input); border: 1px solid var(--ngc-privacy-border); border-radius: 6px; padding: 4px 8px;">
+                        <strong style="font-size: 0.84rem; color: var(--ngc-text-main);">${it.cant}</strong>
+                        <span style="font-size: 0.66rem; font-weight: 700; color: var(--ngc-text-faded); margin-left: 2px;">${escapeHtml(it.unid || 'UNID')}</span>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
 // ==========================================================================
 // INTERACCIÓN TÁCTIL Y CONVERSIÓN DE COORDENADAS SVG (2D Y 3D CUBO)
 // ==========================================================================
