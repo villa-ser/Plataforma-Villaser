@@ -4129,6 +4129,13 @@ function actualizarDockCroquis(computoPrecalc = null) {
     }
 }
 
+function renderizarSVGPlano() {
+    const cont = document.getElementById('ui-svg-croquis');
+    if (!cont) return;
+    cont.innerHTML = generarSVGCroquis(true);
+    aplicarTransformZoomPlano();
+}
+
 function renderizarTodoCroquis() {
     try {
         const cliNom = document.getElementById('cliNombre')?.value.trim() || 'Cliente';
@@ -4157,20 +4164,15 @@ function renderizarTodoCroquis() {
     }
 
     try {
-        if (typeof renderizarSVGPlano === 'function') {
-            renderizarSVGPlano();
-        }
+        renderizarSVGPlano();
     } catch (e) {
         console.warn('Error renderizando SVG del plano:', e);
     }
 
     try {
         sincronizarBarrasContextualesCroquis();
-        if (typeof actualizarBarraElementoSeleccionado === 'function') {
-            actualizarBarraElementoSeleccionado();
-        }
-        if (typeof actualizarBarraTramoSeleccionado === 'function') {
-            actualizarBarraTramoSeleccionado();
+        if (typeof actualizarBarraSeleccion === 'function') {
+            actualizarBarraSeleccion();
         }
     } catch (e) {
         console.warn('Error sincronizando barras contextuales:', e);
