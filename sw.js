@@ -5,6 +5,9 @@ const urlsToCache = [
     './index.html',
     './script.js',
     './style.css',
+    './croquis/index.html',
+    './croquis/script.js',
+    './croquis/vista-cliente.js',
     './manifest.json',
     './img/icono192.png',
     './img/icono512.png'
