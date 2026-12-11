@@ -55,19 +55,20 @@
         const modal = document.createElement('div');
         modal.id = 'modalVistaCliente';
         modal.className = 'modal-overlay oculto';
-        modal.style.cssText = 'z-index: 9995; padding: 0; align-items: stretch; justify-content: center;';
+        // z-index 10005 supera a .corp-bottom-nav (9999) de global.css
+        modal.style.cssText = 'z-index: 10005; padding: 0; align-items: stretch; justify-content: center;';
 
         modal.innerHTML = `
-            <div style="width: 100%; max-width: 860px; height: 100dvh; max-height: 100dvh; background: var(--ngc-bg-body, #f8fafc); color: var(--ngc-text-main, #0f172a); display: flex; flex-direction: column; overflow: hidden;">
+            <div style="width: 100%; max-width: 860px; height: 100dvh; max-height: 100dvh; background: var(--bg-body, #18191A); color: var(--ngc-text-main, #E4E6EB); display: flex; flex-direction: column; overflow: hidden;">
                 
                 <!-- Cabecera -->
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--ngc-bg-card, #ffffff); border-bottom: 1px solid var(--ngc-border, #e2e8f0); flex-shrink: 0;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 14px 12px 14px; background: var(--ngc-glass, #242526); border-bottom: 1px solid var(--ngc-privacy-border, #3E4042); flex-shrink: 0;">
                     <div style="min-width: 0; flex: 1;">
                         <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="background: rgba(14, 165, 233, 0.14); color: #0284c7; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; text-transform: uppercase;">Modo Cliente</span>
+                            <span style="background: rgba(35, 116, 225, 0.16); color: var(--ngc-neon, #2374E1); font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; text-transform: uppercase;">Modo Cliente</span>
                             <h3 id="vcTituloAmbiente" style="margin: 0; font-size: 0.98rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Vista del Proyecto</h3>
                         </div>
-                        <small id="vcSubtituloCliente" style="color: var(--ngc-text-faded, #64748b); font-size: 0.75rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Presentación visual limpia sin códigos técnicos</small>
+                        <small id="vcSubtituloCliente" style="color: var(--ngc-text-faded, #B0B3B8); font-size: 0.75rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Presentación visual limpia sin códigos técnicos</small>
                     </div>
                     <button type="button" class="corp-btn-small danger" onclick="cerrarVistaCliente()" style="flex-shrink: 0;">
                         <i class="fa-solid fa-xmark"></i> Cerrar
@@ -75,7 +76,7 @@
                 </div>
 
                 <!-- Selector Principal de Vista (Cubo 3D vs Alzado de Pared) -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px; background: var(--ngc-bg-card, #ffffff); border-bottom: 1px solid var(--ngc-border, #e2e8f0); flex-shrink: 0;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px; background: var(--ngc-glass, #242526); border-bottom: 1px solid var(--ngc-privacy-border, #3E4042); flex-shrink: 0;">
                     <button type="button" id="vcTab3D" class="corp-btn-small primary-action" onclick="cambiarTabVistaCliente('3D')" style="justify-content: center; padding: 8px 10px; font-weight: 800;">
                         <i class="fa-solid fa-cube"></i> 3D Cubo Limpio
                     </button>
@@ -85,13 +86,13 @@
                 </div>
 
                 <!-- Barra Contextual de Controles -->
-                <div id="vcBarraControles" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; background: var(--ngc-bg-body, #f1f5f9); border-bottom: 1px solid var(--ngc-border, #e2e8f0); flex-shrink: 0;"></div>
+                <div id="vcBarraControles" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; background: var(--ngc-bg-input, #3A3B3C); border-bottom: 1px solid var(--ngc-privacy-border, #3E4042); flex-shrink: 0;"></div>
 
                 <!-- Área Central Scrolleable -->
                 <div style="flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch;">
                     
                     <!-- Lienzo SVG Limpio -->
-                    <div id="vcLienzoWrapper" style="background: #ffffff; border: 1px solid var(--ngc-border, #cbd5e1); border-radius: 14px; padding: 8px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);">
+                    <div id="vcLienzoWrapper" style="background: #ffffff; border: 1px solid var(--ngc-privacy-border, #3E4042); border-radius: 14px; padding: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);">
                         <div id="vcSvgContainer" style="width: 100%; overflow: hidden;"></div>
                     </div>
 
@@ -100,7 +101,7 @@
                 </div>
 
                 <!-- Dock Inferior de Exportación 1-Toque -->
-                <div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; padding: 10px 14px; background: var(--ngc-bg-card, #ffffff); border-top: 1px solid var(--ngc-border, #e2e8f0); flex-shrink: 0;">
+                <div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)) 14px; background: var(--ngc-glass, #242526); border-top: 1px solid var(--ngc-privacy-border, #3E4042); flex-shrink: 0;">
                     <button type="button" id="btnVcCompartirWsp" class="corp-btn-small" onclick="exportarVistaClientePNG(true)" style="background: #16a34a; color: #ffffff; border-color: #15803d; justify-content: center; padding: 10px 12px; font-weight: 800; font-size: 0.84rem;">
                         <i class="fa-brands fa-whatsapp" style="font-size: 1.05rem;"></i> Enviar PNG a WhatsApp
                     </button>
@@ -197,7 +198,6 @@
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
 
-        // Intentar leer la geometría poligonal global de script.js (ambientes en L)
         if (typeof window.obtenerGeometriaPoligonoAmbiente === 'function') {
             try {
                 const poly = window.obtenerGeometriaPoligonoAmbiente();
@@ -250,7 +250,6 @@
             }
         }
 
-        // Geometría estándar de 4 muros
         return [
             { id: 'NORTE', nombre: 'NORTE', x1: 0, y1: 0, x2: W, y2: 0, largo: W },
             { id: 'ESTE',  nombre: 'ESTE',  x1: W, y1: 0, x2: W, y2: L, largo: L },
@@ -303,13 +302,17 @@
         }
 
         if (notaLimpia) {
-            // Evitar duplicar palabras si la nota ya dice "Toma" o "Llave"
             const yaIncluyeTipo = notaLimpia.toLowerCase().includes(base.split(' ')[0].toLowerCase());
             const titulo = yaIncluyeTipo ? notaLimpia : `${base} • ${notaLimpia}`;
             return cotaZ ? `${titulo} (${cotaZ})` : titulo;
         }
 
         return cotaZ ? `${base} (${cotaZ})` : base;
+    }
+
+    function calcularAnchoPildora(texto, fontSize = 8.2) {
+        // Ancho holgado para Arial Bold en móvil y escritorio sin recortes
+        return Math.max(78, Math.ceil(texto.length * (fontSize * 0.68) + 20));
     }
 
     // ======================================================================
@@ -372,13 +375,13 @@
         }
     }
 
-// ======================================================================
+    // ======================================================================
     // 6. MOTOR SVG 1: CUBO 3D LIMPIO PARA CLIENTE (SIN CÓDIGOS NI CAÑOS)
     // ======================================================================
     function generarSVG3DCliente() {
-        const vbW = 560;
-        const vbH = 500;
-        const padL = 44, padR = 44, padT = 46, padB = 46;
+        const vbW = 600;
+        const vbH = 520;
+        const padL = 54, padR = 54, padT = 48, padB = 54;
 
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
@@ -435,7 +438,7 @@
             const vA = verts[i];
             const vB = verts[j];
             const midY = (vA.y + vB.y) / 2;
-            const esFrontal = midY > L * 0.75; // Pared Sur (frente) translúcida para no tapar llaves junto a puerta
+            const esFrontal = midY > L * 0.75;
             caras.push({
                 t1: techoPts[i],
                 t2: techoPts[j],
@@ -461,9 +464,13 @@
         }
 
         // Aberturas (Puertas y Ventanas limpias)
+        const murosMap = new Map(obtenerMurosAmbiente().map(m => [m.id, m]));
         (estadoCroquis.aberturas || []).forEach(ab => {
-            const esHoriz = ab.pared === 'NORTE' || ab.pared === 'SUR';
-            const maxDim = esHoriz ? W : L;
+            const muroObj = murosMap.get(ab.pared);
+            const esHoriz = muroObj
+                ? Math.abs(muroObj.y2 - muroObj.y1) < 0.01
+                : (ab.pared === 'NORTE' || ab.pared === 'SUR');
+            const maxDim = muroObj ? muroObj.largo : (esHoriz ? W : L);
             const anchoAb = Math.min(ab.ancho, maxDim);
             const off = Math.min(ab.offset, Math.max(0, maxDim - anchoAb));
             const esVentana = ab.tipo === 'VENTANA' || ab.tipo === 'VENTANUCO';
@@ -476,6 +483,14 @@
             else if (ab.pared === 'SUR') { x1 = off; y1 = L; x2 = off + anchoAb; y2 = L; }
             else if (ab.pared === 'OESTE') { x1 = 0; y1 = off; x2 = 0; y2 = off + anchoAb; }
             else if (ab.pared === 'ESTE') { x1 = W; y1 = off; x2 = W; y2 = off + anchoAb; }
+            else if (muroObj && muroObj.largo > 0) {
+                const ux = (muroObj.x2 - muroObj.x1) / muroObj.largo;
+                const uy = (muroObj.y2 - muroObj.y1) / muroObj.largo;
+                x1 = muroObj.x1 + ux * off;
+                y1 = muroObj.y1 + uy * off;
+                x2 = muroObj.x1 + ux * (off + anchoAb);
+                y2 = muroObj.y1 + uy * (off + anchoAb);
+            }
 
             const p1 = proj(x1, y1, zBase);
             const p2 = proj(x2, y2, zBase);
@@ -492,25 +507,34 @@
         });
 
         // Etiquetas cardinales discretas de orientación
-        s += `<text x="${cx}" y="${oy - 12}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle">PARED NORTE (${formatearMetros(W)})</text>`;
-        s += `<text x="${cx}" y="${oy + roomH + 18}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle">PARED SUR</text>`;
-        s += `<text x="${ox - 12}" y="${cy}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 12} ${cy})">PARED OESTE (${formatearMetros(L)})</text>`;
-        s += `<text x="${ox + roomW + 12}" y="${cy}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle" transform="rotate(90 ${ox + roomW + 12} ${cy})">PARED ESTE</text>`;
+        s += `<text x="${cx}" y="${oy - 14}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle">PARED NORTE (${formatearMetros(W)})</text>`;
+        s += `<text x="${cx}" y="${oy + roomH + 22}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle">PARED SUR</text>`;
+        s += `<text x="${ox - 16}" y="${cy}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 16} ${cy})">PARED OESTE (${formatearMetros(L)})</text>`;
+        s += `<text x="${ox + roomW + 16}" y="${cy}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle" transform="rotate(90 ${ox + roomW + 16} ${cy})">PARED ESTE</text>`;
 
-        // Preparar nodos y etiquetas humanas con antisolapamiento
+        // Preparar nodos y etiquetas humanas orientadas hacia el interior y con antisolapamiento
         const nodos = (estadoCroquis.elementos || []).map(el => {
             const pt = proj(el.x, el.y, el.z ?? 0);
             const texto = obtenerDescripcionHumana(el, etiquetasCompactas);
-            const anchoBox = Math.min(185, Math.max(76, texto.length * 5.2 + 16));
+            const anchoBox = calcularAnchoPildora(texto, 8.2);
             const altoBox = 18;
 
-            // Posición inicial inteligente según pared
+            // Posición inicial inteligente hacia el interior del ambiente para no salirse de los bordes
             let lx = pt.px;
             let ly = pt.py - 22;
-            if (el.muro === 'NORTE') { lx = pt.px; ly = pt.py - 22; }
-            else if (el.muro === 'SUR') { lx = pt.px; ly = pt.py + 24; }
-            else if (el.muro === 'OESTE') { lx = pt.px + anchoBox / 2 + 14; ly = pt.py; }
-            else if (el.muro === 'ESTE') { lx = pt.px - anchoBox / 2 - 14; ly = pt.py; }
+            if (el.muro === 'NORTE') {
+                lx = pt.px;
+                ly = pt.py + 22;
+            } else if (el.muro === 'SUR') {
+                lx = pt.px;
+                ly = pt.py - 24;
+            } else if (el.muro === 'OESTE') {
+                lx = pt.px + anchoBox / 2 + 14;
+                ly = pt.py - 14;
+            } else if (el.muro === 'ESTE') {
+                lx = pt.px - anchoBox / 2 - 14;
+                ly = pt.py + 14;
+            }
 
             return {
                 el,
@@ -524,16 +548,16 @@
             };
         });
 
-        // Relajación de colisiones entre etiquetas
-        for (let iter = 0; iter < 14; iter++) {
+        // Relajación de colisiones y restricción estricta dentro del lienzo SVG
+        for (let iter = 0; iter < 18; iter++) {
             for (let i = 0; i < nodos.length; i++) {
                 for (let j = i + 1; j < nodos.length; j++) {
                     const a = nodos[i];
                     const b = nodos[j];
-                    const overlapX = (a.w + b.w) / 2 + 4 - Math.abs(a.lx - b.lx);
-                    const overlapY = (a.h + b.h) / 2 + 4 - Math.abs(a.ly - b.ly);
+                    const overlapX = (a.w + b.w) / 2 + 6 - Math.abs(a.lx - b.lx);
+                    const overlapY = (a.h + b.h) / 2 + 5 - Math.abs(a.ly - b.ly);
                     if (overlapX > 0 && overlapY > 0) {
-                        const push = overlapY / 2 + 2;
+                        const push = overlapY / 2 + 2.5;
                         if (a.ly <= b.ly) {
                             a.ly -= push;
                             b.ly += push;
@@ -543,14 +567,15 @@
                         }
                     }
                 }
-                // Mantener dentro del lienzo SVG
                 const n = nodos[i];
-                n.lx = Math.max(n.w / 2 + 6, Math.min(vbW - n.w / 2 - 6, n.lx));
-                n.ly = Math.max(24, Math.min(vbH - 22, n.ly));
+                const minX = n.w / 2 + 12;
+                const maxX = Math.max(minX, vbW - n.w / 2 - 12);
+                n.lx = Math.max(minX, Math.min(maxX, n.lx));
+                n.ly = Math.max(26, Math.min(vbH - 28, n.ly));
             }
         }
 
-        // Dibujar guía vertical al piso, ícono amigable y etiqueta humana
+        // Dibujar guía vertical al piso, ícono amigable y línea guía a etiqueta
         nodos.forEach(n => {
             const el = n.el;
             if ((el.z ?? 0) > 0.05 && el.muro !== 'TECHO') {
@@ -559,7 +584,6 @@
                 s += `<circle cx="${ptPiso.px.toFixed(1)}" cy="${ptPiso.py.toFixed(1)}" r="2" fill="#94a3b8"/>`;
             }
 
-            // Línea guía del nodo a su etiqueta si se desplazó
             if (Math.hypot(n.lx - n.px, n.ly - n.py) > 16) {
                 s += `<line x1="${n.px.toFixed(1)}" y1="${n.py.toFixed(1)}" x2="${n.lx.toFixed(1)}" y2="${n.ly.toFixed(1)}" stroke="#64748b" stroke-width="1"/>`;
             }
@@ -567,11 +591,11 @@
             s += dibujarIconoCliente3D(el, n.px, n.py);
         });
 
-        // Dibujar todas las píldoras de texto por encima de los íconos para máxima legibilidad
+        // Dibujar píldoras de texto por encima de los íconos
         nodos.forEach(n => {
             const colorBorde = colorPorTipoCliente(n.el.tipo);
             s += `<rect x="${(n.lx - n.w / 2).toFixed(1)}" y="${(n.ly - n.h / 2).toFixed(1)}" width="${n.w.toFixed(1)}" height="${n.h}" rx="6" fill="#ffffff" stroke="${colorBorde}" stroke-width="1.3"/>`;
-            s += `<text x="${n.lx.toFixed(1)}" y="${(n.ly + 3.2).toFixed(1)}" fill="#0f172a" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(n.texto)}</text>`;
+            s += `<text x="${n.lx.toFixed(1)}" y="${(n.ly + 3.1).toFixed(1)}" fill="#0f172a" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(n.texto)}</text>`;
         });
 
         s += `</svg>`;
@@ -579,11 +603,11 @@
     }
 
     function colorPorTipoCliente(tipo) {
-        if (tipo === 'BOCA_TECHO' || tipo === 'APLIQUE') return '#f59e0b'; // Iluminación (ámbar)
-        if (tipo.startsWith('LLAVE_')) return '#0284c7';                    // Interruptores (azul)
-        if (tipo === 'TOMA_20A') return '#dc2626';                          // Toma especial (rojo)
-        if (tipo.startsWith('TOMA_')) return '#16a34a';                     // Tomacorrientes (verde)
-        return '#475569';                                                   // Tablero / otros
+        if (tipo === 'BOCA_TECHO' || tipo === 'APLIQUE') return '#f59e0b';
+        if (tipo.startsWith('LLAVE_')) return '#0284c7';
+        if (tipo === 'TOMA_20A') return '#dc2626';
+        if (tipo.startsWith('TOMA_')) return '#16a34a';
+        return '#475569';
     }
 
     function dibujarIconoCliente3D(el, x, y) {
@@ -610,13 +634,12 @@
 
         g += `</g>`;
         return g;
-    }
+                                               }
 
- // ======================================================================
+// ======================================================================
     // 7. MOTOR SVG 2: ALZADO / ELEVACIÓN FRONTAL DE PARED
     // ======================================================================
     function calcularCoordenadaHorizontalEnMuro(muroId, x, y, W, L) {
-        // Coordenada horizontal mirando la pared de frente desde el INTERIOR del ambiente
         if (muroId === 'NORTE') return { distIzq: x, largoMuro: W, esqIzq: 'Pared Oeste', esqDer: 'Pared Este' };
         if (muroId === 'SUR')   return { distIzq: W - x, largoMuro: W, esqIzq: 'Pared Este', esqDer: 'Pared Oeste' };
         if (muroId === 'ESTE')  return { distIzq: y, largoMuro: L, esqIzq: 'Pared Norte', esqDer: 'Pared Sur' };
@@ -631,10 +654,10 @@
     }
 
     function generarSVGAlzadoPared(muroId, compacto = false) {
-        const vbW = compacto ? 460 : 580;
+        const vbW = compacto ? 480 : 600;
         const vbH = compacto ? 340 : 420;
-        const padL = compacto ? 48 : 62;
-        const padR = compacto ? 28 : 42;
+        const padL = compacto ? 50 : 64;
+        const padR = compacto ? 30 : 44;
         const padT = compacto ? 44 : 52;
         const padB = compacto ? 46 : 56;
 
@@ -659,34 +682,27 @@
         let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" style="width:100%; height:auto; display:block;">`;
         s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
-        // Título de la vista frontal
         s += `<text x="${vbW / 2}" y="22" fill="#0f172a" font-size="${compacto ? 11 : 12.5}" font-weight="bold" text-anchor="middle">VISTA DE FRENTE: PARED ${escapeXml(muroId)} (${formatearMetros(largoMuro)} × ${formatearMetros(H)})</text>`;
         s += `<text x="${ox}" y="${oy - 8}" fill="#64748b" font-size="8.5" font-weight="bold">← ${escapeXml(infoMuro.esqIzq)}</text>`;
         s += `<text x="${ox + wallW}" y="${oy - 8}" fill="#64748b" font-size="8.5" font-weight="bold" text-anchor="end">${escapeXml(infoMuro.esqDer)} →</text>`;
 
-        // Superficie del muro
         s += `<rect x="${ox}" y="${oy}" width="${wallW}" height="${wallH}" fill="#f8fafc" stroke="#1e293b" stroke-width="2.6"/>`;
 
-        // Líneas horizontales de referencia cada 0,50 m
         for (let gz = 0.5; gz < H; gz += 0.5) {
             const py = toPxY(gz);
             s += `<line x1="${ox}" y1="${py.toFixed(1)}" x2="${(ox + wallW).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;
             s += `<text x="${ox - 6}" y="${(py + 3).toFixed(1)}" fill="#64748b" font-size="8" text-anchor="end">${gz.toFixed(2).replace('.', ',')}m</text>`;
         }
 
-        // Cota vertical total de altura a la izquierda
         s += `<text x="${ox - 6}" y="${oy + 4}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="end">${formatearMetros(H)}</text>`;
         s += `<text x="${ox - 6}" y="${oy + wallH}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="end">0,00m</text>`;
 
-        // Línea de piso (NPT) reforzada
         s += `<line x1="${ox - 14}" y1="${oy + wallH}" x2="${ox + wallW + 14}" y2="${oy + wallH}" stroke="#0f172a" stroke-width="3.5"/>`;
 
-        // Aberturas ubicadas en esta pared
         const aberturasMuro = (estadoCroquis.aberturas || []).filter(ab => ab.pared === muroId);
         aberturasMuro.forEach(ab => {
             const anchoAb = Math.min(ab.ancho, largoMuro);
             const off = Math.min(ab.offset, Math.max(0, largoMuro - anchoAb));
-            // Si la pared se mira invertida (SUR / OESTE), reflejar el offset desde esquina izquierda
             const distIzqAb = (muroId === 'SUR' || muroId === 'OESTE')
                 ? Math.max(0, largoMuro - (off + anchoAb))
                 : off;
@@ -706,13 +722,11 @@
                 s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#0369a1" font-size="8.5" font-weight="bold" text-anchor="middle">VENTANA (${formatearMetros(anchoAb)})</text>`;
             } else {
                 s += `<rect x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" fill="#ffffff" stroke="#334155" stroke-width="2"/>`;
-                // Picaporte simbólico
                 s += `<circle cx="${(ax + aw - 8).toFixed(1)}" cy="${(ay + ah * 0.52).toFixed(1)}" r="2.5" fill="#475569"/>`;
                 s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#334155" font-size="8.5" font-weight="bold" text-anchor="middle">PUERTA (${formatearMetros(anchoAb)})</text>`;
             }
         });
 
-        // Línea de referencia de Mesada / Escritorio (Z = 0,90 m)
         if (mostrarLineaMesada && H >= 1.10) {
             const yMesada = toPxY(0.90);
             s += `<line x1="${ox}" y1="${yMesada.toFixed(1)}" x2="${(ox + wallW).toFixed(1)}" y2="${yMesada.toFixed(1)}" stroke="#d97706" stroke-width="1.8" stroke-dasharray="6,4"/>`;
@@ -720,7 +734,6 @@
             s += `<text x="${ox + 62}" y="${(yMesada - 4.5).toFixed(1)}" fill="#b45309" font-size="7.5" font-weight="bold" text-anchor="middle">Ref. Mesada (0,90 m)</text>`;
         }
 
-        // Cajas y apliques montados en esta pared
         const elemsPared = (estadoCroquis.elementos || []).filter(el => el.muro === muroId);
         const etiquetasAlzado = [];
 
@@ -730,7 +743,6 @@
             const py = toPxY(el.z ?? 0);
             const color = colorPorTipoCliente(el.tipo);
 
-            // Línea de cota vertical hasta el piso (NPT)
             if ((el.z ?? 0) > 0.05) {
                 s += `<line x1="${px.toFixed(1)}" y1="${(py + 12).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(oy + wallH).toFixed(1)}" stroke="${color}" stroke-width="1.2" stroke-dasharray="3,2"/>`;
                 const midY = (py + 12 + oy + wallH) / 2;
@@ -738,16 +750,14 @@
                 s += `<text x="${px.toFixed(1)}" y="${(midY + 2.5).toFixed(1)}" fill="${color}" font-size="7.8" font-weight="bold" text-anchor="middle">${formatearMetros(el.z)}</text>`;
             }
 
-            // Cota horizontal desde esquina izquierda del muro
             if (posH.distIzq > 0.08) {
                 s += `<text x="${px.toFixed(1)}" y="${oy + wallH + 14}" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">${formatearMetros(posH.distIzq)}</text>`;
             }
 
-            // Dibujo frontal realista de la caja/bastidor
             s += dibujarBastidorFrontal(el, px, py);
 
             const desc = obtenerDescripcionHumana(el, true);
-            const wPill = Math.min(165, Math.max(74, desc.length * 5.2 + 14));
+            const wPill = calcularAnchoPildora(desc, 8.0);
             etiquetasAlzado.push({
                 px,
                 py,
@@ -760,8 +770,7 @@
             });
         });
 
-        // Evitar que dos etiquetas en el mismo alzado se pisen
-        for (let iter = 0; iter < 12; iter++) {
+        for (let iter = 0; iter < 14; iter++) {
             for (let i = 0; i < etiquetasAlzado.length; i++) {
                 for (let j = i + 1; j < etiquetasAlzado.length; j++) {
                     const a = etiquetasAlzado[i];
@@ -775,7 +784,9 @@
                     }
                 }
                 const item = etiquetasAlzado[i];
-                item.lx = Math.max(ox + item.w / 2 + 4, Math.min(ox + wallW - item.w / 2 - 4, item.lx));
+                const minX = item.w / 2 + 10;
+                const maxX = Math.max(minX, vbW - item.w / 2 - 10);
+                item.lx = Math.max(minX, Math.min(maxX, item.lx));
                 item.ly = Math.max(oy + 12, Math.min(oy + wallH - 14, item.ly));
             }
         }
@@ -790,7 +801,6 @@
             s += `<text x="${ox + wallW / 2}" y="${oy + wallH / 2}" fill="#94a3b8" font-size="10" font-weight="bold" text-anchor="middle">Pared libre sin cajas ni aberturas</text>`;
         }
 
-        // Cota total inferior del ancho de la pared
         s += `<text x="${ox + wallW / 2}" y="${vbH - 10}" fill="#475569" font-size="8.5" font-weight="bold" text-anchor="middle">Distancia medida desde esquina izquierda (${escapeXml(infoMuro.esqIzq)}) • Ancho total ${formatearMetros(largoMuro)}</text>`;
 
         s += `</svg>`;
@@ -819,7 +829,6 @@
             g += `<rect x="-15" y="-18" width="30" height="36" rx="3" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>`;
             g += `<rect x="-10" y="-11" width="20" height="22" rx="1.5" fill="#ffffff" stroke="#475569" stroke-width="1.2"/>`;
         } else {
-            // Caja rectangular 10×5 cm vista de frente
             g += `<rect x="-8" y="-12" width="16" height="24" rx="2.5" fill="#ffffff" stroke="${color}" stroke-width="2"/>`;
             if (el.tipo.startsWith('LLAVE_')) {
                 const n = el.tipo === 'LLAVE_3P' ? 3 : (el.tipo === 'LLAVE_2P' ? 2 : 1);
@@ -837,16 +846,16 @@
 
         g += `</g>`;
         return g;
-                                                     }
+    }
 
- // ======================================================================
+    // ======================================================================
     // 8. GUÍA AMIGABLE POR PARED DEBAJO DEL PLANO
     // ======================================================================
     function generarHTMLGuiaClientePorPared() {
         const muros = obtenerMurosAmbiente();
         const grupos = [
             { id: 'TECHO', titulo: 'Techo / Iluminación Central', icono: 'fa-lightbulb', color: '#f59e0b' },
-            ...muros.map(m => ({ id: m.id, titulo: `Pared ${m.nombre}`, icono: 'fa-border-all', color: '#0284c7' }))
+            ...muros.map(m => ({ id: m.id, titulo: `Pared ${m.nombre}`, icono: 'fa-border-all', color: 'var(--ngc-neon, #2374E1)' }))
         ];
 
         const W = Number(estadoCroquis.ancho) || 3.50;
@@ -867,27 +876,27 @@
                 }
 
                 return `
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--ngc-border, #e2e8f0);">
-                        <span style="font-size: 0.8rem; font-weight: 700; color: var(--ngc-text-main, #0f172a);">${escapeXml(desc)}</span>
-                        <span style="font-size: 0.72rem; color: var(--ngc-text-faded, #64748b); text-align: right;">${escapeXml(ubicTxt)}</span>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--ngc-privacy-border, #3E4042);">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: var(--ngc-text-main, #E4E6EB);">${escapeXml(desc)}</span>
+                        <span style="font-size: 0.72rem; color: var(--ngc-text-faded, #B0B3B8); text-align: right;">${escapeXml(ubicTxt)}</span>
                     </div>
                 `;
             }).join('');
 
             return `
-                <div style="background: var(--ngc-bg-card, #ffffff); border: 1px solid var(--ngc-border, #e2e8f0); border-radius: 12px; padding: 10px 12px;">
+                <div style="background: var(--ngc-glass, #242526); border: 1px solid var(--ngc-privacy-border, #3E4042); border-radius: 12px; padding: 10px 12px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
                         <span style="font-size: 0.82rem; font-weight: 800; color: ${gr.color};">
                             <i class="fa-solid ${gr.icono}"></i> ${escapeXml(gr.titulo)}
                         </span>
-                        <span style="font-size: 0.7rem; font-weight: 700; color: var(--ngc-text-faded, #64748b);">${lista.length} punto(s)</span>
+                        <span style="font-size: 0.7rem; font-weight: 700; color: var(--ngc-text-faded, #B0B3B8);">${lista.length} punto(s)</span>
                     </div>
                     ${filas}
                 </div>
             `;
         }).filter(Boolean).join('');
 
-        return tarjetas || `<div style="text-align: center; padding: 12px; font-size: 0.8rem; color: var(--ngc-text-faded, #64748b);">Agregá bocas, llaves o tomas en el croquis para ver el detalle por pared.</div>`;
+        return tarjetas || `<div style="text-align: center; padding: 12px; font-size: 0.8rem; color: var(--ngc-text-faded, #B0B3B8);">Agregá bocas, llaves o tomas en el croquis para ver el detalle por pared.</div>`;
     }
 
     // ======================================================================
@@ -903,24 +912,22 @@
             const esAlzadoTodas = tabVistaCliente === 'ALZADO' && muroAlzadoActivo === 'TODAS';
             const muros = obtenerMurosAmbiente();
 
-            // Generar SVG compuesto para exportación
             let svgExport = '';
             let outW = 1200;
-            let outH = 1120;
+            let outH = 1040;
 
             if (tabVistaCliente === '3D') {
                 svgExport = generarSVG3DCliente();
                 outW = 1200;
-                outH = 1080;
+                outH = 1040;
             } else if (!esAlzadoTodas) {
                 svgExport = generarSVGAlzadoPared(muroAlzadoActivo, false);
                 outW = 1240;
-                outH = 920;
+                outH = 880;
             } else {
-                // Componer las paredes en una sola lámina SVG 2×2
                 const cols = 2;
                 const rows = Math.ceil(muros.length / cols);
-                const cellW = 580;
+                const cellW = 600;
                 const cellH = 420;
                 outW = cols * cellW;
                 outH = rows * cellH;
@@ -938,7 +945,6 @@
                 svgExport = inner;
             }
 
-            // Rasterizar SVG a Canvas HD con encabezado profesional
             const headerH = 110;
             const canvas = document.createElement('canvas');
             canvas.width = outW;
@@ -948,7 +954,6 @@
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Encabezado limpio corporativo
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(0, 0, canvas.width, headerH);
 
@@ -971,7 +976,6 @@
             ctx.font = '18px Arial, Helvetica, sans-serif';
             ctx.fillText(subVista, 36, 98);
 
-            // Cargar SVG en Image
             const parser = new DOMParser();
             const docSvg = parser.parseFromString(svgExport, 'image/svg+xml');
             const svgNode = docSvg.documentElement;
@@ -994,7 +998,6 @@
             const sufijoVista = tabVistaCliente === '3D' ? '3D' : `Pared_${muroAlzadoActivo}`;
             const fileName = `Croquis_${nombreLimpio}_${sufijoVista}.png`;
 
-            // Compartir directo como imagen en móvil (WhatsApp / Share Sheet)
             if (compartirWhatsApp && navigator.share && blob) {
                 const file = new File([blob], fileName, { type: 'image/png' });
                 if (!navigator.canShare || navigator.canShare({ files: [file] })) {
@@ -1010,7 +1013,6 @@
                 }
             }
 
-            // Descarga PNG directa (PC o fallback)
             const urlDescarga = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = urlDescarga;
@@ -1062,3 +1064,4 @@
         inicializarVistaCliente();
     }
 })();
+ 
