@@ -17,14 +17,19 @@ function abrirVistaPreviaPDF() {
     const titleHeader = document.getElementById('pdfModalHeaderTitle');
     if (!modal || !cont) return;
 
-    // Habilitar zoom táctil temporal en dispositivos móviles
+    if (typeof normalizarEmpalmesCables === 'function') {
+        normalizarEmpalmesCables();
+    }
+
     const viewport = document.querySelector('meta[name="viewport"]');
     if (viewport) {
         viewport.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes');
     }
 
     const imgDataUrl = renderizarPlanoEsquemaParaPDF();
-    const tablaHtml = construirTablaComponentesPDF();
+    const tablaComponentesHtml = construirTablaComponentesPDF();
+    const tablaBornesHtml = construirTablaBorneABornePDF();
+
     const fechaHoy = new Date().toLocaleDateString('es-AR', {
         day: '2-digit',
         month: '2-digit',
@@ -32,54 +37,95 @@ function abrirVistaPreviaPDF() {
     });
 
     const totalComp = estadoSim.components.filter(c => !c.type.startsWith('ALIM_')).length;
+    const totalFuentes = estadoSim.components.filter(c => c.type.startsWith('ALIM_')).length;
     const totalCables = estadoSim.wires.length;
     const orientTxt = estadoPdfA4.orientation === 'landscape' ? 'A4 Horizontal' : 'A4 Vertical';
 
     if (titleHeader) {
-        titleHeader.textContent = `${estadoSim.nombreProyecto} (${orientTxt})`;
+        titleHeader.textContent = `${estadoSim.nombreProyecto} (${orientTxt} • 2 Hojas)`;
     }
 
     cont.innerHTML = `
-        <div class="sim-a4-header">
-            <div>
-                <h1 class="sim-a4-title">${escaparHtmlPdf(estadoSim.nombreProyecto || 'Esquema Eléctrico')}</h1>
-                <div class="sim-a4-subtitle">Esquema Eléctrico Funcional y Planilla Técnica (Norma IEC 60617)</div>
-                <div class="sim-a4-meta-grid">
-                    <span><b>Fecha:</b> ${fechaHoy}</span>
-                    <span><b>Dispositivos:</b> ${totalComp}</span>
-                    <span><b>Tramos de conductor:</b> ${totalCables}</span>
-                    <span><b>Formato:</b> ${orientTxt}</span>
+        <!-- ==================== HOJA 1: ESQUEMA ELÉCTRICO COMPLETO ==================== -->
+        <section class="sim-a4-page sheet-page-1">
+            <div class="sim-pdf-watermark">
+                <img src="../img/negro1024.png" alt="Villaser" onerror="this.style.display='none'">
+                <div class="sim-pdf-watermark-text">PLATAFORMA<br>VILLASER</div>
+            </div>
+
+            <div class="sim-a4-header">
+                <div>
+                    <h1 class="sim-a4-title">${escaparHtmlPdf(estadoSim.nombreProyecto || 'Esquema Eléctrico')}</h1>
+                    <div class="sim-a4-subtitle">Esquema Eléctrico Funcional del Tablero (Norma IEC 60617)</div>
+                    <div class="sim-a4-meta-grid">
+                        <span><b>Fecha:</b> ${fechaHoy}</span>
+                        <span><b>Alimentaciones:</b> ${totalFuentes}</span>
+                        <span><b>Dispositivos:</b> ${totalComp}</span>
+                        <span><b>Tramos:</b> ${totalCables}</span>
+                        <span><b>Formato:</b> ${orientTxt}</span>
+                    </div>
+                </div>
+                <div class="sim-a4-brand">
+                    <img src="../img/negro1024.png" alt="Logo Villaser" onerror="this.style.display='none'">
+                    <div class="sim-a4-brand-name">VILLASER GESTIÓN</div>
+                    <div style="font-size: 9px; color: #64748b;">Ingeniería &amp; Automatización</div>
                 </div>
             </div>
-            <div class="sim-a4-brand">
-                <img src="../img/negro1024.png" alt="Logo Villaser" onerror="this.style.display='none'">
-                <div class="sim-a4-brand-name">VILLASER GESTIÓN</div>
-                <div style="font-size: 9px; color: #64748b;">Ingeniería &amp; Automatización</div>
+
+            <div class="sim-a4-section-label">
+                <span>1. Esquema Eléctrico del Tablero</span>
+                <span style="font-weight: 600; color: #64748b;">Plano Funcional • Grilla Modular 20px</span>
             </div>
-        </div>
 
-        <div class="sim-a4-section-label">
-            <span>1. Esquema Eléctrico del Tablero</span>
-            <span style="font-weight: 600; color: #64748b;">Grilla Modular 20px</span>
-        </div>
+            <div class="sim-a4-schematic-box is-full-page">
+                ${imgDataUrl
+                    ? `<img src="${imgDataUrl}" alt="Esquema Eléctrico IEC">`
+                    : `<div style="padding: 40px; color: #64748b; font-style: italic;">El lienzo está vacío. Agregá símbolos o cargá un esquema base para previsualizar.</div>`}
+            </div>
 
-        <div class="sim-a4-schematic-box">
-            ${imgDataUrl
-                ? `<img src="${imgDataUrl}" alt="Esquema Eléctrico IEC">`
-                : `<div style="padding: 40px; color: #64748b; font-style: italic;">El lienzo está vacío. Agregá símbolos o cargá un esquema base para previsualizar.</div>`}
-        </div>
+            <div class="sim-a4-footer">
+                <span>Documento generado desde Plataforma Villaser — Módulo Simulador Eléctrico</span>
+                <span><b>Hoja 1 / 2</b> • Esquema Funcional IEC 60617</span>
+            </div>
+        </section>
 
-        <div class="sim-a4-section-label">
-            <span>2. Listado Técnico de Componentes y Protecciones</span>
-            <span style="font-weight: 600; color: #64748b;">Total: ${totalComp} ítems</span>
-        </div>
+        <!-- ==================== HOJA 2: COMPONENTES Y BORNE A BORNE ==================== -->
+        <section class="sim-a4-page sheet-page-2">
+            <div class="sim-pdf-watermark">
+                <img src="../img/negro1024.png" alt="Villaser" onerror="this.style.display='none'">
+                <div class="sim-pdf-watermark-text">PLATAFORMA<br>VILLASER</div>
+            </div>
 
-        ${tablaHtml}
+            <div class="sim-a4-header is-compact">
+                <div>
+                    <h2 class="sim-a4-title" style="font-size: 14px;">${escaparHtmlPdf(estadoSim.nombreProyecto || 'Esquema Eléctrico')}</h2>
+                    <div class="sim-a4-subtitle">Planilla Técnica de Elementos y Conexionado Borne a Borne (Entradas / Salidas)</div>
+                </div>
+                <div class="sim-a4-brand">
+                    <div class="sim-a4-brand-name">VILLASER GESTIÓN</div>
+                    <div style="font-size: 9px; color: #64748b;">Fecha: ${fechaHoy} • Hoja 2 / 2</div>
+                </div>
+            </div>
 
-        <div class="sim-a4-footer">
-            <span>Documento generado desde Plataforma Villaser — Módulo Simulador Eléctrico</span>
-            <span>Hoja 1 / 1 • Norma IEC 60617 / 60947</span>
-        </div>
+            <div class="sim-a4-section-label">
+                <span>2. Listado Técnico de Elementos y Componentes</span>
+                <span style="font-weight: 600; color: #64748b;">Total: ${totalComp + totalFuentes} elementos</span>
+            </div>
+
+            ${tablaComponentesHtml}
+
+            <div class="sim-a4-section-label" style="margin-top: 12px;">
+                <span>3. Conexionado Borne a Borne (Entradas y Salidas por Elemento)</span>
+                <span style="font-weight: 600; color: #64748b;">Referencia Origen → Destino</span>
+            </div>
+
+            ${tablaBornesHtml}
+
+            <div class="sim-a4-footer">
+                <span>Documento generado desde Plataforma Villaser — Módulo Simulador Eléctrico</span>
+                <span><b>Hoja 2 / 2</b> • Planilla de Borneras IEC 60617 / 60947</span>
+            </div>
+        </section>
     `;
 
     modal.classList.remove('oculto');
@@ -89,7 +135,6 @@ function abrirVistaPreviaPDF() {
 function cerrarVistaPreviaPDF() {
     document.getElementById('modalVistaPreviaSim')?.classList.add('oculto');
 
-    // Restaurar bloqueo antizoom nativo de la PWA
     const viewport = document.querySelector('meta[name="viewport"]');
     if (viewport) {
         viewport.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
@@ -109,24 +154,25 @@ function ajustarZoomVistaPreviaA4(delta) {
 }
 
 function aplicarEstiloHojaA4() {
-    const hoja = document.getElementById('hojaA4Simulador');
+    const contenedor = document.getElementById('hojaA4Simulador');
     const lbl = document.getElementById('lblZoomPdfA4');
-    if (!hoja) return;
+    if (!contenedor) return;
 
-    hoja.classList.toggle('is-portrait', estadoPdfA4.orientation === 'portrait');
-    hoja.classList.toggle('is-landscape', estadoPdfA4.orientation === 'landscape');
+    contenedor.classList.toggle('is-portrait', estadoPdfA4.orientation === 'portrait');
+    contenedor.classList.toggle('is-landscape', estadoPdfA4.orientation === 'landscape');
 
     if (window.innerWidth >= 900) {
-        hoja.style.transform = `scale(${estadoPdfA4.zoom})`;
-        const baseH = estadoPdfA4.orientation === 'portrait' ? 1122 : 794;
-        hoja.style.marginBottom = `${Math.round((estadoPdfA4.zoom - 1) * baseH)}px`;
+        contenedor.style.zoom = `${estadoPdfA4.zoom}`;
+        contenedor.style.transform = 'none';
+        contenedor.style.marginBottom = '0px';
     } else {
-        hoja.style.transform = 'none';
-        hoja.style.marginBottom = '0px';
+        contenedor.style.zoom = '1';
+        contenedor.style.transform = 'none';
+        contenedor.style.marginBottom = '0px';
     }
 
     if (lbl) lbl.textContent = `${Math.round(estadoPdfA4.zoom * 100)}%`;
-}
+        }
 
 function renderizarPlanoEsquemaParaPDF() {
     if (estadoSim.components.length === 0 && estadoSim.wires.length === 0) return null;
