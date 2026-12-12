@@ -355,22 +355,24 @@ label {
 /* ================== GRILLA DE MÓDULOS ================== */
 .corp-grid {
     display: grid; 
-    grid-template-columns: repeat(2, 1fr); /* Cambiado de 3 a 2 columnas */
-    gap: 15px; /* Separación ligeramente mayor para respirar mejor */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
     width: 100%;
 }
 
 .corp-grid-btn {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 20px 10px; 
-    min-height: 140px; /* Altura forzada para dar el formato cuadrado grande de la imagen */
+    padding: 14px 6px; 
+    min-height: 102px;
     background: var(--corp-card-bg); border: var(--corp-border);
-    border-radius: 16px; /* Bordes más redondeados copiando el estilo de referencia */
-    color: var(--corp-text-main); font-size: 0.9rem; font-weight: 700;
-    gap: 15px; box-shadow: 0 2px 6px var(--corp-shadow); transition: 0.2s; cursor: pointer;
+    border-radius: 14px;
+    color: var(--corp-text-main); font-size: 0.78rem; font-weight: 700;
+    line-height: 1.2; text-align: center;
+    gap: 10px; box-shadow: 0 2px 6px var(--corp-shadow); transition: 0.2s; cursor: pointer;
 }
-.corp-grid-btn i { font-size: 2.8rem; color: var(--corp-accent); } /* Íconos escalados al nuevo tamaño del botón */
+.corp-grid-btn i { font-size: 2rem; color: var(--corp-accent); }
 .corp-grid-btn:active { background: var(--corp-btn-bg); transform: scale(0.97); }
+
 
 /* ================== MODALES CORPORATIVOS ================== */
 .corp-modal {
