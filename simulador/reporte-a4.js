@@ -328,146 +328,6 @@ function renderizarPlanoEsquemaParaPDF() {
     return offCanvas.toDataURL('image/png');
 }
 
-
-function construirTablaComponentesPDF() {
-    const dispositivos = estadoSim.components.filter(c => !c.type.startsWith('ALIM_'));
-    if (dispositivos.length === 0) {
-        return `<p style="font-size: 10.5px; color: #64748b;">Sin dispositivos cargados en el esquema.</p>`;
-    }
-
-    const filas = dispositivos.map(c => {
-        const def = IEC_CATALOGO[c.type];
-        if (!def) return '';
-
-        let detalle = 'Estándar IEC';
-        if (def.isConverter || def.isTransformer) {
-            detalle = `Entrada ${c.voltageIn ?? def.defaultVoltageIn}V → Salida ${c.voltageOut ?? def.defaultVoltageOut}V`;
-        } else if (c.type === 'CONTACTOR_3P') {
-            detalle = `Fuerza ${c.powerCurrentType || 'AC'} ${c.ratedCurrent ?? 18}A (${c.utilCategory || 'AC-3'}) • Bobina ${c.coilVoltage ?? 220}V ${c.coilCurrentType || 'AC'} • ${c.auxNA ?? 1}NA+${c.auxNC ?? 1}NC`;
-        } else if (c.type === 'RELE_TERMICO_3P') {
-            detalle = `Rango ${c.rangeMin ?? 9}-${c.rangeMax ?? 13}A • Ajuste Ir: ${c.settingIr ?? 12}A • Clase ${c.tripClass || '10A'} • Rearme ${c.resetMode === 'AUTO' ? 'Automático' : 'Manual'}`;
-        } else if (c.type === 'MOTOR_1F' || c.type === 'MOTOR_3F' || c.type === 'MOTOR_3F_6B') {
-            const pot = typeof obtenerEtiquetaPotenciaMotor === 'function'
-                ? obtenerEtiquetaPotenciaMotor(c.powerKw ?? def.defaultPowerKw).texto
-                : `${c.powerKw || 2.2}kW`;
-            const tens = typeof obtenerTensionesMotor === 'function'
-                ? obtenerTensionesMotor(c).label
-                : `${c.nominalVoltage || 380}V`;
-            const rpm = typeof calcularRpmNominalMotor === 'function'
-                ? calcularRpmNominalMotor(c).rpmNominal
-                : 1445;
-            const iNom = typeof calcularCorrienteNominalMotor === 'function'
-                ? calcularCorrienteNominalMotor(c)
-                : 4.8;
-            detalle = `${pot} • ${tens} (${c.frequency ?? 50}Hz) • ${c.poles ?? 4}P (${rpm} RPM) • In: ${iNom}A • ${c.efficiencyClass || 'IE3'} ${c.ipRating || 'IP55'}`;
-        } else if (c.type === 'BOBINA_TON' || c.type === 'BOBINA_TOF') {
-            detalle = `Retardo configurado: ${((c.delayMs || 3000) / 1000).toFixed(1)} s`;
-        }
-
-        return `
-            <tr>
-                <td style="font-weight: 800; white-space: nowrap;">${escaparHtmlPdf(c.tag || '-')}</td>
-                <td style="font-weight: 600;">${escaparHtmlPdf(def.nombre)}</td>
-                <td>${escaparHtmlPdf(detalle)}</td>
-                <td style="text-align: center; font-weight: 700;">1</td>
-            </tr>
-        `;
-    }).join('');
-
-    return `
-        <table class="sim-a4-table">
-            <thead>
-                <tr>
-                    <th style="width: 14%;">Código</th>
-                    <th style="width: 30%;">Componente IEC</th>
-                    <th style="width: 48%;">Especificaciones / Parámetros</th>
-                    <th style="width: 8%; text-align: center;">Cant.</th>
-                </tr>
-            </thead>
-            <tbody>${filas}</tbody>
-        </table>
-    `;
-}
-
-function imprimirHojaA4Sim() {
-    const marca = document.getElementById('marcaAguaPDF');
-    if (marca) marca.style.display = 'none';
-    window.print();
-    setTimeout(() => {
-        if (marca) marca.style.display = 'flex';
-    }, 300);
-}
-
-async function generarPDFSimulador() {
-    const hoja = document.getElementById('hojaA4Simulador');
-    const marca = document.getElementById('marcaAguaPDF');
-    const btn = document.getElementById('btnDescargarPdfSim');
-    if (!hoja) return;
-
-    const nombreArchivo = (estadoSim.nombreProyecto || 'Esquema_Electrico')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\w\-]+/g, '_')
-        .replace(/^_+|_+$/g, '') + '_A4.pdf';
-
-    // Si html2pdf no cargó (sin conexión), usar impresión nativa A4 limpia
-    if (typeof html2pdf === 'undefined') {
-        imprimirHojaA4Sim();
-        return;
-    }
-
-    const htmlOriginalBtn = btn ? btn.innerHTML : '';
-    const transformPrev = hoja.style.transform;
-    const marginPrev = hoja.style.marginBottom;
-
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Generando...</span>';
-    }
-
-    // Ocultar sello de agua y normalizar escala 1:1 antes de capturar el PDF
-    if (marca) marca.style.display = 'none';
-    hoja.style.transform = 'none';
-    hoja.style.marginBottom = '0px';
-
-    const opt = {
-        margin: 0,
-        filename: nombreArchivo,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-        jsPDF: {
-            unit: 'mm',
-            format: 'a4',
-            orientation: estadoPdfA4.orientation
-        }
-    };
-
-    try {
-        await html2pdf().set(opt).from(hoja).save();
-        mostrarToastSim('PDF Generado', `Se descargó "${nombreArchivo}" correctamente.`);
-    } catch (err) {
-        console.error('Error generando PDF A4:', err);
-        mostrarToastSim('Error PDF', 'No se pudo generar el archivo PDF.');
-    } finally {
-        // Restaurar sello de agua y escala de previsualización
-        if (marca) marca.style.display = 'flex';
-        hoja.style.transform = transformPrev;
-        hoja.style.marginBottom = marginPrev;
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = htmlOriginalBtn;
-        }
-    }
-}
-
-function escaparHtmlPdf(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-  
 function obtenerOrdenCategoriaIEC(comp) {
     if (!comp || !comp.type) return 99;
     if (comp.type.startsWith('ALIM_')) return 1;
@@ -686,5 +546,220 @@ function construirMapaConexionadoBorneABorne() {
             bornes
         };
     });
-                                                  }
-            
+}
+    
+function construirTablaComponentesPDF() {
+    const elementos = obtenerComponentesOrdenadosPDF();
+    if (elementos.length === 0) {
+        return `<p style="font-size: 10.5px; color: #64748b;">Sin elementos cargados en el esquema.</p>`;
+    }
+
+    const filas = elementos.map(c => {
+        const def = IEC_CATALOGO[c.type];
+        if (!def) return '';
+
+        let detalle = 'Estándar IEC 60617';
+        if (def.isPowerSource) {
+            const v = c.voltage ?? def.defaultVoltage ?? 220;
+            const tipo = def.currentType === 'DC' ? 'Corriente Continua (DC)' : (c.type === 'ALIM_3F_PE' ? 'Trifásica CA (3~ + N + PE)' : 'Monofásica CA (1~ + N + PE)');
+            detalle = `Alimentación ${tipo} • Tensión nominal: ${v}V`;
+        } else if (def.isConverter || def.isTransformer) {
+            detalle = `Entrada ${c.voltageIn ?? def.defaultVoltageIn}V → Salida ${c.voltageOut ?? def.defaultVoltageOut}V`;
+        } else if (c.type === 'CONTACTOR_3P') {
+            detalle = `Fuerza ${c.powerCurrentType || 'AC'} ${c.ratedCurrent ?? 18}A (${c.utilCategory || 'AC-3'}) • Bobina ${c.coilVoltage ?? 220}V ${c.coilCurrentType || 'AC'} • ${c.auxNA ?? 1}NA+${c.auxNC ?? 1}NC`;
+        } else if (c.type === 'RELE_TERMICO_3P') {
+            detalle = `Rango ${c.rangeMin ?? 9}-${c.rangeMax ?? 13}A • Ajuste Ir: ${c.settingIr ?? 12}A • Clase ${c.tripClass || '10A'} • Rearme ${c.resetMode === 'AUTO' ? 'Automático' : 'Manual'}`;
+        } else if (c.type === 'MOTOR_1F' || c.type === 'MOTOR_3F' || c.type === 'MOTOR_3F_6B') {
+            const pot = typeof obtenerEtiquetaPotenciaMotor === 'function'
+                ? obtenerEtiquetaPotenciaMotor(c.powerKw ?? def.defaultPowerKw).texto
+                : `${c.powerKw || 2.2}kW`;
+            const tens = typeof obtenerTensionesMotor === 'function'
+                ? obtenerTensionesMotor(c).label
+                : `${c.nominalVoltage || 380}V`;
+            const rpm = typeof calcularRpmNominalMotor === 'function'
+                ? calcularRpmNominalMotor(c).rpmNominal
+                : 1445;
+            const iNom = typeof calcularCorrienteNominalMotor === 'function'
+                ? calcularCorrienteNominalMotor(c)
+                : 4.8;
+            detalle = `${pot} • ${tens} (${c.frequency ?? 50}Hz) • ${c.poles ?? 4}P (${rpm} RPM) • In: ${iNom}A • ${c.efficiencyClass || 'IE3'} ${c.ipRating || 'IP55'}`;
+        } else if (c.type === 'BOBINA_TON' || c.type === 'BOBINA_TOF') {
+            detalle = `Retardo configurado: ${((c.delayMs || 3000) / 1000).toFixed(1)} s`;
+        } else if (c.type === 'PILOTO') {
+            const mapaColor = { '#22c55e': 'Verde (Marcha)', '#ef4444': 'Rojo (Falla/Paro)', '#f59e0b': 'Ámbar (Alerta)', '#3b82f6': 'Azul (Tensión)' };
+            detalle = `Señalización luminosa • Color: ${mapaColor[(c.color || '#22c55e').toLowerCase()] || c.color || 'Verde'}`;
+        }
+
+        return `
+            <tr>
+                <td style="font-weight: 800; white-space: nowrap;">${escaparHtmlPdf(c.tag || '-')}</td>
+                <td style="font-weight: 600;">${escaparHtmlPdf(def.nombre)}</td>
+                <td>${escaparHtmlPdf(detalle)}</td>
+                <td style="text-align: center; font-weight: 700;">1</td>
+            </tr>
+        `;
+    }).join('');
+
+    return `
+        <table class="sim-a4-table">
+            <thead>
+                <tr>
+                    <th style="width: 14%;">Código</th>
+                    <th style="width: 28%;">Elemento / Componente</th>
+                    <th style="width: 50%;">Especificaciones / Parámetros Técnicos</th>
+                    <th style="width: 8%; text-align: center;">Cant.</th>
+                </tr>
+            </thead>
+            <tbody>${filas}</tbody>
+        </table>
+    `;
+}
+
+function construirTablaBorneABornePDF() {
+    const grupos = construirMapaConexionadoBorneABorne();
+    if (grupos.length === 0) {
+        return `<p style="font-size: 10.5px; color: #64748b;">Sin bornes para listar.</p>`;
+    }
+
+    const filasHtml = [];
+
+    grupos.forEach(grupo => {
+        const { comp, subtipo, bornes } = grupo;
+        const rowspan = Math.max(1, bornes.length);
+
+        bornes.forEach((b, idx) => {
+            let destinoHtml = '';
+            if (b.destinos.length > 0) {
+                destinoHtml = b.destinos.map(d => {
+                    const subDest = obtenerSubtipoElementoPDF(d.comp);
+                    const tagDest = escaparHtmlPdf(d.comp.tag || subDest);
+                    const pinDest = escaparHtmlPdf(d.pin.label || d.pin.id);
+                    const rolDest = escaparHtmlPdf(d.infoBorne.rol);
+                    return `<span class="sim-wire-dest-chip"><b>${tagDest}</b> <small>(${escaparHtmlPdf(subDest)})</small> → Borne <b>${pinDest}</b> <small>[${rolDest}]</small></span>`;
+                }).join(' ');
+            } else if (b.notaInterna) {
+                destinoHtml = `<span style="color: #0369a1; font-weight: 600;">${escaparHtmlPdf(b.notaInterna)}</span>`;
+            } else {
+                destinoHtml = `<span style="color: #94a3b8; font-style: italic;">Sin conectar (Libre)</span>`;
+            }
+
+            const refCable = [
+                ...(b.etiquetasCable.length ? [`Ref: ${b.etiquetasCable.join(', ')}`] : []),
+                ...(b.seccionesCable.length ? b.seccionesCable : [])
+            ].join(' • ') || '-';
+
+            filasHtml.push(`
+                <tr class="${idx === 0 ? 'sim-borne-group-start' : ''}">
+                    ${idx === 0 ? `
+                    <td rowspan="${rowspan}" class="sim-borne-comp-cell">
+                        <div style="font-weight: 800; color: #0f172a; font-size: 10px;">${escaparHtmlPdf(comp.tag || '-')}</div>
+                        <div style="font-size: 8.5px; color: #475569; margin-top: 2px;">${escaparHtmlPdf(subtipo)}</div>
+                    </td>` : ''}
+                    <td style="text-align: center; font-weight: 800; white-space: nowrap;">${escaparHtmlPdf(b.pinLabel)}</td>
+                    <td style="white-space: nowrap;">
+                        <span class="sim-borne-badge ${b.rolCss}">${escaparHtmlPdf(b.rol)}</span>
+                    </td>
+                    <td>${destinoHtml}</td>
+                    <td style="font-size: 8.5px; color: #475569; white-space: nowrap;">${escaparHtmlPdf(refCable)}</td>
+                </tr>
+            `);
+        });
+    });
+
+    return `
+        <table class="sim-a4-table sim-borne-table">
+            <thead>
+                <tr>
+                    <th style="width: 17%;">Elemento</th>
+                    <th style="width: 9%; text-align: center;">Borne</th>
+                    <th style="width: 16%;">Tipo (E / S)</th>
+                    <th style="width: 44%;">Conectado a (Elemento : Borne Destino)</th>
+                    <th style="width: 14%;">Conductor</th>
+                </tr>
+            </thead>
+            <tbody>${filasHtml.join('')}</tbody>
+        </table>
+    `;
+            }
+
+function imprimirHojaA4Sim() {
+    const marcas = document.querySelectorAll('.sim-pdf-watermark');
+    marcas.forEach(m => { m.style.display = 'none'; });
+    window.print();
+    setTimeout(() => {
+        marcas.forEach(m => { m.style.display = 'flex'; });
+    }, 300);
+}
+
+async function generarPDFSimulador() {
+    const contenedor = document.getElementById('hojaA4Simulador');
+    const marcas = document.querySelectorAll('.sim-pdf-watermark');
+    const btn = document.getElementById('btnDescargarPdfSim');
+    if (!contenedor) return;
+
+    const nombreArchivo = (estadoSim.nombreProyecto || 'Esquema_Electrico')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\w\-]+/g, '_')
+        .replace(/^_+|_+$/g, '') + '_A4.pdf';
+
+    if (typeof html2pdf === 'undefined') {
+        imprimirHojaA4Sim();
+        return;
+    }
+
+    const htmlOriginalBtn = btn ? btn.innerHTML : '';
+    const zoomPrev = contenedor.style.zoom;
+    const transformPrev = contenedor.style.transform;
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Generando 2 Hojas...</span>';
+    }
+
+    marcas.forEach(m => { m.style.display = 'none'; });
+    contenedor.classList.add('is-exporting-pdf');
+    contenedor.style.zoom = '1';
+    contenedor.style.transform = 'none';
+
+    const opt = {
+        margin: 0,
+        filename: nombreArchivo,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: {
+            unit: 'mm',
+            format: 'a4',
+            orientation: estadoPdfA4.orientation
+        },
+        pagebreak: {
+            mode: ['css', 'legacy'],
+            avoid: ['tr', '.sim-a4-header', '.sim-a4-section-label']
+        }
+    };
+
+    try {
+        await html2pdf().set(opt).from(contenedor).save();
+        mostrarToastSim('PDF Generado', `Se descargó "${nombreArchivo}" en 2 hojas A4.`);
+    } catch (err) {
+        console.error('Error generando PDF A4:', err);
+        mostrarToastSim('Error PDF', 'No se pudo generar el archivo PDF.');
+    } finally {
+        marcas.forEach(m => { m.style.display = 'flex'; });
+        contenedor.classList.remove('is-exporting-pdf');
+        contenedor.style.zoom = zoomPrev;
+        contenedor.style.transform = transformPrev;
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = htmlOriginalBtn;
+        }
+    }
+}
+
+function escaparHtmlPdf(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
