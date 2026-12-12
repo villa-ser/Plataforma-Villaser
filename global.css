@@ -3428,12 +3428,18 @@ html.modo-modal-embebido main.container {
 #modalBorradores,
 #modalWhatsApp,
 #modalConfirmarNuevo,
-#modalAlertaCorp,
 #modalItemManual,
 #modalEditarItem,
-#modalDescargarPDF,
 #modalVistaPrevia {
     z-index: 10010 !important;
+}
+
+#modalDescargarPDF {
+    z-index: 10025 !important;
+}
+
+#modalAlertaCorp {
+    z-index: 10030 !important;
 }
 
 /* Alinear a la izquierda Material y Detalle/Nota en el PDF */
