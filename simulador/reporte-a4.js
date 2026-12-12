@@ -203,9 +203,8 @@ function renderizarPlanoEsquemaParaPDF() {
     const worldW = Math.max(240, maxX - minX);
     const worldH = Math.max(180, maxY - minY);
 
-    // Resolución nítida para impresión A4 sin exceder memoria del navegador
-    const maxPx = 2400;
-    const scale = Math.min(2.6, Math.max(1.2, Math.min(maxPx / worldW, maxPx / worldH)));
+    const maxPx = 2800;
+    const scale = Math.min(3.0, Math.max(1.4, Math.min(maxPx / worldW, maxPx / worldH)));
 
     const offCanvas = document.createElement('canvas');
     offCanvas.width = Math.round(worldW * scale);
@@ -215,13 +214,11 @@ function renderizarPlanoEsquemaParaPDF() {
 
     octx.scale(scale, scale);
 
-    // Fondo blanco limpio de plano técnico
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, worldW, worldH);
 
     octx.translate(-minX, -minY);
 
-    // Grilla sutil de referencia
     const startX = Math.floor(minX / GRID) * GRID;
     const startY = Math.floor(minY / GRID) * GRID;
     octx.fillStyle = 'rgba(15, 23, 42, 0.09)';
@@ -231,7 +228,6 @@ function renderizarPlanoEsquemaParaPDF() {
         }
     }
 
-    // 1. Dibujar conductores
     const intersecciones = obtenerInterseccionesCables();
     const crucesAislados = intersecciones.filter(pt => !pt.spliced);
     const cablesOrdenados = [...estadoSim.wires].sort((a, b) => (a.y1 === a.y2 ? 1 : 0) - (b.y1 === b.y2 ? 1 : 0));
@@ -245,7 +241,6 @@ function renderizarPlanoEsquemaParaPDF() {
         octx.stroke();
     });
 
-    // Nodos de empalme
     intersecciones.forEach(pt => {
         if (pt.spliced) {
             octx.fillStyle = '#0f172a';
@@ -255,7 +250,6 @@ function renderizarPlanoEsquemaParaPDF() {
         }
     });
 
-    // Etiquetas de cables
     estadoSim.wires.forEach(wire => {
         if (!wire.label) return;
         const mx = (wire.x1 + wire.x2) / 2;
@@ -271,7 +265,6 @@ function renderizarPlanoEsquemaParaPDF() {
         octx.restore();
     });
 
-    // 2. Dibujar símbolos IEC 60617 en modo plano técnico
     const themePrint = { stroke: '#0f172a', text: '#0f172a' };
     estadoSim.components.forEach(comp => {
         const def = IEC_CATALOGO[comp.type];
@@ -334,6 +327,7 @@ function renderizarPlanoEsquemaParaPDF() {
 
     return offCanvas.toDataURL('image/png');
 }
+
 
 function construirTablaComponentesPDF() {
     const dispositivos = estadoSim.components.filter(c => !c.type.startsWith('ALIM_'));
@@ -474,3 +468,223 @@ function escaparHtmlPdf(str) {
         .replace(/"/g, '&quot;');
 }
   
+function obtenerOrdenCategoriaIEC(comp) {
+    if (!comp || !comp.type) return 99;
+    if (comp.type.startsWith('ALIM_')) return 1;
+    if (comp.type.startsWith('TERMICA_') || comp.type.startsWith('DIFERENCIAL_') || comp.type.startsWith('GUARDAMOTOR_') || comp.type === 'RELE_TERMICO_3P') return 2;
+    if (comp.type.startsWith('CONVERTIDOR_') || comp.type.startsWith('TRAFO_')) return 3;
+    if (comp.type === 'CONTACTOR_3P' || comp.type.startsWith('CONTACTO_')) return 4;
+    if (comp.type.startsWith('BOBINA_')) return 5;
+    if (comp.type.startsWith('PULSADOR_') || comp.type.startsWith('SELECTOR_') || comp.type === 'SETA_EMERGENCIA' || comp.type === 'FINAL_CARRERA') return 6;
+    if (comp.type === 'PILOTO' || comp.type.startsWith('MOTOR_')) return 7;
+    return 8;
+}
+
+function obtenerComponentesOrdenadosPDF() {
+    return [...estadoSim.components].sort((a, b) => {
+        const catA = obtenerOrdenCategoriaIEC(a);
+        const catB = obtenerOrdenCategoriaIEC(b);
+        if (catA !== catB) return catA - catB;
+        return String(a.tag || '').localeCompare(String(b.tag || ''), 'es', { numeric: true });
+    });
+}
+
+function obtenerSubtipoElementoPDF(comp) {
+    const def = IEC_CATALOGO[comp.type];
+    if (!def) return '';
+    const mapaCorto = {
+        CONTACTOR_3P: 'Contactor 3P',
+        CONTACTO_NA: 'Aux. NA',
+        CONTACTO_NC: 'Aux. NC',
+        CONTACTO_TON_NA: 'Temp. NA',
+        CONTACTO_TON_NC: 'Temp. NC',
+        BOBINA_KM: 'Bobina KM',
+        BOBINA_TON: 'Bobina TON',
+        BOBINA_TOF: 'Bobina TOF',
+        RELE_TERMICO_3P: 'Relé Térmico',
+        GUARDAMOTOR_3P: 'Guardamotor',
+        PULSADOR_NA: 'Pulsador NA',
+        PULSADOR_NC: 'Pulsador NC',
+        SETA_EMERGENCIA: 'Emergencia',
+        SELECTOR_01: 'Selector',
+        FINAL_CARRERA: 'Final Carrera',
+        PILOTO: 'Piloto',
+        MOTOR_1F: 'Motor 1~',
+        MOTOR_3F: 'Motor 3~',
+        MOTOR_3F_6B: 'Motor 3~ Y-Δ'
+    };
+    return mapaCorto[comp.type] || def.nombre;
+}
+
+function clasificarBorneComponente(comp, pin) {
+    const t = comp.type;
+    const pid = String(pin.id || '');
+
+    if (t.startsWith('ALIM_')) {
+        if (pid === 'PE') return { rol: 'Tierra PE', css: 'is-pe' };
+        return { rol: 'Salida (Alim.)', css: 'is-out' };
+    }
+
+    if (pid === 'PE') {
+        return { rol: 'Tierra PE', css: 'is-pe' };
+    }
+
+    if (t === 'CONVERTIDOR_DC_AC') {
+        if (pid === 'IN_POS' || pid === 'IN_NEG') return { rol: 'Entrada (DC)', css: 'is-in' };
+        return { rol: 'Salida (AC)', css: 'is-out' };
+    }
+
+    if (t === 'CONVERTIDOR_AC_DC') {
+        if (pid === 'L1' || pid === 'N') return { rol: 'Entrada (AC)', css: 'is-in' };
+        return { rol: 'Salida (DC)', css: 'is-out' };
+    }
+
+    if (t.startsWith('TRAFO_')) {
+        if (pid === 'P1' || pid === 'P2') return { rol: 'Entrada (Prim.)', css: 'is-in' };
+        return { rol: 'Salida (Sec.)', css: 'is-out' };
+    }
+
+    if (t === 'MOTOR_3F_6B') {
+        if (['U1', 'V1', 'W1'].includes(pid)) return { rol: 'Entrada (Dev. 1)', css: 'is-in' };
+        if (['W2', 'U2', 'V2'].includes(pid)) return { rol: 'Salida / Puente', css: 'is-out' };
+        if (pid === 'T1') return { rol: 'Entrada (Sonda)', css: 'is-in' };
+        if (pid === 'T2') return { rol: 'Salida (Sonda)', css: 'is-out' };
+    }
+
+    if (t === 'MOTOR_1F' || t === 'MOTOR_3F') {
+        if (pid === 'T1') return { rol: 'Entrada (Sonda)', css: 'is-in' };
+        if (pid === 'T2') return { rol: 'Salida (Sonda)', css: 'is-out' };
+        return { rol: 'Entrada (Fuerza)', css: 'is-in' };
+    }
+
+    if (t === 'PILOTO') {
+        return pid === 'X1' ? { rol: 'Entrada', css: 'is-in' } : { rol: 'Salida (Retorno)', css: 'is-out' };
+    }
+
+    if (t.startsWith('BOBINA_')) {
+        return pid === 'A1' ? { rol: 'Entrada (Bobina)', css: 'is-in' } : { rol: 'Salida (Retorno)', css: 'is-out' };
+    }
+
+    if (t === 'CONTACTOR_3P') {
+        if (['1', '3', '5'].includes(pid)) return { rol: 'Entrada (Fuerza)', css: 'is-in' };
+        if (['2', '4', '6'].includes(pid)) return { rol: 'Salida (Fuerza)', css: 'is-out' };
+        if (pid === 'A1') return { rol: 'Entrada (Bobina)', css: 'is-in' };
+        if (pid === 'A2') return { rol: 'Salida (Bobina)', css: 'is-out' };
+        const num = parseInt(pid, 10);
+        if (!Number.isNaN(num)) {
+            return (num % 2 === 1) ? { rol: 'Entrada (Aux.)', css: 'is-in' } : { rol: 'Salida (Aux.)', css: 'is-out' };
+        }
+    }
+
+    if (t === 'RELE_TERMICO_3P') {
+        if (['1', '3', '5'].includes(pid)) return { rol: 'Entrada (Fuerza)', css: 'is-in' };
+        if (['2', '4', '6'].includes(pid)) return { rol: 'Salida (Fuerza)', css: 'is-out' };
+        if (['95', '97'].includes(pid)) return { rol: 'Entrada (Aux.)', css: 'is-in' };
+        if (['96', '98'].includes(pid)) return { rol: 'Salida (Aux.)', css: 'is-out' };
+    }
+
+    if (['1', '3', '5', 'N1', '11', '13', '21', '55', '67'].includes(pid)) {
+        return { rol: 'Entrada', css: 'is-in' };
+    }
+    if (['2', '4', '6', 'N2', '12', '14', '22', '56', '68'].includes(pid)) {
+        return { rol: 'Salida', css: 'is-out' };
+    }
+
+    return pin.dy < 0 ? { rol: 'Entrada', css: 'is-in' } : { rol: 'Salida', css: 'is-out' };
+}
+
+function construirMapaConexionadoBorneABorne() {
+    const wireAdj = new Map();
+    const addWireEdge = (k1, k2, meta) => {
+        if (!wireAdj.has(k1)) wireAdj.set(k1, []);
+        if (!wireAdj.has(k2)) wireAdj.set(k2, []);
+        wireAdj.get(k1).push({ to: k2, meta });
+        wireAdj.get(k2).push({ to: k1, meta });
+    };
+
+    estadoSim.wires.forEach(w => {
+        const k1 = `${w.x1},${w.y1}`;
+        const k2 = `${w.x2},${w.y2}`;
+        addWireEdge(k1, k2, {
+            id: w.id,
+            label: (w.label || '').trim(),
+            section: w.section || '1.5'
+        });
+    });
+
+    const coordToPins = new Map();
+    const componentesOrdenados = obtenerComponentesOrdenadosPDF();
+
+    componentesOrdenados.forEach(comp => {
+        const pins = getWorldPins(comp);
+        pins.forEach(pin => {
+            const k = `${pin.wx},${pin.wy}`;
+            if (!coordToPins.has(k)) coordToPins.set(k, []);
+            coordToPins.get(k).push({
+                comp,
+                pin,
+                infoBorne: clasificarBorneComponente(comp, pin)
+            });
+        });
+    });
+
+    return componentesOrdenados.map(comp => {
+        const pins = getWorldPins(comp);
+        const bornes = pins.map(pin => {
+            const startKey = `${pin.wx},${pin.wy}`;
+            const infoBorne = clasificarBorneComponente(comp, pin);
+
+            const visited = new Set([startKey]);
+            const queue = [startKey];
+            const destinosMap = new Map();
+            const etiquetasCable = new Set();
+            const seccionesCable = new Set();
+
+            while (queue.length > 0) {
+                const currKey = queue.shift();
+                const enNodo = coordToPins.get(currKey) || [];
+                enNodo.forEach(item => {
+                    if (item.comp.id === comp.id && item.pin.id === pin.id) return;
+                    const destUid = `${item.comp.id}::${item.pin.id}`;
+                    if (!destinosMap.has(destUid)) {
+                        destinosMap.set(destUid, item);
+                    }
+                });
+
+                const vecinos = wireAdj.get(currKey) || [];
+                vecinos.forEach(({ to, meta }) => {
+                    if (meta.label) etiquetasCable.add(meta.label);
+                    if (meta.section) seccionesCable.add(`${meta.section} mm²`);
+                    if (!visited.has(to)) {
+                        visited.add(to);
+                        queue.push(to);
+                    }
+                });
+            }
+
+            let notaInterna = '';
+            if (comp.type === 'MOTOR_3F_6B' && ['W2', 'U2', 'V2'].includes(pin.id)) {
+                if (comp.terminalBridge === 'PUENTE_Y') notaInterna = 'Puente interno Estrella (W2-U2-V2)';
+                else if (comp.terminalBridge === 'PUENTE_D') notaInterna = 'Puente interno Triángulo (Δ)';
+            }
+
+            return {
+                pinId: pin.id,
+                pinLabel: pin.label || pin.id,
+                rol: infoBorne.rol,
+                rolCss: infoBorne.css,
+                destinos: [...destinosMap.values()],
+                etiquetasCable: [...etiquetasCable],
+                seccionesCable: [...seccionesCable],
+                notaInterna
+            };
+        });
+
+        return {
+            comp,
+            subtipo: obtenerSubtipoElementoPDF(comp),
+            bornes
+        };
+    });
+                                                  }
+            
