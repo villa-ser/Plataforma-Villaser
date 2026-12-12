@@ -91,7 +91,7 @@
                 </button>
             </section>
 
-            <!-- PASO 2: ARMADO FÍSICO DEL TABLERO (RIEL DIN) -->
+                        <!-- PASO 2: ARMADO FÍSICO DEL TABLERO (RIEL DIN) -->
             <section id="step-trabajo" class="oculto flex-column gap-15 has-floating-dock">
 
                 <!-- CABECERA ACTIVA DEL PROYECTO -->
@@ -110,8 +110,23 @@
                     </div>
                 </div>
 
+                <!-- BARRA COMPACTA DE GABINETE Y PLANTILLAS (SOLO MÓVIL) -->
+                <div class="topo-mobile-quickbar gpu-accel">
+                    <div class="topo-mobile-gab-info" id="ui-mobile-gab-resumen">
+                        TS1 • 8/12 M • 33% res.
+                    </div>
+                    <div class="topo-mobile-gab-actions">
+                        <button type="button" class="corp-btn-small" onclick="togglePanelPrecargaTopo()" style="background: rgba(245, 195, 59, 0.14); color: var(--ngc-warning); border: 1px solid rgba(245, 195, 59, 0.35);">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Plantillas
+                        </button>
+                        <button type="button" class="corp-btn-small primary-action" onclick="abrirModalGabinete()">
+                            <i class="fa-solid fa-sliders"></i> Gabinete
+                        </button>
+                    </div>
+                </div>
+
                 <!-- PLANTILLAS RÁPIDAS E IMPORTACIÓN DESDE MÓDULOS -->
-                <div class="corp-card gpu-accel" style="padding: 12px;">
+                <div id="panelPrecargaTopo" class="corp-card gpu-accel is-collapsed-mobile" style="padding: 12px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
                         <span style="font-size:0.74rem; font-weight:700; color:var(--ngc-text-faded); text-transform:uppercase;">
                             <i class="fa-solid fa-wand-magic-sparkles corp-accent-color"></i> Precarga e Importación
@@ -141,13 +156,13 @@
                     </div>
                 </div>
 
-                <!-- AUDITORÍA FÍSICA Y TÉRMICA AEA EN VIVO -->
-                <div id="ui-aea-topo-status" class="pot-aea-banner ok">
+                <!-- AUDITORÍA FÍSICA Y TÉRMICA AEA EN VIVO (TABLET Y PC) -->
+                <div id="ui-aea-topo-status" class="pot-aea-banner ok topo-hide-mobile">
                     <i class="fa-solid fa-circle-check"></i> Verificación física y reserva térmica AEA lista.
                 </div>
 
-                <!-- CONFIGURACIÓN DE ENVOLVENTE / GABINETE -->
-                <div class="corp-card gpu-accel" style="padding: 13px 12px;">
+                <!-- CONFIGURACIÓN DE ENVOLVENTE / GABINETE (TABLET Y PC) -->
+                <div class="corp-card gpu-accel topo-hide-mobile" style="padding: 13px 12px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <h4 class="corp-card-title" style="margin:0; font-size:0.95rem;">
                             <i class="fa-solid fa-box-archive corp-accent-color"></i> <span id="ui-titulo-gabinete">TS1 • Gabinete 12 Módulos</span>
@@ -179,11 +194,14 @@
                     </div>
                 </div>
 
+                <!-- SELECTOR RÁPIDO DE FILAS DIN (SOLO MÓVIL CUANDO HAY > 1 FILA) -->
+                <div id="ui-tabs-filas-mobile" class="topo-row-tabs oculto"></div>
+
                 <!-- CONTENEDOR DINÁMICO DE RIELES DIN (FILA 1, FILA 2...) -->
                 <div id="ui-contenedor-filas" class="flex-column gap-15"></div>
 
-                <!-- VISTA RÁPIDA DEL PLANO TOPOGRÁFICO EN PANTALLA -->
-                <div class="capture-zone gpu-accel" style="padding: 12px 8px;">
+                <!-- VISTA RÁPIDA DEL PLANO TOPOGRÁFICO EN PANTALLA (TABLET Y PC) -->
+                <div class="capture-zone gpu-accel topo-hide-mobile" style="padding: 12px 8px;">
                     <header style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--ngc-privacy-border); padding-bottom: 8px; margin-bottom: 10px;">
                         <span style="font-weight: 800; color: var(--ngc-neon); letter-spacing: 0.5px; font-size: 0.8rem;">
                             <i class="fa-solid fa-eye"></i> FRENTE MUERTO DIN
@@ -203,6 +221,7 @@
                 </div>
 
             </section>
+            
         </main>
 
         <!-- PANEL DERECHO / PLANTILLA A4 PARA PDF -->
@@ -414,25 +433,28 @@
             <!-- PIE FIJO EJECUTIVO DE 2 FILAS (IDÉNTICO A POTENCIA / MATERIALES / UNIFILAR) -->
             <div class="ap-sheet-footer" style="padding: 10px 14px; border-top: 1px solid var(--ngc-privacy-border); background: var(--corp-card-bg);">
                 <div class="mat-drawer-footer-grid">
-                    <button type="button" id="btnVistaPreviaMobile" class="corp-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0;" onclick="cerrarCajonTopografico(); abrirVistaPrevia();">
-                        <i class="fa-solid fa-eye"></i> Vista Previa
-                    </button>
-                    <button type="button" class="corp-btn danger-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0;" onclick="generarPDF()">
-                        <i class="fa-solid fa-file-pdf"></i> PDF
-                    </button>
-                    <button type="button" class="corp-btn success-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0;" onclick="prepararEnvioWhatsApp()">
-                        <i class="fa-brands fa-whatsapp"></i> WhatsApp
-                    </button>
-                </div>
-                <div class="mat-drawer-actions-row" style="margin-top: 8px;">
-                    <button type="button" class="corp-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0; color: var(--ngc-warning); background: rgba(245, 195, 59, 0.1);" onclick="guardarBorradorFirebase(true)">
-                        <i class="fa-solid fa-cloud-arrow-up"></i> Guardar Nube
-                    </button>
-                    <button type="button" class="corp-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0; border-color: var(--ngc-neon); color: var(--ngc-neon); background: rgba(35, 116, 225, 0.1);" onclick="abrirModalBorradores()">
-                        <i class="fa-solid fa-cloud-arrow-down"></i> Abrir Nube
-                    </button>
+                    <div class="mat-drawer-actions-row">
+                        <button type="button" id="btnVistaPreviaMobile" class="corp-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0;" onclick="cerrarCajonTopografico(); abrirVistaPrevia();">
+                            <i class="fa-solid fa-eye"></i> Vista Previa
+                        </button>
+                        <button type="button" class="corp-btn danger-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0;" onclick="generarPDF()">
+                            <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                        <button type="button" class="corp-btn success-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0;" onclick="prepararEnvioWhatsApp()">
+                            <i class="fa-brands fa-whatsapp"></i> WhatsApp
+                        </button>
+                    </div>
+                    <div class="mat-drawer-actions-row two-cols">
+                        <button type="button" class="corp-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0; color: var(--ngc-warning); background: rgba(245, 195, 59, 0.1);" onclick="guardarBorradorFirebase(true)">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Guardar Nube
+                        </button>
+                        <button type="button" class="corp-btn" style="padding: 10px 8px; font-size: 0.78rem; margin: 0; border-color: var(--ngc-neon); color: var(--ngc-neon); background: rgba(35, 116, 225, 0.1);" onclick="abrirModalBorradores()">
+                            <i class="fa-solid fa-cloud-arrow-down"></i> Abrir Nube
+                        </button>
+                    </div>
                 </div>
             </div>
+            
         </div>
     </div>
 
