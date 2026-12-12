@@ -1386,33 +1386,28 @@ body.sim-body {
 }
 
 /* ========================================================================== */
-/* MODAL FULLSCREEN VISTA PREVIA HOJA A4 Y EXPORTACIÓN PDF                     */
+/* VISTA PREVIA HOJA A4 (HOJA 1: ESQUEMA COMPLETO | HOJA 2: COMPONENTES/BORNES)*/
 /* ========================================================================== */
 .sim-pdf-modal {
     position: fixed;
     inset: 0;
-    background: #3f4347;
-    z-index: 10060;
+    background: #0f172a;
+    z-index: 9999;
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
-.sim-pdf-modal.oculto {
-    display: none !important;
-}
-
 .sim-pdf-topbar {
-    height: 54px;
-    background: #242629;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    height: 52px;
+    background: #1e293b;
+    border-bottom: 1px solid #334155;
     padding: 0 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     flex-shrink: 0;
-    z-index: 10;
 }
 
 .sim-pdf-topbar-left,
@@ -1424,59 +1419,47 @@ body.sim-body {
 }
 
 .sim-pdf-doc-title {
-    color: #f1f5f9;
-    font-size: 0.86rem;
+    color: #f8fafc;
+    font-size: 0.85rem;
     font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 240px;
 }
 
 .sim-pdf-btn {
-    height: 35px;
+    height: 34px;
     padding: 0 12px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.24);
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+    border: 1px solid #475569;
+    background: #334155;
+    color: #f8fafc;
     font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    white-space: nowrap;
-    transition: 0.15s ease;
-}
-
-.sim-pdf-btn:hover {
-    background: rgba(255, 255, 255, 0.16);
 }
 
 .sim-pdf-btn.active {
     background: #2374E1;
     border-color: #2374E1;
+    color: #ffffff;
 }
 
 .sim-pdf-btn.danger {
     background: #dc2626;
     border-color: #dc2626;
-}
-
-.sim-pdf-btn.danger:hover {
-    background: #b91c1c;
+    color: #ffffff;
 }
 
 .sim-pdf-zoom-box {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: rgba(0, 0, 0, 0.28);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #0f172a;
+    border: 1px solid #334155;
     border-radius: 8px;
-    padding: 3px 8px;
-    color: #ffffff;
+    padding: 2px 6px;
+    color: #e2e8f0;
     font-size: 0.75rem;
     font-weight: 700;
 }
@@ -1484,110 +1467,162 @@ body.sim-body {
 .sim-pdf-zoom-box button {
     width: 24px;
     height: 24px;
-    border-radius: 5px;
     border: none;
-    background: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
+    border-radius: 5px;
+    background: #1e293b;
+    color: #f8fafc;
     cursor: pointer;
 }
 
 .sim-pdf-stage {
     flex: 1;
     overflow: auto;
-    padding: 24px 16px 40px 16px;
+    padding: 20px 12px 40px 12px;
     display: flex;
     justify-content: center;
     align-items: flex-start;
+    background: #0b1120;
 }
 
-/* Hoja A4 Estándar */
+/* Contenedor apilado de las 2 hojas A4 */
 .sim-a4-sheet {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 auto;
+}
+
+.sim-a4-sheet #contenidoHojaA4Sim {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.sim-a4-sheet.is-exporting-pdf #contenidoHojaA4Sim {
+    gap: 0 !important;
+}
+
+/* Ocultar marca de agua heredada del contenedor padre (cada hoja tiene la suya) */
+#hojaA4Simulador > #marcaAguaPDF {
+    display: none !important;
+}
+
+/* Cada hoja A4 individual */
+.sim-a4-page {
     position: relative;
     background: #ffffff;
     color: #0f172a;
     box-sizing: border-box;
-    padding: 11mm 13mm;
-    font-family: 'Segoe UI', Arial, sans-serif;
-    font-size: 11.5px;
-    box-shadow: 0 12px 38px rgba(0, 0, 0, 0.48);
-    transform-origin: top center;
-    transition: transform 0.15s ease;
-    flex-shrink: 0;
+    padding: 11mm 12mm;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
-.sim-a4-sheet.is-portrait {
+.sim-a4-sheet.is-exporting-pdf .sim-a4-page {
+    box-shadow: none !important;
+}
+
+/* Dimensiones exactas A4 Vertical */
+.sim-a4-sheet.is-portrait .sim-a4-page {
     width: 210mm;
+}
+
+.sim-a4-sheet.is-portrait .sim-a4-page.sheet-page-1 {
+    height: 297mm;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+}
+
+.sim-a4-sheet.is-portrait .sim-a4-page.sheet-page-2 {
     min-height: 297mm;
+    height: auto;
 }
 
-.sim-a4-sheet.is-landscape {
+/* Dimensiones exactas A4 Horizontal */
+.sim-a4-sheet.is-landscape .sim-a4-page {
     width: 297mm;
-    min-height: 210mm;
 }
 
-/* Sello de agua protector dinámico */
+.sim-a4-sheet.is-landscape .sim-a4-page.sheet-page-1 {
+    height: 210mm;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+}
+
+.sim-a4-sheet.is-landscape .sim-a4-page.sheet-page-2 {
+    min-height: 210mm;
+    height: auto;
+}
+
+/* Sello de agua centrado por hoja */
 .sim-pdf-watermark {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%) rotate(-18deg);
+    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    opacity: 0.20;
     pointer-events: none;
-    z-index: 20;
-    user-select: none;
+    opacity: 0.055;
+    z-index: 2;
 }
 
 .sim-pdf-watermark img {
-    width: 260px;
-    max-width: 65%;
-    margin-bottom: 10px;
+    width: 140px;
+    height: auto;
+    margin-bottom: 8px;
 }
 
 .sim-pdf-watermark-text {
-    font-size: 3.6rem;
+    font-size: 28px;
     font-weight: 900;
-    color: #000000;
+    letter-spacing: 3px;
     text-align: center;
-    line-height: 1.02;
-    font-family: 'Arial Black', sans-serif;
-    letter-spacing: 2px;
+    color: #0f172a;
+    line-height: 1.15;
 }
 
-/* Encabezado y estructura interna A4 */
+/* Encabezado técnico de hoja */
 .sim-a4-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 16px;
-    border-bottom: 2.5px solid #0088aa;
-    padding-bottom: 10px;
-    margin-bottom: 14px;
+    gap: 12px;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.sim-a4-header.is-compact {
+    padding-bottom: 5px;
+    margin-bottom: 8px;
 }
 
 .sim-a4-title {
-    margin: 0 0 4px 0;
-    font-size: 17px;
+    margin: 0;
+    font-size: 16px;
     font-weight: 800;
     color: #0f172a;
 }
 
 .sim-a4-subtitle {
-    font-size: 11px;
+    font-size: 10px;
     color: #475569;
-    font-weight: 600;
+    margin-top: 2px;
 }
 
 .sim-a4-meta-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 7px;
-    font-size: 10.5px;
-    color: #334155;
+    gap: 10px;
+    margin-top: 5px;
+    font-size: 9.5px;
+    color: #1e293b;
 }
 
 .sim-a4-brand {
@@ -1596,118 +1631,194 @@ body.sim-body {
 }
 
 .sim-a4-brand img {
-    height: 36px;
-    object-fit: contain;
-    margin-bottom: 3px;
+    height: 26px;
+    width: auto;
+    margin-bottom: 2px;
 }
 
 .sim-a4-brand-name {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 800;
-    color: #0088aa;
-    letter-spacing: 0.5px;
+    color: #0f172a;
 }
 
 .sim-a4-section-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f1f5f9;
+    border-left: 3.5px solid #0284c7;
+    padding: 4px 8px;
     font-size: 10.5px;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #0088aa;
-    margin: 10px 0 6px 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    color: #0f172a;
+    margin-bottom: 6px;
+    flex-shrink: 0;
 }
 
-.sim-a4-schematic-box {
+/* Caja del esquema ocupando toda la Hoja 1 */
+.sim-a4-schematic-box.is-full-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
     border: 1.5px solid #cbd5e1;
     border-radius: 6px;
     background: #ffffff;
-    padding: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 12px;
+    padding: 6px;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 
-.sim-a4-schematic-box img {
+.sim-a4-schematic-box.is-full-page img {
     max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
     object-fit: contain;
     display: block;
 }
 
-.sim-a4-sheet.is-portrait .sim-a4-schematic-box img {
-    max-height: 142mm;
-}
-
-.sim-a4-sheet.is-landscape .sim-a4-schematic-box img {
-    max-height: 108mm;
-}
-
+/* Tablas técnicas de Hoja 2 */
 .sim-a4-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 10px;
+    font-size: 9.2px;
+    color: #0f172a;
+}
+
+.sim-a4-table thead {
+    display: table-header-group;
 }
 
 .sim-a4-table th {
-    background: #f1f5f9;
-    color: #1e293b;
-    font-weight: 800;
-    text-transform: uppercase;
-    padding: 6px 8px;
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 700;
     text-align: left;
-    border-top: 1.5px solid #94a3b8;
-    border-bottom: 1.5px solid #94a3b8;
+    padding: 5px 6px;
+    border: 1px solid #0f172a;
+    font-size: 9px;
 }
 
 .sim-a4-table td {
-    padding: 5.5px 8px;
-    border-bottom: 1px solid #e2e8f0;
-    color: #1e293b;
-    vertical-align: top;
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    vertical-align: middle;
+    line-height: 1.28;
 }
 
+.sim-a4-table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+
+.sim-borne-table tr.sim-borne-group-start td {
+    border-top: 1.6px solid #64748b;
+}
+
+.sim-borne-comp-cell {
+    background: #f8fafc;
+    vertical-align: top !important;
+}
+
+/* Badges Entrada / Salida */
+.sim-borne-badge {
+    display: inline-block;
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    font-size: 8px;
+    font-weight: 800;
+}
+
+.sim-borne-badge.is-in {
+    background: #dbeafe;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+}
+
+.sim-borne-badge.is-out {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+}
+
+.sim-borne-badge.is-pe {
+    background: #fef9c3;
+    color: #a16207;
+    border: 1px solid #fde047;
+}
+
+.sim-wire-dest-chip {
+    display: inline-block;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin: 1px 2px 1px 0;
+    font-size: 8.6px;
+    color: #0f172a;
+}
+
+/* Pie de página de cada hoja */
 .sim-a4-footer {
-    margin-top: 16px;
-    padding-top: 8px;
+    margin-top: auto;
+    padding-top: 6px;
     border-top: 1px solid #cbd5e1;
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    font-size: 9.5px;
+    font-size: 8.5px;
     color: #64748b;
+    flex-shrink: 0;
 }
 
 @media (max-width: 899px) {
     .sim-pdf-stage {
-        padding: 12px 8px 30px 8px;
+        padding: 10px;
         justify-content: flex-start;
-    }
-
-    .sim-a4-sheet {
-        transform: none !important;
     }
 }
 
 @media print {
     body * {
-        visibility: hidden !important;
+        visibility: hidden;
     }
-    #hojaA4Simulador,
-    #hojaA4Simulador * {
-        visibility: visible !important;
+
+    #modalVistaPreviaSim,
+    #modalVistaPreviaSim * {
+        visibility: visible;
     }
-    #marcaAguaPDF {
+
+    #modalVistaPreviaSim {
+        position: static;
+        background: #ffffff;
+        overflow: visible;
+    }
+
+    .sim-pdf-topbar,
+    .sim-pdf-watermark {
         display: none !important;
     }
-    #hojaA4Simulador {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
-        margin: 0 !important;
-        box-shadow: none !important;
+
+    .sim-pdf-stage {
+        padding: 0;
+        overflow: visible;
+        background: #ffffff;
+    }
+
+    .sim-a4-sheet {
+        zoom: 1 !important;
         transform: none !important;
+    }
+
+    .sim-a4-sheet #contenidoHojaA4Sim {
+        gap: 0 !important;
+    }
+
+    .sim-a4-page {
+        box-shadow: none !important;
+        margin: 0 !important;
     }
 }
