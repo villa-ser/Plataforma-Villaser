@@ -391,6 +391,16 @@ function guardarConfigGabinete() {
     mostrarToast('Gabinete Actualizado', `${estadoGabinete.nombre} (${nuevasFilas}×${nuevosModulos}M)`);
 }
 
+function togglePanelPrecargaTopo() {
+    const panel = document.getElementById('panelPrecargaTopo');
+    if (!panel) return;
+    const estabaOculto = panel.classList.contains('is-collapsed-mobile');
+    panel.classList.toggle('is-collapsed-mobile');
+    if (estabaOculto) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
 function aplicarPlantillaTopografico(tipo) {
     if (tipo === 'mono_12') {
         estadoGabinete = {
@@ -458,6 +468,9 @@ function aplicarPlantillaTopografico(tipo) {
     } else {
         estadoGabinete.filas = Array.from({ length: estadoGabinete.filasCount }, () => []);
     }
+
+    const panel = document.getElementById('panelPrecargaTopo');
+    if (panel) panel.classList.add('is-collapsed-mobile');
 
     guardarEstadoLocal(true);
     renderizarTodoTopografico();
@@ -894,6 +907,11 @@ function renderizarTodoTopografico() {
     document.getElementById('ui-stat-capacidad').innerText = `${capTotal} M (${cantFilas}×${capFila})`;
     document.getElementById('ui-stat-ocupados').innerText = `${ocupadosTotal} M (${pctOcupado}%)`;
 
+    const mobileGabRes = document.getElementById('ui-mobile-gab-resumen');
+    if (mobileGabRes) {
+        mobileGabRes.innerText = `${estadoGabinete.nombre} • ${ocupadosTotal}/${capTotal} M • ${pctReserva}% res.`;
+    }
+
     const elReserva = document.getElementById('ui-stat-reserva');
     const reservaTxt = libresTotal < 0
         ? `${libresTotal} M (Excedido)`
@@ -968,8 +986,8 @@ function renderizarTodoTopografico() {
     const svgHTML = generarSVGTopografico();
     document.getElementById('contenedorSvgPantalla').innerHTML = svgHTML;
     actualizarVistaPreviaPDF(svgHTML);
-            }
-
+        }
+    
 // ==========================================================================
 // MOTOR VECTORIAL PARAMÉTRICO SVG (FRENTE MUERTO + BORNES IRAM + PEINES)
 // ==========================================================================
@@ -1407,9 +1425,13 @@ function generarPDF() {
     const sugerido = document.getElementById('cliNombre').value.trim().replace(/\s+/g, '_') || 'Cliente';
     const sufijo = Math.floor(Math.random() * 9000) + 1000;
     document.getElementById('nombreArchivoPDF').value = `Esquema_Topografico_${sugerido}_${sufijo}`;
-    document.getElementById('modalDescargarPDF').classList.remove('oculto');
+    const modalPdf = document.getElementById('modalDescargarPDF');
+    if (modalPdf) {
+        modalPdf.style.zIndex = '10025';
+        modalPdf.classList.remove('oculto');
+    }
 }
-
+    
 function cerrarModalPDF() {
     document.getElementById('modalDescargarPDF').classList.add('oculto');
     const btn = document.getElementById('btnConfirmarDescargaPDF');
