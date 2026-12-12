@@ -373,16 +373,6 @@ function establecerModoEdicionPerfil(activo) {
     }
 }
 
-function manejarBotonPerfil() {
-    if (!editandoPerfil) {
-        establecerModoEdicionPerfil(true);
-        const inputNombre = document.getElementById('confNombre');
-        if (inputNombre) inputNombre.focus();
-    } else {
-        guardarConfiguracion();
-    }
-}
-
 async function abrirConfiguracion() {
     document.getElementById('modalConfig').classList.remove('oculto');
     document.getElementById('userDropdown').classList.add('oculto');
