@@ -1,4 +1,4 @@
-const CACHE_NAME = 'villaser-cache-v58';
+const CACHE_NAME = 'villaser-cache-v59';
 
 const urlsToCache = [
     './',
