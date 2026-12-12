@@ -81,6 +81,9 @@
             </button>
 
             <!-- Botones completos en PC -->
+            <button type="button" class="sim-tool-chip desktop-only" onclick="abrirVistaPreviaPDF()" title="Vista Previa Hoja A4 y Descarga PDF">
+                <i class="fa-solid fa-file-pdf" style="color: var(--error-red);"></i> <span>Vista Previa A4</span>
+            </button>
             <button type="button" class="sim-tool-chip desktop-only" onclick="abrirModalPlantillas()" title="Esquemas Base">
                 <i class="fa-solid fa-layer-group"></i> <span>Ejemplos</span>
             </button>
@@ -100,6 +103,9 @@
                     <i class="fa-solid fa-ellipsis-vertical"></i>
                 </button>
                 <div id="mobileMoreDropdown" class="sim-more-dropdown oculto">
+                    <button type="button" onclick="cerrarMenuProyectoMovil(); abrirVistaPreviaPDF();">
+                        <i class="fa-solid fa-file-pdf" style="color: var(--error-red);"></i> Vista Previa PDF A4
+                    </button>
                     <button type="button" onclick="cerrarMenuProyectoMovil(); abrirModalPlantillas();">
                         <i class="fa-solid fa-layer-group"></i> Ejemplos Base
                     </button>
@@ -115,6 +121,7 @@
                 </div>
             </div>
         </div>
+        
     </header>
 
     <!-- ALERTA DE CORTOCIRCUITO / FALLA EN VIVO -->
@@ -359,7 +366,57 @@
             <div class="toast-msg" id="toastSimMsg">Acción completada</div>
         </div>
     </div>
-    
+
+        <!-- MODAL FULLSCREEN: VISTA PREVIA HOJA A4 / EXPORTACIÓN PDF -->
+    <div id="modalVistaPreviaSim" class="sim-pdf-modal oculto">
+        <div class="sim-pdf-topbar">
+            <div class="sim-pdf-topbar-left">
+                <button type="button" class="sim-pdf-btn" onclick="cerrarVistaPreviaPDF()">
+                    <i class="fa-solid fa-arrow-left"></i> <span>Volver</span>
+                </button>
+                <span class="sim-pdf-doc-title" id="pdfModalHeaderTitle">Vista Previa A4</span>
+            </div>
+
+            <div class="sim-pdf-topbar-center desktop-only">
+                <button type="button" id="btnPdfOrientPortrait" class="sim-pdf-btn active" onclick="cambiarOrientacionA4('portrait')" title="Hoja A4 Vertical">
+                    <i class="fa-solid fa-file"></i> Vertical
+                </button>
+                <button type="button" id="btnPdfOrientLandscape" class="sim-pdf-btn" onclick="cambiarOrientacionA4('landscape')" title="Hoja A4 Horizontal">
+                    <i class="fa-solid fa-file-image"></i> Horizontal
+                </button>
+                <div class="sim-pdf-zoom-box">
+                    <button type="button" onclick="ajustarZoomVistaPreviaA4(-0.1)" title="Alejar hoja"><i class="fa-solid fa-minus"></i></button>
+                    <span id="lblZoomPdfA4">90%</span>
+                    <button type="button" onclick="ajustarZoomVistaPreviaA4(0.1)" title="Acercar hoja"><i class="fa-solid fa-plus"></i></button>
+                </div>
+            </div>
+
+            <div class="sim-pdf-topbar-right">
+                <button type="button" class="sim-pdf-btn desktop-only" onclick="imprimirHojaA4Sim()" title="Imprimir plano A4">
+                    <i class="fa-solid fa-print"></i> <span>Imprimir</span>
+                </button>
+                <button type="button" id="btnDescargarPdfSim" class="sim-pdf-btn danger" onclick="generarPDFSimulador()">
+                    <i class="fa-solid fa-file-pdf"></i> <span>Descargar PDF</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="sim-pdf-stage" id="simPdfStage">
+            <div id="hojaA4Simulador" class="pdf-container sim-a4-sheet is-portrait">
+                <!-- SELLO DE AGUA DINÁMICO (Se oculta automáticamente al descargar el PDF) -->
+                <div id="marcaAguaPDF" class="sim-pdf-watermark">
+                    <img src="../img/negro1024.png" alt="Villaser" onerror="this.style.display='none'">
+                    <div class="sim-pdf-watermark-text">PLATAFORMA<br>VILLASER</div>
+                </div>
+
+                <!-- CONTENIDO DINÁMICO DE LA HOJA A4 -->
+                <div id="contenidoHojaA4Sim"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIBRERÍA EXPORTACIÓN PDF A4 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
     <!-- FIREBASE SDKs -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -368,7 +425,8 @@
 
     <script src="../firebase-config.js"></script>
     <script src="../global.js"></script>
-    <script src="./libreria-iec.js?v=4"></script>
-    <script src="./script.js?v=4"></script>
+    <script src="./libreria-iec.js?v=5"></script>
+    <script src="./script.js?v=5"></script>
+    <script src="./reporte-a4.js?v=5"></script>
 </body>
 </html>
