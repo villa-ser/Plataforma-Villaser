@@ -1543,7 +1543,7 @@ body.sim-body.is-exporting-pdf {
     display: none !important;
 }
 
-/* Cada hoja A4 individual */
+/* Cada hoja A4 individual (Hoja 1 Esquema + Hojas 2..N Planillas) */
 .sim-a4-page {
     position: relative;
     background: #ffffff;
@@ -1552,8 +1552,19 @@ body.sim-body.is-exporting-pdf {
     padding: 11mm 12mm;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.sim-a4-page:not(:last-child) {
+    page-break-after: always;
+    break-after: page;
+}
+
+.sim-a4-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
 }
 
 .sim-a4-sheet.is-exporting-pdf .sim-a4-page {
@@ -1563,35 +1574,21 @@ body.sim-body.is-exporting-pdf {
 /* Dimensiones exactas A4 Vertical */
 .sim-a4-sheet.is-portrait .sim-a4-page {
     width: 210mm;
-}
-
-.sim-a4-sheet.is-portrait .sim-a4-page.sheet-page-1 {
     height: 297mm;
-    overflow: hidden;
-    page-break-after: always;
-    break-after: page;
 }
 
-.sim-a4-sheet.is-portrait .sim-a4-page.sheet-page-2 {
-    min-height: 297mm;
-    height: auto;
+.sim-a4-sheet.is-portrait.is-exporting-pdf .sim-a4-page {
+    height: 296.8mm;
 }
 
 /* Dimensiones exactas A4 Horizontal */
 .sim-a4-sheet.is-landscape .sim-a4-page {
     width: 297mm;
-}
-
-.sim-a4-sheet.is-landscape .sim-a4-page.sheet-page-1 {
     height: 210mm;
-    overflow: hidden;
-    page-break-after: always;
-    break-after: page;
 }
 
-.sim-a4-sheet.is-landscape .sim-a4-page.sheet-page-2 {
-    min-height: 210mm;
-    height: auto;
+.sim-a4-sheet.is-landscape.is-exporting-pdf .sim-a4-page {
+    height: 209.8mm;
 }
 
 /* Sello de agua centrado por hoja */
@@ -1717,7 +1714,7 @@ body.sim-body.is-exporting-pdf {
     display: block;
 }
 
-/* Tablas técnicas de Hoja 2 */
+/* Tablas técnicas de Hojas 2..N */
 .sim-a4-table {
     width: 100%;
     border-collapse: collapse;
@@ -1822,7 +1819,7 @@ body.sim-body.is-exporting-pdf {
         height: auto !important;
         overflow: visible !important;
     }
-    
+
     body * {
         visibility: hidden;
     }
