@@ -134,19 +134,32 @@
     <!-- WORKSPACE PRINCIPAL -->
     <main class="sim-workspace" id="simWorkspace">
 
-        <!-- COLUMNA IZQUIERDA: LIBRERÍA DE SÍMBOLOS IEC -->
+        <!-- FONDO TÁCTIL PARA CERRAR PALETA EN MÓVIL (ESTILO SIMULRELAY) -->
+        <div id="simPaletteBackdrop" class="sim-palette-backdrop mobile-only" onclick="cerrarPaletaMovil()"></div>
+
+        <!-- COLUMNA IZQUIERDA: LIBRERÍA DE SÍMBOLOS IEC (DESPLEGABLES + BUSCADOR) -->
         <aside class="sim-sidebar-left" id="panelLibreria">
             <div class="sim-panel-header">
                 <span><i class="fa-solid fa-shapes corp-accent-color"></i> Símbolos IEC 60617</span>
-                <button type="button" class="mobile-only sim-close-mini" onclick="toggleModoEdicionMovil()">
+                <button type="button" class="mobile-only sim-close-mini" onclick="cerrarPaletaMovil()" title="Cerrar">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
             <div class="sim-search-wrap">
-                <input type="text" id="buscadorSimbolos" class="corp-input" placeholder="Buscar (contactor, térmico, TON, motor)..." oninput="filtrarPaletaSimbolos(this.value)">
+                <div class="sim-search-box">
+                    <i class="fa-solid fa-magnifying-glass sim-search-icon"></i>
+                    <input type="text" id="buscadorSimbolos" class="corp-input"
+                           placeholder="Buscar símbolo (contactor, tanque, TON)..."
+                           oninput="filtrarPaletaSimbolos(this.value)">
+                    <button type="button" id="btnLimpiarBuscadorSim" class="sim-search-clear oculto"
+                            onclick="limpiarBuscadorSimbolos()" title="Limpiar búsqueda">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
             </div>
             <div id="contenedorPaletaIEC" class="sim-palette-scroll"></div>
         </aside>
+        
 
         <!-- COLUMNA CENTRAL: LIENZO INTERACTIVO CANVAS 2D -->
         <section class="sim-canvas-stage" id="canvasStage">
