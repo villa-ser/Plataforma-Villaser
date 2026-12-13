@@ -692,6 +692,8 @@ function imprimirHojaA4Sim() {
 }
 
 async function generarPDFSimulador() {
+    const modal = document.getElementById('modalVistaPreviaSim');
+    const stage = modal ? modal.querySelector('.sim-pdf-stage') : null;
     const contenedor = document.getElementById('hojaA4Simulador');
     const marcas = document.querySelectorAll('.sim-pdf-watermark');
     const btn = document.getElementById('btnDescargarPdfSim');
@@ -711,22 +713,46 @@ async function generarPDFSimulador() {
     const htmlOriginalBtn = btn ? btn.innerHTML : '';
     const zoomPrev = contenedor.style.zoom;
     const transformPrev = contenedor.style.transform;
+    const stageScrollPrev = stage ? stage.scrollTop : 0;
+    const winScrollXPrev = window.scrollX || 0;
+    const winScrollYPrev = window.scrollY || 0;
 
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Generando 2 Hojas...</span>';
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Generando PDF...</span>';
     }
 
     marcas.forEach(m => { m.style.display = 'none'; });
+    document.body.classList.add('is-exporting-pdf');
+    if (modal) modal.classList.add('is-exporting-pdf');
     contenedor.classList.add('is-exporting-pdf');
     contenedor.style.zoom = '1';
     contenedor.style.transform = 'none';
+
+    if (stage) stage.scrollTop = 0;
+    window.scrollTo(0, 0);
+
+    // Esperar un frame para recalcular el alto completo sin recortes de viewport
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
+    const anchoExport = Math.ceil(contenedor.scrollWidth);
+    const altoExport = Math.ceil(contenedor.scrollHeight);
 
     const opt = {
         margin: 0,
         filename: nombreArchivo,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        html2canvas: {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            scrollX: 0,
+            scrollY: 0,
+            width: anchoExport,
+            height: altoExport,
+            windowWidth: anchoExport,
+            windowHeight: altoExport
+        },
         jsPDF: {
             unit: 'mm',
             format: 'a4',
@@ -740,21 +766,25 @@ async function generarPDFSimulador() {
 
     try {
         await html2pdf().set(opt).from(contenedor).save();
-        mostrarToastSim('PDF Generado', `Se descargó "${nombreArchivo}" en 2 hojas A4.`);
+        mostrarToastSim('PDF Generado', `Se descargó "${nombreArchivo}" correctamente.`);
     } catch (err) {
         console.error('Error generando PDF A4:', err);
         mostrarToastSim('Error PDF', 'No se pudo generar el archivo PDF.');
     } finally {
         marcas.forEach(m => { m.style.display = 'flex'; });
+        document.body.classList.remove('is-exporting-pdf');
+        if (modal) modal.classList.remove('is-exporting-pdf');
         contenedor.classList.remove('is-exporting-pdf');
         contenedor.style.zoom = zoomPrev;
         contenedor.style.transform = transformPrev;
+        if (stage) stage.scrollTop = stageScrollPrev;
+        window.scrollTo(winScrollXPrev, winScrollYPrev);
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = htmlOriginalBtn;
         }
     }
-}
+            }
 
 function escaparHtmlPdf(str) {
     return String(str ?? '')
