@@ -1354,7 +1354,151 @@ const IEC_CATALOGO = {
         },
         draw(ctx, c, st, sim) {
             dibujarMotor3F6BCompleto(ctx, c, st, sim);
+        },
+            // --- 8. TANQUES Y CONTROL DE NIVEL ---
+    TANQUE_ELEVADO: {
+        categoria: 'Tanques',
+        nombre: 'Tanque Elevado / Superior (Nivel)',
+        keywords: 'tanque elevado agua superior flotante boya nivel bomba llenado',
+        prefijo: 'B',
+        defaultTag: 'B1',
+        interactive: 'TOGGLE',
+        defaultClosed: false, // false = nivel bajo (11-12 cerrado, pide agua) | true = lleno (11-14 cerrado)
+        pins: [
+            { id: '11', label: '11', dx: 0,   dy: -40 },
+            { id: '12', label: '12', dx: -20, dy: 40 },
+            { id: '14', label: '14', dx: 20,  dy: 40 }
+        ],
+        links: (c) => (c.closed ? [['11', '14']] : [['11', '12']]),
+        draw(ctx, c, st) {
+            const lleno = Boolean(c.closed);
+            const col = lleno ? '#06b6d4' : st.stroke;
+
+            // Recipiente tanque elevado
+            ctx.strokeStyle = st.stroke;
+            ctx.strokeRect(-22, -16, 44, 30);
+
+            // Nivel de agua interior
+            ctx.fillStyle = lleno ? 'rgba(6, 182, 212, 0.35)' : 'rgba(6, 182, 212, 0.14)';
+            const hAgua = lleno ? 22 : 8;
+            ctx.fillRect(-20, 13 - hAgua, 40, hAgua);
+
+            // Boya interna
+            ctx.fillStyle = lleno ? '#22c55e' : '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(10, lleno ? -6 : 6, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bornes 11 (arriba), 12 (izquierda abajo), 14 (derecha abajo)
+            ctx.strokeStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(0, -40); ctx.lineTo(0, -16);
+            ctx.moveTo(-20, 40); ctx.lineTo(-20, 14);
+            ctx.moveTo(20, 40); ctx.lineTo(20, 14);
+            ctx.stroke();
+
+            // Indicador estado nivel
+            ctx.fillStyle = lleno ? '#06b6d4' : st.text;
+            ctx.font = 'bold 7.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(lleno ? 'MAX' : 'MIN', -5, -4);
         }
+    },
+    TANQUE_CISTERNA: {
+        categoria: 'Tanques',
+        nombre: 'Tanque Cisterna / Inferior (Nivel)',
+        keywords: 'cisterna tanque inferior agua pozo reserva flotante nivel',
+        prefijo: 'B',
+        defaultTag: 'B2',
+        interactive: 'TOGGLE',
+        defaultClosed: true, // true = cisterna con agua (11-14 cerrado habilita marcha) | false = vacía (11-12)
+        pins: [
+            { id: '11', label: '11', dx: 0,   dy: -40 },
+            { id: '12', label: '12', dx: -20, dy: 40 },
+            { id: '14', label: '14', dx: 20,  dy: 40 }
+        ],
+        links: (c) => (c.closed ? [['11', '14']] : [['11', '12']]),
+        draw(ctx, c, st) {
+            const conAgua = Boolean(c.closed);
+            const col = conAgua ? '#22c55e' : '#ef4444';
+
+            // Recipiente cisterna abierto arriba
+            ctx.strokeStyle = st.stroke;
+            ctx.beginPath();
+            ctx.moveTo(-22, -16);
+            ctx.lineTo(-22, 14);
+            ctx.lineTo(22, 14);
+            ctx.lineTo(22, -16);
+            ctx.stroke();
+
+            // Nivel de agua
+            ctx.fillStyle = conAgua ? 'rgba(59, 130, 246, 0.35)' : 'rgba(239, 68, 68, 0.16)';
+            const hAgua = conAgua ? 21 : 6;
+            ctx.fillRect(-20, 13 - hAgua, 40, hAgua);
+
+            // Flotante cisterna
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(10, conAgua ? -5 : 7, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bornes 11, 12, 14
+            ctx.strokeStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(0, -40); ctx.lineTo(0, -10);
+            ctx.moveTo(-20, 40); ctx.lineTo(-20, 14);
+            ctx.moveTo(20, 40); ctx.lineTo(20, 14);
+            ctx.stroke();
+
+            ctx.fillStyle = conAgua ? '#3b82f6' : '#ef4444';
+            ctx.font = 'bold 7.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(conAgua ? 'OK' : 'VACÍO', -5, -2);
+        }
+    },
+    BOYA_NIVEL: {
+        categoria: 'Tanques',
+        nombre: 'Flotante / Boya de Nivel (11-12/14)',
+        keywords: 'boya flotante pera nivel automatico tanque interruptor',
+        prefijo: 'SL',
+        defaultTag: 'SL1',
+        interactive: 'TOGGLE',
+        defaultClosed: false,
+        pins: [
+            { id: '11', label: '11', dx: 0,   dy: -40 },
+            { id: '12', label: '12', dx: -20, dy: 40 },
+            { id: '14', label: '14', dx: 20,  dy: 40 }
+        ],
+        links: (c) => (c.closed ? [['11', '14']] : [['11', '12']]),
+        draw(ctx, c, st) {
+            const on = Boolean(c.closed);
+            ctx.strokeStyle = on ? '#22c55e' : st.stroke;
+
+            // Contacto conmutado 11 - 12 / 14
+            ctx.beginPath();
+            ctx.moveTo(0, -40); ctx.lineTo(0, -14);
+            ctx.moveTo(-20, 40); ctx.lineTo(-20, 14); ctx.lineTo(-10, 14);
+            ctx.moveTo(20, 40); ctx.lineTo(20, 14);
+            ctx.moveTo(0, -14);
+            if (on) ctx.lineTo(20, 14);
+            else ctx.lineTo(-14, 14);
+            ctx.stroke();
+
+            // Enlace mecánico + Boya flotante IEC
+            ctx.save();
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(-4, 0); ctx.lineTo(-15, 0);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = on ? 'rgba(6, 182, 212, 0.35)' : 'transparent';
+            ctx.beginPath();
+            ctx.arc(-19, on ? -3 : 3, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+        
     }
     
 };
