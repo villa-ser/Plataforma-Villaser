@@ -1393,7 +1393,12 @@ function inicializarEventosCanvas() {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
 
         if (e.key === 'F5') { e.preventDefault(); toggleSimulacion(); }
-        if (e.key === 'Escape') { estadoSim.wireDraft = null; setHerramienta('SELECT'); }
+                if (e.key === 'Escape') {
+            estadoSim.wireDraft = null;
+            cerrarPaletaMovil();
+            setHerramienta('SELECT');
+                }
+        
         if (e.key.toLowerCase() === 'w' && !estadoSim.simulating) setHerramienta('WIRE');
         if (e.key.toLowerCase() === 'r' && !estadoSim.simulating) rotarSeleccion();
         if (e.key === 'Tab' && estadoSim.wireDraft) {
