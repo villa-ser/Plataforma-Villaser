@@ -63,7 +63,9 @@ const estadoSim = {
 
     tool: 'SELECT', // 'SELECT' | 'WIRE' | 'PLACE'
     placingType: null,
+    expandedCategories: new Set(),
     selected: null, // { kind: 'COMP' | 'WIRE' | 'CROSSING', ... }
+    
     components: [],
     wires: [],
     undoStack: [],
@@ -235,66 +237,149 @@ function restaurarEstadoLocalSim() {
 // ==========================================================================
 // 2. PALETA DE SÍMBOLOS IEC, MENÚ MÓVIL Y CONTROLES DE VELOCIDAD
 // ==========================================================================
+const ICONOS_CATEGORIA_IEC = {
+    'Alimentación': 'fa-plug-circle-bolt',
+    'Conversión y Trafos': 'fa-right-left',
+    'Protecciones': 'fa-shield-halved',
+    'Contactores y Relés': 'fa-toggle-on',
+    'Bobinas y Timers': 'fa-clock-rotate-left',
+    'Mando y Sensores': 'fa-hand-pointer',
+    'Cargas y Pilotos': 'fa-fan',
+    'Tanques': 'fa-water'
+};
+
+function toggleCategoriaPaleta(categoria) {
+    if (estadoSim.expandedCategories.has(categoria)) {
+        estadoSim.expandedCategories.delete(categoria);
+    } else {
+        estadoSim.expandedCategories.add(categoria);
+    }
+    renderizarPaletaSimbolos(document.getElementById('buscadorSimbolos')?.value || '');
+}
+
+function limpiarBuscadorSimbolos() {
+    const input = document.getElementById('buscadorSimbolos');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    renderizarPaletaSimbolos('');
+}
+
+function cerrarPaletaMovil() {
+    document.body.classList.remove('mobile-edit-open');
+    document.getElementById('btnMobileEditToggle')?.classList.remove('active');
+}
+
 function renderizarPaletaSimbolos(filtro = '') {
     const cont = document.getElementById('contenedorPaletaIEC');
     if (!cont || typeof IEC_CATALOGO === 'undefined') return;
     cont.innerHTML = '';
 
     const q = filtro.trim().toLowerCase();
+    const btnClear = document.getElementById('btnLimpiarBuscadorSim');
+    if (btnClear) btnClear.classList.toggle('oculto', q.length === 0);
+
     const porCat = {};
 
     Object.entries(IEC_CATALOGO).forEach(([type, def]) => {
-        if (q && !def.nombre.toLowerCase().includes(q) && !def.categoria.toLowerCase().includes(q)) return;
+        const textoBusqueda = `${def.nombre} ${def.categoria} ${def.prefijo || ''} ${def.keywords || ''}`.toLowerCase();
+        if (q && !textoBusqueda.includes(q)) return;
         if (!porCat[def.categoria]) porCat[def.categoria] = [];
         porCat[def.categoria].push({ type, def });
     });
 
-    Object.entries(porCat).forEach(([cat, items]) => {
-        const sec = document.createElement('div');
-        sec.innerHTML = `<div class="sim-cat-title">${cat}</div>`;
-        const grid = document.createElement('div');
-        grid.className = 'sim-cat-grid';
+    const categorias = Object.entries(porCat);
 
-        items.forEach(({ type, def }) => {
-            const card = document.createElement('button');
-            card.type = 'button';
-            card.className = `sim-sym-card ${estadoSim.tool === 'PLACE' && estadoSim.placingType === type ? 'active' : ''}`;
-            card.innerHTML = `<canvas width="64" height="64"></canvas><span>${def.nombre}</span>`;
-            card.onclick = () => {
-                if (estadoSim.simulating) toggleSimulacion();
-                estadoSim.tool = 'PLACE';
-                estadoSim.placingType = type;
-                actualizarBotonesHerramienta();
-                renderizarPaletaSimbolos(document.getElementById('buscadorSimbolos')?.value || '');
-                if (window.innerWidth < 900) {
-                    document.body.classList.remove('mobile-edit-open');
-                    mostrarToastSim('Insertar Símbolo', `Tocá en el plano para ubicar: ${def.nombre}`);
-                }
-                actualizarHudAyuda(`Tocá en el lienzo para insertar: ${def.nombre}`);
-            };
+    if (categorias.length === 0) {
+        cont.innerHTML = `
+            <p class="sim-empty-hint" style="text-align:center; padding:18px 10px;">
+                No se encontraron elementos para <b>"${filtro}"</b>.
+            </p>`;
+        return;
+    }
 
-            const mini = card.querySelector('canvas').getContext('2d');
-            mini.translate(32, 36);
-            mini.scale(0.46, 0.46);
-            mini.lineWidth = 2.4;
-            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-            def.draw(mini, {
-                tag: def.defaultTag,
-                voltage: def.defaultVoltage,
-                voltageIn: def.defaultVoltageIn,
-                voltageOut: def.defaultVoltageOut,
-                closed: def.defaultClosed ?? true,
-                color: def.defaultColor
-            }, {
-                stroke: isLight ? '#0f172a' : '#e4e6eb',
-                text: isLight ? '#0f172a' : '#e4e6eb'
-            }, null);
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
 
-            grid.appendChild(card);
-        });
+    categorias.forEach(([cat, items]) => {
+        // Si hay texto en el buscador, desplegar automáticamente las categorías coincidentes
+        const estaAbierta = q.length > 0 || estadoSim.expandedCategories.has(cat);
+        const iconCat = ICONOS_CATEGORIA_IEC[cat] || 'fa-folder-open';
 
-        sec.appendChild(grid);
-        cont.appendChild(sec);
+        const acc = document.createElement('div');
+        acc.className = `sim-cat-accordion ${estaAbierta ? 'is-open' : ''}`;
+
+        const header = document.createElement('button');
+        header.type = 'button';
+        header.className = 'sim-cat-header';
+        header.innerHTML = `
+            <span class="sim-cat-header-left">
+                <i class="fa-solid ${iconCat}"></i>
+                <span>${cat}</span>
+            </span>
+            <span class="sim-cat-header-right">
+                <span class="sim-cat-count">${items.length}</span>
+                <i class="fa-solid fa-chevron-down sim-cat-chevron"></i>
+            </span>
+        `;
+        header.onclick = () => toggleCategoriaPaleta(cat);
+        acc.appendChild(header);
+
+        if (estaAbierta) {
+            const list = document.createElement('div');
+            list.className = 'sim-cat-list';
+
+            items.forEach(({ type, def }) => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                const esActivo = estadoSim.tool === 'PLACE' && estadoSim.placingType === type;
+                row.className = `sim-sym-row ${esActivo ? 'active' : ''}`;
+                row.innerHTML = `
+                    <div class="sim-sym-thumb">
+                        <canvas width="64" height="64"></canvas>
+                    </div>
+                    <div class="sim-sym-info">
+                        <span class="sim-sym-name">${def.nombre}</span>
+                        <span class="sim-sym-meta">Designador: ${def.prefijo || '-'} • Tocar para insertar</span>
+                    </div>
+                `;
+
+                row.onclick = () => {
+                    if (estadoSim.simulating) toggleSimulacion();
+                    estadoSim.tool = 'PLACE';
+                    estadoSim.placingType = type;
+                    actualizarBotonesHerramienta();
+                    renderizarPaletaSimbolos(document.getElementById('buscadorSimbolos')?.value || '');
+                    if (window.innerWidth < 900) {
+                        cerrarPaletaMovil();
+                        mostrarToastSim('Insertar Símbolo', `Tocá en el plano para ubicar: ${def.nombre}`);
+                    }
+                    actualizarHudAyuda(`Tocá en el lienzo para insertar: ${def.nombre}`);
+                };
+
+                const mini = row.querySelector('canvas').getContext('2d');
+                mini.translate(32, 36);
+                mini.scale(0.46, 0.46);
+                mini.lineWidth = 2.4;
+                def.draw(mini, {
+                    tag: def.defaultTag,
+                    voltage: def.defaultVoltage,
+                    voltageIn: def.defaultVoltageIn,
+                    voltageOut: def.defaultVoltageOut,
+                    closed: def.defaultClosed ?? true,
+                    color: def.defaultColor
+                }, {
+                    stroke: isLight ? '#0f172a' : '#e4e6eb',
+                    text: isLight ? '#0f172a' : '#e4e6eb'
+                }, null);
+
+                list.appendChild(row);
+            });
+
+            acc.appendChild(list);
+        }
+
+        cont.appendChild(acc);
     });
 }
 
@@ -308,7 +393,8 @@ function togglePanelIzquierdo() {
 
 function toggleModoEdicionMovil() {
     cerrarMenuProyectoMovil();
-    document.body.classList.toggle('mobile-edit-open');
+    const abierto = document.body.classList.toggle('mobile-edit-open');
+    document.getElementById('btnMobileEditToggle')?.classList.toggle('active', abierto);
 }
 
 function toggleMenuProyectoMovil(e) {
