@@ -1315,7 +1315,7 @@ const IEC_CATALOGO = {
             dibujarMotor3FCompleto(ctx, c, st, sim);
         }
     },
-    MOTOR_3F_6B: {
+        MOTOR_3F_6B: {
         categoria: 'Cargas y Pilotos',
         nombre: 'Motor 3~ 6 Bornes (Y-Δ)',
         prefijo: 'M',
@@ -1354,8 +1354,10 @@ const IEC_CATALOGO = {
         },
         draw(ctx, c, st, sim) {
             dibujarMotor3F6BCompleto(ctx, c, st, sim);
-        },
-            // --- 8. TANQUES Y CONTROL DE NIVEL ---
+        }
+    },
+
+    // --- 8. TANQUES Y CONTROL DE NIVEL ---
     TANQUE_ELEVADO: {
         categoria: 'Tanques',
         nombre: 'Tanque Elevado / Superior (Nivel)',
@@ -1498,10 +1500,9 @@ const IEC_CATALOGO = {
             ctx.fill();
             ctx.stroke();
         }
-        
     }
-    
 };
+
 
 // ==========================================================================
 // HELPERS DE DIBUJO VECTORIAL IEC
