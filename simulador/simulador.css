@@ -583,9 +583,30 @@ body.sim-body {
         padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     }
 
+        .sim-palette-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(2px);
+        z-index: 58;
+        display: none;
+    }
+
+    body.mobile-edit-open .sim-palette-backdrop {
+        display: block;
+    }
+
     .sim-sidebar-left {
         position: fixed;
-        inset: 54px 0 calc(74px + env(safe-area-inset-bottom, 0px)) 0;
+        top: 60px;
+        left: 10px;
+        right: 10px;
+        bottom: auto;
+        max-width: 390px;
+        max-height: calc(100dvh - 146px - env(safe-area-inset-bottom, 0px));
+        border-radius: 14px;
+        border: 1px solid var(--ngc-neon);
+        box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
         z-index: 60;
         display: none;
     }
@@ -593,6 +614,7 @@ body.sim-body {
     body.mobile-edit-open .sim-sidebar-left {
         display: flex;
     }
+    
 
     .sim-close-mini {
         background: transparent;
