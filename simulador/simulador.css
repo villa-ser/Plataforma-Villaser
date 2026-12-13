@@ -1502,6 +1502,42 @@ body.sim-body {
     gap: 0 !important;
 }
 
+/* Liberar contenedores fijos/overflow durante la captura PDF para evitar recorte en Hoja 2 */
+body.sim-body.is-exporting-pdf {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+}
+
+.sim-pdf-modal.is-exporting-pdf {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+}
+
+.sim-pdf-modal.is-exporting-pdf .sim-pdf-topbar {
+    display: none !important;
+}
+
+.sim-pdf-modal.is-exporting-pdf .sim-pdf-stage {
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+    display: block !important;
+    background: #ffffff !important;
+}
+
+/* Evita desborde de 1px por redondeo entre Hoja 1 y Hoja 2 al exportar */
+.sim-a4-sheet.is-portrait.is-exporting-pdf .sim-a4-page.sheet-page-1 {
+    height: 296.8mm;
+}
+
+.sim-a4-sheet.is-landscape.is-exporting-pdf .sim-a4-page.sheet-page-1 {
+    height: 209.8mm;
+}
+
 /* Ocultar marca de agua heredada del contenedor padre (cada hoja tiene la suya) */
 #hojaA4Simulador > #marcaAguaPDF {
     display: none !important;
