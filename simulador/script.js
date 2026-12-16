@@ -74,9 +74,11 @@ const estadoSim = {
     pintarCableEmpalmado: true,
     editingCustomSlot: null,
     customWireColors: cargarColoresCustomSim(),
-    contactorAccordionTab: 'IDENT',
+        contactorAccordionTab: 'IDENT',
     releTermicoAccordionTab: 'IDENT',
     motorAccordionTab: 'IDENT',
+    bobinaAccordionTab: 'IDENT',
+    timerAccordionTab: 'IDENT',
 
     // Cámara, zoom y gestos táctiles
     camera: { x: 40, y: 20, zoom: 1 },
@@ -109,6 +111,8 @@ const estadoSim = {
         energizedTags: new Set(),
         activeConverters: new Set(),
         armatureTimers: {},
+        latchedCoilTags: new Set(),
+        prevCoilPowered: {},
         breakerClosedTags: new Set(),
         thermalTrippedTags: new Set(),
         thermalHeat: {},
@@ -119,9 +123,11 @@ const estadoSim = {
         motorTrippedTags: new Set(),
         timers: {},
         timerProgress: {},
+        timerVisualInfo: {},
         simElapsedMs: 0,
         eventLog: []
     }
+    
 };
 
         
@@ -559,7 +565,7 @@ function obtenerLimitesComponente(comp) {
     getWorldPins(comp).forEach(p => {
         const extraX = ((comp.type === 'CONTACTOR_3P' && p.id === 'A1') || (comp.type.startsWith('MOTOR_') && (p.id === 'T1' || p.id === 'T2'))) ? 14 : 6;
         minX = Math.min(minX, p.wx - extraX);
-        maxX = Math.max(maxX, p.wx + 6);
+        maxX = Math.max(maxX, p.wx + 8);
         minY = Math.min(minY, p.wy - 4);
         maxY = Math.max(maxY, p.wy + 4);
     });
@@ -655,6 +661,43 @@ function crearComponenteDesdeDefinicion(type, gx, gy) {
         nuevo.hasBrake = false;
         nuevo.mechanicalLoadPct = def.defaultMechanicalLoadPct ?? 85;
         nuevo.syncThermalRelay = true;
+        nuevo.showTagOnCanvas = true;
+        nuevo.showDetailsOnCanvas = false;
+    }
+
+    if (type === 'BOBINA_KM') {
+        nuevo.coilRole = def.coilRole || 'CONTACTOR';
+        nuevo.coilTech = def.coilTech || 'STD_ACDC';
+        nuevo.coilCurrentType = def.coilCurrentType || 'AC';
+        nuevo.coilVoltage = def.coilVoltage ?? 220;
+        nuevo.coilVoltageAlt = def.coilVoltageAlt ?? 110;
+        nuevo.coilFrequency = def.coilFrequency || '50/60';
+        nuevo.coilTerminals = def.coilTerminals || '2_BORNES';
+        nuevo.pickupPct = def.pickupPct ?? 80;
+        nuevo.dropoutPct = def.dropoutPct ?? 35;
+        nuevo.pullInMs = def.pullInMs ?? 40;
+        nuevo.holdingVaW = def.holdingVaW ?? 7.5;
+        nuevo.suppressorType = def.suppressorType || 'NINGUNO';
+        nuevo.coilFaultMode = def.coilFaultMode || 'OK';
+        nuevo.syncWithContactor = true;
+        nuevo.showTagOnCanvas = true;
+        nuevo.showDetailsOnCanvas = false;
+    }
+
+    if (type === 'BOBINA_TON' || type === 'BOBINA_TOF' || type === 'TEMPORIZADOR_MULTI') {
+        nuevo.timerMode = def.timerMode || (type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+        nuevo.timerTech = def.timerTech || 'ELECTRONICO';
+        nuevo.timeScale = def.timeScale || '0.1_30S';
+        nuevo.delayMs = def.defaultDelayMs ?? 3000;
+        nuevo.offDelayMs = def.defaultOffDelayMs ?? 3000;
+        nuevo.transitionMs = def.defaultTransitionMs ?? 50;
+        nuevo.resetBehavior = def.resetBehavior || 'INSTANT';
+        nuevo.coilCurrentType = def.coilCurrentType || 'AC';
+        nuevo.coilVoltage = def.coilVoltage ?? 220;
+        nuevo.timerContactConfig = def.timerContactConfig || '1NA_1NC';
+        nuevo.auxCurrentType = def.auxCurrentType || 'AC_DC';
+        nuevo.auxVoltageMax = def.auxVoltageMax ?? 250;
+        nuevo.showTimerPins = Boolean(def.showTimerPins);
         nuevo.showTagOnCanvas = true;
         nuevo.showDetailsOnCanvas = false;
     }
@@ -1510,7 +1553,7 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
         }
     }
 
-    // 2. Validar circuito de fuerza, bobina y auxiliares de cada dispositivo
+    // 2. Validar circuito de fuerza, bobinas, temporizadores y auxiliares de cada dispositivo
     for (const comp of estadoSim.components) {
         const pinMap = compPinKeys.get(comp.id) || {};
 
@@ -1528,14 +1571,10 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
 
                 if (pwrType === 'AC' && tieneDC) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para AC y reciben alimentación DC — Rearmar!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para AC y reciben alimentación DC — Rearmar!` };
                 }
                 if (pwrType === 'DC' && tieneAC) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para DC y reciben alimentación AC — Rearmar!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para DC y reciben alimentación AC — Rearmar!` };
                 }
             }
 
@@ -1544,9 +1583,7 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 if (!pinMap[pA] || !pinMap[pB]) continue;
                 const alimF = calcularAlimentacionEntrePines(pinMap[pA], pinMap[pB], netPotentials, netVoltages, netIs3Phase);
                 if (alimF.powered && alimF.voltage > pwrMaxV * 1.15) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Recibe ${alimF.voltage}V y soporta máx. ${pwrMaxV}V!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Fuerza): Recibe ${alimF.voltage}V y soporta máx. ${pwrMaxV}V!` };
                 }
             }
 
@@ -1567,22 +1604,16 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                         const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
 
                         if (auxType === 'AC' && tieneDC) {
-                            return {
-                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para AC y recibe DC!`
-                            };
+                            return { fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para AC y recibe DC!` };
                         }
                         if (auxType === 'DC' && tieneAC) {
-                            return {
-                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para DC y recibe AC!`
-                            };
+                            return { fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para DC y recibe AC!` };
                         }
                     }
 
                     const alimAux = calcularAlimentacionEntrePines(kTop, kBot, netPotentials, netVoltages, netIs3Phase);
                     if (alimAux.powered && alimAux.voltage > auxMaxV * 1.15) {
-                        return {
-                            fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Recibe ${alimAux.voltage}V y soporta máx. ${auxMaxV}V!`
-                        };
+                        return { fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Recibe ${alimAux.voltage}V y soporta máx. ${auxMaxV}V!` };
                     }
                 }
             }
@@ -1602,14 +1633,10 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
 
                 if (pwrType === 'AC' && tieneDC) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para AC y reciben alimentación DC — Arco eléctrico / Rearmar!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para AC y reciben alimentación DC — Arco eléctrico / Rearmar!` };
                 }
                 if (pwrType === 'DC' && tieneAC) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para DC y reciben alimentación AC — Rearmar!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Fuerza): Polos configurados para DC y reciben alimentación AC — Rearmar!` };
                 }
             }
 
@@ -1618,9 +1645,7 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 if (!pinMap[pA] || !pinMap[pB]) continue;
                 const alimF = calcularAlimentacionEntrePines(pinMap[pA], pinMap[pB], netPotentials, netVoltages, netIs3Phase);
                 if (alimF.powered && alimF.voltage > pwrMaxV * 1.15) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Fuerza): Recibe ${alimF.voltage}V y soporta máx. ${pwrMaxV}V!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Fuerza): Recibe ${alimF.voltage}V y soporta máx. ${pwrMaxV}V!` };
                 }
             }
 
@@ -1630,15 +1655,11 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                     const reqType = comp.coilCurrentType || 'AC';
                     const reqVolt = Number(comp.coilVoltage ?? 220);
 
-                    if (alimBob.type === 'MIXED' || alimBob.type !== reqType) {
-                        return {
-                            fault: `¡FALLA EN ${comp.tag} (Bobina): Configurada para ${reqType} (${reqVolt}V) y recibe entrada ${alimBob.type} (${alimBob.voltage}V) — Rearmar!`
-                        };
+                    if (alimBob.type === 'MIXED' || (reqType !== 'AC_DC' && alimBob.type !== reqType)) {
+                        return { fault: `¡FALLA EN ${comp.tag} (Bobina): Configurada para ${reqType} (${reqVolt}V) y recibe entrada ${alimBob.type} (${alimBob.voltage}V) — Rearmar!` };
                     }
                     if (alimBob.voltage > reqVolt * 1.15) {
-                        return {
-                            fault: `¡FALLA EN ${comp.tag} (Bobina): Recibe ${alimBob.voltage}V ${alimBob.type} y soporta ${reqVolt}V (Sobretensión / Quemada)!`
-                        };
+                        return { fault: `¡FALLA EN ${comp.tag} (Bobina): Recibe ${alimBob.voltage}V ${alimBob.type} y soporta ${reqVolt}V (Sobretensión / Quemada)!` };
                     }
                 }
             }
@@ -1660,44 +1681,81 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                         const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
 
                         if (auxType === 'AC' && tieneDC) {
-                            return {
-                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para AC y recibe DC!`
-                            };
+                            return { fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para AC y recibe DC!` };
                         }
                         if (auxType === 'DC' && tieneAC) {
-                            return {
-                                fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para DC y recibe AC!`
-                            };
+                            return { fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Configurado para DC y recibe AC!` };
                         }
                     }
 
                     const alimAux = calcularAlimentacionEntrePines(kTop, kBot, netPotentials, netVoltages, netIs3Phase);
                     if (alimAux.powered && alimAux.voltage > auxMaxV * 1.15) {
-                        return {
-                            fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Recibe ${alimAux.voltage}V y soporta máx. ${auxMaxV}V!`
-                        };
+                        return { fault: `¡FALLA EN ${comp.tag} (Aux. ${aux.pinTop}-${aux.pinBot}): Recibe ${alimAux.voltage}V y soporta máx. ${auxMaxV}V!` };
                     }
                 }
             }
         }
 
-        if (comp.type === 'BOBINA_KM' && pinMap.A1 && pinMap.A2) {
-            const kmVinculado = contactoresPorTag.get(comp.tag);
-            if (kmVinculado) {
-                const alimBob = calcularAlimentacionEntrePines(pinMap.A1, pinMap.A2, netPotentials, netVoltages, netIs3Phase);
-                if (alimBob.powered) {
-                    const reqType = kmVinculado.coilCurrentType || 'AC';
-                    const reqVolt = Number(kmVinculado.coilVoltage ?? 220);
+        if (comp.type === 'BOBINA_KM' && pinMap.A1) {
+            const es3Bornes = comp.coilTerminals === '3_BORNES' && pinMap.A3;
+            const alimA1A2 = pinMap.A2 ? calcularAlimentacionEntrePines(pinMap.A1, pinMap.A2, netPotentials, netVoltages, netIs3Phase) : { powered: false };
+            const alimA1A3 = es3Bornes ? calcularAlimentacionEntrePines(pinMap.A1, pinMap.A3, netPotentials, netVoltages, netIs3Phase) : { powered: false };
 
-                    if (alimBob.type === 'MIXED' || alimBob.type !== reqType) {
-                        return {
-                            fault: `¡FALLA EN ${comp.tag} (Bobina): Configurada para ${reqType} (${reqVolt}V) y recibe entrada ${alimBob.type} (${alimBob.voltage}V) — Rearmar!`
-                        };
+            if (alimA1A2.powered && alimA1A3.powered) {
+                return { fault: `¡FALLA EN ${comp.tag}: En bobina bitensión (A1-A2-A3) no se deben alimentar A2 y A3 simultáneamente!` };
+            }
+
+            const alimBob = alimA1A3.powered ? alimA1A3 : alimA1A2;
+            const kmVinculado = (comp.syncWithContactor !== false) ? contactoresPorTag.get(comp.tag) : null;
+            const reqType = kmVinculado ? (kmVinculado.coilCurrentType || 'AC') : (comp.coilCurrentType || 'AC');
+            const reqVolt = alimA1A3.powered
+                ? Number(comp.coilVoltage ?? 220)
+                : (es3Bornes ? Number(comp.coilVoltageAlt ?? 110) : (kmVinculado ? Number(kmVinculado.coilVoltage ?? 220) : Number(comp.coilVoltage ?? 220)));
+
+            if (alimBob.powered) {
+                if (comp.coilFaultMode === 'SHORT') {
+                    return { fault: `¡CORTOCIRCUITO EN BOBINA ${comp.tag}: Espiras en corto — Protección disparada!` };
+                }
+                if (alimBob.type === 'MIXED' || (reqType !== 'AC_DC' && alimBob.type !== reqType)) {
+                    return { fault: `¡FALLA EN ${comp.tag} (Bobina): Configurada para ${reqType} (${reqVolt}V) y recibe entrada ${alimBob.type} (${alimBob.voltage}V) — Rearmar!` };
+                }
+                if ((comp.suppressorType || 'NINGUNO') === 'DIODO' && alimBob.type === 'DC') {
+                    const pA1 = netPotentials.get(pinMap.A1);
+                    if (pA1 && pA1.has('DC-')) {
+                        return { fault: `¡FALLA EN ${comp.tag}: Diodo de rueda libre en cortocircuito por polaridad invertida (- en A1, + en A2)!` };
                     }
-                    if (alimBob.voltage > reqVolt * 1.15) {
-                        return {
-                            fault: `¡FALLA EN ${comp.tag} (Bobina): Recibe ${alimBob.voltage}V ${alimBob.type} y soporta ${reqVolt}V (Sobretensión / Quemada)!`
-                        };
+                }
+                if (alimBob.voltage > reqVolt * 1.15) {
+                    return { fault: `¡FALLA EN ${comp.tag} (Bobina): Recibe ${alimBob.voltage}V ${alimBob.type} y soporta ${reqVolt}V (Sobretensión / Quemada)!` };
+                }
+            }
+        }
+
+        if ((comp.type === 'BOBINA_TON' || comp.type === 'BOBINA_TOF' || comp.type === 'TEMPORIZADOR_MULTI') && pinMap.A1 && pinMap.A2) {
+            const alimTimer = calcularAlimentacionEntrePines(pinMap.A1, pinMap.A2, netPotentials, netVoltages, netIs3Phase);
+            if (alimTimer.powered) {
+                const reqType = comp.coilCurrentType || 'AC';
+                const reqVolt = Number(comp.coilVoltage ?? 220);
+
+                if (alimTimer.type === 'MIXED' || (reqType !== 'AC_DC' && alimTimer.type !== reqType)) {
+                    return { fault: `¡FALLA EN ${comp.tag} (Temporizador): Configurado para ${reqType} (${reqVolt}V) y recibe ${alimTimer.type} (${alimTimer.voltage}V)!` };
+                }
+                if (reqType !== 'AC_DC' && alimTimer.voltage > reqVolt * 1.15) {
+                    return { fault: `¡FALLA EN ${comp.tag} (Temporizador): Recibe ${alimTimer.voltage}V y soporta ${reqVolt}V (Sobretensión)!` };
+                }
+                if (reqType === 'AC_DC' && alimTimer.voltage > 265) {
+                    return { fault: `¡FALLA EN ${comp.tag} (Temporizador): Recibe ${alimTimer.voltage}V y excede el rango universal 24-240V AC/DC!` };
+                }
+            }
+
+            if (comp.showTimerPins) {
+                const auxMaxV = Number(comp.auxVoltageMax ?? 250);
+                const paresAux = [['15', '16'], ['15', '18'], ['55', '56'], ['67', '68'], ['17', '18'], ['17', '28']];
+                for (const [pA, pB] of paresAux) {
+                    if (!pinMap[pA] || !pinMap[pB]) continue;
+                    const alimOut = calcularAlimentacionEntrePines(pinMap[pA], pinMap[pB], netPotentials, netVoltages, netIs3Phase);
+                    if (alimOut.powered && alimOut.voltage > auxMaxV * 1.15) {
+                        return { fault: `¡FALLA EN ${comp.tag} (Salida ${pA}-${pB}): Recibe ${alimOut.voltage}V y soporta máx. ${auxMaxV}V!` };
                     }
                 }
             }
@@ -1716,33 +1774,25 @@ function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, com
                 const tieneAC = pots.has('L1') || pots.has('L2') || pots.has('L3') || pots.has('N');
 
                 if (auxType === 'AC' && tieneDC) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Auxiliares): Configurados para AC y reciben DC!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Auxiliares): Configurados para AC y reciben DC!` };
                 }
                 if (auxType === 'DC' && tieneAC) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Auxiliares): Configurados para DC y reciben AC!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Auxiliares): Configurados para DC y reciben AC!` };
                 }
             }
 
             if (keysAux.length >= 2) {
                 const alimAux = calcularAlimentacionEntrePines(keysAux[0], keysAux[1], netPotentials, netVoltages, netIs3Phase);
                 if (alimAux.powered && alimAux.voltage > auxMaxV * 1.15) {
-                    return {
-                        fault: `¡FALLA EN ${comp.tag} (Auxiliares): Reciben ${alimAux.voltage}V y soportan máx. ${auxMaxV}V!`
-                    };
+                    return { fault: `¡FALLA EN ${comp.tag} (Auxiliares): Reciben ${alimAux.voltage}V y soportan máx. ${auxMaxV}V!` };
                 }
             }
         }
     }
 
     return { fault: null };
-            }
-
-
-
+                    }
+                                   
 function detectarComponenteEnPunto(wx, wy) {
     for (let i = estadoSim.components.length - 1; i >= 0; i--) {
         const c = estadoSim.components[i];
@@ -2727,57 +2777,239 @@ function ejecutarPasoSimulacion(dtMs) {
             if (nxtArm >= armaturePullMs) nextEnergizedTags.add(comp.tag);
         }
 
-        if (def.isCoil) {
-            let powered = tieneDiferenciaPotencial(pots.A1, pots.A2);
+                if (def.isCoil) {
+            if (comp.type === 'BOBINA_KM') {
+                const es3Bornes = comp.coilTerminals === '3_BORNES' && keys.A3;
+                const alimA1A2 = keys.A2 ? calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase) : { powered: false };
+                const alimA1A3 = es3Bornes ? calcularAlimentacionEntrePines(keys.A1, keys.A3, netPotentials, netVoltages, netIs3Phase) : { powered: false };
+                const alimBob = alimA1A3.powered ? alimA1A3 : alimA1A2;
 
-            if (powered && comp.type === 'BOBINA_KM' && keys.A1 && keys.A2) {
-                const kmVinculado = contactoresPorTag.get(comp.tag);
-                if (kmVinculado) {
-                    const alimBob = calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase);
-                    const reqType = kmVinculado.coilCurrentType || 'AC';
-                    const reqVolt = Number(kmVinculado.coilVoltage ?? 220);
-                    powered = alimBob.powered
-                        && alimBob.type === reqType
-                        && alimBob.voltage >= reqVolt * 0.80
-                        && alimBob.voltage <= reqVolt * 1.15;
-                }
-            }
+                const kmVinculado = (comp.syncWithContactor !== false) ? contactoresPorTag.get(comp.tag) : null;
+                const reqType = kmVinculado ? (kmVinculado.coilCurrentType || 'AC') : (comp.coilCurrentType || 'AC');
+                const reqVolt = alimA1A3.powered
+                    ? Number(comp.coilVoltage ?? 220)
+                    : (es3Bornes ? Number(comp.coilVoltageAlt ?? 110) : (kmVinculado ? Number(kmVinculado.coilVoltage ?? 220) : Number(comp.coilVoltage ?? 220)));
 
-            const delay = comp.delayMs || 3000;
-            if (!estadoSim.live.timers[comp.id]) {
-                estadoSim.live.timers[comp.id] = { elapsedMs: 0, offRemainingMs: 0 };
-            }
-            const tState = estadoSim.live.timers[comp.id];
+                const pickupFrac = Math.max(0.5, Math.min(0.95, Number(comp.pickupPct ?? 80) / 100));
+                const dropoutFrac = Math.max(0.1, Math.min(0.75, Number(comp.dropoutPct ?? 35) / 100));
+                const pullIn = Math.max(10, Number(comp.pullInMs ?? 40));
+                const faultOk = (comp.coilFaultMode || 'OK') === 'OK';
+                const prevOn = prevEnergized.has(comp.tag);
 
-            if (def.isCoil === 'NORMAL') {
-                const curArm = estadoSim.live.armatureTimers[comp.tag] || 0;
-                const nxtArm = powered
-                    ? Math.min(armaturePullMs, curArm + effectiveDt)
-                    : Math.max(0, curArm - effectiveDt);
-                estadoSim.live.armatureTimers[comp.tag] = nxtArm;
-                if (nxtArm >= armaturePullMs) nextEnergizedTags.add(comp.tag);
-            } else if (def.isCoil === 'TON') {
-                if (powered) {
-                    tState.elapsedMs = Math.min(delay, tState.elapsedMs + effectiveDt);
-                    estadoSim.live.timerProgress[comp.id] = tState.elapsedMs / delay;
-                    if (tState.elapsedMs >= delay) nextEnergizedTags.add(comp.tag);
+                const voltValido = faultOk
+                    && alimBob.powered
+                    && (reqType === 'AC_DC' || alimBob.type === reqType)
+                    && alimBob.voltage <= reqVolt * 1.15
+                    && alimBob.voltage >= reqVolt * (prevOn ? dropoutFrac : pickupFrac);
+
+                if (comp.coilTech === 'LATCHING') {
+                    const wasPowered = Boolean(estadoSim.live.prevCoilPowered[comp.id]);
+                    if (voltValido && !wasPowered) {
+                        if (estadoSim.live.latchedCoilTags.has(comp.tag)) {
+                            estadoSim.live.latchedCoilTags.delete(comp.tag);
+                        } else {
+                            estadoSim.live.latchedCoilTags.add(comp.tag);
+                        }
+                    }
+                    estadoSim.live.prevCoilPowered[comp.id] = voltValido;
+                    if (estadoSim.live.latchedCoilTags.has(comp.tag)) {
+                        nextEnergizedTags.add(comp.tag);
+                    }
                 } else {
-                    tState.elapsedMs = 0;
-                    estadoSim.live.timerProgress[comp.id] = 0;
+                    const curArm = estadoSim.live.armatureTimers[comp.tag] || 0;
+                    const nxtArm = voltValido
+                        ? Math.min(pullIn, curArm + effectiveDt)
+                        : Math.max(0, curArm - effectiveDt);
+                    estadoSim.live.armatureTimers[comp.tag] = nxtArm;
+                    if (nxtArm >= pullIn) nextEnergizedTags.add(comp.tag);
                 }
-            } else if (def.isCoil === 'TOF') {
-                if (powered) {
-                    tState.offRemainingMs = delay;
-                    estadoSim.live.timerProgress[comp.id] = 1;
-                    nextEnergizedTags.add(comp.tag);
-                } else if (tState.offRemainingMs > 0) {
-                    tState.offRemainingMs = Math.max(0, tState.offRemainingMs - effectiveDt);
-                    estadoSim.live.timerProgress[comp.id] = tState.offRemainingMs / delay;
-                    nextEnergizedTags.add(comp.tag);
+            } else {
+                // Temporizadores: TON, TOF, TON_TOF, TP, FLASH, STAR_DELTA
+                const alimTimer = (keys.A1 && keys.A2)
+                    ? calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase)
+                    : { powered: false };
+                const reqType = comp.coilCurrentType || 'AC';
+                const reqVolt = Number(comp.coilVoltage ?? 220);
+                const minV = reqType === 'AC_DC' ? 20 : reqVolt * 0.80;
+                const maxV = reqType === 'AC_DC' ? 265 : reqVolt * 1.15;
+
+                const powered = alimTimer.powered
+                    && (reqType === 'AC_DC' || alimTimer.type === reqType)
+                    && alimTimer.voltage >= minV
+                    && alimTimer.voltage <= maxV;
+
+                const modo = comp.timerMode || (def.isCoil === 'TOF' ? 'TOF' : 'TON');
+                const tOnMs = Math.max(100, Number(comp.delayMs ?? 3000));
+                const tOffMs = Math.max(100, Number(comp.offDelayMs ?? 3000));
+                const tTransMs = Math.max(20, Number(comp.transitionMs ?? 50));
+                const accum = comp.resetBehavior === 'ACCUM';
+
+                if (!estadoSim.live.timers[comp.id]) {
+                    estadoSim.live.timers[comp.id] = {
+                        elapsedMs: 0,
+                        offRemainingMs: 0,
+                        pulseDone: false,
+                        flashOn: true,
+                        sdElapsedMs: 0
+                    };
+                }
+                const tState = estadoSim.live.timers[comp.id];
+
+                if (modo === 'TON') {
+                    if (powered) {
+                        tState.elapsedMs = Math.min(tOnMs, tState.elapsedMs + effectiveDt);
+                        const p = tState.elapsedMs / tOnMs;
+                        estadoSim.live.timerProgress[comp.id] = p;
+                        estadoSim.live.timerVisualInfo[comp.id] = {
+                            counting: tState.elapsedMs < tOnMs,
+                            remainingSec: Math.max(0, (tOnMs - tState.elapsedMs) / 1000).toFixed(1),
+                            label: tState.elapsedMs >= tOnMs ? 'ACTIVADO' : 'CONTANDO TON'
+                        };
+                        if (tState.elapsedMs >= tOnMs) nextEnergizedTags.add(comp.tag);
+                    } else {
+                        if (!accum) tState.elapsedMs = 0;
+                        const p = tState.elapsedMs / tOnMs;
+                        estadoSim.live.timerProgress[comp.id] = p;
+                        estadoSim.live.timerVisualInfo[comp.id] = {
+                            counting: false,
+                            remainingSec: Math.max(0, (tOnMs - tState.elapsedMs) / 1000).toFixed(1),
+                            label: accum && tState.elapsedMs > 0 ? 'PAUSADO' : 'REPOSO'
+                        };
+                    }
+                } else if (modo === 'TOF') {
+                    if (powered) {
+                        tState.offRemainingMs = tOffMs;
+                        estadoSim.live.timerProgress[comp.id] = 1;
+                        estadoSim.live.timerVisualInfo[comp.id] = {
+                            counting: false,
+                            remainingSec: (tOffMs / 1000).toFixed(1),
+                            label: 'ENERGIZADO'
+                        };
+                        nextEnergizedTags.add(comp.tag);
+                    } else if (tState.offRemainingMs > 0) {
+                        tState.offRemainingMs = Math.max(0, tState.offRemainingMs - effectiveDt);
+                        estadoSim.live.timerProgress[comp.id] = tState.offRemainingMs / tOffMs;
+                        estadoSim.live.timerVisualInfo[comp.id] = {
+                            counting: true,
+                            remainingSec: (tState.offRemainingMs / 1000).toFixed(1),
+                            label: 'CONTANDO TOF'
+                        };
+                        if (tState.offRemainingMs > 0) nextEnergizedTags.add(comp.tag);
+                    } else {
+                        estadoSim.live.timerProgress[comp.id] = 0;
+                        estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'REPOSO' };
+                    }
+                } else if (modo === 'TON_TOF') {
+                    if (powered) {
+                        tState.elapsedMs = Math.min(tOnMs, tState.elapsedMs + effectiveDt);
+                        if (tState.elapsedMs >= tOnMs) {
+                            tState.offRemainingMs = tOffMs;
+                            nextEnergizedTags.add(comp.tag);
+                            estadoSim.live.timerProgress[comp.id] = 1;
+                            estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: (tOffMs / 1000).toFixed(1), label: 'ACTIVADO' };
+                        } else {
+                            estadoSim.live.timerProgress[comp.id] = tState.elapsedMs / tOnMs;
+                            estadoSim.live.timerVisualInfo[comp.id] = { counting: true, remainingSec: ((tOnMs - tState.elapsedMs) / 1000).toFixed(1), label: 'RET. CONEXIÓN' };
+                        }
+                    } else {
+                        tState.elapsedMs = 0;
+                        if (tState.offRemainingMs > 0) {
+                            tState.offRemainingMs = Math.max(0, tState.offRemainingMs - effectiveDt);
+                            estadoSim.live.timerProgress[comp.id] = tState.offRemainingMs / tOffMs;
+                            estadoSim.live.timerVisualInfo[comp.id] = { counting: true, remainingSec: (tState.offRemainingMs / 1000).toFixed(1), label: 'RET. DESCONEXIÓN' };
+                            if (tState.offRemainingMs > 0) nextEnergizedTags.add(comp.tag);
+                        } else {
+                            estadoSim.live.timerProgress[comp.id] = 0;
+                            estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'REPOSO' };
+                        }
+                    }
+                } else if (modo === 'TP') {
+                    if (powered) {
+                        if (!tState.pulseDone) {
+                            tState.elapsedMs = Math.min(tOnMs, tState.elapsedMs + effectiveDt);
+                            estadoSim.live.timerProgress[comp.id] = 1 - (tState.elapsedMs / tOnMs);
+                            if (tState.elapsedMs < tOnMs) {
+                                nextEnergizedTags.add(comp.tag);
+                                estadoSim.live.timerVisualInfo[comp.id] = { counting: true, remainingSec: ((tOnMs - tState.elapsedMs) / 1000).toFixed(1), label: 'IMPULSO ON' };
+                            } else {
+                                tState.pulseDone = true;
+                                estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'PULSO FIN' };
+                            }
+                        } else {
+                            estadoSim.live.timerProgress[comp.id] = 0;
+                            estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'PULSO FIN' };
+                        }
+                    } else {
+                        tState.elapsedMs = 0;
+                        tState.pulseDone = false;
+                        estadoSim.live.timerProgress[comp.id] = 0;
+                        estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'REPOSO' };
+                    }
+                } else if (modo === 'FLASH') {
+                    if (powered) {
+                        const lim = tState.flashOn ? tOnMs : tOffMs;
+                        tState.elapsedMs += effectiveDt;
+                        if (tState.elapsedMs >= lim) {
+                            tState.elapsedMs = 0;
+                            tState.flashOn = !tState.flashOn;
+                        }
+                        const curLim = tState.flashOn ? tOnMs : tOffMs;
+                        estadoSim.live.timerProgress[comp.id] = tState.elapsedMs / curLim;
+                        if (tState.flashOn) nextEnergizedTags.add(comp.tag);
+                        estadoSim.live.timerVisualInfo[comp.id] = {
+                            counting: true,
+                            remainingSec: Math.max(0, (curLim - tState.elapsedMs) / 1000).toFixed(1),
+                            label: tState.flashOn ? 'CICLO ON' : 'CICLO OFF'
+                        };
+                    } else {
+                        tState.elapsedMs = 0;
+                        tState.flashOn = true;
+                        estadoSim.live.timerProgress[comp.id] = 0;
+                        estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'REPOSO' };
+                    }
+                } else if (modo === 'STAR_DELTA') {
+                    if (powered) {
+                        tState.sdElapsedMs = Math.min(tOnMs + tTransMs, tState.sdElapsedMs + effectiveDt);
+                        if (tState.sdElapsedMs < tOnMs) {
+                            estadoSim.live.timerProgress[comp.id] = tState.sdElapsedMs / tOnMs;
+                            estadoSim.live.timerVisualInfo[comp.id] = {
+                                counting: true,
+                                sdPhase: 'STAR',
+                                remainingSec: ((tOnMs - tState.sdElapsedMs) / 1000).toFixed(1),
+                                label: 'ESTRELLA (Y)'
+                            };
+                        } else if (tState.sdElapsedMs < tOnMs + tTransMs) {
+                            estadoSim.live.timerProgress[comp.id] = 1;
+                            estadoSim.live.timerVisualInfo[comp.id] = {
+                                counting: true,
+                                sdPhase: 'TRANS',
+                                remainingSec: '0.0',
+                                label: 'PAUSA Y→Δ'
+                            };
+                        } else {
+                            nextEnergizedTags.add(comp.tag);
+                            estadoSim.live.timerProgress[comp.id] = 1;
+                            estadoSim.live.timerVisualInfo[comp.id] = {
+                                counting: false,
+                                sdPhase: 'DELTA',
+                                remainingSec: '0.0',
+                                label: 'TRIÁNGULO (Δ)'
+                            };
+                        }
+                    } else {
+                        tState.sdElapsedMs = 0;
+                        estadoSim.live.timerProgress[comp.id] = 0;
+                        estadoSim.live.timerVisualInfo[comp.id] = {
+                            counting: false,
+                            sdPhase: 'OFF',
+                            remainingSec: '0.0',
+                            label: 'REPOSO'
+                        };
+                    }
                 }
             }
-        }
-
+                                 }
+                                
         if (def.isPilot && tieneDiferenciaPotencial(pots.X1, pots.X2)) {
             nextLit.add(comp.id);
         }
@@ -3081,9 +3313,10 @@ function dibujarEscenaCanvas() {
                 ctx.restore();
             }
 
-            if (comp.tag) {
+                        if (comp.tag) {
                 const esMotor = comp.type === 'MOTOR_1F' || comp.type === 'MOTOR_3F' || comp.type === 'MOTOR_3F_6B';
-                const esConfigurableCanvas = comp.type === 'CONTACTOR_3P' || comp.type === 'RELE_TERMICO_3P' || esMotor;
+                const esTimer = comp.type === 'BOBINA_TON' || comp.type === 'BOBINA_TOF' || comp.type === 'TEMPORIZADOR_MULTI';
+                const esConfigurableCanvas = comp.type === 'CONTACTOR_3P' || comp.type === 'RELE_TERMICO_3P' || esMotor || comp.type === 'BOBINA_KM' || esTimer;
                 const mostrarNombre = esConfigurableCanvas
                     ? (comp.showTagOnCanvas !== false)
                     : true;
@@ -3122,6 +3355,17 @@ function dibujarEscenaCanvas() {
                             ? calcularCorrienteNominalMotor(comp)
                             : 4.8;
                         subInfo = `${pot} • ${tens} • ${rpm}RPM • ${inVal}A`;
+                    } else if (comp.type === 'BOBINA_KM') {
+                        const bVolt = comp.coilVoltage ?? 220;
+                        const bType = comp.coilCurrentType === 'AC_DC' ? 'AC/DC' : (comp.coilCurrentType || 'AC');
+                        const mapTech = { STD_ACDC: 'Estándar', LOW_CONS: 'Bajo Cons.', ELEC_WIDE: 'Electrónica', LATCHING: 'Biestable' };
+                        subInfo = `${bVolt}V ${bType} • ${mapTech[comp.coilTech || 'STD_ACDC'] || 'Estándar'}`;
+                    } else if (esTimer) {
+                        const modo = comp.timerMode || (comp.type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+                        const seg = ((comp.delayMs ?? 3000) / 1000).toFixed(1);
+                        const bVolt = comp.coilVoltage ?? 220;
+                        const bType = comp.coilCurrentType === 'AC_DC' ? 'AC/DC' : (comp.coilCurrentType || 'AC');
+                        subInfo = `${modo} • ${seg}s • ${bVolt}V ${bType}`;
                     }
                 }
 
@@ -3154,7 +3398,8 @@ function dibujarEscenaCanvas() {
                     }
                     ctx.restore();
                 }
-            }
+                        }
+            
 
             if (!estadoSim.simulating) {
                 getWorldPins(comp).forEach(p => {
@@ -3495,6 +3740,132 @@ function rearmarSondaMotor(id) {
     actualizarInspector();
 }
 
+function esComponenteTimer(comp) {
+    return Boolean(comp && (comp.type === 'BOBINA_TON' || comp.type === 'BOBINA_TOF' || comp.type === 'TEMPORIZADOR_MULTI'));
+}
+
+function toggleSeccionBobina(seccion) {
+    estadoSim.bobinaAccordionTab = (estadoSim.bobinaAccordionTab === seccion) ? null : seccion;
+    actualizarInspector();
+}
+
+function aplicarPresetBobina(id, presetKey) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'BOBINA_KM') return;
+
+    const presets = {
+        AC_220:   { coilRole: 'CONTACTOR', coilTech: 'STD_ACDC',  coilCurrentType: 'AC',    coilVoltage: 220, coilTerminals: '2_BORNES', pickupPct: 80, dropoutPct: 35, pullInMs: 40, holdingVaW: 7.5, suppressorType: 'NINGUNO', coilFaultMode: 'OK' },
+        DC_24:    { coilRole: 'CONTACTOR', coilTech: 'LOW_CONS',  coilCurrentType: 'DC',    coilVoltage: 24,  coilTerminals: '2_BORNES', pickupPct: 80, dropoutPct: 20, pullInMs: 35, holdingVaW: 2.4, suppressorType: 'DIODO',   coilFaultMode: 'OK' },
+        AC_24:    { coilRole: 'CONTACTOR', coilTech: 'STD_ACDC',  coilCurrentType: 'AC',    coilVoltage: 24,  coilTerminals: '2_BORNES', pickupPct: 80, dropoutPct: 35, pullInMs: 40, holdingVaW: 7.5, suppressorType: 'RC',      coilFaultMode: 'OK' },
+        ACDC_110: { coilRole: 'RELE_AUX',  coilTech: 'ELEC_WIDE', coilCurrentType: 'AC_DC', coilVoltage: 110, coilTerminals: '2_BORNES', pickupPct: 75, dropoutPct: 25, pullInMs: 25, holdingVaW: 3.0, suppressorType: 'VARISTOR',coilFaultMode: 'OK' }
+    };
+
+    const p = presets[presetKey];
+    if (!p) return;
+
+    guardarSnapshotUndo();
+    Object.assign(comp, p);
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+    mostrarToastSim('Bobina Configurada', `Preset aplicado en ${comp.tag}`);
+}
+
+function toggleOpcionBobina(id, prop) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!comp || comp.type !== 'BOBINA_KM') return;
+
+    guardarSnapshotUndo();
+    comp[prop] = !comp[prop];
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function toggleSeccionTimer(seccion) {
+    estadoSim.timerAccordionTab = (estadoSim.timerAccordionTab === seccion) ? null : seccion;
+    actualizarInspector();
+}
+
+function aplicarPresetTimer(id, presetKey) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteTimer(comp)) return;
+
+    const presets = {
+        TON_3S:   { timerMode: 'TON',        timerTech: 'ELECTRONICO', timeScale: '0.1_30S', delayMs: 3000, offDelayMs: 3000, transitionMs: 50, resetBehavior: 'INSTANT', coilCurrentType: 'AC',    coilVoltage: 220 },
+        TOF_5S:   { timerMode: 'TOF',        timerTech: 'ELECTRONICO', timeScale: '0.1_30S', delayMs: 5000, offDelayMs: 5000, transitionMs: 50, resetBehavior: 'INSTANT', coilCurrentType: 'AC',    coilVoltage: 220 },
+        YD_4S:    { timerMode: 'STAR_DELTA', timerTech: 'ELECTRONICO', timeScale: '0.1_30S', delayMs: 4000, offDelayMs: 2000, transitionMs: 50, resetBehavior: 'INSTANT', coilCurrentType: 'AC_DC', coilVoltage: 220 },
+        FLASH_1S: { timerMode: 'FLASH',      timerTech: 'ELECTRONICO', timeScale: '0.1_3S',  delayMs: 1000, offDelayMs: 1000, transitionMs: 50, resetBehavior: 'INSTANT', coilCurrentType: 'DC',    coilVoltage: 24  }
+    };
+
+    const p = presets[presetKey];
+    if (!p) return;
+
+    guardarSnapshotUndo();
+    Object.assign(comp, p);
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+    mostrarToastSim('Temporizador Configurado', `Preset aplicado en ${comp.tag}`);
+}
+
+function cambiarEscalaTimer(id, scaleKey) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteTimer(comp)) return;
+
+    const rangos = {
+        '0.1_3S':  { min: 100,   max: 3000   },
+        '0.1_30S': { min: 100,   max: 30000  },
+        '1_60S':   { min: 1000,  max: 60000  },
+        '10_180S': { min: 10000, max: 180000 },
+        '1_60M':   { min: 60000, max: 3600000}
+    };
+    const r = rangos[scaleKey] || rangos['0.1_30S'];
+
+    guardarSnapshotUndo();
+    comp.timeScale = scaleKey;
+    comp.delayMs = Math.max(r.min, Math.min(r.max, Number(comp.delayMs ?? 3000)));
+    comp.offDelayMs = Math.max(r.min, Math.min(r.max, Number(comp.offDelayMs ?? 3000)));
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function ajustarTiempoTimer(id, prop, nuevoSeg, desdeInput = false) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteTimer(comp)) return;
+
+    const ms = Math.max(100, Math.min(3600000, Math.round((Number(nuevoSeg) || 0.1) * 1000)));
+    comp[prop] = ms;
+    guardarEstadoLocalSim();
+    if (!desdeInput) actualizarInspector();
+}
+
+function toggleOpcionTimer(id, prop) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteTimer(comp)) return;
+
+    guardarSnapshotUndo();
+    comp[prop] = !comp[prop];
+    normalizarEmpalmesCables();
+    guardarEstadoLocalSim();
+    actualizarInspector();
+}
+
+function resetearTimerEnVivo(id) {
+    const comp = estadoSim.components.find(c => c.id === id);
+    if (!esComponenteTimer(comp)) return;
+
+    if (estadoSim.live) {
+        if (estadoSim.live.timers) delete estadoSim.live.timers[comp.id];
+        if (estadoSim.live.timerProgress) estadoSim.live.timerProgress[comp.id] = 0;
+        if (estadoSim.live.timerVisualInfo) delete estadoSim.live.timerVisualInfo[comp.id];
+        if (estadoSim.live.energizedTags) estadoSim.live.energizedTags.delete(comp.tag);
+        if (estadoSim.simulating) registrarEventoCascada(`Temporizador ${comp.tag} → RESET MANUAL`);
+    }
+    actualizarInspector();
+}
+    
+
 function actualizarInspector() {
     const html = generarHtmlInspector();
     const box = document.getElementById('inspectorContenido');
@@ -3742,7 +4113,556 @@ function generarHtmlInspector() {
     if (!comp) return '';
     const def = IEC_CATALOGO[comp.type];
 
-    // Panel con acordeón mutuamente excluyente para Contactor de Fuerza 3P
+    // ----------------------------------------------------------------------
+    // PANEL ACORDEÓN: BOBINA CONTACTOR / RELÉ (IEC 60947-4-1 / 60947-5-1)
+    // ----------------------------------------------------------------------
+    if (comp.type === 'BOBINA_KM') {
+        const tab = estadoSim.bobinaAccordionTab;
+        const showTag = comp.showTagOnCanvas !== false;
+        const showDetails = Boolean(comp.showDetailsOnCanvas);
+
+        const coilRole = comp.coilRole || 'CONTACTOR';
+        const coilTech = comp.coilTech || 'STD_ACDC';
+        const coilType = comp.coilCurrentType || 'AC';
+        const coilV = Number(comp.coilVoltage ?? 220);
+        const coilVAlt = Number(comp.coilVoltageAlt ?? 110);
+        const coilFreq = comp.coilFrequency || '50/60';
+        const coilTerminals = comp.coilTerminals || '2_BORNES';
+
+        const pickupPct = Number(comp.pickupPct ?? 80);
+        const dropoutPct = Number(comp.dropoutPct ?? 35);
+        const pullInMs = Number(comp.pullInMs ?? 40);
+        const holdingVaW = Number(comp.holdingVaW ?? 7.5);
+        const suppressor = comp.suppressorType || 'NINGUNO';
+        const faultMode = comp.coilFaultMode || 'OK';
+        const syncContactor = comp.syncWithContactor !== false;
+
+        const mapTechShort = {
+            STD_ACDC: 'Estándar',
+            LOW_CONS: 'Bajo Cons.',
+            ELEC_WIDE: 'Electrónica',
+            LATCHING: 'Biestable'
+        };
+
+        return `
+            <div class="sim-prop-grid">
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">
+                    <i class="fa-solid fa-magnet"></i> ${def.nombre} (IEC 60947)
+                </strong>
+
+                <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionBobina('IDENT')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${comp.tag || 'S/N'} • ${coilRole === 'RELE_AUX' ? 'Relé KA' : 'Contactor KM'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'IDENT' ? `
+                    <div class="sim-acc-body">
+                        <label>Designador / Vinculación (ej. KM1, KM2, KA1)</label>
+                        <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
+
+                        <label style="margin-top:4px;">Función del Órgano de Mando</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${coilRole === 'CONTACTOR' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilRole', 'CONTACTOR'); actualizarInspector();">
+                                Contactor (KM)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${coilRole === 'RELE_AUX' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilRole', 'RELE_AUX'); actualizarInspector();">
+                                Relé Auxiliar (KA)
+                            </button>
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${showTag ? 'active' : ''}"
+                                onclick="toggleOpcionBobina('${comp.id}', 'showTagOnCanvas')">
+                            <span>Mostrar nombre (${comp.tag || 'KM1'}) en el lienzo</span>
+                            <strong>${showTag ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <button type="button" class="sim-toggle-row ${showDetails ? 'active' : ''}"
+                                onclick="toggleOpcionBobina('${comp.id}', 'showDetailsOnCanvas')">
+                            <span>Mostrar tensión y tipo en el lienzo</span>
+                            <strong>${showDetails ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Configuración Rápida (Estándar)</label>
+                        <div class="sim-preset-grid">
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetBobina('${comp.id}', 'AC_220')">220V AC • Estándar</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetBobina('${comp.id}', 'DC_24')">24V DC • Rueda Libre</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetBobina('${comp.id}', 'AC_24')">24V AC • Red RC</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetBobina('${comp.id}', 'ACDC_110')">110V AC/DC • Varistor</button>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <div class="sim-acc-card ${tab === 'ALIM' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionBobina('ALIM')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 2. Alimentación (Uc)</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${coilV}V ${coilType === 'AC_DC' ? 'AC/DC' : coilType} • ${coilTerminals === '3_BORNES' ? 'A1-A2-A3' : 'A1-A2'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'ALIM' ? `
+                    <div class="sim-acc-body">
+                        <label>Tipo de Corriente de Bobina</label>
+                        <div class="sim-pill-row">
+                            ${['AC', 'DC', 'AC_DC'].map(t => `
+                                <button type="button" class="sim-volt-btn ${coilType === t ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'coilCurrentType', '${t}'); actualizarInspector();">
+                                    ${t === 'AC_DC' ? 'AC/DC' : t}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Tensión Nominal Principal (Uc)</label>
+                        <div class="sim-volt-grid">
+                            ${[12, 24, 48, 110, 220, 380].map(v => `
+                                <button type="button" class="sim-volt-btn ${coilV === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'coilVoltage', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <label style="margin-top:4px;">Bornes de Conexión (Editex Fig. 5.40)</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${coilTerminals === '2_BORNES' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilTerminals', '2_BORNES'); normalizarEmpalmesCables(); actualizarInspector();">
+                                2 Bornes (A1-A2)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${coilTerminals === '3_BORNES' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilTerminals', '3_BORNES'); normalizarEmpalmesCables(); actualizarInspector();">
+                                3 Bornes (A1-A2-A3)
+                            </button>
+                        </div>
+
+                        ${coilTerminals === '3_BORNES' ? `
+                        <div class="sim-aux-summary">
+                            <b>Bitensión:</b> A1-A2 = <b>${coilVAlt}V</b> | A1-A3 = <b>${coilV}V</b>. Usá solo dos bornes.
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:4px;">
+                            <label style="margin:0;">Tensión borne A2 (V)</label>
+                            <input type="number" min="12" max="400" step="1" class="corp-input" style="width:84px; padding:5px 8px;"
+                                   value="${coilVAlt}"
+                                   onchange="editarPropComp('${comp.id}', 'coilVoltageAlt', Math.max(12, parseInt(this.value, 10) || 110)); actualizarInspector();">
+                        </div>` : ''}
+
+                        ${coilType !== 'DC' ? `
+                        <label style="margin-top:4px;">Frecuencia de Red</label>
+                        <div class="sim-pill-row">
+                            ${['50/60', '50', '60'].map(f => `
+                                <button type="button" class="sim-volt-btn ${coilFreq === f ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'coilFrequency', '${f}'); actualizarInspector();">
+                                    ${f} Hz
+                                </button>
+                            `).join('')}
+                        </div>` : ''}
+                    </div>` : ''}
+                </div>
+
+                <div class="sim-acc-card ${tab === 'MAG' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionBobina('MAG')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-sliders"></i> 3. Circuito Magnético</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${mapTechShort[coilTech]} • ${pullInMs}ms</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'MAG' ? `
+                    <div class="sim-acc-body">
+                        <label>Tecnología del Circuito Magnético</label>
+                        <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                onchange="editarPropComp('${comp.id}', 'coilTech', this.value); actualizarInspector();">
+                            <option value="STD_ACDC"  ${coilTech === 'STD_ACDC'  ? 'selected' : ''}>Electromagnética Estándar</option>
+                            <option value="LOW_CONS"  ${coilTech === 'LOW_CONS'  ? 'selected' : ''}>Bajo Consumo DC (Interfaz PLC)</option>
+                            <option value="ELEC_WIDE" ${coilTech === 'ELEC_WIDE' ? 'selected' : ''}>Electrónica Rango Amplio</option>
+                            <option value="LATCHING"  ${coilTech === 'LATCHING'  ? 'selected' : ''}>Enganche Mecánico / Biestable</option>
+                        </select>
+
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>Umbral Atracción (Cierre)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'pickupPct', Math.max(65, ${pickupPct} - 5)); actualizarInspector();">-</button>
+                                <strong>${pickupPct}% Uc</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'pickupPct', Math.min(90, ${pickupPct} + 5)); actualizarInspector();">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-stepper-row">
+                            <span>Umbral Caída (Apertura)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'dropoutPct', Math.max(10, ${dropoutPct} - 5)); actualizarInspector();">-</button>
+                                <strong>${dropoutPct}% Uc</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'dropoutPct', Math.min(65, ${dropoutPct} + 5)); actualizarInspector();">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-stepper-row">
+                            <span>Inercia Mecánica Cierre</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'pullInMs', Math.max(15, ${pullInMs} - 10)); actualizarInspector();">-</button>
+                                <strong>${pullInMs} ms</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'pullInMs', Math.min(120, ${pullInMs} + 10)); actualizarInspector();">+</button>
+                            </div>
+                        </div>
+
+                        <div class="sim-motor-kpi-grid" style="margin-top:4px;">
+                            <div class="sim-motor-kpi-item">
+                                <span>Tensión Mín. Cierre</span>
+                                <strong>${Math.round(coilV * pickupPct / 100)} V</strong>
+                            </div>
+                            <div class="sim-motor-kpi-item">
+                                <span>Consumo Mantenim.</span>
+                                <strong>${holdingVaW} ${coilType === 'DC' ? 'W' : 'VA'}</strong>
+                            </div>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <div class="sim-acc-card ${tab === 'PROT' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionBobina('PROT')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-shield-halved"></i> 4. Supresor y Diagnóstico</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${suppressor === 'NINGUNO' ? 'Sin supresor' : suppressor} • ${faultMode === 'OK' ? 'OK' : 'FALLA'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'PROT' ? `
+                    <div class="sim-acc-body">
+                        <label>Módulo Antiparasitario / Supresor de Picos</label>
+                        <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                onchange="editarPropComp('${comp.id}', 'suppressorType', this.value); actualizarInspector();">
+                            <option value="NINGUNO"  ${suppressor === 'NINGUNO'  ? 'selected' : ''}>Ninguno (Sin módulo)</option>
+                            <option value="DIODO"    ${suppressor === 'DIODO'    ? 'selected' : ''}>Diodo Rueda Libre (Solo DC)</option>
+                            <option value="VARISTOR" ${suppressor === 'VARISTOR' ? 'selected' : ''}>Varistor MOV (AC / DC)</option>
+                            <option value="RC"       ${suppressor === 'RC'       ? 'selected' : ''}>Circuito RC (Solo AC)</option>
+                            <option value="ZENER"    ${suppressor === 'ZENER'    ? 'selected' : ''}>Diodo Zener Bidireccional</option>
+                        </select>
+
+                        <button type="button" class="sim-toggle-row ${syncContactor ? 'active' : ''}"
+                                onclick="toggleOpcionBobina('${comp.id}', 'syncWithContactor')">
+                            <span>Vincular tensión con Contactor ${comp.tag || 'KM'}</span>
+                            <strong>${syncContactor ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Simulación de Estado / Falla de Bobina</label>
+                        <div class="sim-pill-row">
+                            <button type="button" class="sim-volt-btn ${faultMode === 'OK' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilFaultMode', 'OK'); actualizarInspector();">
+                                Operativa
+                            </button>
+                            <button type="button" class="sim-volt-btn ${faultMode === 'OPEN' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilFaultMode', 'OPEN'); actualizarInspector();">
+                                Cortada (Abierta)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${faultMode === 'SHORT' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilFaultMode', 'SHORT'); actualizarInspector();">
+                                Cortocircuito
+                            </button>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px;">
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
+                        <i class="fa-solid fa-rotate-right"></i> Rotar
+                    </button>
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="duplicarSeleccion()">
+                        <i class="fa-solid fa-clone"></i> Duplicar
+                    </button>
+                    <button type="button" class="corp-btn danger-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="eliminarSeleccion(); cerrarModal('modalInspectorMovil');">
+                        <i class="fa-solid fa-trash-can"></i> Borrar
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    // ----------------------------------------------------------------------
+    // PANEL ACORDEÓN: TEMPORIZADORES (TON, TOF, MULTIFUNCIÓN, Y-Δ)
+    // ----------------------------------------------------------------------
+    if (esComponenteTimer(comp)) {
+        const tab = estadoSim.timerAccordionTab;
+        const showTag = comp.showTagOnCanvas !== false;
+        const showDetails = Boolean(comp.showDetailsOnCanvas);
+
+        const modo = comp.timerMode || (comp.type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+        const tech = comp.timerTech || 'ELECTRONICO';
+        const scale = comp.timeScale || '0.1_30S';
+        const resetBeh = comp.resetBehavior || 'INSTANT';
+
+        const segOn = Number(((comp.delayMs ?? 3000) / 1000).toFixed(1));
+        const segOff = Number(((comp.offDelayMs ?? 3000) / 1000).toFixed(1));
+        const transMs = Number(comp.transitionMs ?? 50);
+
+        const coilType = comp.coilCurrentType || 'AC';
+        const coilV = Number(comp.coilVoltage ?? 220);
+        const contactCfg = comp.timerContactConfig || '1NA_1NC';
+        const auxMaxV = Number(comp.auxVoltageMax ?? 250);
+        const showPins = Boolean(comp.showTimerPins);
+
+        const mapEscalas = {
+            '0.1_3S':  { lbl: '0,1 s – 3 s',   min: 0.1, max: 3,   step: 0.1 },
+            '0.1_30S': { lbl: '0,1 s – 30 s',  min: 0.1, max: 30,  step: 0.5 },
+            '1_60S':   { lbl: '1 s – 60 s',    min: 1,   max: 60,  step: 1   },
+            '10_180S': { lbl: '10 s – 180 s',  min: 10,  max: 180, step: 5   },
+            '1_60M':   { lbl: '1 min – 60 min (60s–3600s)', min: 60, max: 3600, step: 60 }
+        };
+        const escObj = mapEscalas[scale] || mapEscalas['0.1_30S'];
+
+        const modosLista = [
+            { val: 'TON',        lbl: 'TON • Retardo Conexión',    desc: 'Retarda el cierre tras energizar A1-A2 (al trabajo).' },
+            { val: 'TOF',        lbl: 'TOF • Retardo Desconexión', desc: 'Cierra al instante y retarda apertura al cortar (al reposo).' },
+            { val: 'TON_TOF',    lbl: 'TON+TOF • Doble Función',   desc: 'Retardo independiente a la conexión y desconexión.' },
+            { val: 'TP',         lbl: 'TP • Impulso / Paso',       desc: 'Genera un pulso único de duración T al recibir tensión.' },
+            { val: 'FLASH',      lbl: 'INT • Intermitente Cíclico',desc: 'Oscila continuamente entre ON y OFF mientras esté alimentado.' },
+            { val: 'STAR_DELTA', lbl: 'Y-Δ • Estrella-Triángulo',  desc: 'Secuencia Y-Δ con tiempo muerto de transición (30-100ms).' }
+        ];
+        const modoObj = modosLista.find(m => m.val === modo) || modosLista[0];
+
+        return `
+            <div class="sim-prop-grid">
+                <strong style="color: var(--ngc-neon); font-size: 0.82rem;">
+                    <i class="fa-solid fa-clock-rotate-left"></i> ${def.nombre}
+                </strong>
+
+                ${estadoSim.simulating ? `
+                <button type="button" class="corp-btn" style="padding: 7px; font-size: 0.75rem;"
+                        onclick="resetearTimerEnVivo('${comp.id}')">
+                    <i class="fa-solid fa-rotate-left"></i> Reiniciar Contador (${comp.tag})
+                </button>` : ''}
+
+                <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionTimer('IDENT')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Tecnología</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${comp.tag || 'KT1'} • ${tech === 'NEUMATICO' ? 'Neumático' : (tech === 'TERMICO' ? 'Térmico' : 'Electrónico')}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'IDENT' ? `
+                    <div class="sim-acc-body">
+                        <label>Designador / Vinculación (ej. KT1, KT2)</label>
+                        <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
+
+                        <label style="margin-top:4px;">Tecnología Constructiva (Telesquemario)</label>
+                        <div class="sim-pill-row">
+                            <button type="button" class="sim-volt-btn ${tech === 'ELECTRONICO' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'timerTech', 'ELECTRONICO'); actualizarInspector();">
+                                Electrónico
+                            </button>
+                            <button type="button" class="sim-volt-btn ${tech === 'NEUMATICO' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'timerTech', 'NEUMATICO'); actualizarInspector();">
+                                Neumático
+                            </button>
+                            <button type="button" class="sim-volt-btn ${tech === 'TERMICO' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'timerTech', 'TERMICO'); actualizarInspector();">
+                                Térmico
+                            </button>
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${showTag ? 'active' : ''}"
+                                onclick="toggleOpcionTimer('${comp.id}', 'showTagOnCanvas')">
+                            <span>Mostrar nombre (${comp.tag || 'KT1'}) en el lienzo</span>
+                            <strong>${showTag ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <button type="button" class="sim-toggle-row ${showDetails ? 'active' : ''}"
+                                onclick="toggleOpcionTimer('${comp.id}', 'showDetailsOnCanvas')">
+                            <span>Mostrar modo y tiempo en el lienzo</span>
+                            <strong>${showDetails ? 'SÍ' : 'NO'}</strong>
+                        </button>
+
+                        <label style="margin-top:4px;">Configuración Rápida (Estándar)</label>
+                        <div class="sim-preset-grid">
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetTimer('${comp.id}', 'TON_3S')">TON 3s • 220V AC</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetTimer('${comp.id}', 'TOF_5S')">TOF 5s • 220V AC</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetTimer('${comp.id}', 'YD_4S')">Y-Δ 4s • 50ms</button>
+                            <button type="button" class="sim-volt-btn" onclick="aplicarPresetTimer('${comp.id}', 'FLASH_1S')">Intermitente 1s/1s</button>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <div class="sim-acc-card ${tab === 'MODO' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionTimer('MODO')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-wave-square"></i> 2. Función / Modo</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${modo} • ${resetBeh === 'ACCUM' ? 'Acumulativo' : 'Reset Inst.'}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'MODO' ? `
+                    <div class="sim-acc-body">
+                        <label>Selector Multifunción de Temporización</label>
+                        <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                onchange="editarPropComp('${comp.id}', 'timerMode', this.value); normalizarEmpalmesCables(); actualizarInspector();">
+                            ${modosLista.map(m => `<option value="${m.val}" ${modo === m.val ? 'selected' : ''}>${m.lbl}</option>`).join('')}
+                        </select>
+
+                        <div class="sim-aux-summary">${modoObj.desc}</div>
+
+                        <label style="margin-top:4px;">Comportamiento al Desenergizar (Reset)</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${resetBeh === 'INSTANT' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'resetBehavior', 'INSTANT'); actualizarInspector();">
+                                Reset Instantáneo
+                            </button>
+                            <button type="button" class="sim-volt-btn ${resetBeh === 'ACCUM' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'resetBehavior', 'ACCUM'); actualizarInspector();">
+                                Acumulativo
+                            </button>
+                        </div>
+                    </div>` : ''}
+                </div>
+
+                <div class="sim-acc-card ${tab === 'TIEMPO' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionTimer('TIEMPO')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-stopwatch"></i> 3. Tiempos y Gama</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${modo === 'TOF' ? `${segOff}s` : `${segOn}s`}${modo === 'TON_TOF' || modo === 'FLASH' ? ` / ${segOff}s` : ''}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'TIEMPO' ? `
+                    <div class="sim-acc-body">
+                        <label>Gama / Escala del Dial (Telesquemario)</label>
+                        <select class="corp-input native-select" style="padding:7px 8px; font-size:0.76rem;"
+                                onchange="cambiarEscalaTimer('${comp.id}', this.value)">
+                            ${Object.entries(mapEscalas).map(([k, v]) => `<option value="${k}" ${scale === k ? 'selected' : ''}>${v.lbl}</option>`).join('')}
+                        </select>
+
+                        ${modo !== 'TOF' ? `
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>${modo === 'STAR_DELTA' ? 'Tiempo Estrella (T1)' : (modo === 'FLASH' ? 'Tiempo ON (T1)' : 'Tiempo Ajuste (T1)')}</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="ajustarTiempoTimer('${comp.id}', 'delayMs', ${Math.max(escObj.min, segOn - escObj.step)})">-</button>
+                                <strong>${segOn}s</strong>
+                                <button type="button" onclick="ajustarTiempoTimer('${comp.id}', 'delayMs', ${Math.min(escObj.max, segOn + escObj.step)})">+</button>
+                            </div>
+                        </div>
+                        <input type="range" min="${escObj.min}" max="${escObj.max}" step="${escObj.step}" value="${segOn}"
+                               style="width:100%; accent-color: var(--ngc-neon);"
+                               oninput="ajustarTiempoTimer('${comp.id}', 'delayMs', parseFloat(this.value))"
+                               onchange="actualizarInspector()">` : ''}
+
+                        ${(modo === 'TOF' || modo === 'TON_TOF' || modo === 'FLASH') ? `
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>${modo === 'FLASH' ? 'Tiempo OFF (T2)' : 'Retardo Desconexión (T2)'}</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="ajustarTiempoTimer('${comp.id}', 'offDelayMs', ${Math.max(escObj.min, segOff - escObj.step)})">-</button>
+                                <strong>${segOff}s</strong>
+                                <button type="button" onclick="ajustarTiempoTimer('${comp.id}', 'offDelayMs', ${Math.min(escObj.max, segOff + escObj.step)})">+</button>
+                            </div>
+                        </div>
+                        <input type="range" min="${escObj.min}" max="${escObj.max}" step="${escObj.step}" value="${segOff}"
+                               style="width:100%; accent-color: var(--ngc-neon);"
+                               oninput="ajustarTiempoTimer('${comp.id}', 'offDelayMs', parseFloat(this.value))"
+                               onchange="actualizarInspector()">` : ''}
+
+                        ${modo === 'STAR_DELTA' ? `
+                        <div class="sim-stepper-row" style="margin-top:4px;">
+                            <span>Tiempo Muerto Transición (Y→Δ)</span>
+                            <div class="sim-mini-stepper">
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'transitionMs', Math.max(30, ${transMs} - 10)); actualizarInspector();">-</button>
+                                <strong>${transMs} ms</strong>
+                                <button type="button" onclick="editarPropComp('${comp.id}', 'transitionMs', Math.min(200, ${transMs} + 10)); actualizarInspector();">+</button>
+                            </div>
+                        </div>` : ''}
+                    </div>` : ''}
+                </div>
+
+                <div class="sim-acc-card ${tab === 'SALIDA' ? 'is-open' : ''}">
+                    <button type="button" class="sim-acc-header" onclick="toggleSeccionTimer('SALIDA')">
+                        <span class="sim-acc-title-wrap"><i class="fa-solid fa-plug"></i> 4. Alimentación y Salida</span>
+                        <span class="sim-acc-right">
+                            <span class="sim-acc-summary">${coilType === 'AC_DC' ? '24-240V AC/DC' : `${coilV}V ${coilType}`}</span>
+                            <i class="fa-solid fa-chevron-down sim-acc-chevron"></i>
+                        </span>
+                    </button>
+                    ${tab === 'SALIDA' ? `
+                    <div class="sim-acc-body">
+                        <label>Alimentación de Bobina Temporizador</label>
+                        <div class="sim-pill-row">
+                            <button type="button" class="sim-volt-btn ${coilType === 'AC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'AC'); actualizarInspector();">
+                                AC (~)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${coilType === 'DC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'DC'); actualizarInspector();">
+                                DC (=)
+                            </button>
+                            <button type="button" class="sim-volt-btn ${coilType === 'AC_DC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'coilCurrentType', 'AC_DC'); actualizarInspector();">
+                                24-240V Univ.
+                            </button>
+                        </div>
+
+                        ${coilType !== 'AC_DC' ? `
+                        <label style="margin-top:4px;">Tensión Nominal (Uc)</label>
+                        <div class="sim-volt-grid">
+                            ${[12, 24, 48, 110, 220, 380].map(v => `
+                                <button type="button" class="sim-volt-btn ${coilV === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'coilVoltage', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>` : `
+                        <div class="sim-aux-summary">
+                            <b>Multitensión Universal:</b> Admite de 24V a 240V en CA o CC indistintamente.
+                        </div>`}
+
+                        ${modo !== 'STAR_DELTA' ? `
+                        <label style="margin-top:4px;">Contactos de Salida del Temporizador</label>
+                        <div class="sim-pill-row" style="grid-template-columns: 1fr 1fr;">
+                            <button type="button" class="sim-volt-btn ${contactCfg === '1NA_1NC' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'timerContactConfig', '1NA_1NC'); normalizarEmpalmesCables(); actualizarInspector();">
+                                55-56 NC + 67-68 NA
+                            </button>
+                            <button type="button" class="sim-volt-btn ${contactCfg === '1_CO' ? 'active' : ''}"
+                                    onclick="editarPropComp('${comp.id}', 'timerContactConfig', '1_CO'); normalizarEmpalmesCables(); actualizarInspector();">
+                                1 Conmutado (15-16/18)
+                            </button>
+                        </div>` : ''}
+
+                        <label style="margin-top:4px;">Tensión Máxima en Contactos Salida</label>
+                        <div class="sim-volt-grid">
+                            ${[24, 48, 110, 220, 250, 400].map(v => `
+                                <button type="button" class="sim-volt-btn ${auxMaxV === v ? 'active' : ''}"
+                                        onclick="editarPropComp('${comp.id}', 'auxVoltageMax', ${v}); actualizarInspector();">
+                                    ${v}V
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <button type="button" class="sim-toggle-row ${showPins ? 'active' : ''}"
+                                onclick="toggleOpcionTimer('${comp.id}', 'showTimerPins')">
+                            <span>Mostrar bornes de salida en el bloque</span>
+                            <strong>${showPins ? 'SÍ' : 'NO'}</strong>
+                        </button>
+                    </div>` : ''}
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px;">
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="rotarSeleccion()">
+                        <i class="fa-solid fa-rotate-right"></i> Rotar
+                    </button>
+                    <button type="button" class="corp-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="duplicarSeleccion()">
+                        <i class="fa-solid fa-clone"></i> Duplicar
+                    </button>
+                    <button type="button" class="corp-btn danger-btn" style="padding: 8px 4px; font-size: 0.74rem;" onclick="eliminarSeleccion(); cerrarModal('modalInspectorMovil');">
+                        <i class="fa-solid fa-trash-can"></i> Borrar
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    // ----------------------------------------------------------------------
+    // PANEL ACORDEÓN: CONTACTOR DE FUERZA 3P (IEC 60947-4-1)
+    // ----------------------------------------------------------------------
     if (comp.type === 'CONTACTOR_3P') {
         const tab = estadoSim.contactorAccordionTab;
         const showTag = comp.showTagOnCanvas !== false;
@@ -3987,9 +4907,11 @@ function generarHtmlInspector() {
                 </div>
             </div>
         `;
-    }
+                            }
 
-    // Panel con acordeón mutuamente excluyente para Relé Térmico 3P (IEC 60947-4-1)
+    // ----------------------------------------------------------------------
+    // PANEL ACORDEÓN: RELÉ TÉRMICO 3P (IEC 60947-4-1)
+    // ----------------------------------------------------------------------
     if (comp.type === 'RELE_TERMICO_3P') {
         const tab = estadoSim.releTermicoAccordionTab;
         const showTag = comp.showTagOnCanvas !== false;
@@ -4293,9 +5215,11 @@ function generarHtmlInspector() {
                 </div>
             </div>
         `;
-                      }
+    }
 
-    // Panel con acordeón mutuamente excluyente para Motores Eléctricos (IEC 60034)
+    // ----------------------------------------------------------------------
+    // PANEL ACORDEÓN: MOTORES ELÉCTRICOS (IEC 60034)
+    // ----------------------------------------------------------------------
     if (comp.type === 'MOTOR_1F' || comp.type === 'MOTOR_3F' || comp.type === 'MOTOR_3F_6B') {
         const tab = estadoSim.motorAccordionTab;
         const showTag = comp.showTagOnCanvas !== false;
@@ -4470,7 +5394,6 @@ function generarHtmlInspector() {
                     ${probeTripped ? `REARMAR SONDA ${thermalSensor} (${comp.tag})` : `TEST / DISPARO SONDA ${thermalSensor} (${comp.tag})`}
                 </button>` : ''}
 
-                <!-- 1. ETIQUETA, PRESETS Y LIENZO -->
                 <div class="sim-acc-card ${tab === 'IDENT' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('IDENT')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-tag"></i> 1. Etiqueta y Lienzo</span>
@@ -4503,7 +5426,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 2. PLACA ELÉCTRICA (POTENCIA, TENSIÓN, IN, COS PHI, IE) -->
                 <div class="sim-acc-card ${tab === 'ELEC' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('ELEC')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-bolt"></i> 2. Placa Eléctrica</span>
@@ -4586,7 +5508,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 3. POLOS, VELOCIDAD Y CONEXIONADO -->
                 <div class="sim-acc-card ${tab === 'MECH_CONN' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('MECH_CONN')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-arrows-spin"></i> 3. Polos y Bornera</span>
@@ -4640,7 +5561,6 @@ function generarHtmlInspector() {
                     </div>` : ''}
                 </div>
 
-                <!-- 4. PROTECCIÓN TÉRMICA, CONSTRUCTIVO Y CARGA -->
                 <div class="sim-acc-card ${tab === 'THERM_LOAD' ? 'is-open' : ''}">
                     <button type="button" class="sim-acc-header" onclick="toggleSeccionMotor('THERM_LOAD')">
                         <span class="sim-acc-title-wrap"><i class="fa-solid fa-gauge-high"></i> 4. Térmico y Carga</span>
@@ -4766,7 +5686,7 @@ function generarHtmlInspector() {
                 </div>
             </div>
         `;
-    }
+                                       }
 
     // Bloque de tensión para Fuentes de Alimentación CA y CD
     let bloqueTensionHtml = '';
@@ -4791,12 +5711,6 @@ function generarHtmlInspector() {
                 <input type="text" class="corp-input" value="${comp.tag}" oninput="editarPropComp('${comp.id}', 'tag', this.value.toUpperCase())">
             </div>
             ${bloqueTensionHtml}
-            ${(comp.type === 'BOBINA_TON' || comp.type === 'BOBINA_TOF') ? `
-            <div>
-                <label>Tiempo de Retardo (segundos)</label>
-                <input type="number" step="0.5" min="0.5" max="60" class="corp-input" value="${(comp.delayMs || 3000) / 1000}"
-                       onchange="editarPropComp('${comp.id}', 'delayMs', Math.max(500, parseFloat(this.value) * 1000))">
-            </div>` : ''}
             ${comp.type === 'PILOTO' ? `
             <div>
                 <label>Color del Piloto</label>
@@ -4835,7 +5749,7 @@ function generarHtmlInspector() {
             </div>
         </div>
     `;
-                         }
+}
 
 function editarPropComp(id, prop, val) {
     const comp = estadoSim.components.find(c => c.id === id);
@@ -4986,6 +5900,14 @@ function actualizarMonitorTiempoReal() {
     });
 
     estadoSim.components.forEach(comp => {
+        if (!esComponenteTimer(comp)) return;
+        const tInfo = estadoSim.live.timerVisualInfo && estadoSim.live.timerVisualInfo[comp.id];
+        if (tInfo && tInfo.counting) {
+            filas.push(`<div class="sim-diag-pill" style="border-color:var(--ngc-warning); color:var(--ngc-warning);"><span>Timer <b>${comp.tag}</b> (${tInfo.label})</span><span>${tInfo.remainingSec}s</span></div>`);
+        }
+    });
+
+    estadoSim.components.forEach(comp => {
         if (comp.type !== 'RELE_TERMICO_3P') return;
         const tripped = comp.closed === false;
         const heat = Math.round(estadoSim.live.thermalHeat[comp.id] || 0);
@@ -5063,6 +5985,16 @@ function exportarBOMAMateriales() {
             const mnt = c.mounting || 'B3';
             const ip = c.ipRating || 'IP55';
             desc += ` ${pot} ${tens} ${poles}P ${ie} ${mnt} ${ip}`;
+        } else if (c.type === 'BOBINA_KM') {
+            const bV = c.coilVoltage ?? 220;
+            const bT = c.coilCurrentType === 'AC_DC' ? 'AC/DC' : (c.coilCurrentType || 'AC');
+            const sup = c.suppressorType && c.suppressorType !== 'NINGUNO' ? `, Supresor ${c.suppressorType}` : '';
+            desc += ` ${bV}V ${bT}${sup}`;
+        } else if (esComponenteTimer(c)) {
+            const modo = c.timerMode || (c.type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+            const seg = ((c.delayMs ?? 3000) / 1000).toFixed(1);
+            const bV = c.coilCurrentType === 'AC_DC' ? '24-240V AC/DC' : `${c.coilVoltage ?? 220}V ${c.coilCurrentType || 'AC'}`;
+            desc += ` (${modo}, ${seg}s, ${bV})`;
         }
         conteo[desc] = (conteo[desc] || 0) + 1;
     });
@@ -5092,7 +6024,6 @@ function exportarBOMAMateriales() {
         window.location.href = '../materiales/index.html?import=croquis';
     }, 400);
 }
-
 
 // ==========================================================================
 // 9. PLANTILLAS Y PERSISTENCIA EN FIREBASE FIRESTORE
