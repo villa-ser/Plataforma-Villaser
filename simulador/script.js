@@ -2778,15 +2778,15 @@ function ejecutarPasoSimulacion(dtMs) {
                 && alimBob.voltage >= reqVolt * 0.80
                 && alimBob.voltage <= reqVolt * 1.15;
 
-            const curArm = estadoSim.live.armatureTimers[comp.tag] || 0;
+            const curArm = estadoSim.live.armatureTimers[comp.id] || 0;
             const nxtArm = voltOk
                 ? Math.min(armaturePullMs, curArm + effectiveDt)
                 : Math.max(0, curArm - effectiveDt);
-            estadoSim.live.armatureTimers[comp.tag] = nxtArm;
+            estadoSim.live.armatureTimers[comp.id] = nxtArm;
             if (nxtArm >= armaturePullMs) nextEnergizedTags.add(comp.tag);
         }
 
-                if (def.isCoil) {
+        if (def.isCoil) {
             if (comp.type === 'BOBINA_KM') {
                 const es3Bornes = comp.coilTerminals === '3_BORNES' && keys.A3;
                 const alimA1A2 = keys.A2 ? calcularAlimentacionEntrePines(keys.A1, keys.A2, netPotentials, netVoltages, netIs3Phase) : { powered: false };
@@ -2825,11 +2825,11 @@ function ejecutarPasoSimulacion(dtMs) {
                         nextEnergizedTags.add(comp.tag);
                     }
                 } else {
-                    const curArm = estadoSim.live.armatureTimers[comp.tag] || 0;
+                    const curArm = estadoSim.live.armatureTimers[comp.id] || 0;
                     const nxtArm = voltValido
                         ? Math.min(pullIn, curArm + effectiveDt)
                         : Math.max(0, curArm - effectiveDt);
-                    estadoSim.live.armatureTimers[comp.tag] = nxtArm;
+                    estadoSim.live.armatureTimers[comp.id] = nxtArm;
                     if (nxtArm >= pullIn) nextEnergizedTags.add(comp.tag);
                 }
             } else {
@@ -2953,8 +2953,8 @@ function ejecutarPasoSimulacion(dtMs) {
                         tState.pulseDone = false;
                         estadoSim.live.timerProgress[comp.id] = 0;
                         estadoSim.live.timerVisualInfo[comp.id] = { counting: false, remainingSec: '0.0', label: 'REPOSO' };
-                    }
-                } else if (modo === 'FLASH') {
+                            }
+                    } else if (modo === 'FLASH') {
                     if (powered) {
                         const lim = tState.flashOn ? tOnMs : tOffMs;
                         tState.elapsedMs += effectiveDt;
@@ -3017,8 +3017,8 @@ function ejecutarPasoSimulacion(dtMs) {
                     }
                 }
             }
-                                 }
-                                
+        }
+
         if (def.isPilot && tieneDiferenciaPotencial(pots.X1, pots.X2)) {
             nextLit.add(comp.id);
         }
@@ -3056,7 +3056,8 @@ function ejecutarPasoSimulacion(dtMs) {
     estadoSim.live.motorStates = nextMotors;
 
     actualizarMonitorTiempoReal();
-    }
+                    }
+              
 
 // ==========================================================================
 // 6. RENDERIZADO CANVAS 2D
