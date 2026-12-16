@@ -277,6 +277,15 @@ function cerrarPaletaMovil() {
     document.getElementById('btnMobileEditToggle')?.classList.remove('active');
 }
 
+function escaparHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function renderizarPaletaSimbolos(filtro = '') {
     const cont = document.getElementById('contenedorPaletaIEC');
     if (!cont || typeof IEC_CATALOGO === 'undefined') return;
