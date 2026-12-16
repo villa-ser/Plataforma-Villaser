@@ -1478,6 +1478,7 @@ function calcularAlimentacionEntrePines(keyA, keyB, netPotentials, netVoltages, 
     if (!setA || !setB) return { powered: false, type: null, voltage: 0 };
 
     const acVivas = ['L1', 'L2', 'L3', 'N'];
+    const fases3F = ['L1', 'L2', 'L3'];
     const dcVivas = ['DC+', 'DC-'];
 
     const aTieneAC = [...setA].some(p => acVivas.includes(p));
@@ -1503,7 +1504,9 @@ function calcularAlimentacionEntrePines(keyA, keyB, netPotentials, netVoltages, 
         for (const b of setB) {
             if (!acVivas.includes(b) || a === b) continue;
             const vLine = Math.max(netVoltages.get(keyA) || 0, netVoltages.get(keyB) || 0);
-            const es3F = Boolean(netIs3Phase.get(keyA) || netIs3Phase.get(keyB));
+            const aEsFase3F = fases3F.includes(a) && Boolean(netIs3Phase.get(keyA));
+            const bEsFase3F = fases3F.includes(b) && Boolean(netIs3Phase.get(keyB));
+            const es3F = aEsFase3F || bEsFase3F;
             const conNeutro = a === 'N' || b === 'N';
             const vAplicada = (es3F && conNeutro && vLine > 0)
                 ? Math.round(vLine / Math.sqrt(3))
@@ -1513,7 +1516,7 @@ function calcularAlimentacionEntrePines(keyA, keyB, netPotentials, netVoltages, 
     }
 
     return { powered: false, type: null, voltage: 0 };
-                             }
+}
 
 function validarContactoresYBobinas(netPotentials, netVoltages, netIs3Phase, compPinKeys) {
     const contactoresPorTag = new Map();
