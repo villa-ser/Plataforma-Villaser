@@ -2265,7 +2265,7 @@ const PLANTILLAS_CIRCUITOS = {
         ]
     },
 
-    TEMPORIZADO_TON_TOF: {
+        TEMPORIZADO_TON_TOF: {
         nombre: 'Temporizador TON (3s) + Piloto',
         components: [
             { id: 't1', type: 'ALIM_1F_PE',      tag: 'RED 220V', voltage: 220, x: 160, y: 60,  rot: 0 },
@@ -2277,7 +2277,7 @@ const PLANTILLAS_CIRCUITOS = {
         ],
         wires: [
             { x1: 140, y1: 80,  x2: 140, y2: 120 },
-            { x1: 160, y1: 80,  x2: 180, y2: 80 },  { x1: 180, y1: 80,  x2: 180, y2: 120 },
+            { x1: 160, y1: 80,  x2: 160, y2: 100 }, { x1: 160, y1: 100, x2: 180, y2: 100 }, { x1: 180, y1: 100, x2: 180, y2: 120 },
             { x1: 140, y1: 200, x2: 140, y2: 220 },
             { x1: 140, y1: 200, x2: 260, y2: 200 }, { x1: 260, y1: 200, x2: 260, y2: 220 },
             { x1: 140, y1: 300, x2: 140, y2: 320 },
