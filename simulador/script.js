@@ -74,7 +74,7 @@ const estadoSim = {
     pintarCableEmpalmado: true,
     editingCustomSlot: null,
     customWireColors: cargarColoresCustomSim(),
-        contactorAccordionTab: 'IDENT',
+    contactorAccordionTab: 'IDENT',
     releTermicoAccordionTab: 'IDENT',
     motorAccordionTab: 'IDENT',
     bobinaAccordionTab: 'IDENT',
@@ -1973,10 +1973,12 @@ function toggleSimulacion() {
         mobLive?.classList.remove('oculto');
         estadoSim.live.simElapsedMs = 0;
         estadoSim.live.armatureTimers = {};
-        estadoSim.live.thermalHeat = {};
-        estadoSim.live.thermalAutoResetTimers = {};
-        estadoSim.live.motorHeat = {};
-        estadoSim.live.motorTrippedTags.clear();
+        if (estadoSim.live.latchedCoilTags) {
+            estadoSim.live.latchedCoilTags.clear();
+        } else {
+            estadoSim.live.latchedCoilTags = new Set();
+        }
+        estadoSim.live.prevCoilPowered = {};
         estadoSim.live.eventLog = [];
         registrarEventoCascada('Simulación iniciada');
         actualizarControlesRapidosMovil();
@@ -1993,14 +1995,12 @@ function toggleSimulacion() {
         estadoSim.live.energizedTags.clear();
         estadoSim.live.activeConverters.clear();
         estadoSim.live.armatureTimers = {};
+        if (estadoSim.live.latchedCoilTags) estadoSim.live.latchedCoilTags.clear();
+        estadoSim.live.prevCoilPowered = {};
         estadoSim.live.breakerClosedTags.clear();
         estadoSim.live.thermalTrippedTags.clear();
-        estadoSim.live.thermalHeat = {};
-        estadoSim.live.thermalAutoResetTimers = {};
         estadoSim.live.litComponents.clear();
         estadoSim.live.motorStates = {};
-        estadoSim.live.motorHeat = {};
-        estadoSim.live.motorTrippedTags.clear();
         estadoSim.live.timers = {};
         estadoSim.live.timerProgress = {};
         document.getElementById('bannerFallaSim')?.classList.add('oculto');
