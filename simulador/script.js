@@ -1313,7 +1313,7 @@ function inicializarEventosCanvas() {
             return;
         }
 
-        if (estadoSim.pendingDrag && !estadoSim.simulating) {
+                if (estadoSim.pendingDrag && !estadoSim.simulating) {
             const distPx = Math.hypot(sx - estadoSim.pendingDrag.startScreen.x, sy - estadoSim.pendingDrag.startScreen.y);
             if (distPx >= 8) {
                 const pd = estadoSim.pendingDrag;
@@ -1327,19 +1327,47 @@ function inicializarEventosCanvas() {
                     const attached = [];
                     estadoSim.wires.forEach(w => {
                         pins.forEach(p => {
-                            if (w.x1 === p.wx && w.y1 === p.wy) attached.push({ wireId: w.id, end: 'P1', pinId: p.id });
-                            if (w.x2 === p.wx && w.y2 === p.wy) attached.push({ wireId: w.id, end: 'P2', pinId: p.id });
+                            if (w.x1 === p.wx && w.y1 === p.wy) {
+                                attached.push({ wireId: w.id, end: 'P1', pinId: p.id, origWire: { ...w }, legId: null });
+                            } else if (w.x2 === p.wx && w.y2 === p.wy) {
+                                attached.push({ wireId: w.id, end: 'P2', pinId: p.id, origWire: { ...w }, legId: null });
+                            }
                         });
                     });
                     estadoSim.attachedWireEndpoints = attached;
                 } else if (pd.kind === 'WIRE') {
                     const hw = pd.wire;
                     const mode = hw.y1 === hw.y2 ? 'BODY_H' : (hw.x1 === hw.x2 ? 'BODY_V' : 'FREE');
+                    const pinSet = new Set();
+                    estadoSim.components.forEach(c => getWorldPins(c).forEach(p => pinSet.add(`${p.wx},${p.wy}`)));
+
+                    const prepararExtremo = (px, py) => {
+                        const key = `${px},${py}`;
+                        const conectados = estadoSim.wires.filter(w =>
+                            w.id !== hw.id && ((w.x1 === px && w.y1 === py) || (w.x2 === px && w.y2 === py))
+                        );
+                        // Si es un codo simple (2 cables y sin borne), estirar el cable perpendicular vecino
+                        if (!pinSet.has(key) && conectados.length === 1) {
+                            const vec = conectados[0];
+                            const esPerp = (mode === 'BODY_H' && vec.x1 === vec.x2) || (mode === 'BODY_V' && vec.y1 === vec.y2);
+                            if (esPerp) {
+                                return { type: 'STRETCH', wireId: vec.id, end: (vec.x1 === px && vec.y1 === py) ? 'P1' : 'P2' };
+                            }
+                        }
+                        // Si es borne o derivación en T, crear puente dinámico si hubo conexión
+                        if (pinSet.has(key) || conectados.length > 0) {
+                            return { type: 'BRIDGE', origX: px, origY: py, bridgeId: null };
+                        }
+                        return null;
+                    };
+
                     estadoSim.draggingWire = {
                         wireId: hw.id,
                         mode,
                         startGrid: pd.startGrid,
-                        origWire: { ...hw }
+                        origWire: { ...hw },
+                        conn1: prepararExtremo(hw.x1, hw.y1),
+                        conn2: prepararExtremo(hw.x2, hw.y2)
                     };
                 }
             }
@@ -1349,12 +1377,42 @@ function inicializarEventosCanvas() {
             estadoSim.draggingComp.x = snapGrid(gx - estadoSim.dragOffset.x);
             estadoSim.draggingComp.y = snapGrid(gy - estadoSim.dragOffset.y);
             const newPins = getWorldPins(estadoSim.draggingComp);
+
             estadoSim.attachedWireEndpoints.forEach(att => {
                 const w = estadoSim.wires.find(wire => wire.id === att.wireId);
                 const p = newPins.find(pin => pin.id === att.pinId);
-                if (w && p) {
-                    if (att.end === 'P1') { w.x1 = p.wx; w.y1 = p.wy; }
-                    else { w.x2 = p.wx; w.y2 = p.wy; }
+                if (!w || !p) return;
+
+                const ow = att.origWire;
+                const fixedX = att.end === 'P1' ? ow.x2 : ow.x1;
+                const fixedY = att.end === 'P1' ? ow.y2 : ow.y1;
+                const wasVert = ow.x1 === ow.x2;
+                const wasHoriz = ow.y1 === ow.y2;
+
+                const elbowX = wasVert ? fixedX : p.wx;
+                const elbowY = wasHoriz ? fixedY : p.wy;
+
+                if (att.end === 'P1') { w.x1 = elbowX; w.y1 = elbowY; }
+                else { w.x2 = elbowX; w.y2 = elbowY; }
+
+                if (elbowX !== p.wx || elbowY !== p.wy) {
+                    let leg = att.legId ? estadoSim.wires.find(wire => wire.id === att.legId) : null;
+                    if (!leg) {
+                        att.legId = 'w_leg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                        estadoSim.wires.push({
+                            id: att.legId,
+                            x1: elbowX, y1: elbowY, x2: p.wx, y2: p.wy,
+                            wireType: w.wireType || 'AUTO',
+                            customColor: w.customColor || '',
+                            section: w.section || '1.5',
+                            label: ''
+                        });
+                    } else {
+                        leg.x1 = elbowX; leg.y1 = elbowY; leg.x2 = p.wx; leg.y2 = p.wy;
+                    }
+                } else if (att.legId) {
+                    estadoSim.wires = estadoSim.wires.filter(wire => wire.id !== att.legId);
+                    att.legId = null;
                 }
             });
             return;
@@ -1368,19 +1426,55 @@ function inicializarEventosCanvas() {
                     w.x1 = gx; w.y1 = gy;
                 } else if (dw.mode === 'P2') {
                     w.x2 = gx; w.y2 = gy;
-                } else if (dw.mode === 'BODY_H') {
-                    const dy = gy - dw.startGrid.y;
-                    w.y1 = dw.origWire.y1 + dy;
-                    w.y2 = dw.origWire.y2 + dy;
-                } else if (dw.mode === 'BODY_V') {
-                    const dx = gx - dw.startGrid.x;
-                    w.x1 = dw.origWire.x1 + dx;
-                    w.x2 = dw.origWire.x2 + dx;
+                } else if (dw.mode === 'BODY_H' || dw.mode === 'BODY_V') {
+                    if (dw.mode === 'BODY_H') {
+                        const dy = gy - dw.startGrid.y;
+                        w.y1 = dw.origWire.y1 + dy;
+                        w.y2 = dw.origWire.y2 + dy;
+                    } else {
+                        const dx = gx - dw.startGrid.x;
+                        w.x1 = dw.origWire.x1 + dx;
+                        w.x2 = dw.origWire.x2 + dx;
+                    }
+
+                    const actualizarExtremo = (conn, nx, ny) => {
+                        if (!conn) return;
+                        if (conn.type === 'STRETCH') {
+                            const vw = estadoSim.wires.find(wire => wire.id === conn.wireId);
+                            if (vw) {
+                                if (conn.end === 'P1') { vw.x1 = nx; vw.y1 = ny; }
+                                else { vw.x2 = nx; vw.y2 = ny; }
+                            }
+                        } else if (conn.type === 'BRIDGE') {
+                            if (conn.origX !== nx || conn.origY !== ny) {
+                                let br = conn.bridgeId ? estadoSim.wires.find(wire => wire.id === conn.bridgeId) : null;
+                                if (!br) {
+                                    conn.bridgeId = 'w_br_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                                    estadoSim.wires.push({
+                                        id: conn.bridgeId,
+                                        x1: conn.origX, y1: conn.origY, x2: nx, y2: ny,
+                                        wireType: w.wireType || 'AUTO',
+                                        customColor: w.customColor || '',
+                                        section: w.section || '1.5',
+                                        label: ''
+                                    });
+                                } else {
+                                    br.x2 = nx; br.y2 = ny;
+                                }
+                            } else if (conn.bridgeId) {
+                                estadoSim.wires = estadoSim.wires.filter(wire => wire.id !== conn.bridgeId);
+                                conn.bridgeId = null;
+                            }
+                        }
+                    };
+
+                    actualizarExtremo(dw.conn1, w.x1, w.y1);
+                    actualizarExtremo(dw.conn2, w.x2, w.y2);
                 }
             }
             return;
         }
-
+        
         if (estadoSim.wireDraft) {
             estadoSim.wireDraft.x2 = gx;
             estadoSim.wireDraft.y2 = gy;
