@@ -309,7 +309,7 @@ function renderizarPaletaSimbolos(filtro = '') {
     if (categorias.length === 0) {
         cont.innerHTML = `
             <p class="sim-empty-hint" style="text-align:center; padding:18px 10px;">
-                No se encontraron elementos para <b>"${filtro}"</b>.
+                No se encontraron elementos para <b>"${escaparHtml(filtro)}"</b>.
             </p>`;
         return;
     }
