@@ -572,7 +572,233 @@ function dibujarMotor3F6BCompleto(ctx, c, st, sim) {
     dibujarExtrasMotorIEC(ctx, c, st, sim, cy, r);
     if (running && mState.dir) dibujarFlechaGiro(ctx, 0, cy, r, mState.dir, sim, mState);
         }
-                         
+
+function obtenerPinesBobinaKM(c) {
+    const pines = [
+        { id: 'A1', label: 'A1', dx: 0, dy: -40 },
+        { id: 'A2', label: 'A2', dx: 0, dy: 40 }
+    ];
+    if (c && c.coilTerminals === '3_BORNES') {
+        pines.push({ id: 'A3', label: 'A3', dx: 20, dy: 40 });
+    }
+    return pines;
+}
+
+function dibujarBobinaKMCompleta(ctx, c, st, sim) {
+    const on = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
+    const faultMode = c.coilFaultMode || 'OK';
+    const isFault = faultMode !== 'OK';
+    const col = isFault ? '#ef4444' : (on ? '#22c55e' : st.stroke);
+
+    ctx.strokeStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, -40); ctx.lineTo(0, -14);
+    ctx.moveTo(0, 14);  ctx.lineTo(0, 40);
+    if (c.coilTerminals === '3_BORNES') {
+        ctx.moveTo(10, 14);
+        ctx.lineTo(10, 26);
+        ctx.lineTo(20, 26);
+        ctx.lineTo(20, 40);
+    }
+    ctx.stroke();
+
+    // Cuerpo de bobina IEC 60617
+    ctx.fillStyle = isFault
+        ? 'rgba(239, 68, 68, 0.20)'
+        : (on ? 'rgba(34, 197, 94, 0.22)' : 'transparent');
+    ctx.fillRect(-16, -14, 32, 28);
+    ctx.strokeRect(-16, -14, 32, 28);
+
+    // Muesca de enganche mecánico / biestable (Editex / IEC)
+    if (c.coilTech === 'LATCHING') {
+        ctx.beginPath();
+        ctx.moveTo(-21, -6);
+        ctx.lineTo(-16, 0);
+        ctx.lineTo(-21, 6);
+        ctx.stroke();
+    }
+
+    // Supresor de sobretensión acoplado (Diodo / Varistor / RC)
+    const sup = c.suppressorType || 'NINGUNO';
+    if (sup !== 'NINGUNO') {
+        ctx.save();
+        ctx.strokeStyle = on ? '#22c55e' : '#06b6d4';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(16, -7, 7, 14);
+        ctx.restore();
+    }
+
+    // Tensión / tipo de corriente dentro de la bobina
+    const vTxt = `${c.coilVoltage ?? 220}V`;
+    const tTxt = c.coilCurrentType === 'AC_DC' ? '~ / =' : (c.coilCurrentType || 'AC');
+    ctx.fillStyle = isFault ? '#ef4444' : (on ? '#22c55e' : st.text);
+    ctx.font = 'bold 7.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(vTxt, 0, -2);
+    ctx.fillText(tTxt, 0, 8);
+
+    if (isFault) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -12); ctx.lineTo(14, 12);
+        ctx.moveTo(14, -12);  ctx.lineTo(-14, 12);
+        ctx.stroke();
+    }
+}
+
+function obtenerPinesTemporizador(c) {
+    const pines = [
+        { id: 'A1', label: 'A1', dx: 0, dy: -40 },
+        { id: 'A2', label: 'A2', dx: 0, dy: 40 }
+    ];
+
+    if (!c || !c.showTimerPins) return pines;
+
+    const modo = c.timerMode || (c.type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+    if (modo === 'STAR_DELTA') {
+        pines.push(
+            { id: '17', label: '17', dx: 40, dy: -40 },
+            { id: '18', label: '18(Y)', dx: 20, dy: 40 },
+            { id: '28', label: '28(Δ)', dx: 60, dy: 40 }
+        );
+        return pines;
+    }
+
+    const cfg = c.timerContactConfig || '1NA_1NC';
+    if (cfg === '1_CO') {
+        pines.push(
+            { id: '15', label: '15', dx: 40, dy: -40 },
+            { id: '16', label: '16', dx: 20, dy: 40 },
+            { id: '18', label: '18', dx: 60, dy: 40 }
+        );
+    } else {
+        pines.push(
+            { id: '55', label: '55', dx: 40, dy: -40 },
+            { id: '56', label: '56', dx: 40, dy: 40 },
+            { id: '67', label: '67', dx: 60, dy: -40 },
+            { id: '68', label: '68', dx: 60, dy: 40 }
+        );
+    }
+
+    return pines;
+}
+
+function obtenerEnlacesTemporizador(c, sim) {
+    if (!c || !c.showTimerPins) return [];
+    const modo = c.timerMode || (c.type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+
+    if (modo === 'STAR_DELTA') {
+        const info = sim && sim.timerVisualInfo && sim.timerVisualInfo[c.id];
+        if (info && info.sdPhase === 'STAR') return [['17', '18']];
+        if (info && info.sdPhase === 'DELTA') return [['17', '28']];
+        return [];
+    }
+
+    const outOn = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
+    const cfg = c.timerContactConfig || '1NA_1NC';
+    if (cfg === '1_CO') {
+        return outOn ? [['15', '18']] : [['15', '16']];
+    }
+    return outOn ? [['67', '68']] : [['55', '56']];
+}
+
+function dibujarTemporizadorCompleto(ctx, c, st, sim) {
+    const modo = c.timerMode || (c.type === 'BOBINA_TOF' ? 'TOF' : 'TON');
+    const outOn = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
+    const prog = sim && sim.timerProgress && sim.timerProgress[c.id] ? sim.timerProgress[c.id] : 0;
+    const tInfo = sim && sim.timerVisualInfo && sim.timerVisualInfo[c.id];
+    const counting = Boolean(tInfo && tInfo.counting);
+
+    const col = outOn ? '#22c55e' : (counting ? '#f59e0b' : st.stroke);
+
+    // Terminales A1-A2
+    ctx.strokeStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, -40); ctx.lineTo(0, -14);
+    ctx.moveTo(0, 14);  ctx.lineTo(0, 40);
+    ctx.stroke();
+
+    // Caja principal IEC 60617
+    ctx.fillStyle = outOn
+        ? 'rgba(34, 197, 94, 0.22)'
+        : (counting ? 'rgba(245, 158, 11, 0.14)' : 'transparent');
+    ctx.fillRect(-18, -14, 36, 28);
+    ctx.strokeRect(-18, -14, 36, 28);
+
+    // Distintivo IEC de relé temporizado (compartimento izquierdo con X / diagonal)
+    ctx.beginPath();
+    ctx.moveTo(-11, -14);
+    ctx.lineTo(-11, 14);
+    if (modo === 'TOF' || modo === 'TON_TOF') {
+        ctx.moveTo(-18, -14); ctx.lineTo(-11, 14);
+        ctx.moveTo(-11, -14); ctx.lineTo(-18, 14);
+    } else {
+        ctx.moveTo(-18, -14); ctx.lineTo(-11, 14);
+    }
+    ctx.stroke();
+
+    const mapLabel = {
+        TON: 'TON',
+        TOF: 'TOF',
+        TON_TOF: 'T±',
+        TP: 'TP',
+        FLASH: 'INT',
+        STAR_DELTA: 'Y-Δ'
+    };
+    ctx.fillStyle = col;
+    ctx.font = 'bold 8.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(mapLabel[modo] || 'KT', 3, 2);
+
+    if (prog > 0 && prog < 1) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-10, 10, 27 * prog, 3);
+    }
+
+    // Contactos temporizados integrados (si están habilitados en el bloque)
+    if (c.showTimerPins) {
+        let maxX = 40;
+        if (modo === 'STAR_DELTA') {
+            maxX = 60;
+            const sdPhase = tInfo ? tInfo.sdPhase : 'OFF';
+            ctx.strokeStyle = sdPhase !== 'OFF' ? '#22c55e' : st.stroke;
+            ctx.beginPath();
+            ctx.moveTo(40, -40); ctx.lineTo(40, -14);
+            ctx.moveTo(20, 40);  ctx.lineTo(20, 14);
+            ctx.moveTo(60, 40);  ctx.lineTo(60, 14);
+            ctx.moveTo(40, -14);
+            if (sdPhase === 'STAR') ctx.lineTo(20, 14);
+            else if (sdPhase === 'DELTA') ctx.lineTo(60, 14);
+            else ctx.lineTo(40, 12);
+            ctx.stroke();
+        } else if ((c.timerContactConfig || '1NA_1NC') === '1_CO') {
+            maxX = 60;
+            ctx.strokeStyle = outOn ? '#22c55e' : st.stroke;
+            ctx.beginPath();
+            ctx.moveTo(40, -40); ctx.lineTo(40, -14);
+            ctx.moveTo(20, 40);  ctx.lineTo(20, 14); ctx.lineTo(28, 14);
+            ctx.moveTo(60, 40);  ctx.lineTo(60, 14);
+            ctx.moveTo(40, -14);
+            if (outOn) ctx.lineTo(60, 14);
+            else ctx.lineTo(24, 14);
+            ctx.stroke();
+        } else {
+            maxX = 60;
+            ctx.save();
+            ctx.translate(40, 0);
+            dibujarContactoAuxiliar(ctx, !outOn, true, !outOn ? st.stroke : '#f59e0b');
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(60, 0);
+            dibujarContactoAuxiliar(ctx, outOn, false, outOn ? '#22c55e' : st.stroke);
+            ctx.restore();
+        }
+        dibujarVarillaUnion(ctx, 18, maxX, outOn, col);
+    }
+                                         }
+                
 
 const IEC_CATALOGO = {
     // --- 1. ALIMENTACIÓN (CA Y CD) ---
@@ -1000,7 +1226,7 @@ const IEC_CATALOGO = {
             dibujarContactoAuxiliar(ctx, !on, true, !on ? st.stroke : '#f59e0b');
         }
     },
-    CONTACTO_TON_NA: {
+        CONTACTO_TON_NA: {
         categoria: 'Contactores y Relés',
         nombre: 'Contacto Temp. NA (67-68)',
         prefijo: 'KT',
@@ -1009,9 +1235,9 @@ const IEC_CATALOGO = {
             { id: '67', label: '67', dx: 0, dy: -40 },
             { id: '68', label: '68', dx: 0, dy: 40 }
         ],
-        links: (c, sim) => (sim.energizedTags.has(c.tag) ? [['67', '68']] : []),
+        links: (c, sim) => (Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag)) ? [['67', '68']] : []),
         draw(ctx, c, st, sim) {
-            const on = sim && sim.energizedTags.has(c.tag);
+            const on = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
             dibujarContactoAuxiliar(ctx, on, false, on ? '#22c55e' : st.stroke);
             ctx.beginPath();
             ctx.arc(-8, 0, 7, Math.PI * 0.5, Math.PI * 1.5);
@@ -1027,66 +1253,153 @@ const IEC_CATALOGO = {
             { id: '55', label: '55', dx: 0, dy: -40 },
             { id: '56', label: '56', dx: 0, dy: 40 }
         ],
-        links: (c, sim) => (!sim.energizedTags.has(c.tag) ? [['55', '56']] : []),
+        links: (c, sim) => (!Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag)) ? [['55', '56']] : []),
         draw(ctx, c, st, sim) {
-            const on = sim && sim.energizedTags.has(c.tag);
+            const on = Boolean(sim && sim.energizedTags && sim.energizedTags.has(c.tag));
             dibujarContactoAuxiliar(ctx, !on, true, !on ? st.stroke : '#f59e0b');
             ctx.beginPath();
             ctx.arc(-8, 0, 7, Math.PI * 0.5, Math.PI * 1.5);
             ctx.stroke();
         }
     },
+    
 
-    // --- 5. BOBINAS Y TEMPORIZADORES ---
+        // --- 5. BOBINAS Y TEMPORIZADORES ---
     BOBINA_KM: {
         categoria: 'Bobinas y Timers',
-        nombre: 'Bobina Contactor (A1-A2)',
+        nombre: 'Bobina Contactor / Relé (A1-A2)',
+        keywords: 'bobina contactor rele auxiliar mando electromagnetica biestable supresor a1 a2 a3',
         prefijo: 'KM',
         defaultTag: 'KM1',
         isCoil: 'NORMAL',
+        coilRole: 'CONTACTOR',
+        coilTech: 'STD_ACDC',
+        coilCurrentType: 'AC',
+        coilVoltage: 220,
+        coilVoltageAlt: 110,
+        coilFrequency: '50/60',
+        coilTerminals: '2_BORNES',
+        pickupPct: 80,
+        dropoutPct: 35,
+        pullInMs: 40,
+        holdingVaW: 7.5,
+        suppressorType: 'NINGUNO',
+        coilFaultMode: 'OK',
+        syncWithContactor: true,
         pins: [
             { id: 'A1', label: 'A1', dx: 0, dy: -40 },
             { id: 'A2', label: 'A2', dx: 0, dy: 40 }
         ],
+        getPins(c) {
+            return obtenerPinesBobinaKM(c);
+        },
         draw(ctx, c, st, sim) {
-            const on = sim && sim.energizedTags.has(c.tag);
-            dibujarBobinaBase(ctx, on, st.stroke, '');
+            dibujarBobinaKMCompleta(ctx, c, st, sim);
         }
     },
     BOBINA_TON: {
         categoria: 'Bobinas y Timers',
         nombre: 'Temporizador TON (Ret. Conexión)',
+        keywords: 'temporizador timer ton retardo conexion trabajo kt',
         prefijo: 'KT',
         defaultTag: 'KT1',
         isCoil: 'TON',
+        timerMode: 'TON',
+        timerTech: 'ELECTRONICO',
+        timeScale: '0.1_30S',
         defaultDelayMs: 3000,
+        defaultOffDelayMs: 3000,
+        defaultTransitionMs: 50,
+        resetBehavior: 'INSTANT',
+        coilCurrentType: 'AC',
+        coilVoltage: 220,
+        timerContactConfig: '1NA_1NC',
+        auxCurrentType: 'AC_DC',
+        auxVoltageMax: 250,
+        showTimerPins: false,
         pins: [
             { id: 'A1', label: 'A1', dx: 0, dy: -40 },
             { id: 'A2', label: 'A2', dx: 0, dy: 40 }
         ],
+        getPins(c) {
+            return obtenerPinesTemporizador(c);
+        },
+        links(c, sim) {
+            return obtenerEnlacesTemporizador(c, sim);
+        },
         draw(ctx, c, st, sim) {
-            const on = sim && sim.energizedTags.has(c.tag);
-            const prog = sim && sim.timerProgress[c.id] ? sim.timerProgress[c.id] : 0;
-            dibujarBobinaBase(ctx, on, st.stroke, 'TON', prog);
+            dibujarTemporizadorCompleto(ctx, c, st, sim);
         }
     },
     BOBINA_TOF: {
         categoria: 'Bobinas y Timers',
         nombre: 'Temporizador TOF (Ret. Desconexión)',
+        keywords: 'temporizador timer tof retardo desconexion reposo kt',
         prefijo: 'KT',
         defaultTag: 'KT1',
         isCoil: 'TOF',
+        timerMode: 'TOF',
+        timerTech: 'ELECTRONICO',
+        timeScale: '0.1_30S',
         defaultDelayMs: 3000,
+        defaultOffDelayMs: 3000,
+        defaultTransitionMs: 50,
+        resetBehavior: 'INSTANT',
+        coilCurrentType: 'AC',
+        coilVoltage: 220,
+        timerContactConfig: '1NA_1NC',
+        auxCurrentType: 'AC_DC',
+        auxVoltageMax: 250,
+        showTimerPins: false,
         pins: [
             { id: 'A1', label: 'A1', dx: 0, dy: -40 },
             { id: 'A2', label: 'A2', dx: 0, dy: 40 }
         ],
+        getPins(c) {
+            return obtenerPinesTemporizador(c);
+        },
+        links(c, sim) {
+            return obtenerEnlacesTemporizador(c, sim);
+        },
         draw(ctx, c, st, sim) {
-            const on = sim && sim.energizedTags.has(c.tag);
-            const prog = sim && sim.timerProgress[c.id] ? sim.timerProgress[c.id] : 0;
-            dibujarBobinaBase(ctx, on, st.stroke, 'TOF', prog);
+            dibujarTemporizadorCompleto(ctx, c, st, sim);
         }
     },
+    TEMPORIZADOR_MULTI: {
+        categoria: 'Bobinas y Timers',
+        nombre: 'Relé Temporizador Multifunción (KT)',
+        keywords: 'temporizador multifuncion estrella triangulo intermitente pulso paso ton tof kt',
+        prefijo: 'KT',
+        defaultTag: 'KT1',
+        isCoil: 'MULTI',
+        timerMode: 'STAR_DELTA',
+        timerTech: 'ELECTRONICO',
+        timeScale: '0.1_30S',
+        defaultDelayMs: 4000,
+        defaultOffDelayMs: 2000,
+        defaultTransitionMs: 50,
+        resetBehavior: 'INSTANT',
+        coilCurrentType: 'AC_DC',
+        coilVoltage: 220,
+        timerContactConfig: '1_CO',
+        auxCurrentType: 'AC_DC',
+        auxVoltageMax: 250,
+        showTimerPins: false,
+        pins: [
+            { id: 'A1', label: 'A1', dx: 0, dy: -40 },
+            { id: 'A2', label: 'A2', dx: 0, dy: 40 }
+        ],
+        getPins(c) {
+            return obtenerPinesTemporizador(c);
+        },
+        links(c, sim) {
+            return obtenerEnlacesTemporizador(c, sim);
+        },
+        draw(ctx, c, st, sim) {
+            dibujarTemporizadorCompleto(ctx, c, st, sim);
+        }
+    },
+    
 
     // --- 6. PULSADORES, SELECTORES Y FINALES DE CARRERA ---
     PULSADOR_NA: {
