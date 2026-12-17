@@ -221,8 +221,19 @@ function generarImagenPlanoParaPdf() {
     svgClone.querySelector('#layerPreview')?.remove();
 
     const gGrilla = svgClone.querySelector('#layerGrilla');
-    if (gGrilla && !pdfPlanoUI.mostrarGrilla) {
-        gGrilla.innerHTML = '';
+    if (gGrilla) {
+        if (!pdfPlanoUI.mostrarGrilla) {
+            gGrilla.innerHTML = '';
+        } else {
+            gGrilla.querySelectorAll('line').forEach(ln => {
+                const st = (ln.getAttribute('stroke') || '').trim().toLowerCase();
+                if (st === '#2d3136' || st === '#cbd5e1') {
+                    ln.setAttribute('stroke', '__GRILLA_MAYOR__');
+                } else if (st === '#1f2226' || st === '#f1f5f9') {
+                    ln.setAttribute('stroke', '__GRILLA_FINA__');
+                }
+            });
+        }
     }
 
     const vp = svgClone.querySelector('#viewportTransformGroup');
@@ -240,10 +251,10 @@ function generarImagenPlanoParaPdf() {
 
     let xml = new XMLSerializer().serializeToString(svgClone);
     xml = xml
-        .replace(/rgba\(30,41,59,0\.52\)/gi, 'rgba(241,245,249,0.88)')
-        .replace(/rgba\(30,41,59,0\.32\)/gi, 'rgba(241,245,249,0.75)')
-        .replace(/rgba\(245,158,11,0\.12\)/gi, 'rgba(254,243,199,0.55)')
-        .replace(/rgba\(16,185,129,0\.06\)/gi, 'rgba(220,252,231,0.55)')
+        .replace(/rgba\(\s*30\s*,\s*41\s*,\s*59\s*,\s*0\.52\s*\)/gi, 'rgba(241,245,249,0.88)')
+        .replace(/rgba\(\s*30\s*,\s*41\s*,\s*59\s*,\s*0\.32\s*\)/gi, 'rgba(241,245,249,0.75)')
+        .replace(/rgba\(\s*245\s*,\s*158\s*,\s*11\s*,\s*0\.12\s*\)/gi, 'rgba(254,243,199,0.55)')
+        .replace(/rgba\(\s*16\s*,\s*185\s*,\s*129\s*,\s*0\.06\s*\)/gi, 'rgba(220,252,231,0.55)')
         .replace(/fill="#1e293b"/gi, 'fill="#ffffff"')
         .replace(/#181a1f/gi, '#ffffff')
         .replace(/#16181a/gi, '#ffffff')
@@ -251,20 +262,54 @@ function generarImagenPlanoParaPdf() {
         .replace(/#e2e8f0/gi, '#0f172a')
         .replace(/#f8fafc/gi, '#0f172a')
         .replace(/#cbd5e1/gi, '#1e293b')
-        .replace(/#94a3b8/gi, '#334155');
+        .replace(/#94a3b8/gi, '#334155')
+        .replace(/__GRILLA_MAYOR__/g, '#cbd5e1')
+        .replace(/__GRILLA_FINA__/g, '#e2e8f0');
 
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 }
 
-
 function rasterizarImagenesSvgEnContenedor(contenedor) {
     const imgs = Array.from(contenedor.querySelectorAll('img.pdf-plano-img'));
     const tareas = imgs.map(img => new Promise(resolve => {
+        let resuelto = false;
+        let timer = null;
+        const safeResolve = () => {
+            if (resuelto) return;
+            resuelto = true;
+            if (timer) clearTimeout(timer);
+            resolve();
+        };
+        timer = setTimeout(safeResolve, 2500);
+
         const src = img.getAttribute('src') || '';
         if (!src.startsWith('data:image/svg+xml')) {
-            resolve();
+            if (img.complete) {
+                safeResolve();
+            } else {
+                img.addEventListener('load', safeResolve, { once: true });
+                img.addEventListener('error', safeResolve, { once: true });
+            }
             return;
         }
+
+        const ajustarTamanoEnMarco = (natW, natH) => {
+            const frame = img.closest('.pdf-plano-drawing-frame');
+            if (!frame || frame.clientWidth < 100 || frame.clientHeight < 100 || !natW || !natH) return;
+            const cs = window.getComputedStyle(frame);
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+            const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+            const maxW = Math.max(80, frame.clientWidth - padX - 2);
+            const maxH = Math.max(80, frame.clientHeight - padY - 2);
+            const ratio = Math.min(maxW / natW, maxH / natH);
+
+            img.style.width = `${Math.floor(natW * ratio)}px`;
+            img.style.height = `${Math.floor(natH * ratio)}px`;
+            img.style.maxWidth = 'none';
+            img.style.maxHeight = 'none';
+            img.style.objectFit = 'fill';
+        };
+
         const loader = new Image();
         loader.onload = () => {
             try {
@@ -277,13 +322,26 @@ function rasterizarImagenesSvgEnContenedor(contenedor) {
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, w, h);
                 ctx.drawImage(loader, 0, 0, w, h);
-                img.src = canvas.toDataURL('image/png');
+
+                const pngUrl = canvas.toDataURL('image/png');
+                ajustarTamanoEnMarco(w, h);
+
+                const finalizar = () => {
+                    if (typeof img.decode === 'function') {
+                        img.decode().then(safeResolve).catch(safeResolve);
+                    } else {
+                        safeResolve();
+                    }
+                };
+                img.addEventListener('load', finalizar, { once: true });
+                img.addEventListener('error', safeResolve, { once: true });
+                img.src = pngUrl;
             } catch (e) {
                 console.warn('Fallback SVG directo en PDF:', e);
+                safeResolve();
             }
-            resolve();
         };
-        loader.onerror = () => resolve();
+        loader.onerror = safeResolve;
         loader.src = src;
     }));
     return Promise.all(tareas);
@@ -518,39 +576,106 @@ async function ejecutarDescargaPdfPlano() {
     }
 
     const btn = document.getElementById('btnDescargarPdfPlanoFinal');
-    const prevHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generando PDF...';
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generando PDF...';
+    }
 
     const nombreArchivo = (document.getElementById('pdfPlanoNombreArchivo')?.value || 'Plano_Vivienda').trim();
-    const orient = pdfPlanoUI.orientacion;
+    const orient = pdfPlanoUI.orientacion === 'portrait' ? 'portrait' : 'landscape';
     const sheetW = orient === 'landscape' ? 1122 : 793;
+    const sheetH = orient === 'landscape' ? 790 : 1118; // ~3px de resguardo contra hoja extra en blanco
+    const pageWmm = orient === 'landscape' ? 297 : 210;
+    const pageHmm = orient === 'landscape' ? 210 : 297;
 
+    // Host en flujo absoluto (detrás del modal z-index:10020) y NUNCA pasar un nodo position:fixed a html2pdf
     const host = document.createElement('div');
     host.className = 'pdf-export-host';
-    host.style.cssText = `position:fixed; left:0; top:0; width:${sheetW}px; background:#ffffff; z-index:10019; pointer-events:none; margin:0; padding:0;`;
+    host.style.cssText = `position:absolute; left:0; top:0; width:${sheetW}px; background:#ffffff; z-index:10018; pointer-events:none; margin:0; padding:0; box-sizing:border-box;`;
     host.innerHTML = construirHtmlLaminasPdf();
     document.body.appendChild(host);
 
-    const opt = {
-        margin: 0,
-        filename: `${nombreArchivo}.pdf`,
-        image: { type: 'png' },
-        html2canvas: {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            scrollX: 0,
-            scrollY: 0,
-            width: sheetW,
-            windowWidth: sheetW
-        },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: orient, compress: true }
-    };
-
     try {
+        const sheets = Array.from(host.querySelectorAll('.plano-pdf-sheet'));
+        if (sheets.length === 0) {
+            throw new Error('No se generaron láminas para exportar.');
+        }
+
+        sheets.forEach(sheet => {
+            sheet.style.position = 'relative';
+            sheet.style.margin = '0';
+            sheet.style.boxShadow = 'none';
+            sheet.style.width = `${sheetW}px`;
+            sheet.style.height = `${sheetH}px`;
+            sheet.style.maxHeight = `${sheetH}px`;
+            sheet.style.overflow = 'hidden';
+            sheet.style.pageBreakBefore = 'auto';
+            sheet.style.breakBefore = 'auto';
+            sheet.style.background = '#ffffff';
+        });
+
+        // Quitar cualquier <img> vacío o externo no Base64 para evitar bloqueos en html2canvas
+        host.querySelectorAll('img').forEach(img => {
+            const src = (img.getAttribute('src') || '').trim();
+            if (!src || !src.startsWith('data:image')) {
+                img.remove();
+            }
+        });
+
         await rasterizarImagenesSvgEnContenedor(host);
-        await html2pdf().set(opt).from(host).save();
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const optBase = {
+            margin: 0,
+            filename: `${nombreArchivo}.pdf`,
+            image: { type: 'png' },
+            html2canvas: {
+                scale: 2,
+                useCORS: false,
+                logging: false,
+                backgroundColor: '#ffffff',
+                x: 0,
+                y: 0,
+                scrollX: 0,
+                scrollY: 0,
+                width: sheetW,
+                height: sheetH,
+                windowWidth: sheetW,
+                windowHeight: sheetH
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: orient, compress: true }
+        };
+
+        // Capturar cada lámina por separado evita position:fixed, hojas blancas y cortes entre páginas
+        let pdfFinal = null;
+        for (let i = 0; i < sheets.length; i++) {
+            const worker = html2pdf().set(optBase).from(sheets[i]);
+            if (i === 0) {
+                await worker.toPdf();
+                const c0 = await worker.get('canvas');
+                if (!c0 || c0.width === 0 || c0.height === 0) {
+                    throw new Error('El lienzo capturado de la hoja 1 quedó vacío.');
+                }
+                pdfFinal = await worker.get('pdf');
+                while (pdfFinal.internal.getNumberOfPages() > 1) {
+                    pdfFinal.deletePage(pdfFinal.internal.getNumberOfPages());
+                }
+            } else {
+                const canvasExtra = await worker.toCanvas().get('canvas');
+                if (!canvasExtra || canvasExtra.width === 0 || canvasExtra.height === 0) {
+                    throw new Error(`El lienzo capturado de la hoja ${i + 1} quedó vacío.`);
+                }
+                pdfFinal.addPage('a4', orient);
+                pdfFinal.addImage(canvasExtra.toDataURL('image/png'), 'PNG', 0, 0, pageWmm, pageHmm, undefined, 'FAST');
+            }
+        }
+
+        if (!pdfFinal) {
+            throw new Error('No se pudo construir el documento PDF.');
+        }
+
+        pdfFinal.save(`${nombreArchivo}.pdf`);
         notificarCad('PDF Generado', `Se descargó ${nombreArchivo}.pdf (${orient === 'landscape' ? 'Horizontal' : 'Vertical'}).`);
         cerrarModalPdfPlano();
     } catch (err) {
@@ -558,8 +683,9 @@ async function ejecutarDescargaPdfPlano() {
         notificarCad('Error', 'No se pudo generar el archivo PDF.');
     } finally {
         host.remove();
-        btn.disabled = false;
-        btn.innerHTML = prevHtml;
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = prevHtml;
+        }
     }
 }
-
