@@ -570,6 +570,11 @@ function arrancarModulo() {
         programarAutoguardadoNube();
     }
 }
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', arrancarModulo);
+} else {
+    arrancarModulo();
+}
 
 function obtenerUid() {
     if (!db) asegurarFirebasePotencia();
@@ -2430,7 +2435,12 @@ function inicializarAcordeonAmbiente() {
         listAmb.appendChild(opt);
     });
 }
-document.addEventListener('DOMContentLoaded', inicializarAcordeonAmbiente);
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarAcordeonAmbiente);
+} else {
+    inicializarAcordeonAmbiente();
+}
+
 
 function cambiarSuministro(valor, texto) {
     document.getElementById('selSuministro').value = valor;
