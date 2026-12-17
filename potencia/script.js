@@ -26,6 +26,162 @@ function stepBocasDinamico(btn, val) {
     input.value = Math.max(0, newValue);
 }
 
+// ==========================================
+// CONTROLADOR HÍBRIDO DE MEDIDAS (ANCHO / LARGO)
+// ==========================================
+let pasoMedidaPotencia = 0.50;
+let timerRepeatMedidaPot = null;
+let intervalRepeatMedidaPot = null;
+
+function formatearMedidaPot(num) {
+    const val = Math.max(0, Math.min(999.99, Number(num) || 0));
+    return val.toFixed(2);
+}
+
+function parsearMedidaPot(val) {
+    if (val === null || val === undefined) return 0;
+    const limpio = String(val).replace(',', '.').trim();
+    const num = parseFloat(limpio);
+    if (isNaN(num) || num < 0) return 0;
+    return num;
+}
+
+function cambiarPasoMedidaPot(paso) {
+    if (Math.abs(paso - 0.50) < 0.001) pasoMedidaPotencia = 0.50;
+    else if (Math.abs(paso - 0.10) < 0.001) pasoMedidaPotencia = 0.10;
+    else if (Math.abs(paso - 0.05) < 0.001) pasoMedidaPotencia = 0.05;
+    else pasoMedidaPotencia = 0.01;
+
+    desactivarTecladoMedidas();
+
+    const btn50 = document.getElementById('btnPasoPot50');
+    const btn10 = document.getElementById('btnPasoPot10');
+    const btn5  = document.getElementById('btnPasoPot5');
+    const btn1  = document.getElementById('btnPasoPot1');
+
+    if (btn50) btn50.classList.toggle('primary-action', Math.abs(pasoMedidaPotencia - 0.50) < 0.001);
+    if (btn10) btn10.classList.toggle('primary-action', Math.abs(pasoMedidaPotencia - 0.10) < 0.001);
+    if (btn5)  btn5.classList.toggle('primary-action',  Math.abs(pasoMedidaPotencia - 0.05) < 0.001);
+    if (btn1)  btn1.classList.toggle('primary-action',  Math.abs(pasoMedidaPotencia - 0.01) < 0.001);
+}
+
+function desactivarTecladoMedidas() {
+    detenerAjusteMedidaPotContinuo();
+    ['inputAncho', 'inputLargo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!el.hasAttribute('readonly')) {
+            alSalirMedidaManual(id);
+            el.blur();
+        } else {
+            el.classList.remove('is-manual-edit');
+            el.closest('.pot-medida-stepper')?.classList.remove('is-focused');
+        }
+    });
+}
+
+function habilitarTecladoMedida(id, event) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!el.hasAttribute('readonly')) return;
+
+    detenerAjusteMedidaPotContinuo();
+    el.removeAttribute('readonly');
+    el.classList.add('is-manual-edit');
+    el.closest('.pot-medida-stepper')?.classList.add('is-focused');
+
+    if (parsearMedidaPot(el.value) === 0) {
+        el.value = '';
+    }
+
+    el.focus();
+    if (el.value !== '') {
+        setTimeout(() => {
+            try { el.select(); } catch (e) {}
+        }, 10);
+    }
+}
+
+function alCambiarMedidaManual(id) {
+    actualizarSuperficieEnVivo();
+}
+
+function alSalirMedidaManual(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = formatearMedidaPot(parsearMedidaPot(el.value));
+    el.setAttribute('readonly', 'readonly');
+    el.classList.remove('is-manual-edit');
+    el.closest('.pot-medida-stepper')?.classList.remove('is-focused');
+    actualizarSuperficieEnVivo();
+}
+
+function aplicarAjusteMedidaPot(id, direccion) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const actual = parsearMedidaPot(el.value);
+    const nuevo = Math.round((actual + (direccion * pasoMedidaPotencia)) * 100) / 100;
+    el.value = formatearMedidaPot(nuevo);
+    actualizarSuperficieEnVivo();
+}
+
+function iniciarAjusteMedidaPotContinuo(id, direccion, event) {
+    if (event && event.pointerType === 'mouse' && event.button !== 0) return;
+    desactivarTecladoMedidas();
+    detenerAjusteMedidaPotContinuo();
+
+    aplicarAjusteMedidaPot(id, direccion);
+
+    timerRepeatMedidaPot = setTimeout(() => {
+        intervalRepeatMedidaPot = setInterval(() => {
+            aplicarAjusteMedidaPot(id, direccion);
+        }, 90);
+    }, 380);
+}
+
+function detenerAjusteMedidaPotContinuo() {
+    if (timerRepeatMedidaPot) {
+        clearTimeout(timerRepeatMedidaPot);
+        timerRepeatMedidaPot = null;
+    }
+    if (intervalRepeatMedidaPot) {
+        clearInterval(intervalRepeatMedidaPot);
+        intervalRepeatMedidaPot = null;
+    }
+}
+
+window.addEventListener('pointerup', detenerAjusteMedidaPotContinuo);
+window.addEventListener('pointercancel', detenerAjusteMedidaPotContinuo);
+window.addEventListener('blur', detenerAjusteMedidaPotContinuo);
+
+function actualizarSuperficieEnVivo() {
+    const badge = document.getElementById('previewSuperficieAmb');
+    if (!badge) return;
+
+    const tipoActual = normalizarNombreAmbiente(document.getElementById('selAmbiente')?.value || '');
+    const ancho = parsearMedidaPot(document.getElementById('inputAncho')?.value);
+    const largo = parsearMedidaPot(document.getElementById('inputLargo')?.value);
+    const esSemi = esAmbienteSemicubierto(tipoActual);
+    const bruto = ancho * largo;
+    const neto = esSemi ? (bruto / 2) : bruto;
+
+    badge.classList.toggle('is-semi', esSemi);
+    badge.classList.toggle('is-active', !esSemi && neto > 0);
+
+    if (bruto <= 0) {
+        badge.innerHTML = esSemi
+            ? `<i class="fa-solid fa-ruler-combined"></i><span>Superficie SLA: <b>0.00 m²</b></span><span class="pot-sup-badge">÷2 semicubierto</span>`
+            : `<i class="fa-solid fa-ruler-combined"></i><span>Superficie SLA: <b>0.00 m²</b></span>`;
+        return;
+    }
+
+    if (esSemi) {
+        badge.innerHTML = `<i class="fa-solid fa-ruler-combined"></i><span>${ancho.toFixed(2)} × ${largo.toFixed(2)} = ${bruto.toFixed(2)} m² → <b>${neto.toFixed(2)} m² SLA</b></span><span class="pot-sup-badge">÷2</span>`;
+    } else {
+        badge.innerHTML = `<i class="fa-solid fa-ruler-combined"></i><span>Superficie SLA: ${ancho.toFixed(2)} × ${largo.toFixed(2)} = <b>${neto.toFixed(2)} m²</b></span>`;
+    }
+}
+
 function crearFilaEspHTML(bocas = 0, circ = '', desc = '', conEliminar = false) {
     const btnEliminar = conEliminar
         ? `<button type="button" class="pot-esp-del" onclick="this.parentElement.remove()" title="Quitar carga"><i class="fa-solid fa-xmark"></i></button>`
@@ -672,11 +828,13 @@ function actualizarEstadoDimensionesUI(tipo) {
     if (!grupoDim || !avisoPuntual) return;
 
     if (tipo && esCargaPuntual(tipo)) {
+        desactivarTecladoMedidas();
         grupoDim.classList.add('oculto');
         avisoPuntual.classList.remove('oculto');
     } else {
         grupoDim.classList.remove('oculto');
         avisoPuntual.classList.add('oculto');
+        actualizarSuperficieEnVivo();
     }
 }
 
@@ -684,8 +842,9 @@ function limpiarFormularioAmbiente() {
     document.getElementById('selAmbiente').value = "";
     document.getElementById('sumAmbiente').innerText = "-- Seleccione --";
     document.getElementById('inputIdentificador').value = "";
-    document.getElementById('inputAncho').value = "";
-    document.getElementById('inputLargo').value = "";
+    document.getElementById('inputAncho').value = "0.00";
+    document.getElementById('inputLargo').value = "0.00";
+    cambiarPasoMedidaPot(0.50);
     actualizarEstadoDimensionesUI("");
 
     document.getElementById('bocasIUG').value = "0";
@@ -704,6 +863,9 @@ function abrirModalCargaAmbiente(modoEdicion = false) {
     if (!modoEdicion) {
         cancelarEdicion();
         limpiarFormularioAmbiente();
+    } else {
+        cambiarPasoMedidaPot(0.50);
+        actualizarSuperficieEnVivo();
     }
     const modal = document.getElementById('modalCargaAmbiente');
     const body = document.getElementById('bodyModalAmbiente');
@@ -713,6 +875,7 @@ function abrirModalCargaAmbiente(modoEdicion = false) {
 }
 
 function cerrarModalCargaAmbiente() {
+    desactivarTecladoMedidas();
     const modal = document.getElementById('modalCargaAmbiente');
     if (modal) modal.classList.add('oculto');
     document.body.style.overflow = '';
