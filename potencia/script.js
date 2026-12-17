@@ -17,6 +17,52 @@ let restaurandoEstado = false;
 let timerAutoSaveLocal = null;
 let cambiosSinSubirNube = false;
 let persistenciaListenersIniciados = false;
+const AUTOSAVE_NUBE_DEBOUNCE_MS = 2200;
+let timerAutoSyncNube = null;
+let guardandoNubeEnCurso = false;
+let secuenciaGuardadoNube = 0;
+
+function obtenerFirmaEstado(estado) {
+    return JSON.stringify({
+        cliNombre: estado.cliNombre || '',
+        cliDireccion: estado.cliDireccion || '',
+        cliProyecto: estado.cliProyecto || '',
+        suministro: estado.suministro || 'MONOFÁSICO',
+        listaAmbientes: Array.isArray(estado.listaAmbientes) ? estado.listaAmbientes : [],
+        circuitos: Array.isArray(estado.circuitos) ? estado.circuitos : [],
+        circuitoCS: estado.circuitoCS || {}
+    });
+}
+
+function cancelarAutoguardadoNube() {
+    if (timerAutoSyncNube) {
+        clearTimeout(timerAutoSyncNube);
+        timerAutoSyncNube = null;
+    }
+}
+
+function programarAutoguardadoNube() {
+    if (restaurandoEstado) return;
+    if (!permiteGuardarNube || !nombreBorradorActual) return;
+    if (!cambiosSinSubirNube) return;
+    if (!Array.isArray(listaAmbientes) || listaAmbientes.length === 0) return;
+
+    const cliNombre = document.getElementById('cliNombre')?.value.trim() || '';
+    if (!cliNombre) return;
+    if (!obtenerUid() || !db) return;
+
+    cancelarAutoguardadoNube();
+    timerAutoSyncNube = setTimeout(() => {
+        timerAutoSyncNube = null;
+        if (restaurandoEstado || !permiteGuardarNube || !nombreBorradorActual || !cambiosSinSubirNube) return;
+        if (!Array.isArray(listaAmbientes) || listaAmbientes.length === 0) return;
+        if (guardandoNubeEnCurso) {
+            programarAutoguardadoNube();
+            return;
+        }
+        ejecutarGuardarNube(nombreBorradorActual, false);
+    }, AUTOSAVE_NUBE_DEBOUNCE_MS);
+}
 
 function construirEstadoLocal() {
     const stepTrabajo = document.getElementById('step-trabajo');
