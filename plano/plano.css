@@ -170,25 +170,15 @@ body.modo-visualizacion #hudAyudaHerramienta {
     flex-shrink: 0;
 }
 
-.cad-btn-nav {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    border-radius: 7px;
-    border: 1px solid var(--ngc-privacy-border);
-    background: var(--ngc-bg-input);
-    color: var(--ngc-text-main);
-    cursor: pointer;
-    display: flex;
+.cad-ribbon-left #vsDrawerSlot {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
 }
 
-.cad-btn-nav:hover {
-    border-color: var(--ngc-neon);
-    color: var(--ngc-neon);
-}
 
 .cad-project-meta {
     display: flex;
@@ -957,13 +947,6 @@ body.modo-visualizacion #hudAyudaHerramienta {
 
     .plano-pdf-modal-body {
         flex-direction: column;
-    }
-
-    .plano-pdf-preview-stage {
-        order: 1;
-        flex: 1;
-        min-height: 0;
-        padding: 10px;
     }
 
     .plano-pdf-controls {
