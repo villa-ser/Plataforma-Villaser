@@ -269,6 +269,7 @@ function actualizarFlechasCintaElectrica() {
 }
 
 function cambiarEtapaPlano(etapa) {
+    if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     elecUI.etapaActiva = etapa;
     elecUI.herramienta = null;
     elecUI.origenTramoId = null;
@@ -304,6 +305,7 @@ function cambiarEtapaPlano(etapa) {
 }
 
 function seleccionarHerramientaElectrica(tool) {
+   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     elecUI.etapaActiva = 'ELEC';
     elecUI.herramienta = tool;
     elecUI.origenTramoId = null;
