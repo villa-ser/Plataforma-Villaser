@@ -2309,6 +2309,7 @@ function redimensionarLongitudCota(id, nuevaLong) {
 }
 
 function eliminarElementoSeleccionado() {
+   if (cadUI.soloLectura) return;
     const sel = cadUI.seleccion;
     if (!sel) return;
     guardarSnapshotUndo();
@@ -2596,6 +2597,7 @@ function cerrarModalGuiaCad() {
 }
 
 function cargarViviendaEjemplo() {
+   if (cadUI.soloLectura) return;
     guardarSnapshotUndo();
     estadoPlano.nombre = 'Vivienda Tipo - Planta Baja (92 m²)';
     const inp = document.getElementById('inputNombreProyecto');
@@ -2710,6 +2712,7 @@ function cargarEstadoLocalPlano() {
 }
 
 function confirmarLimpiarPlano() {
+   if (cadUI.soloLectura) return;
     if (!confirm('¿Iniciar un nuevo plano en blanco? Se borrará el dibujo actual.')) return;
     guardarSnapshotUndo();
     estadoPlano.id = null;
@@ -2729,6 +2732,7 @@ function confirmarLimpiarPlano() {
 }
 
 async function guardarPlanoNube() {
+   if (cadUI.soloLectura) return;
     if (!db) inicializarFirebasePlano();
     const uid = obtenerUidPlano();
     if (!uid || !db) {
@@ -2758,6 +2762,7 @@ async function guardarPlanoNube() {
 }
 
 async function abrirModalAgendaPlano() {
+   if (cadUI.soloLectura) return;
     document.getElementById('modalAgenda')?.classList.remove('oculto');
     const lista = document.getElementById('listaAgenda');
     lista.innerHTML = '<p style="text-align:center; padding: 15px;">Cargando clientes...</p>';
