@@ -499,6 +499,7 @@ function cerrarModalConfirmarNuevoGlobal() {
         { nombre: 'Unifilar', icon: 'fa-diagram-project', url: '../unifilar/index.html', key: '/unifilar' },
         { nombre: 'Topográfico', icon: 'fa-table-cells', url: '../topografico/index.html', key: '/topografico' },
         { nombre: 'Croquis', icon: 'fa-compass-drafting', url: '../croquis/index.html', key: '/croquis' },
+        { nombre: 'Plano', icon: 'fa-draw-polygon', url: '../plano/index.html', key: '/plano' },
         { nombre: 'Agenda', icon: 'fa-address-book', url: '../agenda/index.html', key: '/agenda' },
         { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html', key: '/costos' },
         { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html', key: '/leyescalc' },
@@ -522,7 +523,7 @@ function cerrarModalConfirmarNuevoGlobal() {
         const clavesModulos = modulos
             .filter(m => m.key !== '/index')
             .map(m => m.key)
-            .concat(['/admin-precios', '/plano', '/fotos', '/preguntas']);
+            .concat(['/admin-precios', '/fotos', '/preguntas']);
 
         const esSubmodulo = clavesModulos.some(k => path.includes(k));
         return !esSubmodulo && (
