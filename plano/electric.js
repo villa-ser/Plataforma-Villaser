@@ -1380,6 +1380,7 @@ function eliminarSeleccionElectrica() {
 // 7. GESTOR DE CIRCUITOS E IMPORTACIÓN SELECCIONABLE DESDE POTENCIA
 // ==========================================================================
 function abrirModalCircuitosPlano() {
+   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     let modal = document.getElementById('modalCircuitosPlano');
     if (!modal) {
         const div = document.createElement('div');
@@ -1876,6 +1877,7 @@ function cerrarModalComputoElectrico() {
 }
 
 function recalcularComputoDesdeCero() {
+   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     estadoPlano.materialesEditados = null;
     estadoPlano.computoDesactualizado = false;
     guardarEstadoLocalPlano();
@@ -1884,6 +1886,7 @@ function recalcularComputoDesdeCero() {
 }
 
 function enviarComputoPlanoAMateriales() {
+   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     const comp = obtenerItemsComputoActivos();
     if (!comp.items || comp.items.length === 0) {
         notificarCad('Sin Materiales', 'No hay ítems calculados para enviar.');
@@ -1917,6 +1920,7 @@ function enviarComputoPlanoAMateriales() {
 }
 
 function verificarRetornoMaterialesPlano() {
+   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     const raw = localStorage.getItem('villaser_computo_croquis_return') || localStorage.getItem('villaser_computo_plano_return');
     if (!raw) return;
     try {
