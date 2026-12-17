@@ -524,25 +524,45 @@ let circuitos = [
 ];
 let circuitoCS = { id: 'CS', tipo: 'T.P.', dpms: 0, tension: '220', seccionLN: '', seccionPE: '', iz: '', in: '' };
 
-function arrancarModulo() {
+let moduloPotenciaIniciado = false;
+
+function asegurarFirebasePotencia() {
     try {
-        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {
-            db = firebase.firestore();
-            if (typeof firebase.auth === 'function') {
-                firebase.auth().onAuthStateChanged(user => {
-                    if (user) {
-                        uidSeguro = user.uid;
-                        if (cambiosSinSubirNube && permiteGuardarNube && nombreBorradorActual) {
-                            programarAutoguardadoNube();
-                        }
-                    }
-                });
+        if (typeof firebase !== 'undefined') {
+            if ((!firebase.apps || firebase.apps.length === 0) && typeof firebaseConfig !== 'undefined') {
+                firebase.initializeApp(firebaseConfig);
+            }
+            if (firebase.apps && firebase.apps.length > 0 && !db && typeof firebase.firestore === 'function') {
+                db = firebase.firestore();
             }
         }
     } catch (e) {
         console.warn("Aviso: Firebase no pudo iniciar.", e);
     }
-    generarMenuInferior();
+}
+
+function arrancarModulo() {
+    asegurarFirebasePotencia();
+    if (moduloPotenciaIniciado) return;
+    moduloPotenciaIniciado = true;
+
+    try {
+        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === 'function') {
+            firebase.auth().onAuthStateChanged(user => {
+                uidSeguro = user ? user.uid : null;
+                if (user && cambiosSinSubirNube && permiteGuardarNube && nombreBorradorActual) {
+                    programarAutoguardadoNube();
+                }
+            });
+        }
+    } catch (e) {
+        console.warn("Aviso: Auth no pudo iniciar.", e);
+    }
+
+    const footer = document.getElementById('corpFooterMenu');
+    if (footer && footer.children.length === 0) {
+        generarMenuInferior();
+    }
     actualizarPDFHeaders();
     inicializarListenersPersistencia();
     restaurarEstadoLocal();
@@ -552,12 +572,15 @@ function arrancarModulo() {
 }
 
 function obtenerUid() {
+    if (!db) asegurarFirebasePotencia();
     if (uidSeguro) return uidSeguro;
     if (typeof firebase !== 'undefined' && firebase.auth && typeof firebase.auth === 'function' && firebase.auth().currentUser) {
-        return firebase.auth().currentUser.uid;
+        uidSeguro = firebase.auth().currentUser.uid;
+        return uidSeguro;
     }
     return null;
 }
+
 
 // ==========================================
 // INTEGRACIÓN AGENDA Y FLUJO DE CLIENTE
