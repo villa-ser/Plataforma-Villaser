@@ -586,9 +586,20 @@ function obtenerUid() {
 // INTEGRACIÓN AGENDA Y FLUJO DE CLIENTE
 // ==========================================
 function seleccionarContacto(nombre, dir, tel = "") {
+    const nombreAnterior = document.getElementById('cliNombre')?.value.trim() || '';
+    const nuevoNombre = String(nombre || '').trim();
+    const cambioDeCliente = nombreAnterior.toLowerCase() !== nuevoNombre.toLowerCase();
+
     document.getElementById('cliNombre').value = nombre;
     document.getElementById('cliDireccion').value = dir;
     telefonoClienteActual = tel;
+
+    if (cambioDeCliente) {
+        cancelarAutoguardadoNube();
+        secuenciaGuardadoNube++;
+        guardandoNubeEnCurso = false;
+        nombreBorradorActual = null;
+    }
 
     clienteDesdeAgenda = true;
     permiteGuardarNube = true;
@@ -1217,19 +1228,26 @@ function borrarItem(id) {
 window.updC = function(id, field, value) {
     let c = (id === 'CS') ? circuitoCS : circuitos.find(x => x.id === id);
     if (c) {
-        c[field] = value === "" ? "" : (parseFloat(value) || value);
+        if (value === "") {
+            c[field] = "";
+        } else {
+            const num = parseFloat(value);
+            c[field] = Number.isNaN(num) ? value : num;
+        }
         if (id !== 'CS' && field === 'dpms') c.userEditedDpms = true;
         if (field === 'seccionLN') {
             if (MAPA_IZ[value]) c['iz'] = MAPA_IZ[value];
             // Autocompletar PE igual a L;N si aún no fue elegido (regla general <= 16 mm²)
             if (value !== "" && c.seccionPE === "") {
-                c['seccionPE'] = parseFloat(value) || value;
+                const secNum = parseFloat(value);
+                c['seccionPE'] = Number.isNaN(secNum) ? value : secNum;
             }
         }
         cambiosSinSubirNube = true;
         renderTabla();
     }
 };
+
 
 // ==========================================
 // MOTOR MODAL PARA TABLAS (TENSIÓN, SECCIONES, IN)
