@@ -92,7 +92,7 @@ function construirEstadoLocal() {
     };
 }
 
-function guardarEstadoLocal(forzar = false) {
+function guardarEstadoLocal(forzar = false, dispararNube = true) {
     if (restaurandoEstado && !forzar) return;
 
     if (timerAutoSaveLocal) {
@@ -118,6 +118,7 @@ function guardarEstadoLocal(forzar = false) {
     }
 
     actualizarResumenProyectoUI();
+    if (dispararNube) programarAutoguardadoNube();
 }
 
 function programarGuardadoLocal(delay = 250) {
@@ -129,6 +130,10 @@ function programarGuardadoLocal(delay = 250) {
 }
 
 function limpiarEstadoLocal() {
+    cancelarAutoguardadoNube();
+    secuenciaGuardadoNube++;
+    guardandoNubeEnCurso = false;
+
     if (timerAutoSaveLocal) {
         clearTimeout(timerAutoSaveLocal);
         timerAutoSaveLocal = null;
@@ -159,11 +164,18 @@ function inicializarListenersPersistencia() {
         });
     });
 
-    // Garantiza persistir cambios pendientes al refrescar, cerrar pestaña o cambiar de app
+    // Garantiza persistir cambios pendientes en local al refrescar, cerrar pestaña o cambiar de app
     window.addEventListener('pagehide', flushGuardadoLocal);
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
             flushGuardadoLocal();
+        }
+    });
+
+    // Si vuelve la señal y había cambios locales en un borrador ya guardado, reintenta solo
+    window.addEventListener('online', () => {
+        if (cambiosSinSubirNube && permiteGuardarNube && nombreBorradorActual) {
+            programarAutoguardadoNube();
         }
     });
 }
@@ -518,7 +530,12 @@ function arrancarModulo() {
             db = firebase.firestore();
             if (typeof firebase.auth === 'function') {
                 firebase.auth().onAuthStateChanged(user => {
-                    if (user) uidSeguro = user.uid;
+                    if (user) {
+                        uidSeguro = user.uid;
+                        if (cambiosSinSubirNube && permiteGuardarNube && nombreBorradorActual) {
+                            programarAutoguardadoNube();
+                        }
+                    }
                 });
             }
         }
@@ -529,6 +546,9 @@ function arrancarModulo() {
     actualizarPDFHeaders();
     inicializarListenersPersistencia();
     restaurarEstadoLocal();
+    if (cambiosSinSubirNube && permiteGuardarNube && nombreBorradorActual) {
+        programarAutoguardadoNube();
+    }
 }
 
 function obtenerUid() {
