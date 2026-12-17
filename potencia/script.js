@@ -577,6 +577,7 @@ function seleccionarContacto(nombre, dir, tel = "") {
 }
 
 function marcarClienteManual() {
+    cancelarAutoguardadoNube();
     clienteDesdeAgenda = false;
     permiteGuardarNube = false;
     cambiosSinSubirNube = true;
@@ -617,7 +618,7 @@ function actualizarResumenProyectoUI(estadoSync = null) {
         if (!permiteGuardarNube) {
             elBadge.className = 'pres-cloud-pill local';
             elBadge.innerHTML = '<i class="fa-solid fa-hard-drive"></i> Solo Local';
-        } else if (estadoSync === 'syncing') {
+        } else if (estadoSync === 'syncing' || guardandoNubeEnCurso) {
             elBadge.className = 'pres-cloud-pill syncing';
             elBadge.innerHTML = '<i class="fa-solid fa-rotate fa-spin"></i> Guardando...';
         } else if (estadoSync === 'synced') {
