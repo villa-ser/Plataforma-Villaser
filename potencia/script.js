@@ -1533,7 +1533,8 @@ function renderTabla(areaTotal, gradoActual) {
     actualizarGestorCircuitos(totalesBocas);
     evaluarCumplimientoAEA(gradoActual, totalesBocas, todosLosCircuitos);
     sincronizarVistaPreviaPDF(areaTotal, gradoActual, circuitoCS.dpms, sumElegido, totalesBocas, todosLosCircuitos);
-                                }
+    guardarEstadoLocal();
+}
 
 // ==========================================
 // VISTA PREVIA Y PDF
