@@ -481,12 +481,8 @@ function arrancarModulo() {
     }
     generarMenuInferior();
     actualizarPDFHeaders();
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', arrancarModulo);
-} else {
-    arrancarModulo();
+    inicializarListenersPersistencia();
+    restaurarEstadoLocal();
 }
 
 function obtenerUid() {
@@ -507,15 +503,19 @@ function seleccionarContacto(nombre, dir, tel = "") {
 
     clienteDesdeAgenda = true;
     permiteGuardarNube = true;
+    cambiosSinSubirNube = true;
 
     if (typeof cerrarModalAgendaGlobal === 'function') cerrarModalAgendaGlobal();
-    actualizarResumenProyectoUI();
+    guardarEstadoLocal();
     mostrarToast("Cliente Seleccionado", "Importado de agenda.");
 }
 
 function marcarClienteManual() {
     clienteDesdeAgenda = false;
     permiteGuardarNube = false;
+    cambiosSinSubirNube = true;
+    actualizarResumenProyectoUI();
+    programarGuardadoLocal(250);
 }
 
 function iniciarCalculo() {
@@ -554,7 +554,13 @@ function actualizarResumenProyectoUI(estadoSync = null) {
         } else if (estadoSync === 'syncing') {
             elBadge.className = 'pres-cloud-pill syncing';
             elBadge.innerHTML = '<i class="fa-solid fa-rotate fa-spin"></i> Guardando...';
-        } else if (estadoSync === 'synced' || nombreBorradorActual) {
+        } else if (estadoSync === 'synced') {
+            elBadge.className = 'pres-cloud-pill synced';
+            elBadge.innerHTML = '<i class="fa-solid fa-cloud-check"></i> Sincronizado';
+        } else if (nombreBorradorActual && cambiosSinSubirNube) {
+            elBadge.className = 'pres-cloud-pill syncing';
+            elBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Cambios locales';
+        } else if (nombreBorradorActual) {
             elBadge.className = 'pres-cloud-pill synced';
             elBadge.innerHTML = '<i class="fa-solid fa-cloud-check"></i> Sincronizado';
         } else {
@@ -568,6 +574,7 @@ function volverAEditarCliente() {
     document.getElementById('step-trabajo').classList.add('oculto');
     document.getElementById('step-cliente').classList.remove('oculto');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    guardarEstadoLocal();
 }
 
 function avanzarPasoTrabajo() {
@@ -577,6 +584,7 @@ function avanzarPasoTrabajo() {
     actualizarResumenProyectoUI();
     actualizarGestorCircuitos();
     calcularGradoYRenderizar();
+    guardarEstadoLocal();
 }
 
 function opcionBuscarAgenda() {
@@ -608,32 +616,41 @@ function ejecutarContinuarSinAgenda() {
 function ejecutarNuevoCalculo() {
     if (typeof cerrarModalConfirmarNuevoGlobal === 'function') cerrarModalConfirmarNuevoGlobal();
 
-    document.getElementById('cliNombre').value = '';
-    document.getElementById('cliDireccion').value = '';
-    document.getElementById('cliProyecto').value = '';
+    restaurandoEstado = true;
+    try {
+        document.getElementById('cliNombre').value = '';
+        document.getElementById('cliDireccion').value = '';
+        document.getElementById('cliProyecto').value = '';
 
-    listaAmbientes = [];
-    circuitos = [
-        { id: 'C1', tipo: 'IUG', dpms: 0, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' },
-        { id: 'C2', tipo: 'TUG', dpms: 2200, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' }
-    ];
-    circuitoCS = { id: 'CS', tipo: 'T.P.', dpms: 0, tension: '220', seccionLN: '', seccionPE: '', iz: '', in: '' };
+        listaAmbientes = [];
+        circuitos = [
+            { id: 'C1', tipo: 'IUG', dpms: 0, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' },
+            { id: 'C2', tipo: 'TUG', dpms: 2200, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' }
+        ];
+        circuitoCS = { id: 'CS', tipo: 'T.P.', dpms: 0, tension: '220', seccionLN: '', seccionPE: '', iz: '', in: '' };
 
-    document.getElementById('selSuministro').value = 'MONOFÁSICO';
-    document.getElementById('sumSuministro').innerText = 'MONO';
+        document.getElementById('selSuministro').value = 'MONOFÁSICO';
+        document.getElementById('sumSuministro').innerText = 'MONO';
 
-    clienteDesdeAgenda = false;
-    permiteGuardarNube = true;
-    nombreBorradorActual = null;
-    telefonoClienteActual = "";
-    cancelarEdicion();
-    limpiarFormularioAmbiente();
+        clienteDesdeAgenda = false;
+        permiteGuardarNube = true;
+        nombreBorradorActual = null;
+        telefonoClienteActual = "";
+        cambiosSinSubirNube = false;
+        cancelarEdicion();
+        limpiarFormularioAmbiente();
 
-    document.getElementById('step-trabajo').classList.add('oculto');
-    document.getElementById('step-cliente').classList.remove('oculto');
+        document.getElementById('step-trabajo').classList.add('oculto');
+        document.getElementById('step-cliente').classList.remove('oculto');
 
-    actualizarGestorCircuitos();
-    calcularGradoYRenderizar();
+        actualizarResumenProyectoUI();
+        actualizarGestorCircuitos();
+        calcularGradoYRenderizar();
+    } finally {
+        restaurandoEstado = false;
+    }
+
+    limpiarEstadoLocal();
 }
 
 // ==========================================
@@ -752,6 +769,7 @@ function cambiarTipoCircuito(index, nuevoTipo) {
         else if (nuevoTipo === 'TUE') circuitos[index].dpms = 3300;
         else circuitos[index].dpms = 0;
     }
+    cambiosSinSubirNube = true;
     calcularGradoYRenderizar();
 }
 
@@ -768,6 +786,7 @@ function agregarCircuitoManual() {
         iz: '',
         in: ''
     });
+    cambiosSinSubirNube = true;
     calcularGradoYRenderizar();
     const container = document.getElementById('listaConfigCircuitos');
     if (container) container.scrollTop = container.scrollHeight;
@@ -809,6 +828,7 @@ function eliminarCircuito(index) {
         }
     });
 
+    cambiosSinSubirNube = true;
     calcularGradoYRenderizar();
 }
 
@@ -1093,17 +1113,16 @@ function cancelarEdicion() {
     if (elBtn) elBtn.innerHTML = "<i class='fa-solid fa-plus'></i> Agregar Ambiente";
 }
 
-
 function borrarItem(id) {
     if (editandoId === id) {
         cancelarEdicion();
         limpiarFormularioAmbiente();
     }
     listaAmbientes = listaAmbientes.filter(i => i.id !== id);
+    cambiosSinSubirNube = true;
     calcularGradoYRenderizar();
 }
 
-// Actualizador Principal de Celdas de Circuitos
 window.updC = function(id, field, value) {
     let c = (id === 'CS') ? circuitoCS : circuitos.find(x => x.id === id);
     if (c) {
@@ -1116,6 +1135,7 @@ window.updC = function(id, field, value) {
                 c['seccionPE'] = parseFloat(value) || value;
             }
         }
+        cambiosSinSubirNube = true;
         renderTabla();
     }
 };
