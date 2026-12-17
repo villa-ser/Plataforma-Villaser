@@ -2695,9 +2695,14 @@ function guardarEstadoLocalPlano() {
     try {
         localStorage.setItem(STORAGE_KEY_PLANO, JSON.stringify(estadoPlano));
         const lbl = document.getElementById('lblEstadoGuardado');
-        if (lbl) lbl.innerHTML = `<i class="fa-solid fa-check"></i> Guardado`;
+        if (lbl) {
+            lbl.innerHTML = cadUI.soloLectura
+                ? `<i class="fa-solid fa-eye" style="color:#f59e0b;"></i> Solo lectura`
+                : `<i class="fa-solid fa-check"></i> Guardado`;
+        }
     } catch (e) {}
 }
+
 
 function cargarEstadoLocalPlano() {
     try {
@@ -2870,4 +2875,210 @@ function escapeXmlPlano(str) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+}
+
+// ==========================================================================
+// 11. GESTOR DE BORRADORES EN FIREBASE (PC Y MÓVIL) + PANEL CAPAS VISOR
+// ==========================================================================
+async function abrirModalBorradoresPlano() {
+    const modal = document.getElementById('modalBorradoresPlano');
+    const lista = document.getElementById('listaBorradoresPlano');
+    const busq = document.getElementById('buscadorBorradoresPlano');
+    if (!modal || !lista) return;
+
+    if (busq) busq.value = '';
+    modal.classList.remove('oculto');
+    lista.innerHTML = '<p style="text-align:center; padding:18px; color:var(--ngc-text-faded);"><i class="fa-solid fa-circle-notch fa-spin"></i> Cargando borradores...</p>';
+
+    if (!db) inicializarFirebasePlano();
+    const uid = obtenerUidPlano();
+    if (!uid || !db) {
+        lista.innerHTML = '<p style="text-align:center; padding:18px; color:var(--ngc-text-faded);">Iniciá sesión para ver tus planos guardados en la nube.</p>';
+        return;
+    }
+
+    try {
+        const snap = await db.collection('perfiles').doc(uid).collection('borradores_planos').get();
+        listaBorradoresPlanoCache = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => {
+                const ta = a.actualizadoEn && typeof a.actualizadoEn.toMillis === 'function' ? a.actualizadoEn.toMillis() : 0;
+                const tb = b.actualizadoEn && typeof b.actualizadoEn.toMillis === 'function' ? b.actualizadoEn.toMillis() : 0;
+                return tb - ta;
+            });
+        renderizarListaBorradoresPlano(listaBorradoresPlanoCache);
+    } catch (e) {
+        console.error('Error leyendo borradores_planos:', e);
+        lista.innerHTML = '<p style="text-align:center; padding:18px; color:var(--error-red);">No se pudieron cargar los borradores desde Firebase.</p>';
+    }
+}
+
+function cerrarModalBorradoresPlano() {
+    document.getElementById('modalBorradoresPlano')?.classList.add('oculto');
+}
+
+function filtrarBorradoresPlano() {
+    const q = (document.getElementById('buscadorBorradoresPlano')?.value || '').trim().toLowerCase();
+    const filtrados = listaBorradoresPlanoCache.filter(b => {
+        const nom = (b.nombre || '').toLowerCase();
+        const cli = (b.cliente?.nombre || '').toLowerCase();
+        const dir = (b.cliente?.direccion || '').toLowerCase();
+        return nom.includes(q) || cli.includes(q) || dir.includes(q);
+    });
+    renderizarListaBorradoresPlano(filtrados);
+}
+
+function renderizarListaBorradoresPlano(items) {
+    const lista = document.getElementById('listaBorradoresPlano');
+    if (!lista) return;
+
+    if (items.length === 0) {
+        lista.innerHTML = '<p style="text-align:center; padding:18px; color:var(--ngc-text-faded);">No hay borradores de planos guardados.</p>';
+        return;
+    }
+
+    const textoAccion = cadUI.soloLectura ? 'Ver' : 'Abrir';
+
+    lista.innerHTML = items.map(b => {
+        const cantAmb = Array.isArray(b.ambientes) ? b.ambientes.length : 0;
+        const cantBocas = Array.isArray(b.elementosElectricos) ? b.elementosElectricos.length : 0;
+        const supCub = Array.isArray(b.ambientes)
+            ? b.ambientes
+                .filter(a => a.zona !== 'EXTERIOR')
+                .reduce((acc, a) => acc + ((Number(a.ancho) || 0) * (Number(a.largo) || 0)), 0)
+            : 0;
+        const fechaTxt = (b.actualizadoEn && typeof b.actualizadoEn.toDate === 'function')
+            ? b.actualizadoEn.toDate().toLocaleDateString('es-AR')
+            : 'Sin fecha';
+        const cliTxt = b.cliente?.nombre ? escapeXmlPlano(b.cliente.nombre) : 'Sin cliente';
+        const idSafe = escapeXmlPlano(b.id);
+
+        return `
+            <div class="cad-room-item" style="gap:8px; cursor:pointer;" onclick="cargarBorradorPlano('${idSafe}')">
+                <div style="flex:1; min-width:0;">
+                    <div class="cad-room-item-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        ${escapeXmlPlano(b.nombre || 'Plano Sin Título')}
+                    </div>
+                    <div class="cad-room-item-sub">
+                        <i class="fa-solid fa-user-tag"></i> ${cliTxt} • ${fechaTxt}
+                    </div>
+                    <div class="cad-room-item-sub">
+                        ${cantAmb} amb. • ${supCub.toFixed(1)} m² cub. • ${cantBocas} bocas
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                    <button type="button" class="corp-btn-small primary-action" onclick="event.stopPropagation(); cargarBorradorPlano('${idSafe}');">
+                        <i class="fa-solid ${cadUI.soloLectura ? 'fa-eye' : 'fa-folder-open'}"></i> ${textoAccion}
+                    </button>
+                    <button type="button" class="corp-btn-small danger cad-only-edit" onclick="eliminarBorradorPlano('${idSafe}', event)" title="Eliminar borrador de la nube">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function cargarBorradorPlano(docId) {
+    const borrador = listaBorradoresPlanoCache.find(b => b.id === docId);
+    if (!borrador) return;
+
+    const { actualizadoEn, ...datosPlano } = borrador;
+    const copiaLimpia = JSON.parse(JSON.stringify(datosPlano));
+
+    const circuitosDefault = [
+        { id: 'C1', nombre: 'C1 - IUG General', color: '#2563eb' },
+        { id: 'C2', nombre: 'C2 - TUG General', color: '#059669' },
+        { id: 'C3', nombre: 'C3 - TUG Cocina/Lavadero', color: '#d97706' },
+        { id: 'C4', nombre: 'C4 - ACU Aire Acond.', color: '#dc2626' }
+    ];
+
+    estadoPlano = {
+        id: docId,
+        nombre: copiaLimpia.nombre || 'Plano Sin Título',
+        cliente: copiaLimpia.cliente || null,
+        alturaLosaDefault: Number(copiaLimpia.alturaLosaDefault) || 2.60,
+        terreno: copiaLimpia.terreno || { activo: false, x: -1.50, y: -1.50, ancho: 12.00, largo: 20.00, frente: 'SUR' },
+        ambientes: Array.isArray(copiaLimpia.ambientes) ? copiaLimpia.ambientes : [],
+        muros: Array.isArray(copiaLimpia.muros) ? copiaLimpia.muros : [],
+        aberturas: Array.isArray(copiaLimpia.aberturas) ? copiaLimpia.aberturas : [],
+        cotas: Array.isArray(copiaLimpia.cotas) ? copiaLimpia.cotas : [],
+        circuitos: (Array.isArray(copiaLimpia.circuitos) && copiaLimpia.circuitos.length > 0) ? copiaLimpia.circuitos : circuitosDefault,
+        elementosElectricos: Array.isArray(copiaLimpia.elementosElectricos) ? copiaLimpia.elementosElectricos : [],
+        tramosElectricos: Array.isArray(copiaLimpia.tramosElectricos) ? copiaLimpia.tramosElectricos : [],
+        materialesEditados: Array.isArray(copiaLimpia.materialesEditados) ? copiaLimpia.materialesEditados : null,
+        computoDesactualizado: Boolean(copiaLimpia.computoDesactualizado)
+    };
+
+    cadUI.seleccion = null;
+    cadUI.dibujoActivo = null;
+    cadUI.interaccion = null;
+    cadUI.guiasAcople = [];
+    cadUI.historialUndo = [];
+
+    const inp = document.getElementById('inputNombreProyecto');
+    if (inp) inp.value = estadoPlano.nombre;
+
+    actualizarBadgeCliente();
+    if (typeof actualizarSelectCircuitosUI === 'function') actualizarSelectCircuitosUI();
+    if (typeof actualizarBadgeBotonComputo === 'function') actualizarBadgeBotonComputo();
+
+    guardarEstadoLocalPlano();
+    cerrarModalBorradoresPlano();
+    renderizarTodoPlano();
+    setTimeout(encuadrarPlano, 40);
+    notificarCad(cadUI.soloLectura ? 'Vista Previa Cargada' : 'Borrador Abierto', estadoPlano.nombre);
+}
+
+async function eliminarBorradorPlano(docId, ev) {
+    if (ev) ev.stopPropagation();
+    if (cadUI.soloLectura) return;
+    if (!confirm('¿Eliminar este borrador de la nube? Esta acción no se puede deshacer.')) return;
+
+    if (!db) inicializarFirebasePlano();
+    const uid = obtenerUidPlano();
+    if (!uid || !db) return;
+
+    try {
+        await db.collection('perfiles').doc(uid).collection('borradores_planos').doc(docId).delete();
+        listaBorradoresPlanoCache = listaBorradoresPlanoCache.filter(b => b.id !== docId);
+        if (estadoPlano.id === docId) estadoPlano.id = null;
+        renderizarListaBorradoresPlano(listaBorradoresPlanoCache);
+        notificarCad('Eliminado', 'El borrador se borró de Firebase.');
+    } catch (e) {
+        console.error('Error eliminando borrador:', e);
+        notificarCad('Error', 'No se pudo eliminar el borrador.');
+    }
+}
+
+function abrirModalCapasViewer() {
+    const modal = document.getElementById('modalCapasViewer');
+    if (!modal) return;
+
+    ['grilla', 'ambientes', 'aberturas', 'electricidad', 'cotas', 'terreno'].forEach(nombre => {
+        const chk = document.getElementById(`viewer-layer-${nombre}`);
+        if (chk) chk.checked = cadUI.capas[nombre] !== false;
+    });
+
+    const boxKpi = document.getElementById('resumenKpisViewer');
+    if (boxKpi) {
+        const m = calcularMetricasSuperficie();
+        const bocas = (estadoPlano.elementosElectricos || []).length;
+        const tramos = (estadoPlano.tramosElectricos || []).length;
+        boxKpi.innerHTML = `
+            <div class="cad-section-title" style="margin-bottom: 4px;">Resumen Técnico</div>
+            <div class="cad-kpi-mini"><span>Sup. Terreno / Lote:</span><strong>${m.supTerreno > 0 ? m.supTerreno.toFixed(2) + ' m²' : 'Sin definir'}</strong></div>
+            <div class="cad-kpi-mini"><span>Sup. Interior (Cub.):</span><strong>${m.supCubierta.toFixed(2)} m²</strong></div>
+            <div class="cad-kpi-mini"><span>Sup. Exterior / Libre:</span><strong>${m.supExterior.toFixed(2)} m²</strong></div>
+            <div class="cad-kpi-mini"><span>Ambientes / Muros:</span><strong>${estadoPlano.ambientes.length} / ${estadoPlano.muros.length}</strong></div>
+            <div class="cad-kpi-mini"><span>Aberturas:</span><strong>${estadoPlano.aberturas.length}</strong></div>
+            <div class="cad-kpi-mini"><span>Bocas / Cañerías:</span><strong>${bocas} / ${tramos}</strong></div>
+        `;
+    }
+
+    modal.classList.remove('oculto');
+}
+
+function cerrarModalCapasViewer() {
+    document.getElementById('modalCapasViewer')?.classList.add('oculto');
 }
