@@ -1761,6 +1761,7 @@ function obtenerItemsComputoActivos() {
 }
 
 function cambiarParametroComputoPlano(tipo, valor) {
+   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
     if (tipo === 'CANO') {
         elecUI.canoDiamActivo = valor;
     } else if (tipo === 'DESP') {
