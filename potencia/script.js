@@ -1017,41 +1017,111 @@ function evaluarCumplimientoAEA(gradoActual, totalesBocas, todosLosCircuitos) {
     const banner = document.getElementById('ui-aea-status');
     if (!banner) return;
 
+    const pintarBanner = (clase, icono, texto) => {
+        banner.className = `pot-aea-banner ${clase}`;
+        banner.textContent = '';
+        const i = document.createElement('i');
+        i.className = `fa-solid ${icono}`;
+        banner.appendChild(i);
+        banner.appendChild(document.createTextNode(` ${texto}`));
+    };
+
     if (listaAmbientes.length === 0) {
-        banner.className = 'pot-aea-banner ok';
-        banner.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Cargá ambientes para validar circuitos AEA 90364.';
+        pintarBanner('ok', 'fa-shield-halved', 'Cargá ambientes para validar circuitos AEA 90364.');
         return;
     }
 
-    const alertas = [];
-    const reqCircuitos = (gradoActual === 'SUPERIOR') ? 6 : (gradoActual === 'ELEVADO' ? 5 : (gradoActual === 'MEDIO' ? 3 : 2));
+    const vacio = (v) => v === '' || v === null || v === undefined;
+    const errores = [];
+    const pendientes = [];
+
+    const reqCircuitos = (gradoActual === 'SUPERIOR') ? 6
+        : (gradoActual === 'ELEVADO' ? 5
+        : (gradoActual === 'MEDIO' ? 3 : 2));
+
     if (circuitos.length < reqCircuitos) {
-        alertas.push(`Grado ${gradoActual} exige mín. ${reqCircuitos} circuitos`);
+        errores.push(`Grado ${gradoActual} exige mín. ${reqCircuitos} circuitos`);
     }
 
-    circuitos.forEach(c => {
-        if ((c.tipo === 'IUG' || c.tipo === 'TUG') && totalesBocas[c.id] > 15) {
-            alertas.push(`${c.id} excede 15 bocas máx. (${totalesBocas[c.id]})`);
+    // 1. Bocas IUG/TUG huérfanas (sin circuito asignado tras eliminar un circuito)
+    listaAmbientes.forEach(amb => {
+        if (amb.bIUG > 0 && !amb.circIUG) {
+            errores.push(`${amb.tipo}: ${amb.bIUG} bocas IUG sin circuito`);
+        }
+        if (amb.bTUG > 0 && !amb.circTUG) {
+            errores.push(`${amb.tipo}: ${amb.bTUG} bocas TUG sin circuito`);
         }
     });
 
+    // 2. Límite de bocas por circuito (alineado con la fila BOCAS T. de renderTabla)
+    circuitos.forEach(c => {
+        const cant = (totalesBocas && totalesBocas[c.id]) || 0;
+        if (cant > 15) {
+            errores.push(`${c.id} excede 15 bocas máx. (${cant})`);
+        }
+    });
+
+    // 3. Coherencia de suministro vs. DPMS total
+    const selSum = document.getElementById('selSuministro');
+    const sumElegido = selSum ? selSum.value : 'MONOFÁSICO';
+    if (circuitoCS.dpms > 7000 && sumElegido === 'MONOFÁSICO') {
+        errores.push(`DPMS ${Math.round(circuitoCS.dpms)} VA > 7000 VA en Monofásico (recom. Trifásico)`);
+    }
+
+    // 4. Validación completa de V, L;N, PE, Iz e In en todos los circuitos (incluido C.S.)
     todosLosCircuitos.forEach(c => {
-        if (c.tension !== "" && c.in !== "" && c.iz !== "") {
-            const ib = c._ibCalc || 0;
-            const pIn = parseFloat(c.in) || 0;
-            const iz = parseFloat(c.iz) || 0;
-            if (pIn < ib || pIn > iz) {
-                alertas.push(`${c.id}: revisar Ib ≤ In ≤ Iz`);
+        const faltan = [];
+        if (vacio(c.tension)) faltan.push('V');
+        if (vacio(c.seccionLN)) faltan.push('L;N');
+        if (vacio(c.seccionPE)) faltan.push('PE');
+        if (vacio(c.iz)) faltan.push('Iz');
+        if (vacio(c.in)) faltan.push('In');
+
+        if (faltan.length > 0) {
+            pendientes.push(faltan.length === 5 ? c.id : `${c.id} (${faltan.join(', ')})`);
+        }
+
+        const minL = (c.tipo === 'IUG' || c.tipo === 'MBTF') ? 1.5 : (c.id === 'CS' ? 4.0 : 2.5);
+        const secLN = parseFloat(c.seccionLN);
+        const secPE = parseFloat(c.seccionPE);
+        const ib = c._ibCalc || 0;
+        const iz = parseFloat(c.iz);
+        const pIn = parseFloat(c.in);
+
+        if (!vacio(c.seccionLN) && (isNaN(secLN) || secLN < minL)) {
+            errores.push(`${c.id}: L;N (${c.seccionLN} mm²) < mín. ${minL} mm²`);
+        }
+        if (!vacio(c.seccionLN) && !vacio(c.seccionPE) && (isNaN(secPE) || secPE < secLN)) {
+            errores.push(`${c.id}: PE (${c.seccionPE} mm²) < L;N (${secLN} mm²)`);
+        }
+        if (!vacio(c.iz)) {
+            if (isNaN(iz) || iz <= 0) {
+                errores.push(`${c.id}: Iz inválida`);
+            } else if (!vacio(c.tension) && iz < ib) {
+                errores.push(`${c.id}: Iz (${iz} A) < Ib (${ib.toFixed(2)} A)`);
+            }
+        }
+        if (!vacio(c.in)) {
+            if (isNaN(pIn) || pIn <= 0) {
+                errores.push(`${c.id}: In inválida`);
+            } else if (!vacio(c.tension) && pIn < ib) {
+                errores.push(`${c.id}: In (${pIn} A) < Ib (${ib.toFixed(2)} A)`);
+            } else if (!vacio(c.iz) && !isNaN(iz) && pIn > iz) {
+                errores.push(`${c.id}: In (${pIn} A) > Iz (${iz} A)`);
             }
         }
     });
 
-    if (alertas.length === 0) {
-        banner.className = 'pot-aea-banner ok';
-        banner.innerHTML = `<i class="fa-solid fa-circle-check"></i> Verificación AEA 90364 OK • Grado ${gradoActual} (${circuitos.length} circuitos activos).`;
+    if (errores.length > 0) {
+        let msg = errores.join(' • ');
+        if (pendientes.length > 0) {
+            msg += ` | Sin completar: ${pendientes.join(', ')}`;
+        }
+        pintarBanner('err', 'fa-circle-xmark', msg);
+    } else if (pendientes.length > 0) {
+        pintarBanner('warn', 'fa-triangle-exclamation', `Dimensionamiento incompleto — Completá: ${pendientes.join(' • ')}.`);
     } else {
-        banner.className = 'pot-aea-banner warn';
-        banner.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${alertas.join(' • ')}`;
+        pintarBanner('ok', 'fa-circle-check', `Verificación AEA 90364 OK • Grado ${gradoActual} (${circuitos.length} circuitos + C.S. verificados).`);
     }
 }
 
