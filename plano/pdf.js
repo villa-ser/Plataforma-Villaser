@@ -217,7 +217,6 @@ function generarImagenPlanoParaPdf() {
     const bbox = calcularBoundingBoxPlanoCompleto();
     const svgClone = svgOrig.cloneNode(true);
 
-    // Remover capas de interacción temporal
     svgClone.querySelector('#layerHandles')?.remove();
     svgClone.querySelector('#layerPreview')?.remove();
 
@@ -229,7 +228,7 @@ function generarImagenPlanoParaPdf() {
     const vp = svgClone.querySelector('#viewportTransformGroup');
     if (vp) vp.removeAttribute('transform');
 
-    const pxPerM = 95; // Alta resolución vectorial para impresión
+    const pxPerM = 95;
     const imgW = Math.min(2600, Math.max(900, Math.round(bbox.width * pxPerM)));
     const imgH = Math.min(2600, Math.max(700, Math.round(bbox.height * pxPerM)));
 
@@ -239,19 +238,24 @@ function generarImagenPlanoParaPdf() {
     svgClone.setAttribute('height', imgH);
     svgClone.setAttribute('style', 'background:#ffffff; font-family: "Segoe UI", Arial, sans-serif;');
 
-    // Adaptar colores oscuros de pantalla a tinta técnica nítida sobre papel blanco
     let xml = new XMLSerializer().serializeToString(svgClone);
     xml = xml
+        .replace(/rgba\(30,41,59,0\.52\)/gi, 'rgba(241,245,249,0.88)')
+        .replace(/rgba\(30,41,59,0\.32\)/gi, 'rgba(241,245,249,0.75)')
+        .replace(/rgba\(245,158,11,0\.12\)/gi, 'rgba(254,243,199,0.55)')
+        .replace(/rgba\(16,185,129,0\.06\)/gi, 'rgba(220,252,231,0.55)')
+        .replace(/fill="#1e293b"/gi, 'fill="#ffffff"')
         .replace(/#181a1f/gi, '#ffffff')
         .replace(/#16181a/gi, '#ffffff')
-        .replace(/#cbd5e1/gi, '#1e293b')
+        .replace(/#f1f5f9/gi, '#334155')
         .replace(/#e2e8f0/gi, '#0f172a')
         .replace(/#f8fafc/gi, '#0f172a')
-        .replace(/rgba\(30,41,59,0\.32\)/gi, 'rgba(241,245,249,0.75)')
-        .replace(/rgba\(16,185,129,0\.06\)/gi, 'rgba(220,252,231,0.55)');
+        .replace(/#cbd5e1/gi, '#1e293b')
+        .replace(/#94a3b8/gi, '#334155');
 
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 }
+
 
 function rasterizarImagenesSvgEnContenedor(contenedor) {
     const imgs = Array.from(contenedor.querySelectorAll('img.pdf-plano-img'));
@@ -481,18 +485,31 @@ function actualizarVistaPreviaPdfPlano() {
     const stage = document.getElementById('planoPdfPreviewStage');
     if (!cont || !stage) return;
 
-    cont.innerHTML = construirHtmlLaminasPdf();
+    cont.innerHTML = `<div class="pdf-scale-inner">${construirHtmlLaminasPdf()}</div>`;
 
-    // Escalar proporcionalmente para que entre cómodo en la vista previa del modal
     const esHorizontal = pdfPlanoUI.orientacion === 'landscape';
     const sheetW = esHorizontal ? 1122 : 793;
-    const availW = Math.max(320, stage.clientWidth - 36);
+    const sheetH = esHorizontal ? 793 : 1122;
+    const cantHojas = cont.querySelectorAll('.plano-pdf-sheet').length || 1;
+    const altoNatural = cantHojas * (sheetH + 18);
+
+    const pad = window.innerWidth < 992 ? 20 : 36;
+    const availW = Math.max(200, stage.clientWidth - pad);
     const scale = Math.min(0.78, availW / sheetW);
 
-    cont.style.transform = `scale(${scale})`;
-    cont.style.transformOrigin = 'top center';
-    cont.style.width = `${sheetW}px`;
+    cont.style.width = `${Math.ceil(sheetW * scale)}px`;
+    cont.style.height = `${Math.ceil(altoNatural * scale)}px`;
+    cont.style.margin = '0 auto';
+    cont.style.transform = 'none';
+
+    const inner = cont.querySelector('.pdf-scale-inner');
+    if (inner) {
+        inner.style.width = `${sheetW}px`;
+        inner.style.transform = `scale(${scale})`;
+        inner.style.transformOrigin = 'top left';
+    }
 }
+
 
 async function ejecutarDescargaPdfPlano() {
     if (typeof html2pdf === 'undefined') {
@@ -507,10 +524,11 @@ async function ejecutarDescargaPdfPlano() {
 
     const nombreArchivo = (document.getElementById('pdfPlanoNombreArchivo')?.value || 'Plano_Vivienda').trim();
     const orient = pdfPlanoUI.orientacion;
+    const sheetW = orient === 'landscape' ? 1122 : 793;
 
-    // Renderizar contenedor temporal en viewport (detrás del modal z-index: 10020) para captura segura en Android/PC
     const host = document.createElement('div');
-    host.style.cssText = 'position:fixed; left:0; top:0; background:#ffffff; z-index:10019; pointer-events:none;';
+    host.className = 'pdf-export-host';
+    host.style.cssText = `position:fixed; left:0; top:0; width:${sheetW}px; background:#ffffff; z-index:10019; pointer-events:none; margin:0; padding:0;`;
     host.innerHTML = construirHtmlLaminasPdf();
     document.body.appendChild(host);
 
@@ -518,7 +536,15 @@ async function ejecutarDescargaPdfPlano() {
         margin: 0,
         filename: `${nombreArchivo}.pdf`,
         image: { type: 'png' },
-        html2canvas: { scale: 2, useCORS: true, logging: false, scrollX: 0, scrollY: 0 },
+        html2canvas: {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            width: sheetW,
+            windowWidth: sheetW
+        },
         jsPDF: { unit: 'mm', format: 'a4', orientation: orient, compress: true }
     };
 
@@ -536,3 +562,4 @@ async function ejecutarDescargaPdfPlano() {
         btn.innerHTML = prevHtml;
     }
 }
+
