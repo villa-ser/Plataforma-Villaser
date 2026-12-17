@@ -2103,37 +2103,75 @@ function ejecutarGuardarBorrador() {
 
 function ejecutarGuardarNube(nombreFinal, mostrarAlerta) {
     const uid = obtenerUid();
-    if (!uid || !db) return;
+    if (!uid || !db || !permiteGuardarNube) return;
+    if (!nombreFinal || !String(nombreFinal).trim()) return;
+
+    if (guardandoNubeEnCurso && !mostrarAlerta && nombreBorradorActual === nombreFinal) {
+        programarAutoguardadoNube();
+        return;
+    }
+
+    cancelarAutoguardadoNube();
+    const miSeq = ++secuenciaGuardadoNube;
+    guardandoNubeEnCurso = true;
     actualizarResumenProyectoUI('syncing');
 
-    const estado = {
-        cliNombre: document.getElementById('cliNombre').value,
-        cliDireccion: document.getElementById('cliDireccion').value,
-        cliProyecto: document.getElementById('cliProyecto').value,
-        suministro: document.getElementById('selSuministro').value,
-        listaAmbientes: listaAmbientes,
-        circuitos: circuitos,
-        circuitoCS: circuitoCS,
-        fechaGuardado: Date.now(),
-        nombreBorrador: nombreFinal,
-        telefonoClienteActual: telefonoClienteActual
+    const manejarErrorNube = (err) => {
+        if (miSeq !== secuenciaGuardadoNube) return;
+        guardandoNubeEnCurso = false;
+        console.error("Error Firebase:", err);
+        actualizarResumenProyectoUI();
+        if (mostrarAlerta) {
+            mostrarAlertaCorp("Error", "Error al guardar el borrador. Verificá tu conexión.");
+        }
     };
 
-    let docId = nombreFinal.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+    try {
+        const estado = JSON.parse(JSON.stringify({
+            cliNombre: document.getElementById('cliNombre').value,
+            cliDireccion: document.getElementById('cliDireccion').value,
+            cliProyecto: document.getElementById('cliProyecto').value,
+            suministro: document.getElementById('selSuministro').value,
+            listaAmbientes: listaAmbientes,
+            circuitos: circuitos,
+            circuitoCS: circuitoCS,
+            fechaGuardado: Date.now(),
+            nombreBorrador: nombreFinal,
+            telefonoClienteActual: telefonoClienteActual
+        }));
 
-    db.collection("perfiles").doc(uid).collection("borradores_potencia").doc(docId).set(estado)
-        .then(() => {
-            nombreBorradorActual = nombreFinal;
-            cambiosSinSubirNube = false;
-            guardarEstadoLocal();
-            actualizarResumenProyectoUI('synced');
-            if (mostrarAlerta) mostrarToast("Guardado", "Sincronizado con la nube.");
-        })
-        .catch((e) => {
-            console.error("Error Firebase:", e);
-            actualizarResumenProyectoUI();
-            if (mostrarAlerta) mostrarAlertaCorp("Error", "Error al guardar el borrador.");
-        });
+        const firmaEnviada = obtenerFirmaEstado(estado);
+        const docId = nombreFinal.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+
+        const escritura = db.collection("perfiles").doc(uid).collection("borradores_potencia").doc(docId).set(estado);
+        const timeoutNube = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Timeout Firebase')), 8000)
+        );
+
+        Promise.race([escritura, timeoutNube])
+            .then(() => {
+                if (miSeq !== secuenciaGuardadoNube) return;
+                guardandoNubeEnCurso = false;
+                nombreBorradorActual = nombreFinal;
+
+                const firmaActual = obtenerFirmaEstado(construirEstadoLocal());
+                if (firmaEnviada === firmaActual) {
+                    cambiosSinSubirNube = false;
+                    guardarEstadoLocal(false, false);
+                    actualizarResumenProyectoUI('synced');
+                } else {
+                    // Hubo otra edición mientras se subía: mantiene estado sucio y reprograma
+                    cambiosSinSubirNube = true;
+                    guardarEstadoLocal(false, false);
+                    programarAutoguardadoNube();
+                }
+
+                if (mostrarAlerta) mostrarToast("Guardado", "Sincronizado con la nube.");
+            })
+            .catch(manejarErrorNube);
+    } catch (syncErr) {
+        manejarErrorNube(syncErr);
+    }
 }
 
 function ejecutarEliminarBorrador() {
@@ -2216,6 +2254,10 @@ async function cargarBorradorNube(docId) {
         if (doc.exists) {
             const data = doc.data();
 
+            cancelarAutoguardadoNube();
+            secuenciaGuardadoNube++;
+            guardandoNubeEnCurso = false;
+
             restaurandoEstado = true;
             try {
                 document.getElementById('cliNombre').value = data.cliNombre || '';
@@ -2258,7 +2300,7 @@ async function cargarBorradorNube(docId) {
                 restaurandoEstado = false;
             }
 
-            guardarEstadoLocal();
+            guardarEstadoLocal(false, false);
             mostrarToast("Borrador Abierto", "Los datos han sido cargados.");
         }
     } catch (e) {
