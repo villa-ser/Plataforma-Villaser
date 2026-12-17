@@ -38,6 +38,7 @@ let estadoPlano = {
 };
 
 const cadUI = {
+    soloLectura: false,
     herramienta: 'SELECCIONAR', // SELECCIONAR | PAN | TERRENO | AMBIENTE | MURO | PUERTA | VENTANA | COTA
     ortoActivo: true,
     snapActivo: true,
@@ -71,6 +72,7 @@ const cadUI = {
 };
 
 let listaAgendaCache = [];
+let listaBorradoresPlanoCache = [];
 let db = null;
 let uidSeguro = null;
 
@@ -79,11 +81,16 @@ let uidSeguro = null;
 // ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     sincronizarTemaPlano();
+    aplicarModoDispositivo(true);
     inicializarFirebasePlano();
     cargarEstadoLocalPlano();
     inicializarEventosLienzo();
+    inicializarEventosTactilesLienzo();
     inicializarAtajosTeclado();
-    window.addEventListener('resize', renderizarTodoPlano);
+    window.addEventListener('resize', () => {
+        aplicarModoDispositivo(false);
+        renderizarTodoPlano();
+    });
 
     if (estadoPlano.muros.length > 0 || estadoPlano.ambientes.length > 0 || estadoPlano.terreno?.activo) {
         setTimeout(encuadrarPlano, 60);
@@ -91,6 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderizarTodoPlano();
     }
 });
+
 
 function sincronizarTemaPlano() {
     const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
@@ -101,6 +109,58 @@ function sincronizarTemaPlano() {
         document.documentElement.removeAttribute('data-theme');
     }
     if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function detectarDispositivoSoloLectura() {
+    const anchoMenorAPc = window.innerWidth < 992;
+    const esTactilSinMouse = window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
+    return anchoMenorAPc || esTactilSinMouse;
+}
+
+function aplicarModoDispositivo(forzar = false) {
+    const eraSoloLectura = cadUI.soloLectura;
+    const nuevoModo = detectarDispositivoSoloLectura();
+    if (!forzar && eraSoloLectura === nuevoModo) return false;
+
+    cadUI.soloLectura = nuevoModo;
+    document.body.classList.toggle('modo-visualizacion', nuevoModo);
+    document.getElementById('badgeSoloLectura')?.classList.toggle('oculto', !nuevoModo);
+
+    const inpProyecto = document.getElementById('inputNombreProyecto');
+    if (inpProyecto) {
+        inpProyecto.readOnly = nuevoModo;
+        inpProyecto.tabIndex = nuevoModo ? -1 : 0;
+    }
+
+    const wrap = document.getElementById('cadCanvasWrapper');
+    if (nuevoModo) {
+        cadUI.herramienta = 'PAN';
+        cadUI.seleccion = null;
+        cadUI.dibujoActivo = null;
+        cadUI.interaccion = null;
+        cadUI.guiasAcople = [];
+        if (typeof elecUI !== 'undefined' && elecUI) {
+            elecUI.etapaActiva = 'ARQ';
+            elecUI.herramienta = null;
+            elecUI.origenTramoId = null;
+            elecUI.arrastrandoElemId = null;
+        }
+        if (wrap) {
+            wrap.classList.remove('cursor-select');
+            wrap.classList.add('cursor-pan');
+        }
+        const hud = document.getElementById('hudAyudaHerramienta');
+        if (hud) {
+            hud.innerHTML = `<i class="fa-solid fa-eye"></i> Modo Visualizar • 1 dedo: mover • 2 dedos: zoom`;
+        }
+        document.getElementById('modalGuiaCad')?.classList.add('oculto');
+        document.getElementById('modalAgenda')?.classList.add('oculto');
+        document.getElementById('modalCircuitosPlano')?.classList.add('oculto');
+    } else if (eraSoloLectura) {
+        cerrarModalCapasViewer();
+        seleccionarHerramienta('SELECCIONAR');
+    }
+    return true;
 }
 
 window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', sincronizarTemaPlano);
@@ -130,6 +190,11 @@ function inicializarFirebasePlano() {
                         if (modalAg && !modalAg.classList.contains('oculto')) {
                             abrirModalAgendaPlano();
                         }
+                        const modalBorr = document.getElementById('modalBorradoresPlano');
+                        if (modalBorr && !modalBorr.classList.contains('oculto')) {
+                            abrirModalBorradoresPlano();
+                        }
+                       
                     } else {
                         uidSeguro = null;
                         actualizarEstadoNubeUI(false);
@@ -388,7 +453,9 @@ function inicializarEventosLienzo() {
         const sy = e.clientY - rect.top;
 
         // Paneo con rueda del mouse, Espacio o herramienta PAN
-        if (e.button === 1 || cadUI.espacioPresionado || cadUI.herramienta === 'PAN') {
+        if (e.button === 1 || cadUI.espacioPresionado || cadUI.herramienta === 'PAN' || cadUI.soloLectura) {
+        if (cadUI.soloLectura && e.button !== 0 && e.button !== 1) return;
+           
             e.preventDefault();
             cadUI.paneando = true;
             cadUI.ultimoMousePantalla = { x: e.clientX, y: e.clientY };
@@ -632,7 +699,9 @@ function inicializarEventosLienzo() {
             actualizarTransformacionViewport();
             return;
         }
-
+        
+        if (cadUI.soloLectura) return;
+       
         const mundoRaw = pantallaAMundo(sx, sy);
         cadUI.mouseMundo = mundoRaw;
 
@@ -669,7 +738,8 @@ function inicializarEventosLienzo() {
             cadUI.paneando = false;
             wrap.classList.remove('cursor-panning');
         }
-
+        if (cadUI.soloLectura) return;
+       
         if (cadUI.interaccion) {
             cadUI.interaccion = null;
             cadUI.guiasAcople = [];
@@ -683,6 +753,84 @@ function inicializarEventosLienzo() {
     });
 
     wrap.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+function inicializarEventosTactilesLienzo() {
+    const wrap = document.getElementById('cadCanvasWrapper');
+    if (!wrap) return;
+
+    let estadoTouch = null;
+
+    wrap.addEventListener('touchstart', (e) => {
+        if (!cadUI.soloLectura && cadUI.herramienta !== 'PAN') return;
+
+        if (e.touches.length === 1) {
+            estadoTouch = {
+                modo: 'PAN',
+                lastX: e.touches[0].clientX,
+                lastY: e.touches[0].clientY
+            };
+        } else if (e.touches.length === 2) {
+            const t0 = e.touches[0];
+            const t1 = e.touches[1];
+            const rect = wrap.getBoundingClientRect();
+            const midX = ((t0.clientX + t1.clientX) / 2) - rect.left;
+            const midY = ((t0.clientY + t1.clientY) / 2) - rect.top;
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+            estadoTouch = {
+                modo: 'PINCH',
+                distInicial: dist,
+                zoomInicial: cadUI.viewport.zoom,
+                mundoMid: pantallaAMundo(midX, midY)
+            };
+        }
+    }, { passive: false });
+
+    wrap.addEventListener('touchmove', (e) => {
+        if (!estadoTouch) return;
+        e.preventDefault();
+
+        if (estadoTouch.modo === 'PAN' && e.touches.length === 1) {
+            const t0 = e.touches[0];
+            const dx = t0.clientX - estadoTouch.lastX;
+            const dy = t0.clientY - estadoTouch.lastY;
+            cadUI.viewport.panX += dx;
+            cadUI.viewport.panY += dy;
+            estadoTouch.lastX = t0.clientX;
+            estadoTouch.lastY = t0.clientY;
+            actualizarTransformacionViewport();
+        } else if (estadoTouch.modo === 'PINCH' && e.touches.length === 2) {
+            const t0 = e.touches[0];
+            const t1 = e.touches[1];
+            const rect = wrap.getBoundingClientRect();
+            const midX = ((t0.clientX + t1.clientX) / 2) - rect.left;
+            const midY = ((t0.clientY + t1.clientY) / 2) - rect.top;
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+
+            const nuevoZoom = Math.max(0.25, Math.min(4.0, estadoTouch.zoomInicial * (dist / estadoTouch.distInicial)));
+            cadUI.viewport.zoom = nuevoZoom;
+            const escalaNueva = BASE_PX_PER_M * nuevoZoom;
+            cadUI.viewport.panX = midX - estadoTouch.mundoMid.x * escalaNueva;
+            cadUI.viewport.panY = midY - estadoTouch.mundoMid.y * escalaNueva;
+            actualizarTransformacionViewport();
+        }
+    }, { passive: false });
+
+    wrap.addEventListener('touchend', (e) => {
+        if (e.touches.length === 1) {
+            estadoTouch = {
+                modo: 'PAN',
+                lastX: e.touches[0].clientX,
+                lastY: e.touches[0].clientY
+            };
+        } else if (e.touches.length === 0) {
+            estadoTouch = null;
+        }
+    });
+
+    wrap.addEventListener('touchcancel', () => {
+        estadoTouch = null;
+    });
 }
 
 function finalizarTrazoActual(snap) {
@@ -1562,7 +1710,7 @@ function renderizarTiradoresSeleccion() {
     const gHandles = document.getElementById('layerHandles');
     if (!gHandles) return;
 
-    if (!cadUI.seleccion || cadUI.herramienta !== 'SELECCIONAR') {
+    if (cadUI.soloLectura || !cadUI.seleccion || cadUI.herramienta !== 'SELECCIONAR') {
         gHandles.innerHTML = '';
         return;
     }
@@ -2206,6 +2354,7 @@ function eliminarElementoSeleccionado() {
 // 9. HERRAMIENTAS, ZOOM, ENCUADRE Y ATAJOS DE TECLADO
 // ==========================================================================
 function seleccionarHerramienta(nombre) {
+   if (cadUI.soloLectura && nombre !== 'PAN') return;
     cadUI.herramienta = nombre;
     cadUI.dibujoActivo = null;
     cadUI.interaccion = null;
