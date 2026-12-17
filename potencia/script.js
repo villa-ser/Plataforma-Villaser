@@ -2036,6 +2036,7 @@ function ejecutarGuardarBorrador() {
 
 function ejecutarGuardarNube(nombreFinal, mostrarAlerta) {
     const uid = obtenerUid();
+    if (!uid || !db) return;
     actualizarResumenProyectoUI('syncing');
 
     const estado = {
@@ -2055,6 +2056,9 @@ function ejecutarGuardarNube(nombreFinal, mostrarAlerta) {
 
     db.collection("perfiles").doc(uid).collection("borradores_potencia").doc(docId).set(estado)
         .then(() => {
+            nombreBorradorActual = nombreFinal;
+            cambiosSinSubirNube = false;
+            guardarEstadoLocal();
             actualizarResumenProyectoUI('synced');
             if (mostrarAlerta) mostrarToast("Guardado", "Sincronizado con la nube.");
         })
@@ -2063,21 +2067,6 @@ function ejecutarGuardarNube(nombreFinal, mostrarAlerta) {
             actualizarResumenProyectoUI();
             if (mostrarAlerta) mostrarAlertaCorp("Error", "Error al guardar el borrador.");
         });
-}
-
-let idBorradorAEliminar = null;
-let btnBorradorAEliminar = null;
-
-function eliminarBorradorNube(docId, btnElement) {
-    idBorradorAEliminar = docId;
-    btnBorradorAEliminar = btnElement;
-    document.getElementById('modalConfirmarEliminar').classList.remove('oculto');
-}
-
-function cerrarModalEliminarBorrador() {
-    document.getElementById('modalConfirmarEliminar').classList.add('oculto');
-    idBorradorAEliminar = null;
-    btnBorradorAEliminar = null;
 }
 
 function ejecutarEliminarBorrador() {
@@ -2160,43 +2149,55 @@ async function cargarBorradorNube(docId) {
         if (doc.exists) {
             const data = doc.data();
 
-            document.getElementById('cliNombre').value = data.cliNombre || '';
-            document.getElementById('cliDireccion').value = data.cliDireccion || data.cliDir || '';
-            document.getElementById('cliProyecto').value = data.cliProyecto || '';
+            restaurandoEstado = true;
+            try {
+                document.getElementById('cliNombre').value = data.cliNombre || '';
+                document.getElementById('cliDireccion').value = data.cliDireccion || data.cliDir || '';
+                document.getElementById('cliProyecto').value = data.cliProyecto || '';
 
-            listaAmbientes = data.listaAmbientes || [];
-            circuitos = data.circuitos || [
-                { id: 'C1', tipo: 'IUG', dpms: 0, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' },
-                { id: 'C2', tipo: 'TUG', dpms: 2200, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' }
-            ];
-            circuitoCS = data.circuitoCS || { id: 'CS', tipo: 'T.P.', dpms: 0, tension: '220', seccionLN: '', seccionPE: '', iz: '', in: '' };
+                listaAmbientes = Array.isArray(data.listaAmbientes) ? data.listaAmbientes : [];
+                circuitos = (Array.isArray(data.circuitos) && data.circuitos.length >= 2)
+                    ? data.circuitos
+                    : [
+                        { id: 'C1', tipo: 'IUG', dpms: 0, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' },
+                        { id: 'C2', tipo: 'TUG', dpms: 2200, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' }
+                    ];
+                circuitoCS = (data.circuitoCS && typeof data.circuitoCS === 'object')
+                    ? data.circuitoCS
+                    : { id: 'CS', tipo: 'T.P.', dpms: 0, tension: '220', seccionLN: '', seccionPE: '', iz: '', in: '' };
 
-            if (data.suministro) {
-                document.getElementById('selSuministro').value = data.suministro;
-                document.getElementById('sumSuministro').innerText = data.suministro === 'TRIFÁSICO' ? 'TRIFA' : 'MONO';
+                if (data.suministro) {
+                    document.getElementById('selSuministro').value = data.suministro;
+                    document.getElementById('sumSuministro').innerText = data.suministro === 'TRIFÁSICO' ? 'TRIFA' : 'MONO';
+                }
+
+                if (data.telefonoClienteActual !== undefined) telefonoClienteActual = data.telefonoClienteActual;
+
+                clienteDesdeAgenda = true;
+                permiteGuardarNube = true;
+                nombreBorradorActual = data.nombreBorrador || docId || null;
+                cambiosSinSubirNube = false;
+
+                if (typeof cerrarModalBorradoresGlobal === 'function') cerrarModalBorradoresGlobal();
+
+                document.getElementById('step-cliente').classList.add('oculto');
+                document.getElementById('step-trabajo').classList.remove('oculto');
+                document.getElementById('step-trabajo').classList.add('flex-column', 'gap-15');
+
+                actualizarResumenProyectoUI('synced');
+                actualizarGestorCircuitos();
+                calcularGradoYRenderizar();
+            } finally {
+                restaurandoEstado = false;
             }
 
-            if (data.telefonoClienteActual !== undefined) telefonoClienteActual = data.telefonoClienteActual;
-
-            clienteDesdeAgenda = true;
-            permiteGuardarNube = true;
-            nombreBorradorActual = data.nombreBorrador || null;
-
-            if (typeof cerrarModalBorradoresGlobal === 'function') cerrarModalBorradoresGlobal();
-
-            document.getElementById('step-cliente').classList.add('oculto');
-            document.getElementById('step-trabajo').classList.remove('oculto');
-            document.getElementById('step-trabajo').classList.add('flex-column', 'gap-15');
-
-            actualizarResumenProyectoUI('synced');
-            actualizarGestorCircuitos();
-            calcularGradoYRenderizar();
+            guardarEstadoLocal();
             mostrarToast("Borrador Abierto", "Los datos han sido cargados.");
         }
     } catch (e) {
         mostrarAlertaCorp("Error", "Error al cargar el borrador.");
     }
-        }
+}
 
 // ==========================================
 // MENÚ INFERIOR TIPO APP
