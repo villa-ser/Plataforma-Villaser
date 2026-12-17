@@ -518,7 +518,7 @@ function inicializarEventosLienzoElectrico() {
     if (!wrap) return;
 
     wrap.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || cadUI.espacioPresionado || cadUI.herramienta === 'PAN') return;
+        if ((typeof cadUI !== 'undefined' && cadUI.soloLectura) || e.button !== 0 || cadUI.espacioPresionado || cadUI.herramienta === 'PAN') return;
 
         const rect = wrap.getBoundingClientRect();
         const sx = e.clientX - rect.left;
@@ -644,6 +644,7 @@ function inicializarEventosLienzoElectrico() {
     }, true);
 
     window.addEventListener('mousemove', (e) => {
+       if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
         const rect = wrap.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
@@ -704,6 +705,7 @@ function inicializarEventosLienzoElectrico() {
     });
 
     window.addEventListener('keydown', (e) => {
+       if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
         if (e.key === 'Escape' && elecUI.etapaActiva === 'ELEC') {
             e.preventDefault();
