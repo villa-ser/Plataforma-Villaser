@@ -36,28 +36,6 @@
         </div>
     </div>
 
-    <!-- AVISO PARA PANTALLAS MUY PEQUEÑAS (< 768px) -->
-    <div id="avisoMobilePlano" class="plano-mobile-warning">
-        <div class="corp-modal-card" style="max-width: 400px; text-align: center;">
-            <i class="fa-solid fa-desktop corp-modal-icon" style="color: var(--ngc-neon);"></i>
-            <h3>Estación CAD de Escritorio</h3>
-            <p style="font-size: 0.88rem; margin-bottom: 16px;">
-                El módulo de <strong>Planos Integrales de Vivienda</strong> está optimizado para PC o Tablet en horizontal. Para replanteos rápidos por ambiente desde el celular, utilizá <strong>Croquis 3D</strong>.
-            </p>
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-                <button type="button" class="corp-btn primary-action" onclick="window.location.href='../croquis/index.html'">
-                    <i class="fa-solid fa-cube"></i> Ir a Croquis 3D (Celular)
-                </button>
-                <button type="button" class="corp-btn" onclick="document.getElementById('avisoMobilePlano').style.display='none'">
-                    Continuar de todos modos
-                </button>
-                <button type="button" class="corp-btn danger-btn" onclick="window.location.href='../index.html'">
-                    <i class="fa-solid fa-arrow-left"></i> Volver al Menú Principal
-                </button>
-            </div>
-        </div>
-    </div>
-
     <!-- =================================================================== -->
     <!-- BARRA SUPERIOR DE HERRAMIENTAS (RIBBON CAD COMPACTO)                -->
     <!-- =================================================================== -->
@@ -70,6 +48,7 @@
             <div class="cad-project-meta">
                 <div class="cad-title-row">
                     <span class="cad-badge-stage">CAD 2D</span>
+                    <span id="badgeSoloLectura" class="cad-badge-readonly oculto"><i class="fa-solid fa-eye"></i> Solo lectura</span>
                     <input type="text" id="inputNombreProyecto" class="cad-project-input" value="Vivienda Unifamiliar - Planta Baja" oninput="actualizarMetadatosProyecto()" title="Nombre del proyecto">
                 </div>
                 <div class="cad-subtitle-row">
@@ -80,8 +59,8 @@
             </div>
         </div>
 
-        <!-- Bloque Central: Herramientas de Arquitectura -->
-        <div id="ribbonArquitectura" class="cad-ribbon-group cad-tools-bar">
+        <!-- Bloque Central: Herramientas de Arquitectura (Solo PC) -->
+        <div id="ribbonArquitectura" class="cad-ribbon-group cad-tools-bar cad-only-edit">
             <button type="button" id="tool-SELECCIONAR" class="cad-tool-btn active" onclick="seleccionarHerramienta('SELECCIONAR')" title="Seleccionar, mover y redimensionar (Tecla V / Esc)">
                 <i class="fa-solid fa-arrow-pointer"></i>
                 <span>Seleccionar</span>
@@ -120,7 +99,6 @@
 
             <div class="cad-divider"></div>
 
-            <!-- Modificadores de Precisión -->
             <button type="button" id="btnToggleOrto" class="cad-mod-btn active" onclick="toggleOrtogonal()" title="Bloqueo Ortogonal 0°/90° (Tecla O o mantener Shift)">
                 <i class="fa-solid fa-crop-simple"></i> ORTO
             </button>
@@ -132,28 +110,38 @@
             </button>
         </div>
 
-        <!-- Bloque Derecho: Guía, Demo y Archivo -->
+        <!-- Bloque Derecho: Archivo y Acciones Visor/PC -->
         <div class="cad-ribbon-group cad-ribbon-right">
-            <button type="button" class="corp-btn-small" onclick="abrirModalGuiaCad()" title="Ver guía de uso con mouse y atajos de teclado (Tecla ?)">
+            <button type="button" class="corp-btn-small cad-only-edit" onclick="abrirModalGuiaCad()" title="Ver guía de uso con mouse y atajos de teclado (Tecla ?)">
                 <i class="fa-solid fa-circle-question"></i> Guía
             </button>
-            <button type="button" class="corp-btn-small" onclick="cargarViviendaEjemplo()" title="Cargar planta de vivienda de ejemplo">
+            <button type="button" class="corp-btn-small cad-only-edit" onclick="cargarViviendaEjemplo()" title="Cargar planta de vivienda de ejemplo">
                 <i class="fa-solid fa-house-chimney"></i> Demo
             </button>
-            <button type="button" class="corp-btn-small" onclick="abrirModalAgendaPlano()" title="Vincular cliente de Agenda">
+            <button type="button" class="corp-btn-small cad-only-edit" onclick="abrirModalAgendaPlano()" title="Vincular cliente de Agenda">
                 <i class="fa-solid fa-address-book"></i> Cliente
             </button>
-            <button type="button" class="corp-btn-small primary-action" onclick="guardarPlanoNube()" title="Guardar proyecto en Firebase">
+            <button type="button" id="btnAbrirBorradoresPlano" class="corp-btn-small" onclick="abrirModalBorradoresPlano()" title="Ver y abrir borradores guardados en Firebase">
+                <i class="fa-solid fa-folder-open" style="color:#f59e0b;"></i> Borradores
+            </button>
+            <button type="button" id="btnCapasViewer" class="corp-btn-small cad-only-viewer" onclick="abrirModalCapasViewer()" title="Capas visibles y resumen de superficies">
+                <i class="fa-solid fa-layer-group" style="color:var(--ngc-neon);"></i> Capas
+            </button>
+            <button type="button" id="btnComputoViewer" class="corp-btn-small cad-only-viewer" onclick="abrirModalComputoElectrico()" title="Ver cómputo de materiales 2.5D">
+                <i class="fa-solid fa-calculator" style="color:#10b981;"></i> Cómputo
+            </button>
+            <button type="button" class="corp-btn-small primary-action cad-only-edit" onclick="guardarPlanoNube()" title="Guardar proyecto en Firebase">
                 <i class="fa-solid fa-cloud-arrow-up"></i> Guardar
             </button>
             <button type="button" class="corp-btn-small" onclick="abrirModalExportarPdfPlano()" title="Vista previa y exportación a PDF Horizontal o Vertical">
                 <i class="fa-solid fa-file-pdf" style="color:#ef4444;"></i> PDF
             </button>
-            <button type="button" class="corp-btn-small danger" onclick="confirmarLimpiarPlano()" title="Nuevo plano en blanco">
+            <button type="button" class="corp-btn-small danger cad-only-edit" onclick="confirmarLimpiarPlano()" title="Nuevo plano en blanco">
                 <i class="fa-solid fa-file-circle-plus"></i>
             </button>
         </div>
     </header>
+
 
     <!-- =================================================================== -->
     <!-- ÁREA DE TRABAJO PRINCIPAL (3 COLUMNAS WORKSTATION)                  -->
@@ -395,14 +383,79 @@
         </div>
     </div>
 
+            <!-- MODAL: BORRADORES DE PLANOS EN FIREBASE (PC Y MÓVIL/TABLET) -->
+    <div id="modalBorradoresPlano" class="modal-overlay oculto gpu-accel" style="z-index: 10012;" onclick="if(event.target === this) cerrarModalBorradoresPlano()">
+        <div class="corp-modal-card" style="max-width: 560px; width: 94vw; max-height: 84vh; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 style="margin: 0; font-size: 1rem;">
+                    <i class="fa-solid fa-cloud-arrow-down" style="color: #f59e0b;"></i> Borradores de Planos
+                </h3>
+                <button type="button" class="corp-btn-icon" onclick="cerrarModalBorradoresPlano()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="text" id="buscadorBorradoresPlano" class="corp-input" placeholder="Buscar por nombre de plano o cliente..." oninput="filtrarBorradoresPlano()" style="margin-bottom: 10px;">
+            <div id="listaBorradoresPlano" class="modal-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+            <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ngc-privacy-border); display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 0.72rem; color: var(--ngc-text-faded);" class="cad-only-viewer">
+                    <i class="fa-solid fa-desktop"></i> La edición se realiza desde PC.
+                </span>
+                <button type="button" class="corp-btn-small" style="margin-left: auto;" onclick="cerrarModalBorradoresPlano()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CAPAS Y SUPERFICIES (SOLO MÓVIL / TABLET) -->
+    <div id="modalCapasViewer" class="modal-overlay oculto gpu-accel" style="z-index: 10012;" onclick="if(event.target === this) cerrarModalCapasViewer()">
+        <div class="corp-modal-card" style="max-width: 400px; width: 92vw;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 style="margin: 0; font-size: 1rem;">
+                    <i class="fa-solid fa-layer-group corp-accent-color"></i> Capas y Superficies
+                </h3>
+                <button type="button" class="corp-btn-icon" onclick="cerrarModalCapasViewer()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="cad-prop-card" style="margin-bottom: 10px;">
+                <div class="cad-section-title" style="margin-bottom: 4px;">Capas Visibles</div>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="viewer-layer-grilla" onchange="toggleCapa('grilla', this.checked)">
+                    <span><i class="fa-solid fa-border-all"></i> Grilla métrica</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="viewer-layer-ambientes" onchange="toggleCapa('ambientes', this.checked)">
+                    <span><i class="fa-solid fa-vector-square"></i> Áreas y etiquetas de ambientes</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="viewer-layer-aberturas" onchange="toggleCapa('aberturas', this.checked)">
+                    <span><i class="fa-solid fa-door-open"></i> Puertas y ventanas</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="viewer-layer-electricidad" onchange="toggleCapa('electricidad', this.checked)">
+                    <span><i class="fa-solid fa-bolt"></i> Instalación eléctrica</span>
+                </label>
+                <label class="cad-layer-check">
+                    <input type="checkbox" id="viewer-layer-cotas" onchange="toggleCapa('cotas', this.checked)">
+                    <span><i class="fa-solid fa-ruler"></i> Cotas y medidas</span>
+                </label>
+                <label class="cad-layer-check" style="margin-bottom: 0;">
+                    <input type="checkbox" id="viewer-layer-terreno" onchange="toggleCapa('terreno', this.checked)">
+                    <span><i class="fa-solid fa-border-none"></i> Terreno / Zona principal</span>
+                </label>
+            </div>
+
+            <div id="resumenKpisViewer" class="cad-prop-card" style="gap: 5px; margin-bottom: 12px;"></div>
+
+            <button type="button" class="corp-btn primary-action" style="width: 100%;" onclick="cerrarModalCapasViewer()">Listo</button>
+        </div>
+    </div>
+
     <!-- Firebase SDKs y Scripts Globales -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="../firebase-config.js"></script>
     <script src="../global.js"></script>
-    <script src="script.js?v=5"></script>
-    <script src="electric.js?v=3"></script>
-    <script src="pdf.js?v=2"></script>
+    <script src="script.js?v=6"></script>
+    <script src="electric.js?v=4"></script>
+    <script src="pdf.js?v=3"></script>
+    
 </body>
 </html>
