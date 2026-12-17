@@ -1617,12 +1617,20 @@ function marcarComputoDesactualizado() {
 }
 
 function actualizarBadgeBotonComputo() {
-    const btn = document.getElementById('btnAbrirComputoPlano');
-    if (!btn) return;
     const tramosCount = (estadoPlano.tramosElectricos || []).length;
     const warn = estadoPlano.computoDesactualizado ? ' ⚠' : '';
-    btn.innerHTML = `<i class="fa-solid fa-calculator"></i> Cómputo 2.5D (${tramosCount})${warn}`;
+
+    const btn = document.getElementById('btnAbrirComputoPlano');
+    if (btn) {
+        btn.innerHTML = `<i class="fa-solid fa-calculator"></i> Cómputo 2.5D (${tramosCount})${warn}`;
+    }
+
+    const btnViewer = document.getElementById('btnComputoViewer');
+    if (btnViewer) {
+        btnViewer.innerHTML = `<i class="fa-solid fa-calculator" style="color:#10b981;"></i> Cómputo (${tramosCount})`;
+    }
 }
+
 
 function calcularComputoElectrico25D() {
     const factorDesp = 1 + ((elecUI.desperdicioPct || 10) / 100);
