@@ -420,17 +420,6 @@ function agregarCircuitoManual() {
     mostrarToast("Circuito Añadido", `Se creó C${num} (ACU).`);
 }
 
-
-function cambiarTipoCircuito(index, nuevoTipo) {
-    circuitos[index].tipo = nuevoTipo;
-    if (!circuitos[index].userEditedDpms) {
-        if (nuevoTipo === 'TUG') circuitos[index].dpms = 2200;
-        else if (nuevoTipo === 'TUE') circuitos[index].dpms = 3300;
-        else circuitos[index].dpms = 0;
-    }
-    calcularGradoYRenderizar();
-}
-
 function eliminarCircuito(index) {
     if (index < 2) return;
     const circAEliminar = circuitos[index].id;
