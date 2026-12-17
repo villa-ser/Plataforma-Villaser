@@ -141,7 +141,6 @@ document.addEventListener('DOMContentLoaded', () => {
     canvas = document.getElementById('simCanvas');
     ctx = canvas ? canvas.getContext('2d') : null;
 
-    inicializarFooterModulos();
     ajustarTamanoCanvas();
 
     const stage = document.getElementById('canvasStage');
@@ -167,36 +166,6 @@ document.addEventListener('DOMContentLoaded', () => {
     inicializarEventosCanvas();
     requestAnimationFrame(buclePrincipal);
 });
-
-function inicializarFooterModulos() {
-    const footer = document.getElementById('corpFooterMenu');
-    if (!footer) return;
-    footer.innerHTML = '';
-    const modulos = [
-        { nombre: 'Inicio', icon: 'fa-house', url: '../index.html' },
-        { nombre: 'Presupuestos', icon: 'fa-file-invoice-dollar', url: '../presupuesto/index.html' },
-        { nombre: 'Materiales', icon: 'fa-boxes-stacked', url: '../materiales/index.html' },
-        { nombre: 'Informes', icon: 'fa-clipboard-check', url: '../informes/index.html' },
-        { nombre: 'Potencia', icon: 'fa-bolt', url: '../potencia/index.html' },
-        { nombre: 'Unifilar', icon: 'fa-diagram-project', url: '../unifilar/index.html' },
-        { nombre: 'Topográfico', icon: 'fa-table-cells', url: '../topografico/index.html' },
-        { nombre: 'Croquis', icon: 'fa-compass-drafting', url: '../croquis/index.html' },
-        { nombre: 'Agenda', icon: 'fa-address-book', url: '../agenda/index.html' },
-        { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html' },
-        { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html' },
-        { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html' },
-        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html' },
-        { nombre: 'Simulador', icon: 'fa-microchip', url: '#', active: true }
-    ];
-    modulos.forEach(mod => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `corp-nav-item ${mod.active ? 'active' : ''}`;
-        btn.innerHTML = `<i class="fa-solid ${mod.icon}"></i><span>${mod.nombre}</span>`;
-        btn.onclick = () => { if (!mod.active) window.location.replace(mod.url); };
-        footer.appendChild(btn);
-    });
-}
 
 function ajustarTamanoCanvas() {
     const stage = document.getElementById('canvasStage');
