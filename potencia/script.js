@@ -10,6 +10,204 @@ let nombreBorradorActual = null;
 let telefonoClienteActual = "";
 
 // ==========================================
+// PERSISTENCIA LOCAL OFFLINE-FIRST (PWA)
+// ==========================================
+const STORAGE_KEY_POTENCIA = 'potencia_estado_actual';
+let restaurandoEstado = false;
+let timerAutoSaveLocal = null;
+let cambiosSinSubirNube = false;
+let persistenciaListenersIniciados = false;
+
+function construirEstadoLocal() {
+    const stepTrabajo = document.getElementById('step-trabajo');
+    const enTrabajo = Boolean(stepTrabajo && !stepTrabajo.classList.contains('oculto'));
+    const cliNombre = document.getElementById('cliNombre')?.value || '';
+    const cliDireccion = document.getElementById('cliDireccion')?.value || '';
+    const cliProyecto = document.getElementById('cliProyecto')?.value || '';
+    const suministro = document.getElementById('selSuministro')?.value || 'MONOFÁSICO';
+
+    return {
+        version: 1,
+        actualizadoEn: Date.now(),
+        enTrabajo,
+        cliNombre,
+        cliDireccion,
+        cliProyecto,
+        proyecto: cliProyecto, // Compatibilidad con importador de otros módulos (ej: Plano)
+        suministro,
+        listaAmbientes,
+        circuitos,
+        circuitoCS,
+        clienteDesdeAgenda,
+        permiteGuardarNube,
+        nombreBorrador: nombreBorradorActual,
+        telefonoClienteActual,
+        cambiosSinSubirNube
+    };
+}
+
+function guardarEstadoLocal(forzar = false) {
+    if (restaurandoEstado && !forzar) return;
+
+    if (timerAutoSaveLocal) {
+        clearTimeout(timerAutoSaveLocal);
+        timerAutoSaveLocal = null;
+    }
+
+    const estado = construirEstadoLocal();
+    const estaVacio = !estado.enTrabajo &&
+        !estado.cliNombre.trim() &&
+        !estado.cliDireccion.trim() &&
+        !estado.cliProyecto.trim() &&
+        (!Array.isArray(estado.listaAmbientes) || estado.listaAmbientes.length === 0);
+
+    try {
+        if (estaVacio) {
+            localStorage.removeItem(STORAGE_KEY_POTENCIA);
+        } else {
+            localStorage.setItem(STORAGE_KEY_POTENCIA, JSON.stringify(estado));
+        }
+    } catch (e) {
+        console.warn('No se pudo guardar el estado local de Potencia:', e);
+    }
+
+    actualizarResumenProyectoUI();
+}
+
+function programarGuardadoLocal(delay = 250) {
+    if (restaurandoEstado) return;
+    if (timerAutoSaveLocal) clearTimeout(timerAutoSaveLocal);
+    timerAutoSaveLocal = setTimeout(() => {
+        guardarEstadoLocal();
+    }, delay);
+}
+
+function limpiarEstadoLocal() {
+    if (timerAutoSaveLocal) {
+        clearTimeout(timerAutoSaveLocal);
+        timerAutoSaveLocal = null;
+    }
+    try {
+        localStorage.removeItem(STORAGE_KEY_POTENCIA);
+    } catch (e) {
+        console.warn('No se pudo limpiar el estado local de Potencia:', e);
+    }
+}
+
+function flushGuardadoLocal() {
+    if (timerAutoSaveLocal) {
+        guardarEstadoLocal();
+    }
+}
+
+function inicializarListenersPersistencia() {
+    if (persistenciaListenersIniciados) return;
+    persistenciaListenersIniciados = true;
+
+    ['cliNombre', 'cliDireccion', 'cliProyecto'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+            cambiosSinSubirNube = true;
+            programarGuardadoLocal(250);
+        });
+    });
+
+    // Garantiza persistir cambios pendientes al refrescar, cerrar pestaña o cambiar de app
+    window.addEventListener('pagehide', flushGuardadoLocal);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            flushGuardadoLocal();
+        }
+    });
+}
+
+function restaurarEstadoLocal() {
+    let data = null;
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_POTENCIA);
+        if (!raw) return false;
+        data = JSON.parse(raw);
+    } catch (e) {
+        console.warn('Estado local inválido en Potencia, se descarta:', e);
+        limpiarEstadoLocal();
+        return false;
+    }
+
+    if (!data || typeof data !== 'object') return false;
+
+    const tieneDatos = Boolean(
+        (data.cliNombre && String(data.cliNombre).trim()) ||
+        (data.cliDireccion && String(data.cliDireccion).trim()) ||
+        (data.cliDir && String(data.cliDir).trim()) ||
+        (data.cliProyecto && String(data.cliProyecto).trim()) ||
+        (Array.isArray(data.listaAmbientes) && data.listaAmbientes.length > 0) ||
+        data.enTrabajo === true
+    );
+    if (!tieneDatos) return false;
+
+    restaurandoEstado = true;
+    try {
+        const elNombre = document.getElementById('cliNombre');
+        const elDir = document.getElementById('cliDireccion');
+        const elProy = document.getElementById('cliProyecto');
+        const elSum = document.getElementById('selSuministro');
+        const elSumLbl = document.getElementById('sumSuministro');
+
+        if (elNombre) elNombre.value = data.cliNombre || '';
+        if (elDir) elDir.value = data.cliDireccion || data.cliDir || '';
+        if (elProy) elProy.value = data.cliProyecto || data.proyecto || '';
+
+        listaAmbientes = Array.isArray(data.listaAmbientes) ? data.listaAmbientes : [];
+
+        circuitos = (Array.isArray(data.circuitos) && data.circuitos.length >= 2)
+            ? data.circuitos
+            : [
+                { id: 'C1', tipo: 'IUG', dpms: 0, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' },
+                { id: 'C2', tipo: 'TUG', dpms: 2200, userEditedDpms: false, tension: '', seccionLN: '', seccionPE: '', iz: '', in: '' }
+            ];
+
+        circuitoCS = (data.circuitoCS && typeof data.circuitoCS === 'object')
+            ? data.circuitoCS
+            : { id: 'CS', tipo: 'T.P.', dpms: 0, tension: '220', seccionLN: '', seccionPE: '', iz: '', in: '' };
+
+        const sumGuardado = data.suministro === 'TRIFÁSICO' ? 'TRIFÁSICO' : 'MONOFÁSICO';
+        if (elSum) elSum.value = sumGuardado;
+        if (elSumLbl) elSumLbl.innerText = sumGuardado === 'TRIFÁSICO' ? 'TRIFA' : 'MONO';
+
+        clienteDesdeAgenda = Boolean(data.clienteDesdeAgenda);
+        permiteGuardarNube = data.permiteGuardarNube !== undefined ? Boolean(data.permiteGuardarNube) : true;
+        nombreBorradorActual = data.nombreBorradorActual || data.nombreBorrador || null;
+        telefonoClienteActual = data.telefonoClienteActual || data.cliTel || '';
+        cambiosSinSubirNube = Boolean(data.cambiosSinSubirNube);
+
+        // Si viene desde Agenda (sin flag enTrabajo) y trae ambientes, abre directo la planilla
+        const abrirTrabajo = data.enTrabajo === true ||
+            (data.enTrabajo === undefined && listaAmbientes.length > 0);
+
+        if (abrirTrabajo) {
+            document.getElementById('step-cliente').classList.add('oculto');
+            const stepTrabajo = document.getElementById('step-trabajo');
+            stepTrabajo.classList.remove('oculto');
+            stepTrabajo.classList.add('flex-column', 'gap-15');
+            actualizarResumenProyectoUI();
+            actualizarGestorCircuitos();
+            calcularGradoYRenderizar();
+            mostrarToast('Sesión Recuperada', 'Se restauraron tus datos locales.');
+        } else {
+            actualizarResumenProyectoUI();
+        }
+
+        return true;
+    } catch (e) {
+        console.error('Error restaurando el estado local de Potencia:', e);
+        return false;
+    } finally {
+        restaurandoEstado = false;
+    }
+}
+
+// ==========================================
 // CONTROLADOR DE STEPPERS Y FILAS ESP
 // ==========================================
 function stepBocas(id, val) {
