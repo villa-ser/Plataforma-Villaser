@@ -488,10 +488,7 @@ function cerrarModalConfirmarNuevoGlobal() {
 // DRAWER LATERAL GLOBAL DE NAVEGACIÓN (13 MÓDULOS)
 // ==========================================================================
 (function inicializarDrawerGlobal() {
-    // No mostrar el botón flotante en la pantalla de Inicio (raíz)
     const path = window.location.pathname.toLowerCase();
-    const esRaiz = path === '/' || path.endsWith('/index.html') && path.split('/').filter(Boolean).length <= 1;
-    if (esRaiz || document.getElementById('vsDrawerPanel')) return;
 
     const modulos = [
         { nombre: 'Inicio', icon: 'fa-house', url: '../index.html', key: '/index' },
@@ -509,8 +506,33 @@ function cerrarModalConfirmarNuevoGlobal() {
         { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html', key: '/catalogos' }
     ];
 
+    function esPaginaRaiz() {
+        // 1. Detección inequívoca por IDs exclusivos del index.html raíz
+        if (
+            document.getElementById('menuGrid') ||
+            document.getElementById('barraSuperiorNav') ||
+            document.getElementById('loginScreen')
+        ) {
+            return true;
+        }
+
+        // 2. Respaldo por URL (dominio raíz y subcarpetas)
+        const segmentos = path.split('/').filter(Boolean);
+        const clavesModulos = modulos
+            .filter(m => m.key !== '/index')
+            .map(m => m.key)
+            .concat(['/admin-precios', '/plano', '/simulador', '/fotos', '/preguntas']);
+
+        const esSubmodulo = clavesModulos.some(k => path.includes(k));
+        return !esSubmodulo && (
+            path === '/' ||
+            segmentos.length === 0 ||
+            (segmentos.length === 1 && segmentos[0] === 'index.html')
+        );
+    }
+
     function crearDrawer() {
-        if (document.getElementById('vsDrawerPanel')) return;
+        if (esPaginaRaiz() || document.getElementById('vsDrawerPanel')) return;
 
         // 1. Botón disparador en esquina superior izquierda
         const btnTrigger = document.createElement('button');
