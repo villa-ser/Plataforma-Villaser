@@ -483,3 +483,123 @@ function cerrarModalConfirmarNuevoGlobal() {
         document.querySelectorAll('details.corp-custom-select[open]').forEach(det => det.removeAttribute('open'));
     }, true);
 })();
+
+// ==========================================================================
+// DRAWER LATERAL GLOBAL DE NAVEGACIÓN (13 MÓDULOS)
+// ==========================================================================
+(function inicializarDrawerGlobal() {
+    // No mostrar el botón flotante en la pantalla de Inicio (raíz)
+    const path = window.location.pathname.toLowerCase();
+    const esRaiz = path === '/' || path.endsWith('/index.html') && path.split('/').filter(Boolean).length <= 1;
+    if (esRaiz || document.getElementById('vsDrawerPanel')) return;
+
+    const modulos = [
+        { nombre: 'Inicio', icon: 'fa-house', url: '../index.html', key: '/index' },
+        { nombre: 'Presupuestos', icon: 'fa-file-invoice-dollar', url: '../presupuesto/index.html', key: '/presupuesto' },
+        { nombre: 'Materiales', icon: 'fa-boxes-stacked', url: '../materiales/index.html', key: '/materiales' },
+        { nombre: 'Informes', icon: 'fa-clipboard-check', url: '../informes/index.html', key: '/informes' },
+        { nombre: 'Potencia', icon: 'fa-bolt', url: '../potencia/index.html', key: '/potencia' },
+        { nombre: 'Unifilar', icon: 'fa-diagram-project', url: '../unifilar/index.html', key: '/unifilar' },
+        { nombre: 'Topográfico', icon: 'fa-table-cells', url: '../topografico/index.html', key: '/topografico' },
+        { nombre: 'Croquis', icon: 'fa-compass-drafting', url: '../croquis/index.html', key: '/croquis' },
+        { nombre: 'Agenda', icon: 'fa-address-book', url: '../agenda/index.html', key: '/agenda' },
+        { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html', key: '/costos' },
+        { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html', key: '/leyescalc' },
+        { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html', key: '/proveedores' },
+        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html', key: '/catalogos' }
+    ];
+
+    function crearDrawer() {
+        if (document.getElementById('vsDrawerPanel')) return;
+
+        // 1. Botón disparador en esquina superior izquierda
+        const btnTrigger = document.createElement('button');
+        btnTrigger.type = 'button';
+        btnTrigger.id = 'vsDrawerTrigger';
+        btnTrigger.className = 'vs-drawer-trigger';
+        btnTrigger.setAttribute('aria-label', 'Abrir menú de módulos');
+        btnTrigger.setAttribute('aria-expanded', 'false');
+        btnTrigger.innerHTML = `<i class="fa-solid fa-bars"></i><span>Módulos</span>`;
+
+        // 2. Backdrop
+        const backdrop = document.createElement('div');
+        backdrop.id = 'vsDrawerBackdrop';
+        backdrop.className = 'vs-drawer-backdrop';
+
+        // 3. Panel lateral
+        const panel = document.createElement('aside');
+        panel.id = 'vsDrawerPanel';
+        panel.className = 'vs-drawer-panel';
+        panel.setAttribute('aria-label', 'Navegación de módulos');
+
+        const itemsHtml = modulos.map(mod => {
+            const activo = mod.key !== '/index' && path.includes(mod.key);
+            return `
+                <button type="button" class="vs-drawer-item ${activo ? 'active' : ''}" data-url="${mod.url}">
+                    <i class="fa-solid ${mod.icon}"></i>
+                    <span>${mod.nombre}</span>
+                </button>
+            `;
+        }).join('');
+
+        panel.innerHTML = `
+            <div class="vs-drawer-header">
+                <div class="vs-drawer-brand">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Villaser</span>
+                </div>
+                <button type="button" id="vsDrawerClose" class="vs-drawer-close" aria-label="Cerrar menú">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <nav class="vs-drawer-list">
+                ${itemsHtml}
+            </nav>
+        `;
+
+        document.body.appendChild(btnTrigger);
+        document.body.appendChild(backdrop);
+        document.body.appendChild(panel);
+
+        const abrir = () => {
+            panel.classList.add('is-open');
+            backdrop.classList.add('is-open');
+            btnTrigger.setAttribute('aria-expanded', 'true');
+            document.body.style.overflow = 'hidden';
+        };
+
+        const cerrar = () => {
+            panel.classList.remove('is-open');
+            backdrop.classList.remove('is-open');
+            btnTrigger.setAttribute('aria-expanded', 'false');
+            document.body.style.overflow = '';
+        };
+
+        btnTrigger.addEventListener('click', abrir);
+        backdrop.addEventListener('click', cerrar);
+        panel.querySelector('#vsDrawerClose').addEventListener('click', cerrar);
+
+        panel.querySelectorAll('.vs-drawer-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const url = btn.getAttribute('data-url');
+                if (btn.classList.contains('active')) {
+                    cerrar();
+                    return;
+                }
+                if (url) window.location.replace(url);
+            });
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && panel.classList.contains('is-open')) {
+                cerrar();
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', crearDrawer);
+    } else {
+        crearDrawer();
+    }
+})();
