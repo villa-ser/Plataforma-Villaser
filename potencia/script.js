@@ -791,8 +791,9 @@ function editarAmbiente(id) {
     document.getElementById('selAmbiente').value = tipoBase;
     document.getElementById('sumAmbiente').innerText = tipoBase || "-- Seleccione --";
     document.getElementById('inputIdentificador').value = identificador;
-    document.getElementById('inputAncho').value = amb.ancho || "";
-    document.getElementById('inputLargo').value = amb.largo || "";
+    document.getElementById('inputAncho').value = amb.ancho > 0 ? formatearMedidaPot(amb.ancho) : "0.00";
+    document.getElementById('inputLargo').value = amb.largo > 0 ? formatearMedidaPot(amb.largo) : "0.00";
+    desactivarTecladoMedidas();
     actualizarEstadoDimensionesUI(tipoBase);
 
     document.getElementById('bocasIUG').value = amb.bIUG;
