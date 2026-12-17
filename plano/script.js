@@ -2493,7 +2493,19 @@ function encuadrarPlano() {
 function inicializarAtajosTeclado() {
     window.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-
+        if (cadUI.soloLectura) {
+            const k = e.key.toLowerCase();
+            if (k === 'escape') {
+                cerrarModalCapasViewer();
+                cerrarModalBorradoresPlano();
+                if (typeof cerrarModalPdfPlano === 'function') cerrarModalPdfPlano();
+                document.getElementById('modalComputoElectrico')?.classList.add('oculto');
+            } else if (k === 'f') {
+                encuadrarPlano();
+            }
+            return;
+        }
+       
         if (e.code === 'Space') {
             cadUI.espacioPresionado = true;
             document.getElementById('cadCanvasWrapper')?.classList.add('cursor-pan');
