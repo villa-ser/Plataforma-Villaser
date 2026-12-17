@@ -147,7 +147,7 @@ function limpiarEstadoLocal() {
 
 function flushGuardadoLocal() {
     if (timerAutoSaveLocal) {
-        guardarEstadoLocal();
+        guardarEstadoLocal(false, false);
     }
 }
 
