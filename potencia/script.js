@@ -679,6 +679,7 @@ function normalizarNombreAmbiente(tipo) {
 }
 
 function guardarAmbiente() {
+    desactivarTecladoMedidas();
     const tipoBase = normalizarNombreAmbiente(document.getElementById('selAmbiente').value);
     const identificador = document.getElementById('inputIdentificador').value.trim();
     const ancho = parseFloat(document.getElementById('inputAncho').value.replace(',', '.')) || 0;
