@@ -2277,6 +2277,7 @@ function cambiarSuministro(valor, texto) {
         circuitoCS.tension = (valor === 'TRIFÁSICO') ? 380 : 220;
     }
 
+    cambiosSinSubirNube = true;
     if (typeof renderTabla === 'function') renderTabla();
 }
 
