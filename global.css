@@ -5518,8 +5518,7 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     font-size: 0.82rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-    backdrop-filter: blur(8px);
+    box-shadow: 0 1px 3px var(--card-shadow);
     transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
 }
 
@@ -5599,17 +5598,33 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     height: 100dvh;
     background: var(--ngc-glass);
     border-right: 1px solid var(--ngc-privacy-border);
-    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0);
     z-index: 10050;
     display: flex;
     flex-direction: column;
     transform: translateX(-100%);
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.25s ease,
+        visibility 0s linear 0.25s;
     overflow: hidden;
 }
 
 .vs-drawer-panel.is-open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+    transition:
+        transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.25s ease,
+        visibility 0s linear 0s;
+}
+
+[data-theme="light"] .vs-drawer-panel.is-open {
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.18);
 }
 
 .vs-drawer-header {
