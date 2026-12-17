@@ -2669,6 +2669,7 @@ function cargarViviendaEjemplo() {
 }
 
 function actualizarMetadatosProyecto() {
+   if (cadUI.soloLectura) return;
     estadoPlano.nombre = document.getElementById('inputNombreProyecto').value.trim() || 'Plano Sin Título';
     guardarEstadoLocalPlano();
 }
