@@ -1,4 +1,4 @@
-const CACHE_NAME = 'villaser-cache-v60';
+const CACHE_NAME = 'villaser-cache-v61';
 
 const urlsToCache = [
     './',
@@ -8,6 +8,30 @@ const urlsToCache = [
     './croquis/index.html',
     './croquis/script.js',
     './croquis/vista-cliente.js',
+    './potencia/index.html',
+    './potencia/script.js',
+    './presupuesto/index.html',
+    './presupuesto/script.js',
+    './materiales/index.html',
+    './materiales/script.js',
+    './informes/index.html',
+    './informes/script.js',
+    './unifilar/index.html',
+    './unifilar/script.js',
+    './topografico/index.html',
+    './topografico/script.js',
+    './plano/index.html',
+    './plano/script.js',
+    './calculadora/index.html',
+    './calculadora/script.js',
+    './simulador/index.html',
+    './simulador/script.js',
+    './agenda/index.html',
+    './agenda/script.js',
+    './catalogos/index.html',
+    './catalogos/script.js',
+    './proveedores/index.html',
+    './proveedores/script.js',
     './manifest.json',
     './img/icono192.png',
     './img/icono512.png'
