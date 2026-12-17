@@ -1803,11 +1803,11 @@ function abrirModalComputoElectrico() {
                     </div>
                     <div id="contenidoModalComputoElectrico" style="flex:1; overflow-y:auto;"></div>
                     <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--ngc-privacy-border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                        <button type="button" class="corp-btn-small" onclick="recalcularComputoDesdeCero()">
+                        <button type="button" class="corp-btn-small cad-only-edit" onclick="recalcularComputoDesdeCero()">
                             <i class="fa-solid fa-rotate"></i> Recalcular desde Plano
                         </button>
                         <div style="display:flex; gap:8px;">
-                            <button type="button" class="corp-btn-small" onclick="cerrarModalComputoElectrico()">Cerrar</button>
+                            <button type="button" class="corp-btn-small cad-only-edit" onclick="cerrarModalComputoElectrico()">Cerrar</button>
                             <button type="button" class="corp-btn-small primary-action" onclick="enviarComputoPlanoAMateriales()">
                                 <i class="fa-solid fa-share-from-square"></i> Enviar a Materiales
                             </button>
@@ -1824,7 +1824,10 @@ function abrirModalComputoElectrico() {
     const selDesp = document.getElementById('selDespComputo');
     if (selCano) selCano.value = elecUI.canoDiamActivo;
     if (selDesp) selDesp.value = String(elecUI.desperdicioPct);
-
+        const soloLectura = typeof cadUI !== 'undefined' && cadUI.soloLectura;
+    if (selCano) selCano.disabled = soloLectura;
+    if (selDesp) selDesp.disabled = soloLectura;
+   
     const comp = obtenerItemsComputoActivos();
     const cont = document.getElementById('contenidoModalComputoElectrico');
     if (cont) {
