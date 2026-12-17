@@ -485,7 +485,7 @@ function cerrarModalConfirmarNuevoGlobal() {
 })();
 
 // ==========================================================================
-// DRAWER LATERAL GLOBAL DE NAVEGACIÓN (13 MÓDULOS)
+// DRAWER LATERAL GLOBAL DE NAVEGACIÓN (14 MÓDULOS)
 // ==========================================================================
 (function inicializarDrawerGlobal() {
     const path = window.location.pathname.toLowerCase();
@@ -503,7 +503,8 @@ function cerrarModalConfirmarNuevoGlobal() {
         { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html', key: '/costos' },
         { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html', key: '/leyescalc' },
         { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html', key: '/proveedores' },
-        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html', key: '/catalogos' }
+        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html', key: '/catalogos' },
+        { nombre: 'Simulador', icon: 'fa-microchip', url: '../simulador/index.html', key: '/simulador' }
     ];
 
     function esPaginaRaiz() {
@@ -521,7 +522,7 @@ function cerrarModalConfirmarNuevoGlobal() {
         const clavesModulos = modulos
             .filter(m => m.key !== '/index')
             .map(m => m.key)
-            .concat(['/admin-precios', '/plano', '/simulador', '/fotos', '/preguntas']);
+            .concat(['/admin-precios', '/plano', '/fotos', '/preguntas']);
 
         const esSubmodulo = clavesModulos.some(k => path.includes(k));
         return !esSubmodulo && (
@@ -534,13 +535,18 @@ function cerrarModalConfirmarNuevoGlobal() {
     function crearDrawer() {
         if (esPaginaRaiz() || document.getElementById('vsDrawerPanel')) return;
 
-        // 1. Botón disparador en esquina superior izquierda
+        const slotHeader = document.getElementById('vsDrawerSlot');
+
+        // 1. Botón disparador: integrado en #vsDrawerSlot si existe; si no, flotante fijo
         const btnTrigger = document.createElement('button');
         btnTrigger.type = 'button';
         btnTrigger.id = 'vsDrawerTrigger';
-        btnTrigger.className = 'vs-drawer-trigger';
+        btnTrigger.className = slotHeader
+            ? 'vs-drawer-trigger vs-drawer-trigger--inline'
+            : 'vs-drawer-trigger';
         btnTrigger.setAttribute('aria-label', 'Abrir menú de módulos');
         btnTrigger.setAttribute('aria-expanded', 'false');
+        btnTrigger.title = 'Abrir menú de módulos';
         btnTrigger.innerHTML = `<i class="fa-solid fa-bars"></i><span>Módulos</span>`;
 
         // 2. Backdrop
@@ -579,7 +585,13 @@ function cerrarModalConfirmarNuevoGlobal() {
             </nav>
         `;
 
-        document.body.appendChild(btnTrigger);
+        if (slotHeader) {
+            slotHeader.appendChild(btnTrigger);
+        } else {
+            document.body.appendChild(btnTrigger);
+        }
+
+        // Backdrop y panel siempre en document.body para evitar recortes del header
         document.body.appendChild(backdrop);
         document.body.appendChild(panel);
 
