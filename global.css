@@ -5536,14 +5536,28 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     transform: scale(0.96);
 }
 
-@media (max-width: 767px) {
-    .vs-drawer-trigger span {
-        display: none;
-    }
-    .vs-drawer-trigger {
+/* Compacto (solo ícono) cuando flota en móvil, tablet vertical (< 992px) y tablet horizontal táctil */
+@media (max-width: 991px) {
+    .vs-drawer-trigger:not(.vs-drawer-trigger--inline) {
         width: 40px;
         padding: 0;
         justify-content: center;
+    }
+
+    .vs-drawer-trigger:not(.vs-drawer-trigger--inline) span {
+        display: none;
+    }
+}
+
+@media (max-width: 1199px) and (pointer: coarse) {
+    .vs-drawer-trigger:not(.vs-drawer-trigger--inline) {
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .vs-drawer-trigger:not(.vs-drawer-trigger--inline) span {
+        display: none;
     }
 }
 
