@@ -522,60 +522,6 @@ function normalizarNombreAmbiente(tipo) {
     return tipo.replace(/\s*\(Semi\)/gi, "").trim();
 }
 
-function actualizarEstadoDimensionesUI(tipo) {
-    const grupoDim = document.getElementById('grupoDimensiones');
-    const avisoPuntual = document.getElementById('avisoCargaPuntual');
-    if (!grupoDim || !avisoPuntual) return;
-
-    if (tipo && esCargaPuntual(tipo)) {
-        grupoDim.classList.add('oculto');
-        avisoPuntual.classList.remove('oculto');
-    } else {
-        grupoDim.classList.remove('oculto');
-        avisoPuntual.classList.add('oculto');
-    }
-}
-
-function limpiarFormularioAmbiente() {
-    document.getElementById('selAmbiente').value = "";
-    document.getElementById('sumAmbiente').innerText = "-- Seleccione --";
-    document.getElementById('inputIdentificador').value = "";
-    document.getElementById('inputAncho').value = "";
-    document.getElementById('inputLargo').value = "";
-    actualizarEstadoDimensionesUI("");
-
-    document.getElementById('bocasIUG').value = "0";
-    document.getElementById('circuitoIUG').value = "";
-    document.getElementById('sumCircuitoIUG').innerText = "-- Circ --";
-
-    document.getElementById('bocasTUG').value = "0";
-    document.getElementById('circuitoTUG').value = "";
-    document.getElementById('sumCircuitoTUG').innerText = "-- Circ --";
-
-    document.getElementById('contenedor-esps').innerHTML = crearFilaEspHTML(0, '', '', false);
-    actualizarSelectoresEnFormulario();
-}
-
-function abrirModalCargaAmbiente(modoEdicion = false) {
-    if (!modoEdicion) {
-        cancelarEdicion();
-        limpiarFormularioAmbiente();
-    }
-    const modal = document.getElementById('modalCargaAmbiente');
-    const body = document.getElementById('bodyModalAmbiente');
-    if (modal) modal.classList.remove('oculto');
-    if (body) body.scrollTop = 0;
-    document.body.style.overflow = 'hidden';
-}
-
-function cerrarModalCargaAmbiente() {
-    const modal = document.getElementById('modalCargaAmbiente');
-    if (modal) modal.classList.add('oculto');
-    document.body.style.overflow = '';
-    cancelarEdicion();
-    limpiarFormularioAmbiente();
-}
-
 function guardarAmbiente() {
     const tipoBase = normalizarNombreAmbiente(document.getElementById('selAmbiente').value);
     const identificador = document.getElementById('inputIdentificador').value.trim();
