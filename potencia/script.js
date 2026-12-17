@@ -2137,9 +2137,8 @@ function ejecutarGuardarBorrador() {
         mostrarAlertaCorp("Faltan Datos", "Debes ingresar un nombre para el borrador.");
         return;
     }
-    nombreBorradorActual = nombreIngresado;
     cerrarModalGuardarBorrador();
-    ejecutarGuardarNube(nombreBorradorActual, true);
+    ejecutarGuardarNube(nombreIngresado, true);
 }
 
 function ejecutarGuardarNube(nombreFinal, mostrarAlerta) {
@@ -2219,10 +2218,23 @@ function ejecutarEliminarBorrador() {
     const uid = obtenerUid();
     if (!uid || !db || !idBorradorAEliminar) return;
 
-    db.collection("perfiles").doc(uid).collection("borradores_potencia").doc(idBorradorAEliminar).delete()
+    const idEliminado = idBorradorAEliminar;
+
+    db.collection("perfiles").doc(uid).collection("borradores_potencia").doc(idEliminado).delete()
         .then(() => {
             if (btnBorradorAEliminar) {
-                btnBorradorAEliminar.closest('div.modal-list-item').remove();
+                btnBorradorAEliminar.closest('div.modal-list-item')?.remove();
+            }
+            const docActual = nombreBorradorActual
+                ? nombreBorradorActual.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase()
+                : null;
+            if (docActual && docActual === idEliminado) {
+                cancelarAutoguardadoNube();
+                secuenciaGuardadoNube++;
+                guardandoNubeEnCurso = false;
+                nombreBorradorActual = null;
+                cambiosSinSubirNube = true;
+                guardarEstadoLocal(false, false);
             }
             cerrarModalEliminarBorrador();
             mostrarToast("Eliminado", "Borrador eliminado de la nube.");
