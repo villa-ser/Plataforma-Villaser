@@ -5547,6 +5547,31 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     }
 }
 
+/* Contenedor opcional para integrar el botón sándwich dentro de una topbar */
+#vsDrawerSlot {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.vs-drawer-trigger.vs-drawer-trigger--inline {
+    position: static;
+    top: auto;
+    left: auto;
+    z-index: auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+    box-shadow: none;
+    backdrop-filter: none;
+    flex-shrink: 0;
+}
+
+.vs-drawer-trigger.vs-drawer-trigger--inline span {
+    display: none;
+}
+
 /* 4. Fondo oscuro (Backdrop) del Drawer */
 .vs-drawer-backdrop {
     position: fixed;
