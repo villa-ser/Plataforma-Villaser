@@ -2414,8 +2414,13 @@ function toggleCapa(nombre, visible) {
     if (nombre === 'electricidad' && typeof elecUI !== 'undefined' && elecUI) {
         elecUI.capaVisible = visible;
     }
+    const chkPc = document.getElementById(`layer-${nombre}`);
+    const chkViewer = document.getElementById(`viewer-layer-${nombre}`);
+    if (chkPc) chkPc.checked = visible;
+    if (chkViewer) chkViewer.checked = visible;
     renderizarTodoPlano();
 }
+
 
 function toggleSidebarIzquierda() {
     const sb = document.getElementById('cadLeftSidebar');
