@@ -580,10 +580,10 @@ body.sim-body {
         grid-template-columns: 1fr;
         grid-template-rows: minmax(0, 1fr);
         box-sizing: border-box;
-        padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-        .sim-palette-backdrop {
+    .sim-palette-backdrop {
         position: fixed;
         inset: 0;
         background: rgba(0, 0, 0, 0.45);
@@ -603,7 +603,7 @@ body.sim-body {
         right: 10px;
         bottom: auto;
         max-width: 390px;
-        max-height: calc(100dvh - 146px - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 72px - env(safe-area-inset-bottom, 0px));
         border-radius: 14px;
         border: 1px solid var(--ngc-neon);
         box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
@@ -614,7 +614,6 @@ body.sim-body {
     body.mobile-edit-open .sim-sidebar-left {
         display: flex;
     }
-    
 
     .sim-close-mini {
         background: transparent;
