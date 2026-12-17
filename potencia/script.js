@@ -983,6 +983,7 @@ function guardarAmbiente() {
         mostrarToast("Agregado", `${etiquetaFinal} sumado a la planilla.`);
     }
 
+    cambiosSinSubirNube = true;
     cerrarModalCargaAmbiente();
     calcularGradoYRenderizar();
 }
