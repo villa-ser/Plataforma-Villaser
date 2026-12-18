@@ -629,8 +629,12 @@ function cerrarModalConfirmarNuevoGlobal() {
                 <div class="vs-drawer-brand">
                     <img src="../img/blanco1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-oscuro">
                     <img src="../img/negro1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-claro">
-                    <span>Villaser</span>
+                <div class="vs-drawer-brand-text">
+                    <span class="vs-drawer-brand-sub">Plataforma</span>
+                    <span class="vs-drawer-brand-main">Villaser</span>
                 </div>
+            </div>
+
                 <button type="button" id="vsDrawerClose" class="vs-drawer-close" aria-label="Cerrar menú">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
