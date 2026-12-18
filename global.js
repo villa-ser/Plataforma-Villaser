@@ -485,28 +485,65 @@ function cerrarModalConfirmarNuevoGlobal() {
 })();
 
 // ==========================================================================
-// DRAWER LATERAL GLOBAL DE NAVEGACIÓN (14 MÓDULOS)
+// DRAWER LATERAL GLOBAL DE NAVEGACIÓN (5 GRUPOS — 15 MÓDULOS + INICIO)
 // ==========================================================================
 (function inicializarDrawerGlobal() {
     const path = window.location.pathname.toLowerCase();
+    const ADMIN_EMAIL = 'contacto@villaser.com.ar';
 
-    const modulos = [
-        { nombre: 'Inicio', icon: 'fa-house', url: '../index.html', key: '/index' },
-        { nombre: 'Presupuestos', icon: 'fa-file-invoice-dollar', url: '../presupuesto/index.html', key: '/presupuesto' },
-        { nombre: 'Materiales', icon: 'fa-boxes-stacked', url: '../materiales/index.html', key: '/materiales' },
-        { nombre: 'Informes', icon: 'fa-clipboard-check', url: '../informes/index.html', key: '/informes' },
-        { nombre: 'Potencia', icon: 'fa-bolt', url: '../potencia/index.html', key: '/potencia' },
-        { nombre: 'Unifilar', icon: 'fa-diagram-project', url: '../unifilar/index.html', key: '/unifilar' },
-        { nombre: 'Topográfico', icon: 'fa-table-cells', url: '../topografico/index.html', key: '/topografico' },
-        { nombre: 'Croquis', icon: 'fa-compass-drafting', url: '../croquis/index.html', key: '/croquis' },
-        { nombre: 'Plano', icon: 'fa-draw-polygon', url: '../plano/index.html', key: '/plano' },
-        { nombre: 'Agenda', icon: 'fa-address-book', url: '../agenda/index.html', key: '/agenda' },
-        { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html', key: '/costos' },
-        { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html', key: '/leyescalc' },
-        { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html', key: '/proveedores' },
-        { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html', key: '/catalogos' },
-        { nombre: 'Simulador', icon: 'fa-microchip', url: '../simulador/index.html', key: '/simulador' }
+    const inicioItem = {
+        nombre: 'Inicio',
+        icon: 'fa-house',
+        url: '../index.html',
+        key: '/index'
+    };
+
+    const gruposModulos = [
+        {
+            titulo: 'Comercial',
+            items: [
+                { nombre: 'Presupuesto', icon: 'fa-file-invoice-dollar', url: '../presupuesto/index.html', key: '/presupuesto' },
+                { nombre: 'Materiales', icon: 'fa-boxes-stacked', url: '../materiales/index.html', key: '/materiales' },
+                { nombre: 'Mano de Obra', icon: 'fa-hand-holding-dollar', url: '../costos/index.html', key: '/costos' }
+            ]
+        },
+        {
+            titulo: 'Ingeniería y Tablero',
+            items: [
+                { nombre: 'Potencia', icon: 'fa-bolt', url: '../potencia/index.html', key: '/potencia' },
+                { nombre: 'Unifilar', icon: 'fa-diagram-project', url: '../unifilar/index.html', key: '/unifilar' },
+                { nombre: 'Topográfico', icon: 'fa-table-cells', url: '../topografico/index.html', key: '/topografico' }
+            ]
+        },
+        {
+            titulo: 'Planos y Entrega',
+            items: [
+                { nombre: 'Croquis', icon: 'fa-compass-drafting', url: '../croquis/index.html', key: '/croquis' },
+                { nombre: 'Plano', icon: 'fa-draw-polygon', url: '../plano/index.html', key: '/plano' },
+                { nombre: 'Informe Téc.', icon: 'fa-clipboard-check', url: '../informes/index.html', key: '/informes' }
+            ]
+        },
+        {
+            titulo: 'Herramientas',
+            items: [
+                { nombre: 'Calculadora', icon: 'fa-calculator', url: '../leyescalc/index.html', key: '/leyescalc' },
+                { nombre: 'Simulador', icon: 'fa-microchip', url: '../simulador/index.html', key: '/simulador' },
+                { nombre: 'Catálogos', icon: 'fa-book-open', url: '../catalogos/index.html', key: '/catalogos' }
+            ]
+        },
+        {
+            titulo: 'Gestión',
+            items: [
+                { nombre: 'Agenda', icon: 'fa-users-viewfinder', url: '../agenda/index.html', key: '/agenda' },
+                { nombre: 'Proveedores', icon: 'fa-truck-fast', url: '../proveedores/index.html', key: '/proveedores' },
+                { nombre: 'Lista Precios', icon: 'fa-tags', url: '../admin-precios/index.html', key: '/admin-precios', adminOnly: true }
+            ]
+        }
     ];
+
+    const todosModulos = [inicioItem].concat(
+        gruposModulos.reduce((acc, g) => acc.concat(g.items), [])
+    );
 
     function esPaginaRaiz() {
         // 1. Detección inequívoca por IDs exclusivos del index.html raíz
@@ -520,10 +557,10 @@ function cerrarModalConfirmarNuevoGlobal() {
 
         // 2. Respaldo por URL (dominio raíz y subcarpetas)
         const segmentos = path.split('/').filter(Boolean);
-        const clavesModulos = modulos
+        const clavesModulos = todosModulos
             .filter(m => m.key !== '/index')
             .map(m => m.key)
-            .concat(['/admin-precios', '/fotos', '/preguntas']);
+            .concat(['/fotos', '/preguntas']);
 
         const esSubmodulo = clavesModulos.some(k => path.includes(k));
         return !esSubmodulo && (
@@ -561,17 +598,33 @@ function cerrarModalConfirmarNuevoGlobal() {
         panel.className = 'vs-drawer-panel';
         panel.setAttribute('aria-label', 'Navegación de módulos');
 
-        const itemsHtml = modulos.map(mod => {
+        const renderItem = (mod) => {
             const activo = mod.key !== '/index' && path.includes(mod.key);
+            const clases = [
+                'vs-drawer-item',
+                activo ? 'active' : '',
+                mod.adminOnly ? 'vs-drawer-item--admin' : ''
+            ].filter(Boolean).join(' ');
+            const attrsAdmin = mod.adminOnly
+                ? 'data-admin-only="true" style="display: none;"'
+                : '';
+
             return `
-                <button type="button" class="vs-drawer-item ${activo ? 'active' : ''}" data-url="${mod.url}">
+                <button type="button" class="${clases}" data-url="${mod.url}" ${attrsAdmin}>
                     <i class="fa-solid ${mod.icon}"></i>
                     <span>${mod.nombre}</span>
                 </button>
             `;
-        }).join('');
+        };
 
-                panel.innerHTML = `
+        const gruposHtml = gruposModulos.map(grupo => `
+            <div class="vs-drawer-group" role="group" aria-label="${grupo.titulo}">
+                <div class="vs-drawer-group-title">${grupo.titulo}</div>
+                ${grupo.items.map(renderItem).join('')}
+            </div>
+        `).join('');
+
+        panel.innerHTML = `
             <div class="vs-drawer-header">
                 <div class="vs-drawer-brand">
                     <img src="../img/blanco1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-oscuro">
@@ -596,6 +649,24 @@ function cerrarModalConfirmarNuevoGlobal() {
         // Backdrop y panel siempre en document.body para evitar recortes del header
         document.body.appendChild(backdrop);
         document.body.appendChild(panel);
+
+        // Visibilidad de acceso exclusivo administrador (sincronizada con Firebase Auth)
+        const actualizarVisibilidadAdmin = (email) => {
+            const esAdmin = Boolean(email && String(email).toLowerCase() === ADMIN_EMAIL);
+            panel.querySelectorAll('[data-admin-only="true"]').forEach(btn => {
+                btn.style.display = esAdmin ? 'flex' : 'none';
+            });
+        };
+
+        try {
+            if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
+                firebase.auth().onAuthStateChanged(user => {
+                    actualizarVisibilidadAdmin(user && user.emailVerified ? user.email : null);
+                });
+            }
+        } catch (_) {
+            actualizarVisibilidadAdmin(null);
+        }
 
         const abrir = () => {
             panel.classList.add('is-open');
