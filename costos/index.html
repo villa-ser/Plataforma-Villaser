@@ -255,17 +255,21 @@
     <main class="container">
 
         <!-- BARRA DE NAVEGACIÓN SUPERIOR -->
-        <nav class="corp-top-nav">
-            <button type="button" id="btnSyncForce" class="corp-btn-icon" onclick="sincronizarDatos(true)" title="Actualizar lista de precios" aria-label="Actualizar precios">
-                <i class="fa-solid fa-cloud-arrow-down"></i>
-            </button>
-            <div class="corp-nav-title">
+        <nav class="corp-top-nav" style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div id="vsDrawerSlot" style="min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; flex-shrink: 0;"></div>
+            <div class="corp-nav-title" style="flex: 1; min-width: 0; text-align: center; justify-content: center; font-size: clamp(0.75rem, 3.6vw, 0.92rem); white-space: nowrap; overflow: hidden;">
                 <i class="fa-solid fa-hand-holding-dollar corp-accent-color"></i> MANO DE OBRA
             </div>
-            <button type="button" class="corp-btn-icon danger" onclick="resetForm()" title="Reiniciar consulta" aria-label="Reiniciar">
-                <i class="fa-solid fa-rotate-right"></i>
-            </button>
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                <button type="button" id="btnSyncForce" class="corp-btn-icon" onclick="sincronizarDatos(true)" title="Actualizar lista de precios" aria-label="Actualizar precios">
+                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                </button>
+                <button type="button" class="corp-btn-icon danger" onclick="resetForm()" title="Reiniciar consulta" aria-label="Reiniciar">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
         </nav>
+
 
         <!-- CONTENIDO PRINCIPAL -->
         <div id="app" class="oculto flex-column gap-15">
