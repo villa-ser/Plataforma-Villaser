@@ -35,18 +35,17 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app" class="layout-wrapper oculto ap-main-container">
         
-        <!-- APP BAR NATIVA DE 1 LÍNEA -->
-        <header class="ap-topbar">
-            <button type="button" class="ap-nav-btn" onclick="window.location.href='../index.html'">
-                <i class="fa-solid fa-arrow-left"></i> Inicio
-            </button>
-            <h1 class="ap-topbar-title">
-                <i class="fa-solid fa-tags" style="color: var(--ngc-neon);"></i> Editor de Precios
+        <!-- BARRA SUPERIOR UNIFICADA (SIN RECTÁNGULO) -->
+        <nav class="corp-top-nav" style="gap: 10px; margin-bottom: 0;">
+            <div id="vsDrawerSlot" style="min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; flex-shrink: 0;"></div>
+            <h1 class="corp-nav-title" style="flex: 1; min-width: 0; justify-content: center; text-align: center; font-size: clamp(0.92rem, 4.2vw, 1.12rem); white-space: nowrap; overflow: hidden; margin: 0;">
+                <i class="fa-solid fa-tags corp-accent-color"></i> Editor de Precios
             </h1>
-            <button type="button" class="ap-nav-btn icon-only" onclick="cargarDatosSheet()" title="Sincronizar planilla">
+            <button type="button" class="ap-nav-btn ap-sync-btn" onclick="cargarDatosSheet()" title="Sincronizar planilla" aria-label="Sincronizar planilla">
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
-        </header>
+        </nav>
+
 
         <!-- TARJETA 1: FILTRO COMPACTO (PÍLDORAS + SELECTOR DE RUBRO) -->
         <div class="corp-card gpu-accel" style="margin-bottom: 12px;">
