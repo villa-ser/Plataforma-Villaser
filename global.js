@@ -1596,8 +1596,8 @@ function cerrarModalConfirmarNuevoGlobal() {
 
         btnTrigger.addEventListener('click', abrir);
         backdrop.addEventListener('click', () => cerrar());
-        panel.querySelector('#vsDrawerClose').addEventListener('click', cerrar);
-
+        panel.querySelector('#vsDrawerClose').addEventListener('click', () => cerrar());
+        
         if (btnTheme) btnTheme.addEventListener('click', alternarTema);
         if (btnConfig) {
             btnConfig.addEventListener('click', () => {
@@ -1625,7 +1625,7 @@ function cerrarModalConfirmarNuevoGlobal() {
                 if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
                     await firebase.auth().signOut();
                 }
-            [
+            ;[
                     'villaser_conf_nombre',
                     'villaser_conf_slogan',
                     'villaser_conf_telefono',
