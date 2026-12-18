@@ -3,6 +3,14 @@
 /* Ubicación: /admin-precios/escritorio.css                                   */
 /* ========================================================================== */
 
+/* Botón sincronizar simétrico al botón sándwich inline (móvil, tablet y PC) */
+.ap-nav-btn.ap-sync-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: var(--ngc-glass);
+}
+
 @media (min-width: 768px) {
 
     /* ---------------------------------------------------------------------- */
