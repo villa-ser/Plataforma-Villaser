@@ -341,7 +341,7 @@ label {
 
 .dropdown-email {
     color: var(--corp-text-faded); font-size: 0.75rem; text-align: center; 
-    margin-bottom: 5px; padding-bottom: 8px; border-bottom: 1px solid var(--corp-border); 
+    margin-bottom: 5px; padding-bottom: 8px; border-bottom: var(--corp-border); 
     word-break: break-all;
 }
 .corp-dropdown a {
