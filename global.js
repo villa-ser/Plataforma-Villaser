@@ -485,6 +485,808 @@ function cerrarModalConfirmarNuevoGlobal() {
 })();
 
 // ==========================================================================
+// TEMA, MODAL CONFIGURACIÓN Y MODAL ÉXITO GLOBAL (SIN RECARGAR MÓDULOS)
+// ==========================================================================
+(function inicializarConfigGlobal() {
+    let editandoPerfil = false;
+    let overflowPrevioConfig = '';
+
+    function obtenerAuthConfig() {
+        try {
+            if (typeof auth !== 'undefined' && auth && typeof auth.currentUser !== 'undefined') {
+                return auth;
+            }
+            if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === 'function') {
+                return firebase.auth();
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    function obtenerDbConfig() {
+        try {
+            if (typeof db !== 'undefined' && db && typeof db.collection === 'function') {
+                return db;
+            }
+            if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.firestore === 'function') {
+                return firebase.firestore();
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    function notificarAvisoConfig(titulo, mensaje) {
+        if (typeof mostrarAlertaCorp === 'function') {
+            mostrarAlertaCorp(titulo, mensaje);
+        } else {
+            alert(mensaje);
+        }
+    }
+
+    function despacharCambioTema(nuevoTema) {
+        try {
+            window.dispatchEvent(new StorageEvent('storage', {
+                key: 'temaVillaser',
+                newValue: nuevoTema
+            }));
+        } catch (_) {}
+    }
+
+    // --- LÓGICA GLOBAL DE TEMA CORPORATIVO ---
+    window.aplicarTema = function (tema) {
+        const metaTheme = document.getElementById('themeColorMeta') || document.querySelector('meta[name="theme-color"]');
+        let esClaro = false;
+
+        if (tema === 'light') {
+            esClaro = true;
+        } else if (tema === 'system') {
+            esClaro = window.matchMedia('(prefers-color-scheme: light)').matches;
+        }
+
+        if (esClaro) {
+            document.documentElement.setAttribute('data-theme', 'light');
+            if (metaTheme) metaTheme.setAttribute('content', '#F0F2F5');
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+            if (metaTheme) metaTheme.setAttribute('content', '#18191A');
+        }
+
+        if (typeof window.__vsActualizarBotonTemaDrawer === 'function') {
+            window.__vsActualizarBotonTemaDrawer();
+        }
+    };
+
+    window.cambiarTemaManual = function (nuevoTema) {
+        localStorage.setItem('temaVillaser', nuevoTema);
+        window.aplicarTema(nuevoTema);
+        despacharCambioTema(nuevoTema);
+    };
+
+    window.cambiarPreferenciaNotificaciones = function (estado) {
+        localStorage.setItem('villaser_notif_pref', estado);
+        // Listo para conectar con Firebase Cloud Messaging (FCM) en la próxima actualización
+    };
+
+    // Escucha cambios automáticos del sistema operativo en todos los módulos
+    const mediaClaro = window.matchMedia('(prefers-color-scheme: light)');
+    if (mediaClaro && typeof mediaClaro.addEventListener === 'function') {
+        mediaClaro.addEventListener('change', () => {
+            const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
+            if (temaGuardado === 'system') {
+                window.aplicarTema('system');
+                despacharCambioTema('system');
+            }
+        });
+    }
+
+    // --- ESTILOS AISLADOS (COMPATIBLES CON style.css Y global.css) ---
+    function inyectarEstilosConfigGlobal() {
+        if (document.getElementById('estilos-modal-config-global')) return;
+        const style = document.createElement('style');
+        style.id = 'estilos-modal-config-global';
+        style.textContent = `
+            #modalConfig {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.7);
+                backdrop-filter: blur(3px);
+                -webkit-backdrop-filter: blur(3px);
+                z-index: 10080;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 12px;
+                box-sizing: border-box;
+            }
+            #modalExitoCorp {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.7);
+                backdrop-filter: blur(3px);
+                -webkit-backdrop-filter: blur(3px);
+                z-index: 10090;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 16px;
+                box-sizing: border-box;
+            }
+            #modalConfig.oculto,
+            #modalExitoCorp.oculto {
+                display: none !important;
+            }
+            #modalConfig *,
+            #modalExitoCorp * {
+                box-sizing: border-box;
+            }
+            #modalConfig .config-modal-shell {
+                background: var(--ngc-glass, var(--corp-card-bg, #242526));
+                border: 1px solid rgba(128, 128, 128, 0.22);
+                border-radius: 14px;
+                width: 92%;
+                max-width: 500px;
+                max-height: 88vh;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+            }
+            [data-theme="light"] #modalConfig .config-modal-shell,
+            [data-theme="light"] #modalExitoCorp .vs-exito-card {
+                box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+            }
+            #modalConfig .config-modal-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 16px 20px;
+                border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+                flex-shrink: 0;
+            }
+            #modalConfig .config-modal-title {
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+                font-size: 1.1rem;
+                font-weight: 700;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin: 0;
+                text-align: left;
+            }
+            #modalConfig .config-modal-close {
+                position: static;
+                margin: 0;
+                background: transparent;
+                border: none;
+                color: var(--ngc-text-faded, var(--corp-text-faded, #B0B3B8));
+                font-size: 1.25rem;
+                width: 34px;
+                height: 34px;
+                border-radius: 8px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+            }
+            #modalConfig .config-modal-body {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                -webkit-overflow-scrolling: touch;
+                padding: 16px 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+            #modalConfig .config-label {
+                display: block;
+                font-size: 0.8rem;
+                color: var(--ngc-text-faded, var(--corp-text-faded, #B0B3B8));
+                font-weight: 600;
+                margin: 0 0 6px 0;
+            }
+            #modalConfig .config-section-label {
+                display: block;
+                font-size: 0.85rem;
+                font-weight: 700;
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+                margin: 0;
+            }
+            #modalConfig .config-field-sub {
+                display: block;
+                font-size: 0.75rem;
+                font-weight: 700;
+                color: var(--ngc-text-faded, var(--corp-text-faded, #B0B3B8));
+                margin: 0 0 4px 0;
+                text-transform: uppercase;
+                letter-spacing: 0.4px;
+            }
+            #modalConfig .config-input {
+                width: 100%;
+                padding: 13px 14px;
+                background: var(--ngc-bg-input, var(--corp-input-bg, #3A3B3C));
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                border-radius: 8px;
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+                font-size: 0.92rem;
+                outline: none;
+                font-family: inherit;
+                transition: border-color 0.2s ease, opacity 0.2s ease;
+            }
+            #modalConfig .config-input:focus {
+                border-color: var(--ngc-neon, var(--corp-accent, #2374E1));
+            }
+            #modalConfig .config-input:disabled {
+                opacity: 0.68;
+                cursor: not-allowed;
+                border-color: transparent;
+                user-select: none;
+            }
+            #modalConfig .config-divider {
+                border: none;
+                border-top: 1px solid rgba(128, 128, 128, 0.2);
+                margin: 4px 0;
+            }
+            #modalConfig .config-grid-2col {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            #modalConfig .config-theme-switch {
+                display: flex;
+                background: var(--ngc-bg-input, var(--corp-input-bg, #3A3B3C));
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                border-radius: 8px;
+                overflow: hidden;
+            }
+            #modalConfig .config-theme-switch label {
+                flex: 1;
+                text-align: center;
+                padding: 12px 5px;
+                font-size: 0.75rem;
+                font-weight: 700;
+                cursor: pointer;
+                color: var(--ngc-text-faded, var(--corp-text-faded, #B0B3B8));
+                margin: 0;
+                transition: background-color 0.2s ease, color 0.2s ease;
+            }
+            #modalConfig .config-theme-switch input[type="radio"]:checked + label {
+                background: var(--ngc-neon, var(--corp-accent, #2374E1));
+                color: #ffffff !important;
+            }
+            #modalConfig .config-logo-empty {
+                font-size: 0.78rem;
+                color: var(--ngc-text-faded, var(--corp-text-faded, #B0B3B8));
+                font-style: italic;
+                margin: 4px 0 0 0;
+                text-align: left;
+            }
+            #modalConfig .config-cloud-hint {
+                font-size: 0.75rem;
+                line-height: 1.35;
+                color: #F5C33B;
+                background: rgba(245, 195, 59, 0.12);
+                border: 1px solid rgba(245, 195, 59, 0.35);
+                border-radius: 8px;
+                padding: 8px 10px;
+                margin: 0;
+                text-align: left;
+            }
+            [data-theme="light"] #modalConfig .config-cloud-hint {
+                color: #92400e;
+                border-color: rgba(217, 119, 6, 0.4);
+            }
+            #modalConfig .config-modal-footer {
+                padding: 12px 20px calc(12px + env(safe-area-inset-bottom)) 20px;
+                border-top: 1px solid rgba(128, 128, 128, 0.2);
+                flex-shrink: 0;
+            }
+            #modalConfig .vs-cfg-btn,
+            #modalExitoCorp .vs-cfg-btn {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                width: 100%;
+                padding: 14px;
+                border-radius: 8px;
+                font-size: 0.95rem;
+                font-weight: 700;
+                cursor: pointer;
+                border: none;
+                font-family: inherit;
+                transition: filter 0.15s ease, transform 0.1s ease, background-color 0.15s ease;
+                margin: 0;
+            }
+            #modalConfig .vs-cfg-btn:active,
+            #modalExitoCorp .vs-cfg-btn:active {
+                transform: scale(0.98);
+            }
+            #modalConfig .vs-cfg-btn.primary-btn,
+            #modalExitoCorp .vs-cfg-btn.primary-btn {
+                background: var(--ngc-neon, var(--corp-accent, #2374E1));
+                color: #ffffff;
+            }
+            #modalConfig .vs-cfg-btn.secondary-btn {
+                background: var(--ngc-btn-bg, var(--corp-btn-bg, #3A3B3C));
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+            }
+            #modalExitoCorp .vs-exito-card {
+                background: var(--ngc-glass, var(--corp-card-bg, #242526));
+                border: 1px solid rgba(128, 128, 128, 0.22);
+                border-radius: 14px;
+                width: 100%;
+                max-width: 350px;
+                padding: 24px 20px;
+                text-align: center;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+            }
+            #modalExitoCorp .vs-exito-icon {
+                font-size: 3rem;
+                color: var(--success-green, var(--corp-success, #31A24C));
+                margin-bottom: 14px;
+                display: block;
+            }
+            #modalExitoCorp .vs-exito-title {
+                margin: 0 0 8px 0;
+                font-size: 1.15rem;
+                font-weight: 700;
+                color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+            }
+            #modalExitoCorp .vs-exito-msg {
+                margin: 0 0 20px 0;
+                font-size: 0.9rem;
+                line-height: 1.45;
+                color: var(--ngc-text-faded, var(--corp-text-faded, #B0B3B8));
+                text-align: center;
+            }
+            @media (max-width: 767px) {
+                #modalConfig {
+                    padding: 0 !important;
+                    align-items: stretch !important;
+                }
+                #modalConfig .config-modal-shell {
+                    width: 100vw !important;
+                    max-width: 100vw !important;
+                    height: 100dvh !important;
+                    max-height: 100dvh !important;
+                    border-radius: 0 !important;
+                    border: none !important;
+                    margin: 0 !important;
+                }
+                #modalConfig .config-modal-header {
+                    padding-top: calc(14px + env(safe-area-inset-top));
+                }
+            }
+            @media (min-width: 768px) {
+                #modalConfig .config-modal-shell {
+                    max-width: 580px;
+                    max-height: 86vh;
+                    border-radius: 16px;
+                }
+                #modalConfig .config-modal-body {
+                    padding: 20px 24px;
+                    gap: 14px;
+                }
+            }
+            @media (hover: hover) {
+                #modalConfig .config-modal-close:hover {
+                    color: var(--ngc-text-main, var(--corp-text-main, #E4E6EB));
+                }
+                #modalConfig .vs-cfg-btn.secondary-btn:hover {
+                    background: var(--ngc-btn-hover, var(--corp-btn-hover, #4E4F50));
+                }
+                #modalConfig .vs-cfg-btn.primary-btn:hover,
+                #modalExitoCorp .vs-cfg-btn.primary-btn:hover {
+                    filter: brightness(1.08);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // --- INYECCIÓN ÚNICA DEL HTML DE #modalConfig Y #modalExitoCorp ---
+    function inyectarModalesConfigGlobal() {
+        inyectarEstilosConfigGlobal();
+
+        if (!document.getElementById('modalConfig')) {
+            const modalConfigHTML = `
+                <div id="modalConfig" class="oculto" role="dialog" aria-modal="true" aria-label="Configuración">
+                    <div class="config-modal-shell">
+                        <div class="config-modal-header">
+                            <h3 class="config-modal-title"><i class="fa-solid fa-gear"></i> Configuración</h3>
+                            <button type="button" class="config-modal-close" onclick="cerrarConfiguracion()" aria-label="Cerrar">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+
+                        <div class="config-modal-body">
+                            <div>
+                                <label class="config-label"><i class="fa-solid fa-circle-half-stroke"></i> Aspecto Visual</label>
+                                <div class="config-theme-switch">
+                                    <input type="radio" id="tema_dark" name="tema_app" value="dark" onchange="cambiarTemaManual('dark')" style="display:none">
+                                    <label for="tema_dark">OSCURO</label>
+                                    <input type="radio" id="tema_system" name="tema_app" value="system" onchange="cambiarTemaManual('system')" style="display:none">
+                                    <label for="tema_system">SISTEMA</label>
+                                    <input type="radio" id="tema_light" name="tema_app" value="light" onchange="cambiarTemaManual('light')" style="display:none">
+                                    <label for="tema_light">CLARO</label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="config-label"><i class="fa-solid fa-bell"></i> Notificaciones de la App</label>
+                                <div class="config-theme-switch">
+                                    <input type="radio" id="notif_on" name="notif_app" value="on" onchange="cambiarPreferenciaNotificaciones('on')" style="display:none">
+                                    <label for="notif_on">ACTIVADAS</label>
+                                    <input type="radio" id="notif_off" name="notif_app" value="off" onchange="cambiarPreferenciaNotificaciones('off')" style="display:none">
+                                    <label for="notif_off">DESACTIVADAS</label>
+                                </div>
+                            </div>
+
+                            <hr class="config-divider">
+
+                            <label class="config-section-label">
+                                <i class="fa-solid fa-id-card"></i> Perfil Profesional (se usará en los PDFs)
+                            </label>
+
+                            <p id="configCloudHint" class="config-cloud-hint oculto">
+                                <i class="fa-solid fa-circle-info"></i> En este módulo no está cargada la sincronización de perfiles en la nube. Podés cambiar el tema al instante o guardar tu perfil desde Inicio u otro módulo.
+                            </p>
+
+                            <div>
+                                <span class="config-field-sub">Nombre o Razón Social</span>
+                                <input type="text" id="confNombre" class="config-input" placeholder="Ej: Sergio Villagra" disabled>
+                            </div>
+
+                            <div>
+                                <span class="config-field-sub">Slogan / Especialidad</span>
+                                <input type="text" id="confSlogan" class="config-input" placeholder="Ej: Electricidad segura, hogar tranquilo." disabled>
+                            </div>
+
+                            <div>
+                                <span class="config-field-sub">Teléfono</span>
+                                <input type="tel" id="confTelefono" class="config-input" placeholder="Ej: 3513559347" disabled>
+                            </div>
+
+                            <div class="config-grid-2col">
+                                <div>
+                                    <span class="config-field-sub">CUIT</span>
+                                    <input type="text" id="confCuit" class="config-input" inputmode="numeric" placeholder="Ej: 20-30405060-7" disabled>
+                                </div>
+                                <div>
+                                    <span class="config-field-sub">Matrícula</span>
+                                    <input type="text" id="confMatricula" class="config-input" placeholder="Ej: ERSeP 12345" disabled>
+                                </div>
+                            </div>
+
+                            <div>
+                                <span class="config-field-sub">Logo de la empresa (Máx 500KB)</span>
+                                <div id="grupoInputLogo" class="oculto" style="margin-top: 4px;">
+                                    <input type="file" id="confLogo" class="config-input" accept="image/*" style="padding: 10px;" disabled>
+                                </div>
+                                <p id="sinLogoTexto" class="config-logo-empty">Sin logo cargado</p>
+                                <img id="logoPreview" src="" alt="Vista previa de logo" style="max-height: 65px; object-fit: contain; margin: 6px auto 0 auto; display: none; border-radius: 6px;">
+                            </div>
+                        </div>
+
+                        <div class="config-modal-footer">
+                            <button type="button" id="btnToggleEditConfig" class="vs-cfg-btn secondary-btn" onclick="manejarBotonPerfil()">
+                                <i class="fa-solid fa-pen-to-square"></i> Editar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalConfigHTML);
+
+            const modalConfig = document.getElementById('modalConfig');
+            const inputLogo = document.getElementById('confLogo');
+
+            if (modalConfig) {
+                modalConfig.addEventListener('click', (e) => {
+                    if (e.target === modalConfig && !editandoPerfil) {
+                        window.cerrarConfiguracion();
+                    }
+                });
+            }
+
+            if (inputLogo) {
+                inputLogo.addEventListener('change', function (e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    if (file.size > 500000) {
+                        notificarAvisoConfig('Archivo demasiado pesado', 'La imagen es muy pesada. Debe ser menor a 500KB.');
+                        this.value = '';
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = function (event) {
+                        const preview = document.getElementById('logoPreview');
+                        const sinLogoTexto = document.getElementById('sinLogoTexto');
+                        if (preview) {
+                            preview.setAttribute('src', event.target.result);
+                            preview.style.display = 'block';
+                        }
+                        if (sinLogoTexto) sinLogoTexto.style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+        }
+
+        if (!document.getElementById('modalExitoCorp')) {
+            const modalExitoHTML = `
+                <div id="modalExitoCorp" class="oculto" role="dialog" aria-modal="true">
+                    <div class="vs-exito-card">
+                        <i class="fa-solid fa-circle-check vs-exito-icon"></i>
+                        <h3 class="vs-exito-title">¡Guardado!</h3>
+                        <p id="modalExitoCorpMsg" class="vs-exito-msg">Datos y preferencias guardadas correctamente.</p>
+                        <button type="button" class="vs-cfg-btn primary-btn" onclick="cerrarModalExitoCorp()">Aceptar</button>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalExitoHTML);
+
+            const modalExito = document.getElementById('modalExitoCorp');
+            if (modalExito) {
+                modalExito.addEventListener('click', (e) => {
+                    if (e.target === modalExito) window.cerrarModalExitoCorp();
+                });
+            }
+        }
+    }
+
+    function establecerModoEdicionPerfil(activo) {
+        editandoPerfil = activo;
+
+        const modal = document.getElementById('modalConfig');
+        if (!modal) return;
+
+        const campos = ['confNombre', 'confSlogan', 'confTelefono', 'confCuit', 'confMatricula', 'confLogo'];
+        campos.forEach(id => {
+            const el = modal.querySelector(`#${id}`);
+            if (el) el.disabled = !activo;
+        });
+
+        const grupoInputLogo = modal.querySelector('#grupoInputLogo');
+        const sinLogoTexto = modal.querySelector('#sinLogoTexto');
+        const logoPreview = modal.querySelector('#logoPreview');
+        const logoSrc = logoPreview ? (logoPreview.getAttribute('src') || '') : '';
+        const tieneLogo = logoSrc.startsWith('data:image');
+
+        if (grupoInputLogo) {
+            grupoInputLogo.classList.toggle('oculto', !activo);
+        }
+
+        if (sinLogoTexto) {
+            sinLogoTexto.style.display = (!activo && !tieneLogo) ? 'block' : 'none';
+        }
+
+        const btn = modal.querySelector('#btnToggleEditConfig');
+        if (btn) {
+            if (activo) {
+                btn.classList.remove('secondary-btn');
+                btn.classList.add('primary-btn');
+                btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar Cambios';
+            } else {
+                btn.classList.remove('primary-btn');
+                btn.classList.add('secondary-btn');
+                btn.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Editar';
+            }
+        }
+    }
+
+    window.manejarBotonPerfil = function () {
+        if (!editandoPerfil) {
+            establecerModoEdicionPerfil(true);
+            const inputNombre = document.getElementById('confNombre');
+            if (inputNombre) inputNombre.focus();
+        } else {
+            window.guardarConfiguracion();
+        }
+    };
+
+    window.abrirConfiguracion = async function (opciones) {
+        inyectarModalesConfigGlobal();
+
+        const modal = document.getElementById('modalConfig');
+        if (!modal) return;
+
+        const yaAbierto = !modal.classList.contains('oculto');
+        if (!yaAbierto) {
+            overflowPrevioConfig = (opciones && typeof opciones.overflowAnterior === 'string')
+                ? opciones.overflowAnterior
+                : (document.body.style.overflow || '');
+        }
+
+        modal.classList.remove('oculto');
+
+        const dropdown = document.getElementById('userDropdown');
+        if (dropdown) dropdown.classList.add('oculto');
+
+        document.body.style.overflow = 'hidden';
+
+        // Siempre inicia bloqueado para evitar modificaciones accidentales
+        establecerModoEdicionPerfil(false);
+
+        const q = (id) => modal.querySelector(`#${id}`);
+        const dbInst = obtenerDbConfig();
+        const cloudHint = q('configCloudHint');
+        if (cloudHint) {
+            cloudHint.classList.toggle('oculto', Boolean(dbInst));
+        }
+
+        // 1. Carga inmediata desde memoria local
+        q('confNombre').value = localStorage.getItem('villaser_conf_nombre') || '';
+        q('confSlogan').value = localStorage.getItem('villaser_conf_slogan') || '';
+        q('confTelefono').value = localStorage.getItem('villaser_conf_telefono') || '';
+        q('confCuit').value = localStorage.getItem('villaser_conf_cuit') || '';
+        q('confMatricula').value = localStorage.getItem('villaser_conf_matricula') || '';
+        q('confLogo').value = '';
+
+        const logoGuardado = localStorage.getItem('villaser_conf_logo');
+        const logoPreview = q('logoPreview');
+        const sinLogoTexto = q('sinLogoTexto');
+
+        if (logoGuardado && logoGuardado.startsWith('data:image')) {
+            logoPreview.setAttribute('src', logoGuardado);
+            logoPreview.style.display = 'block';
+            if (sinLogoTexto) sinLogoTexto.style.display = 'none';
+        } else {
+            logoPreview.setAttribute('src', '');
+            logoPreview.style.display = 'none';
+            if (sinLogoTexto) sinLogoTexto.style.display = 'block';
+        }
+
+        // Sincronizar tema visual y preferencia de notificaciones
+        const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
+        const radioTema = q(`tema_${temaGuardado}`);
+        if (radioTema) radioTema.checked = true;
+
+        const notifGuardada = localStorage.getItem('villaser_notif_pref') || 'off';
+        const radioNotif = q(`notif_${notifGuardada}`);
+        if (radioNotif) radioNotif.checked = true;
+
+        // 2. Si faltan datos locales y Firestore está cargado, consultar en la nube
+        const authInst = obtenerAuthConfig();
+        const user = authInst ? authInst.currentUser : null;
+        if (user && dbInst && (!q('confNombre').value || !q('confCuit').value || !q('confMatricula').value)) {
+            try {
+                const doc = await dbInst.collection('perfiles').doc(user.uid).get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    if (data.nombre) localStorage.setItem('villaser_conf_nombre', data.nombre);
+                    if (data.slogan) localStorage.setItem('villaser_conf_slogan', data.slogan);
+                    if (data.telefono) localStorage.setItem('villaser_conf_telefono', data.telefono);
+                    if (data.cuit) localStorage.setItem('villaser_conf_cuit', data.cuit);
+                    if (data.matricula) localStorage.setItem('villaser_conf_matricula', data.matricula);
+                    if (data.logo && data.logo.startsWith('data:image')) {
+                        localStorage.setItem('villaser_conf_logo', data.logo);
+                    }
+
+                    // No pisar el formulario si el usuario ya tocó "Editar" mientras respondía la nube
+                    if (!editandoPerfil && !modal.classList.contains('oculto')) {
+                        if (data.nombre) q('confNombre').value = data.nombre;
+                        if (data.slogan) q('confSlogan').value = data.slogan;
+                        if (data.telefono) q('confTelefono').value = data.telefono;
+                        if (data.cuit) q('confCuit').value = data.cuit;
+                        if (data.matricula) q('confMatricula').value = data.matricula;
+                        if (data.logo && data.logo.startsWith('data:image')) {
+                            logoPreview.setAttribute('src', data.logo);
+                            logoPreview.style.display = 'block';
+                            if (sinLogoTexto) sinLogoTexto.style.display = 'none';
+                        }
+                    }
+                }
+            } catch (e) {
+                console.log('No se pudo leer de la nube al abrir config', e);
+            }
+        }
+    };
+
+    window.cerrarConfiguracion = function () {
+        establecerModoEdicionPerfil(false);
+        const modal = document.getElementById('modalConfig');
+        if (modal) modal.classList.add('oculto');
+        document.body.style.overflow = overflowPrevioConfig;
+        overflowPrevioConfig = '';
+    };
+
+    window.guardarConfiguracion = function () {
+        const modal = document.getElementById('modalConfig');
+        if (!modal) return;
+
+        const q = (id) => modal.querySelector(`#${id}`);
+        const nombre = q('confNombre').value.trim();
+        const slogan = q('confSlogan').value.trim();
+        const telefono = q('confTelefono').value.trim();
+        const cuit = q('confCuit').value.trim();
+        const matricula = q('confMatricula').value.trim();
+        const logoPreviewEl = q('logoPreview');
+        const logoSrc = logoPreviewEl ? (logoPreviewEl.getAttribute('src') || '') : '';
+
+        const authInst = obtenerAuthConfig();
+        const user = authInst ? authInst.currentUser : null;
+        if (!user) {
+            notificarAvisoConfig('Sesión caducada', 'Sesión caducada. Iniciá sesión nuevamente para guardar.');
+            return;
+        }
+
+        localStorage.setItem('villaser_conf_nombre', nombre);
+        localStorage.setItem('villaser_conf_slogan', slogan);
+        localStorage.setItem('villaser_conf_telefono', telefono);
+        localStorage.setItem('villaser_conf_cuit', cuit);
+        localStorage.setItem('villaser_conf_matricula', matricula);
+
+        // Actualizar nombre en la barra superior si estamos en la raíz
+        const primerNombre = (nombre || 'Usuario').split(' ')[0];
+        const nameDisplay = document.getElementById('userFirstNameDisplay');
+        if (nameDisplay) nameDisplay.innerText = primerNombre;
+
+        const perfilData = { nombre, slogan, telefono, cuit, matricula };
+        if (logoSrc.startsWith('data:image')) {
+            localStorage.setItem('villaser_conf_logo', logoSrc);
+            perfilData.logo = logoSrc;
+        }
+
+        // Avisa al módulo activo por si escucha actualizaciones de perfil
+        try {
+            window.dispatchEvent(new CustomEvent('villaser:perfilActualizado', { detail: perfilData }));
+        } catch (_) {}
+
+        const dbInst = obtenerDbConfig();
+
+        establecerModoEdicionPerfil(false);
+        window.cerrarConfiguracion();
+
+        const msgExito = document.getElementById('modalExitoCorpMsg');
+        if (msgExito) {
+            msgExito.textContent = dbInst
+                ? 'Datos y preferencias guardadas correctamente.'
+                : 'Datos guardados en este dispositivo. Para sincronizar en la nube, guardá desde Inicio u otro módulo.';
+        }
+
+        const modalExito = document.getElementById('modalExitoCorp');
+        if (modalExito) modalExito.classList.remove('oculto');
+
+        if (dbInst) {
+            dbInst.collection('perfiles').doc(user.uid).set(perfilData, { merge: true })
+                .then(() => console.log('Datos sincronizados exitosamente.'))
+                .catch((error) => {
+                    console.error('Error nube:', error);
+                });
+        }
+    };
+
+    window.cerrarModalExitoCorp = function () {
+        const modalExito = document.getElementById('modalExitoCorp');
+        if (modalExito) modalExito.classList.add('oculto');
+    };
+
+    // Tecla Escape en raíz y submódulos (respetando prioridad de z-index)
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const modalExito = document.getElementById('modalExitoCorp');
+        const modalConfig = document.getElementById('modalConfig');
+        if (modalExito && !modalExito.classList.contains('oculto')) {
+            window.cerrarModalExitoCorp();
+        } else if (modalConfig && !modalConfig.classList.contains('oculto')) {
+            window.cerrarConfiguracion();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', inyectarModalesConfigGlobal);
+    } else {
+        inyectarModalesConfigGlobal();
+    }
+})();
+
+// ==========================================================================
 // DRAWER LATERAL GLOBAL DE NAVEGACIÓN (5 GRUPOS — 15 MÓDULOS + INICIO)
 // ==========================================================================
 (function inicializarDrawerGlobal() {
@@ -715,32 +1517,23 @@ function cerrarModalConfirmarNuevoGlobal() {
             btnTheme.setAttribute('aria-label', etiqueta);
             btnTheme.title = etiqueta;
         };
+        window.__vsActualizarBotonTemaDrawer = actualizarBotonTema;
 
         const alternarTema = () => {
             const nuevoTema = estaEnModoClaro() ? 'dark' : 'light';
-            localStorage.setItem('temaVillaser', nuevoTema);
-
-            if (nuevoTema === 'light') {
-                document.documentElement.setAttribute('data-theme', 'light');
+            if (typeof window.cambiarTemaManual === 'function') {
+                window.cambiarTemaManual(nuevoTema);
             } else {
-                document.documentElement.removeAttribute('data-theme');
+                localStorage.setItem('temaVillaser', nuevoTema);
+                if (nuevoTema === 'light') {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                } else {
+                    document.documentElement.removeAttribute('data-theme');
+                }
+                actualizarBotonTema();
             }
-
-            const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) {
-                metaTheme.setAttribute('content', nuevoTema === 'light' ? '#F0F2F5' : '#18191A');
-            }
-
-            // Avisa a módulos que escuchan 'storage' (ej. canvas de Plano)
-            try {
-                window.dispatchEvent(new StorageEvent('storage', {
-                    key: 'temaVillaser',
-                    newValue: nuevoTema
-                }));
-            } catch (_) {}
-
-            actualizarBotonTema();
         };
+
 
         // Correo + visibilidad exclusiva administrador (sincronizado con Firebase Auth)
         const actualizarEstadoUsuario = (user) => {
@@ -772,20 +1565,26 @@ function cerrarModalConfirmarNuevoGlobal() {
             actualizarEstadoUsuario(null);
         }
 
+        let overflowPrevioDrawer = '';
+
         const abrir = () => {
             actualizarBotonTema();
+            overflowPrevioDrawer = document.body.style.overflow || '';
             panel.classList.add('is-open');
             backdrop.classList.add('is-open');
             btnTrigger.setAttribute('aria-expanded', 'true');
             document.body.style.overflow = 'hidden';
         };
 
-        const cerrar = () => {
+        const cerrar = (mantenerOverflow = false) => {
             panel.classList.remove('is-open');
             backdrop.classList.remove('is-open');
             btnTrigger.setAttribute('aria-expanded', 'false');
-            document.body.style.overflow = '';
+            if (!mantenerOverflow) {
+                document.body.style.overflow = overflowPrevioDrawer;
+            }
         };
+
 
         const abrirModalLogout = () => {
             logoutModal.classList.remove('oculto');
@@ -796,15 +1595,20 @@ function cerrarModalConfirmarNuevoGlobal() {
         };
 
         btnTrigger.addEventListener('click', abrir);
-        backdrop.addEventListener('click', cerrar);
+        backdrop.addEventListener('click', () => cerrar());
         panel.querySelector('#vsDrawerClose').addEventListener('click', cerrar);
 
         if (btnTheme) btnTheme.addEventListener('click', alternarTema);
         if (btnConfig) {
             btnConfig.addEventListener('click', () => {
-                window.location.replace('../index.html?abrir=config');
+                const overflowOriginal = overflowPrevioDrawer;
+                cerrar(true);
+                if (typeof window.abrirConfiguracion === 'function') {
+                    window.abrirConfiguracion({ overflowAnterior: overflowOriginal });
+                }
             });
         }
+        
         if (btnLogout) btnLogout.addEventListener('click', abrirModalLogout);
 
         btnCancelLogout.addEventListener('click', cerrarModalLogout);
@@ -821,12 +1625,15 @@ function cerrarModalConfirmarNuevoGlobal() {
                 if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
                     await firebase.auth().signOut();
                 }
-                [
+            [
                     'villaser_conf_nombre',
                     'villaser_conf_slogan',
                     'villaser_conf_telefono',
+                    'villaser_conf_cuit',
+                    'villaser_conf_matricula',
                     'villaser_conf_logo'
                 ].forEach(k => localStorage.removeItem(k));
+                
 
                 window.location.replace('../index.html');
             } catch (err) {
@@ -853,6 +1660,11 @@ function cerrarModalConfirmarNuevoGlobal() {
 
         document.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
+            const modalExito = document.getElementById('modalExitoCorp');
+            const modalConfig = document.getElementById('modalConfig');
+            if ((modalExito && !modalExito.classList.contains('oculto')) || (modalConfig && !modalConfig.classList.contains('oculto'))) {
+                return;
+            }
             if (!logoutModal.classList.contains('oculto')) {
                 cerrarModalLogout();
             } else if (panel.classList.contains('is-open')) {
