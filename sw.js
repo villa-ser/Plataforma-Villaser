@@ -1,4 +1,4 @@
-const CACHE_NAME = 'villaser-cache-v62';
+const CACHE_NAME = 'villaser-cache-v63';
 
 const urlsToCache = [
     './',
@@ -43,7 +43,7 @@ const urlsToCache = [
     './global.js',
     './global.css',
     './img/blanco1024.png',
-    './img/negro1024.png'
+    './img/negro1024.png',
     './manifest.json',
     './img/icono192.png',
     './img/icono512.png'
