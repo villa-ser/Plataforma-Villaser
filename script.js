@@ -12,7 +12,7 @@ let splashOculto = false;
 let modoAuthActual = 'login';
 
 // Lógica inteligente de Tema Corporativo
-function aplicarTema(tema) {
+/*function aplicarTema(tema) {
     const metaTheme = document.getElementById('themeColorMeta');
     
     if (tema === 'light') {
@@ -36,14 +36,14 @@ function aplicarTema(tema) {
 function cambiarTemaManual(nuevoTema) {
     localStorage.setItem('temaVillaser', nuevoTema);
     aplicarTema(nuevoTema);
-}
+} */
 
 document.addEventListener("DOMContentLoaded", () => {
     // Escuchar si el teléfono cambia de modo automáticamente
-    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    /*window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
         const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
         if (temaGuardado === 'system') aplicarTema('system');
-    });
+    });*/
 
     // --- LÓGICA DE SESIÓN Y SPLASH SCREEN ---
     auth.onAuthStateChanged(async (user) => {
@@ -118,7 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // --- PREVISUALIZACIÓN DE LOGO ---
-    document.getElementById('confLogo').addEventListener('change', function(e) {
+    /*document.getElementById('confLogo').addEventListener('change', function(e) {
         const file = e.target.files[0];
         if (file) {
             if (file.size > 500000) { 
@@ -133,7 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 preview.style.display = 'block';
             };
             reader.readAsDataURL(file);
-        }
+        }*/
     });
 });
 
@@ -316,7 +316,7 @@ document.addEventListener('click', (e) => {
     } 
 });
 
-let editandoPerfil = false;
+/*let editandoPerfil = false;
 
 function cambiarPreferenciaNotificaciones(estado) {
     localStorage.setItem('villaser_notif_pref', estado);
@@ -497,7 +497,7 @@ function guardarConfiguracion() {
 
 function cerrarModalExitoCorp() {
     document.getElementById('modalExitoCorp').classList.add('oculto');
-}
+}*/
 
 function abrirTerminos(desdeRegistro) {
     document.getElementById('modalTerminos').classList.remove('oculto');
