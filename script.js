@@ -133,8 +133,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 preview.style.display = 'block';
             };
             reader.readAsDataURL(file);
-        }*/
-    });
+        }
+    });*/
 });
 
 // ==========================================
