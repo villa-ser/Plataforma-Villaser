@@ -70,17 +70,21 @@
     <main class="container">
         
         <!-- BARRA DE NAVEGACIÓN SUPERIOR -->
-        <nav class="corp-top-nav">
-            <button type="button" class="corp-btn-icon" onclick="abrirModalHistorial()" title="Historial de Cálculos">
-                <i class="fa-solid fa-clock-rotate-left corp-accent-color"></i>
-            </button>
-            <div class="corp-nav-title" id="nav-titulo-modulo">
+        <nav class="corp-top-nav" style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div id="vsDrawerSlot" style="min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; flex-shrink: 0;"></div>
+            <div class="corp-nav-title" id="nav-titulo-modulo" style="flex: 1; min-width: 0; text-align: center; font-size: clamp(0.75rem, 3.6vw, 0.92rem); white-space: nowrap; overflow: hidden;">
                 <i class="fa-solid fa-bolt corp-accent-color"></i> LEYES ELÉCTRICAS
             </div>
-            <button type="button" class="corp-btn-icon danger" onclick="reiniciarModuloActivo()" title="Reiniciar Calculadora Actual">
-                <i class="fa-solid fa-rotate-right"></i>
-            </button>
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                <button type="button" class="corp-btn-icon" onclick="abrirModalHistorial()" title="Historial de Cálculos">
+                    <i class="fa-solid fa-clock-rotate-left corp-accent-color"></i>
+                </button>
+                <button type="button" class="corp-btn-icon danger" onclick="reiniciarModuloActivo()" title="Reiniciar Calculadora Actual">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
         </nav>
+
 
         <!-- SELECTOR DE CALCULADORAS (4 MÓDULOS UNIFICADOS) -->
         <div class="nav-calc-grid">
