@@ -5669,6 +5669,29 @@ body.croq-focus-mode .vs-drawer-trigger {
     color: var(--ngc-text-main);
 }
 
+.vs-drawer-brand-text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    line-height: 1.08;
+}
+
+.vs-drawer-brand-sub {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--ngc-text-faded);
+}
+
+.vs-drawer-brand-main {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--ngc-text-main);
+}
+
 .vs-drawer-brand i {
     color: var(--ngc-neon);
     font-size: 1.05rem;
@@ -5791,8 +5814,8 @@ body.croq-focus-mode .vs-drawer-trigger {
 
 /* Logo en cabecera del menú lateral (Drawer) */
 .vs-drawer-logo {
-    width: 26px;
-    height: 26px;
+    width: 34px;
+    height: 34px;
     object-fit: contain;
     flex-shrink: 0;
     vertical-align: middle;
