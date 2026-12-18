@@ -629,11 +629,11 @@ function cerrarModalConfirmarNuevoGlobal() {
                 <div class="vs-drawer-brand">
                     <img src="../img/blanco1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-oscuro">
                     <img src="../img/negro1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-claro">
-                <div class="vs-drawer-brand-text">
-                    <span class="vs-drawer-brand-sub">Plataforma</span>
-                    <span class="vs-drawer-brand-main">Villaser</span>
+                    <div class="vs-drawer-brand-text">
+                        <span class="vs-drawer-brand-sub">Plataforma</span>
+                        <span class="vs-drawer-brand-main">Villaser</span>
+                    </div>
                 </div>
-            </div>
 
                 <button type="button" id="vsDrawerClose" class="vs-drawer-close" aria-label="Cerrar menú">
                     <i class="fa-solid fa-xmark"></i>
@@ -643,6 +643,45 @@ function cerrarModalConfirmarNuevoGlobal() {
                 ${renderItem(inicioItem)}
                 ${gruposHtml}
             </nav>
+            <div class="vs-drawer-footer">
+                <div class="vs-drawer-account-row">
+                    <div class="vs-drawer-user-avatar" aria-hidden="true">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </div>
+                    <span id="vsDrawerUserEmail" class="vs-drawer-user-email" title="">Sin sesión</span>
+                    <button type="button" id="vsDrawerLogoutBtn" class="vs-drawer-logout-btn" aria-label="Cerrar sesión" title="Cerrar sesión">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+                <div class="vs-drawer-footer-actions">
+                    <button type="button" id="vsDrawerThemeBtn" class="vs-drawer-foot-btn" aria-label="Cambiar tema">
+                        <i class="fa-solid fa-sun"></i><span>Claro</span>
+                    </button>
+                    <button type="button" id="vsDrawerConfigBtn" class="vs-drawer-foot-btn" aria-label="Abrir configuración">
+                        <i class="fa-solid fa-gear"></i><span>Configuración</span>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        // 4. Modal de confirmación para Cerrar Sesión
+        const logoutModal = document.createElement('div');
+        logoutModal.id = 'vsLogoutModal';
+        logoutModal.className = 'vs-logout-modal oculto';
+        logoutModal.setAttribute('role', 'dialog');
+        logoutModal.setAttribute('aria-modal', 'true');
+        logoutModal.innerHTML = `
+            <div class="vs-logout-card">
+                <i class="fa-solid fa-right-from-bracket vs-logout-icon"></i>
+                <h3>¿Cerrar sesión?</h3>
+                <p>Se cerrará tu cuenta en este dispositivo. Si tenés cambios sin guardar en el módulo, guardalos antes de salir.</p>
+                <div class="vs-logout-actions">
+                    <button type="button" id="vsLogoutCancelBtn" class="vs-logout-btn-cancel">Cancelar</button>
+                    <button type="button" id="vsLogoutConfirmBtn" class="vs-logout-btn-confirm">
+                        <i class="fa-solid fa-right-from-bracket"></i> Salir
+                    </button>
+                </div>
+            </div>
         `;
 
         if (slotHeader) {
@@ -651,29 +690,90 @@ function cerrarModalConfirmarNuevoGlobal() {
             document.body.appendChild(btnTrigger);
         }
 
-        // Backdrop y panel siempre en document.body para evitar recortes del header
+        // Backdrop, panel y modal siempre en document.body para evitar recortes del header
         document.body.appendChild(backdrop);
         document.body.appendChild(panel);
+        document.body.appendChild(logoutModal);
 
-        // Visibilidad de acceso exclusivo administrador (sincronizada con Firebase Auth)
-        const actualizarVisibilidadAdmin = (email) => {
-            const esAdmin = Boolean(email && String(email).toLowerCase() === ADMIN_EMAIL);
+        const emailEl = panel.querySelector('#vsDrawerUserEmail');
+        const btnTheme = panel.querySelector('#vsDrawerThemeBtn');
+        const btnConfig = panel.querySelector('#vsDrawerConfigBtn');
+        const btnLogout = panel.querySelector('#vsDrawerLogoutBtn');
+        const btnCancelLogout = logoutModal.querySelector('#vsLogoutCancelBtn');
+        const btnConfirmLogout = logoutModal.querySelector('#vsLogoutConfirmBtn');
+
+        // Sincronizar botón de tema según el tema aplicado actualmente
+        const estaEnModoClaro = () => document.documentElement.getAttribute('data-theme') === 'light';
+
+        const actualizarBotonTema = () => {
+            if (!btnTheme) return;
+            const esClaro = estaEnModoClaro();
+            btnTheme.innerHTML = esClaro
+                ? '<i class="fa-solid fa-moon"></i><span>Oscuro</span>'
+                : '<i class="fa-solid fa-sun"></i><span>Claro</span>';
+            const etiqueta = esClaro ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
+            btnTheme.setAttribute('aria-label', etiqueta);
+            btnTheme.title = etiqueta;
+        };
+
+        const alternarTema = () => {
+            const nuevoTema = estaEnModoClaro() ? 'dark' : 'light';
+            localStorage.setItem('temaVillaser', nuevoTema);
+
+            if (nuevoTema === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) {
+                metaTheme.setAttribute('content', nuevoTema === 'light' ? '#F0F2F5' : '#18191A');
+            }
+
+            // Avisa a módulos que escuchan 'storage' (ej. canvas de Plano)
+            try {
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: 'temaVillaser',
+                    newValue: nuevoTema
+                }));
+            } catch (_) {}
+
+            actualizarBotonTema();
+        };
+
+        // Correo + visibilidad exclusiva administrador (sincronizado con Firebase Auth)
+        const actualizarEstadoUsuario = (user) => {
+            const email = user && user.email ? String(user.email) : '';
+            if (emailEl) {
+                emailEl.textContent = email || 'Sin sesión';
+                emailEl.title = email || '';
+            }
+            if (btnLogout) {
+                btnLogout.style.display = email ? 'flex' : 'none';
+            }
+
+            const esAdmin = Boolean(email && user.emailVerified && email.toLowerCase() === ADMIN_EMAIL);
             panel.querySelectorAll('[data-admin-only="true"]').forEach(btn => {
                 btn.style.display = esAdmin ? 'flex' : 'none';
             });
         };
 
         try {
-            if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
+            if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === 'function') {
+                actualizarEstadoUsuario(firebase.auth().currentUser);
                 firebase.auth().onAuthStateChanged(user => {
-                    actualizarVisibilidadAdmin(user && user.emailVerified ? user.email : null);
+                    actualizarEstadoUsuario(user);
                 });
+            } else {
+                actualizarEstadoUsuario(null);
             }
         } catch (_) {
-            actualizarVisibilidadAdmin(null);
+            actualizarEstadoUsuario(null);
         }
 
         const abrir = () => {
+            actualizarBotonTema();
             panel.classList.add('is-open');
             backdrop.classList.add('is-open');
             btnTrigger.setAttribute('aria-expanded', 'true');
@@ -687,9 +787,58 @@ function cerrarModalConfirmarNuevoGlobal() {
             document.body.style.overflow = '';
         };
 
+        const abrirModalLogout = () => {
+            logoutModal.classList.remove('oculto');
+        };
+
+        const cerrarModalLogout = () => {
+            logoutModal.classList.add('oculto');
+        };
+
         btnTrigger.addEventListener('click', abrir);
         backdrop.addEventListener('click', cerrar);
         panel.querySelector('#vsDrawerClose').addEventListener('click', cerrar);
+
+        if (btnTheme) btnTheme.addEventListener('click', alternarTema);
+        if (btnConfig) {
+            btnConfig.addEventListener('click', () => {
+                window.location.replace('../index.html?abrir=config');
+            });
+        }
+        if (btnLogout) btnLogout.addEventListener('click', abrirModalLogout);
+
+        btnCancelLogout.addEventListener('click', cerrarModalLogout);
+        logoutModal.addEventListener('click', (e) => {
+            if (e.target === logoutModal) cerrarModalLogout();
+        });
+
+        btnConfirmLogout.addEventListener('click', async () => {
+            btnConfirmLogout.disabled = true;
+            btnCancelLogout.disabled = true;
+            btnConfirmLogout.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saliendo...';
+
+            try {
+                if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
+                    await firebase.auth().signOut();
+                }
+                [
+                    'villaser_conf_nombre',
+                    'villaser_conf_slogan',
+                    'villaser_conf_telefono',
+                    'villaser_conf_logo'
+                ].forEach(k => localStorage.removeItem(k));
+
+                window.location.replace('../index.html');
+            } catch (err) {
+                console.error('Error al cerrar sesión:', err);
+                btnConfirmLogout.disabled = false;
+                btnCancelLogout.disabled = false;
+                btnConfirmLogout.innerHTML = '<i class="fa-solid fa-right-from-bracket"></i> Salir';
+                if (typeof mostrarAlertaCorp === 'function') {
+                    mostrarAlertaCorp('Error', 'No se pudo cerrar la sesión. Intentá nuevamente.');
+                }
+            }
+        });
 
         panel.querySelectorAll('.vs-drawer-item').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -703,10 +852,15 @@ function cerrarModalConfirmarNuevoGlobal() {
         });
 
         document.addEventListener('keydown', e => {
-            if (e.key === 'Escape' && panel.classList.contains('is-open')) {
+            if (e.key !== 'Escape') return;
+            if (!logoutModal.classList.contains('oculto')) {
+                cerrarModalLogout();
+            } else if (panel.classList.contains('is-open')) {
                 cerrar();
             }
         });
+
+        actualizarBotonTema();
     }
 
     if (document.readyState === 'loading') {
