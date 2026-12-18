@@ -40,6 +40,10 @@ const urlsToCache = [
     './catalogos/script.js',
     './proveedores/index.html',
     './proveedores/script.js',
+    './global.js',
+    './global.css',
+    './img/blanco1024.png',
+    './img/negro1024.png'
     './manifest.json',
     './img/icono192.png',
     './img/icono512.png'
