@@ -5744,3 +5744,18 @@ body.croq-focus-mode .vs-drawer-trigger {
 .vs-drawer-item.active i {
     color: var(--ngc-neon);
 }
+
+/* Logo en cabecera del menú lateral (Drawer) */
+.vs-drawer-logo {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+.vs-drawer-logo-oscuro { display: inline-block; }
+.vs-drawer-logo-claro { display: none; }
+
+[data-theme="light"] .vs-drawer-logo-oscuro { display: none; }
+[data-theme="light"] .vs-drawer-logo-claro { display: inline-block; }
