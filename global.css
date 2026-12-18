@@ -5722,7 +5722,7 @@ body.croq-focus-mode .vs-drawer-trigger {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 10px 12px max(28px, calc(16px + env(safe-area-inset-bottom))) 12px;
+    padding: 10px 12px 14px 12px;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -5826,3 +5826,206 @@ body.croq-focus-mode .vs-drawer-trigger {
 
 [data-theme="light"] .vs-drawer-logo-oscuro { display: none; }
 [data-theme="light"] .vs-drawer-logo-claro { display: inline-block; }
+
+/* ========================================================================== */
+/* PIE FIJO DE CUENTA Y MODAL DE CIERRE DE SESIÓN (DRAWER LATERAL)            */
+/* ========================================================================== */
+.vs-drawer-footer {
+    flex-shrink: 0;
+    background: var(--ngc-bg-input);
+    border-top: 1px solid var(--ngc-privacy-border);
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom)) 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vs-drawer-account-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.vs-drawer-user-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(35, 116, 225, 0.14);
+    color: var(--ngc-neon);
+    font-size: 0.85rem;
+}
+
+.vs-drawer-user-email {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ngc-text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.vs-drawer-logout-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    border: 1px solid rgba(228, 30, 63, 0.35);
+    background: rgba(228, 30, 63, 0.1);
+    color: var(--error-red);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.vs-drawer-logout-btn:hover {
+    background: rgba(228, 30, 63, 0.18);
+    border-color: var(--error-red);
+}
+
+.vs-drawer-logout-btn:active {
+    transform: scale(0.95);
+}
+
+.vs-drawer-footer-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.vs-drawer-foot-btn {
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-glass);
+    color: var(--ngc-text-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.vs-drawer-foot-btn i {
+    color: var(--ngc-neon);
+    font-size: 0.88rem;
+    flex-shrink: 0;
+}
+
+.vs-drawer-foot-btn:hover {
+    border-color: var(--ngc-neon);
+}
+
+.vs-drawer-foot-btn:active {
+    transform: scale(0.97);
+}
+
+/* Modal de confirmación de cierre de sesión (por encima del drawer en 10050) */
+.vs-logout-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    z-index: 10070;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.vs-logout-modal.oculto {
+    display: none !important;
+}
+
+.vs-logout-card {
+    width: 100%;
+    max-width: 360px;
+    background: var(--ngc-glass);
+    border: var(--ngc-border-glass);
+    border-radius: 14px;
+    padding: 22px 18px;
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="light"] .vs-logout-card {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+}
+
+.vs-logout-icon {
+    font-size: 2.1rem;
+    color: var(--error-red);
+    margin-bottom: 10px;
+    display: block;
+}
+
+.vs-logout-card h3 {
+    margin: 0 0 8px 0;
+    font-size: 1.1rem;
+    color: var(--ngc-text-main);
+}
+
+.vs-logout-card p {
+    margin: 0 0 18px 0;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--ngc-text-faded);
+}
+
+.vs-logout-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.vs-logout-actions button {
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.vs-logout-actions button:active {
+    transform: scale(0.97);
+}
+
+.vs-logout-actions button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.vs-logout-btn-cancel {
+    background: var(--ngc-btn-bg);
+    color: var(--ngc-text-main);
+}
+
+.vs-logout-btn-confirm {
+    background: var(--error-red);
+    color: #ffffff;
+}
+
