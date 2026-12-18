@@ -5004,14 +5004,24 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
 }
 
 /* ============================================================== */
-/* CROQUIS: BLOQUES DE EDICIÓN FIJOS Y SIN SALTOS EN MODO FOCO    */
+/* CROQUIS: BLOQUES DE EDICIÓN FIJOS Y COMPACTOS (COMBO PRO)      */
 /* ============================================================== */
+#croq-editor-contextual-slot #ui-barra-seleccion,
+#croq-editor-contextual-slot #ui-barra-tramo,
+#croq-editor-contextual-slot #ui-barra-abertura,
+#croq-editor-contextual-slot #ui-barra-standby {
+    height: 100%;
+    margin: 0 !important;
+    padding: 6px 7px !important;
+    box-sizing: border-box;
+}
+
 .croq-sel-bar-layout,
 .croq-tramo-bar-layout {
     display: flex;
     align-items: stretch;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -5025,7 +5035,8 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 4px;
+    gap: 3px;
+    line-height: 1.15;
 }
 
 .croq-ubicacion-badge,
@@ -5035,37 +5046,40 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-top: 2px;
+    margin-top: 1px;
+    padding: 2px 6px;
+    font-size: 0.7rem;
+    line-height: 1.15;
 }
 
 .croq-tramo-nota {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     color: var(--ngc-text-faded);
-    line-height: 1.25;
+    line-height: 1.2;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
 
-/* Grilla 3x2 para los 6 botones de punto/caja: cero desborde en móvil */
+/* Grilla 3x2 para los 6 botones de punto/caja/abertura */
 .croq-sel-actions-row {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+    gap: 3px;
     width: 100%;
 }
 
 .croq-sel-actions-row .corp-btn-small {
     width: 100%;
     min-width: 0;
-    height: 27px;
-    padding: 0 4px;
-    font-size: 0.72rem;
+    height: 25px;
+    padding: 0 3px;
+    font-size: 0.69rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -5079,21 +5093,21 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     box-shadow: 0 2px 8px rgba(245, 195, 59, 0.35);
 }
 
-/* Grilla 2x2 alineada para botones de tramo */
+/* Grilla 2x2 alineada para botones de tramo (fallback) */
 .croq-tramo-actions-col {
     display: grid;
     grid-template-columns: 1fr 34px;
     grid-template-rows: 1fr 1fr;
-    gap: 5px;
+    gap: 4px;
     width: 118px;
     flex-shrink: 0;
     align-self: center;
 }
 
 .croq-tramo-actions-col .corp-btn-small {
-    height: 32px;
+    height: 30px;
     padding: 0 6px;
-    font-size: 0.73rem;
+    font-size: 0.72rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -5116,15 +5130,16 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     padding: 0 !important;
 }
 
-/* Joystick direccional compacto y sin recortes */
+/* Joystick Combo Pro: D-pad al borde derecho + tirita vertical 10/5/1 */
 .croq-joystick-cluster {
     display: flex;
-    flex-direction: column;
+    flex-direction: row-reverse;
     align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-    width: 88px;
+    justify-content: flex-end;
+    gap: 3px;
+    width: auto;
     flex-shrink: 0;
+    align-self: center;
     transition: opacity 0.2s ease;
 }
 
@@ -5136,15 +5151,16 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
 .croq-joystick-pad {
     display: grid;
     grid-template-columns: repeat(3, 26px);
-    grid-template-rows: repeat(3, 25px);
+    grid-template-rows: repeat(3, 28px);
     gap: 2px;
     align-items: center;
     justify-items: center;
+    flex-shrink: 0;
 }
 
 .croq-joy-btn {
     width: 26px !important;
-    height: 25px !important;
+    height: 28px !important;
     padding: 0 !important;
     display: inline-flex !important;
     align-items: center;
@@ -5161,23 +5177,32 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
 
 .croq-joy-steps {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, 28px);
     gap: 2px;
-    width: 100%;
+    width: auto;
+    min-width: 24px;
+    flex-shrink: 0;
 }
 
 .croq-step-pill {
-    padding: 3px 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    padding: 0 3px;
     min-width: 0;
-    font-size: 0.61rem;
+    font-size: 0.58rem;
+    letter-spacing: -0.2px;
     border-radius: 4px;
     border: 1px solid var(--ngc-privacy-border);
     background: var(--ngc-bg-input);
     color: var(--ngc-text-faded);
     font-weight: 700;
     text-align: center;
+    white-space: nowrap;
     cursor: pointer;
-    line-height: 1.1;
+    line-height: 1;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -5212,12 +5237,13 @@ body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     position: sticky;
     bottom: 0;
     z-index: 30;
-    height: 138px !important;
-    min-height: 138px !important;
-    max-height: 138px !important;
-    margin-top: 8px;
+    height: 110px !important;
+    min-height: 110px !important;
+    max-height: 110px !important;
+    margin-top: 6px;
     background: var(--ngc-glass);
     border-radius: 8px;
+    overflow: hidden;
 }
 
 /* ============================================================== */
