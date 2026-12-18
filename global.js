@@ -571,10 +571,11 @@ function cerrarModalConfirmarNuevoGlobal() {
             `;
         }).join('');
 
-        panel.innerHTML = `
+                panel.innerHTML = `
             <div class="vs-drawer-header">
                 <div class="vs-drawer-brand">
-                    <i class="fa-solid fa-bolt"></i>
+                    <img src="../img/blanco1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-oscuro">
+                    <img src="../img/negro1024.png" alt="Villaser" class="vs-drawer-logo vs-drawer-logo-claro">
                     <span>Villaser</span>
                 </div>
                 <button type="button" id="vsDrawerClose" class="vs-drawer-close" aria-label="Cerrar menú">
