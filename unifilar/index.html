@@ -590,30 +590,41 @@
         </aside>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- DOCK FLOTANTE INFERIOR (THUMB ZONE - EVITA SCROLL EN MÓVIL)           -->
-    <!-- ===================================================================== -->
-    <div id="dockUnifilarFlotante" class="mat-floating-dock oculto gpu-accel">
-        <div class="mat-dock-inner">
-            <div class="mat-dock-last-strip">
-                <span class="mat-dock-last-text" id="dockUnifilarResumen">
-                    <i class="fa-solid fa-bolt corp-accent-color"></i> 0 circ. • 0 bocas • 0.00 kVA
-                </span>
-                <button type="button" class="mat-dock-last-btn" onclick="abrirModalCircuito(null)">
-                    <i class="fa-solid fa-plus"></i> Circuito
-                </button>
-            </div>
-            <div class="mat-dock-main-row">
-                <button type="button" class="mat-dock-btn-list" onclick="abrirDrawerUnifilar()">
-                    <i class="fa-solid fa-layer-group"></i>
-                    <span>Resumen y Salida (<span id="dockCantCircuitos">0</span>)</span>
-                </button>
-                <button type="button" class="mat-dock-btn-export" onclick="abrirVistaPrevia()">
-                    <i class="fa-solid fa-eye"></i> Plano A4
-                </button>
-            </div>
+<!-- ===================================================================== -->
+<!-- DOCK FLOTANTE INFERIOR (THUMB ZONE - EVITA SCROLL EN MÓVIL)           -->
+<!-- ===================================================================== -->
+<div id="dockUnifilarFlotante" class="mat-floating-dock oculto gpu-accel">
+    <div class="mat-dock-inner">
+        <div class="mat-dock-last-strip">
+            <span class="mat-dock-last-text" id="dockUnifilarResumen">
+                <i class="fa-solid fa-bolt corp-accent-color"></i> 0 circ. • 0 bocas • 0.00 kVA
+            </span>
+            <button type="button" class="mat-dock-last-btn" onclick="abrirModalCircuito(null)">
+                <i class="fa-solid fa-plus"></i> Circuito
+            </button>
+        </div>
+        <div class="mat-dock-main-row">
+            <button type="button" class="mat-dock-btn-lista" onclick="abrirDrawerUnifilar()">
+                <div style="display: flex; align-items: center; gap: 9px; min-width: 0;">
+                    <i class="fa-solid fa-layer-group" style="font-size: 1.05rem; flex-shrink: 0;"></i>
+                    <div style="display: flex; flex-direction: column; min-width: 0; line-height: 1.15;">
+                        <span style="font-size: 0.86rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            Resumen y Salida (<span id="dockCantCircuitos">0</span>)
+                        </span>
+                        <small style="font-size: 0.68rem; font-weight: 500; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            Auditoría, PDF y WhatsApp
+                        </small>
+                    </div>
+                </div>
+                <i class="fa-solid fa-chevron-right" style="font-size: 0.8rem; opacity: 0.85; flex-shrink: 0;"></i>
+            </button>
+            <button type="button" class="mat-dock-btn-export" onclick="abrirVistaPrevia()">
+                <i class="fa-solid fa-eye"></i> Vista A4
+            </button>
         </div>
     </div>
+</div>
+
 
     <!-- ===================================================================== -->
     <!-- CAJÓN FULLSCREEN DE RESUMEN, AUDITORÍA Y ACCIONES DE SALIDA           -->
