@@ -126,15 +126,17 @@ function filtrarAgendaGlobal() {
     }
     
     filtrados.forEach(c => {
+        const nombreVal = c.nombre || '';
         const telVal = c.telefono || c.tel || ''; 
         const dirVal = c.dir || c.direccion || '';
         const div = document.createElement('div'); 
         div.className = "modal-list-item";
-        div.innerHTML = `<div><h4>${c.nombre}</h4><small>${dirVal || 'Sin dirección'}</small></div>
-            <button class="corp-btn-small" onclick="seleccionarContacto('${c.nombre.replace(/'/g, "\\'")}', '${dirVal.replace(/'/g, "\\'")}', '${telVal.replace(/'/g, "\\'")}')">Usar</button>`;
+        div.innerHTML = `<div><h4>${nombreVal || 'Sin nombre'}</h4><small>${dirVal || 'Sin dirección'}</small></div>
+            <button class="corp-btn-small" onclick="seleccionarContacto('${nombreVal.replace(/'/g, "\\'")}', '${dirVal.replace(/'/g, "\\'")}', '${telVal.replace(/'/g, "\\'")}')">Usar</button>`;
         contenedor.appendChild(div);
     });
 }
+
 
 function cerrarModalBorradoresGlobal() {
     document.getElementById('modalBorradores').classList.add('oculto');
