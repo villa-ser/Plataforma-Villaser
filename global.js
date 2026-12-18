@@ -636,7 +636,8 @@ function cerrarModalConfirmarNuevoGlobal() {
                 </button>
             </div>
             <nav class="vs-drawer-list">
-                ${itemsHtml}
+                ${renderItem(inicioItem)}
+                ${gruposHtml}
             </nav>
         `;
 
