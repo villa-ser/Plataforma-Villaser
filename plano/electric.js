@@ -23,17 +23,51 @@ const CATALOGO_ELEM_IRAM = {
     CAJA_PASO:  { prefijo: 'CP', nombre: 'Caja de Paso / Derivación',   zDefault: 2.40, enPared: true,  circDefault: 'C1' }
 };
 
+const CATALOGO_TIPOS_CANO = {
+    CORRUGADO:         { nombre: 'Caño Corrugado PVC Ignífugo',          corto: 'Corrug. PVC',    grupo: 'PVC',         esCanal: false, esMetalico: false, largoComercial: 25, envase: 'rollo/s' },
+    CORRUGADO_PESADO:  { nombre: 'Caño Corrugado PVC Semipesado / Losa', corto: 'Corrug. Pes.',   grupo: 'PVC',         esCanal: false, esMetalico: false, largoComercial: 25, envase: 'rollo/s' },
+    PVC_RIGIDO:        { nombre: 'Caño PVC Rígido (Recto)',              corto: 'PVC Rígido',     grupo: 'PVC',         esCanal: false, esMetalico: false, largoComercial: 3,  envase: 'tira/s' },
+    CABLE_CANAL:       { nombre: 'Cable Canal PVC (Superficie)',         corto: 'Cable Canal',    grupo: 'PVC',         esCanal: true,  esMetalico: false, largoComercial: 2,  envase: 'tira/s' },
+    ACERO_LIVIANO:     { nombre: 'Caño Metálico - Acero Liviano',        corto: 'Acero Liv.',     grupo: 'METALICO',    esCanal: false, esMetalico: true,  largoComercial: 3,  envase: 'tira/s' },
+    ACERO_SEMIPESADO:  { nombre: 'Caño Metálico - Acero Semipesado',     corto: 'Acero Semi.',    grupo: 'METALICO',    esCanal: false, esMetalico: true,  largoComercial: 3,  envase: 'tira/s' },
+    ACERO_GALVANIZADO: { nombre: 'Caño Metálico - Acero Galvanizado',    corto: 'Acero Galv.',    grupo: 'METALICO',    esCanal: false, esMetalico: true,  largoComercial: 3,  envase: 'tira/s' },
+    FLEXIBLE_METALICO: { nombre: 'Caño Flexible Metálico',               corto: 'Flex. Metálico', grupo: 'METALICO',    esCanal: false, esMetalico: true,  largoComercial: 25, envase: 'rollo/s' },
+    PEAD_SUBTERRANEO:  { nombre: 'Caño PEAD / Tritubo Subterráneo',      corto: 'PEAD Subt.',     grupo: 'SUBTERRANEO', esCanal: false, esMetalico: false, largoComercial: 25, envase: 'rollo/s' }
+};
+
+const DIAMETROS_CANO_REDONDO = [
+    '5/8" (Ø 16mm)',
+    '3/4" (Ø 20mm)',
+    '7/8" (Ø 22mm)',
+    '1" (Ø 25mm)',
+    '1 1/4" (Ø 32mm)',
+    '1 1/2" (Ø 40mm)'
+];
+
+const MEDIDAS_CABLE_CANAL = [
+    '18×10 mm',
+    '20×10 mm',
+    '25×12 mm',
+    '40×16 mm',
+    '40×25 mm',
+    '60×40 mm'
+];
+
 const elecUI = {
     etapaActiva: 'ARQ', // 'ARQ' | 'ELEC'
     herramienta: null,  // 'ELEC_BOCA_TECHO' | 'ELEC_TOMA_10A' | ... | 'ELEC_TRAMO'
     circuitoActivo: 'C1',
-    recorridoActivo: 'TECHO', // 'TECHO' | 'PARED' | 'CONTRAPISO'
+    recorridoActivo: 'TECHO',      // 'TECHO' | 'PARED' | 'CONTRAPISO'
+    montajeParedActivo: 'EMBUTIDA', // 'EMBUTIDA' | 'SOBRE_INTERNA' | 'SOBRE_EXTERNA'
+    tipoCanoActivo: 'CORRUGADO',
     canoDiamActivo: '3/4" (Ø 20mm)',
     desperdicioPct: 10,
     capaVisible: true,
     origenTramoId: null,
     snapMuroActual: null,
     arrastrandoElemId: null,
+    arrastrandoArcoTramoId: null,
+    arrastrandoArcoMeta: null,
     proyectosPotenciaCache: []
 };
 
@@ -69,6 +103,13 @@ function inyectarCapasSvgElectricas() {
         gEl.setAttribute('id', 'layerElementosElectricos');
         if (handles) vp.insertBefore(gEl, handles);
         else vp.appendChild(gEl);
+    }
+
+    if (!document.getElementById('layerControlesElectricos')) {
+        const gCtrl = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        gCtrl.setAttribute('id', 'layerControlesElectricos');
+        if (handles) vp.insertBefore(gCtrl, handles);
+        else vp.appendChild(gCtrl);
     }
 }
 
@@ -353,6 +394,224 @@ function cambiarCircuitoActivo(circId) {
 
 function cambiarRecorridoActivo(via) {
     elecUI.recorridoActivo = via || 'TECHO';
+    const sel = document.getElementById('selRecorridoElectricoActivo');
+    if (sel && sel.value !== elecUI.recorridoActivo) {
+        sel.value = elecUI.recorridoActivo;
+    }
+    if (typeof actualizarInspectorDerecho === 'function') actualizarInspectorDerecho();
+}
+
+function obtenerTipoCanoTramo(tr) {
+    const t = tr?.tipoCano;
+    return (t && CATALOGO_TIPOS_CANO[t]) ? t : 'CORRUGADO';
+}
+
+function obtenerMontajeParedTramo(tr) {
+    const m = tr?.montajePared;
+    if (m === 'EMBUTIDA' || m === 'SOBRE_INTERNA' || m === 'SOBRE_EXTERNA') return m;
+    return obtenerTipoCanoTramo(tr) === 'CABLE_CANAL' ? 'SOBRE_INTERNA' : 'EMBUTIDA';
+}
+
+function obtenerListaMedidasParaTipo(tipoCano) {
+    return CATALOGO_TIPOS_CANO[tipoCano]?.esCanal ? MEDIDAS_CABLE_CANAL : DIAMETROS_CANO_REDONDO;
+}
+
+function obtenerDiamCanoTramo(tr) {
+    const tipo = obtenerTipoCanoTramo(tr);
+    const lista = obtenerListaMedidasParaTipo(tipo);
+    if (tr?.canoDiam && lista.includes(tr.canoDiam)) return tr.canoDiam;
+    if (!CATALOGO_TIPOS_CANO[tipo]?.esCanal && DIAMETROS_CANO_REDONDO.includes(elecUI.canoDiamActivo)) {
+        return elecUI.canoDiamActivo;
+    }
+    return CATALOGO_TIPOS_CANO[tipo]?.esCanal ? '20×10 mm' : '3/4" (Ø 20mm)';
+}
+
+function generarOpcionesTipoCanoHtml(valorActual) {
+    const grupos = [
+        { key: 'PVC', label: 'PVC / Canalización Plástica' },
+        { key: 'METALICO', label: 'Canalización Metálica' },
+        { key: 'SUBTERRANEO', label: 'Subterránea / Bajo Tierra' }
+    ];
+    return grupos.map(g => {
+        const opts = Object.entries(CATALOGO_TIPOS_CANO)
+            .filter(([, meta]) => meta.grupo === g.key)
+            .map(([id, meta]) =>
+                `<option value="${escapeXmlPlano(id)}" ${id === valorActual ? 'selected' : ''}>${escapeXmlPlano(meta.nombre)}</option>`
+            ).join('');
+        return `<optgroup label="${escapeXmlPlano(g.label)}">${opts}</optgroup>`;
+    }).join('');
+}
+
+function generarOpcionesDiametroHtml(tipoCano, valorActual) {
+    const lista = obtenerListaMedidasParaTipo(tipoCano);
+    return lista.map(opt =>
+        `<option value="${escapeXmlPlano(opt)}" ${opt === valorActual ? 'selected' : ''}>${escapeXmlPlano(opt)}</option>`
+    ).join('');
+}
+
+function editarConfigDefectoElectrica(prop, val) {
+    if (prop === 'recorrido') {
+        cambiarRecorridoActivo(val);
+        return;
+    }
+    if (prop === 'montajePared') {
+        elecUI.montajeParedActivo = val;
+    } else if (prop === 'tipoCano') {
+        elecUI.tipoCanoActivo = val;
+        const meta = CATALOGO_TIPOS_CANO[val];
+        const lista = obtenerListaMedidasParaTipo(val);
+        if (!lista.includes(elecUI.canoDiamActivo)) {
+            elecUI.canoDiamActivo = meta?.esCanal ? '20×10 mm' : '3/4" (Ø 20mm)';
+        }
+        if (meta?.esCanal && elecUI.montajeParedActivo === 'EMBUTIDA') {
+            elecUI.montajeParedActivo = 'SOBRE_INTERNA';
+        }
+    } else if (prop === 'canoDiam') {
+        elecUI.canoDiamActivo = val;
+    }
+    if (typeof actualizarInspectorDerecho === 'function') actualizarInspectorDerecho();
+}
+
+function obtenerInfoCarasMuro(m) {
+    const dx = m.x2 - m.x1;
+    const dy = m.y2 - m.y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const nx = -uy;
+    const ny = ux;
+    const halfEsp = (m.espesor || 0.15) / 2;
+    const mx = (m.x1 + m.x2) / 2;
+    const my = (m.y1 + m.y2) / 2;
+    const probe = halfEsp + 0.35;
+
+    const ambPos = detectarAmbienteEnPunto(mx + nx * probe, my + ny * probe);
+    const ambNeg = detectarAmbienteEnPunto(mx - nx * probe, my - ny * probe);
+
+    const esIntPos = Boolean(ambPos && ambPos.zona !== 'EXTERIOR');
+    const esIntNeg = Boolean(ambNeg && ambNeg.zona !== 'EXTERIOR');
+
+    let ladoInterno = 1;
+    let esMuroPerimetral = false;
+
+    if (esIntPos && !esIntNeg) {
+        ladoInterno = 1;
+        esMuroPerimetral = true;
+    } else if (!esIntPos && esIntNeg) {
+        ladoInterno = -1;
+        esMuroPerimetral = true;
+    } else if (esIntPos && esIntNeg) {
+        ladoInterno = 1;
+        esMuroPerimetral = false;
+    } else {
+        const ambInt = (estadoPlano.ambientes || []).filter(a => a.zona !== 'EXTERIOR');
+        if (ambInt.length > 0) {
+            const cxV = ambInt.reduce((s, a) => s + a.x + a.ancho / 2, 0) / ambInt.length;
+            const cyV = ambInt.reduce((s, a) => s + a.y + a.largo / 2, 0) / ambInt.length;
+            const prod = (cxV - mx) * nx + (cyV - my) * ny;
+            ladoInterno = prod >= 0 ? 1 : -1;
+        }
+    }
+
+    return {
+        ux, uy, nx, ny, halfEsp, len,
+        ladoInterno,
+        ladoExterno: ladoInterno * -1,
+        esMuroPerimetral,
+        ambPos,
+        ambNeg
+    };
+}
+
+function obtenerAmbReferenciaTramo(elA, mA, infoA) {
+    if (!mA || !infoA) return null;
+    if (infoA.esMuroPerimetral) {
+        return infoA.ladoInterno === 1 ? infoA.ambPos : infoA.ambNeg;
+    }
+    if (elA?.lado === 1 && infoA.ambPos) return infoA.ambPos;
+    if (elA?.lado === -1 && infoA.ambNeg) return infoA.ambNeg;
+    return infoA.ambPos || infoA.ambNeg || null;
+}
+
+function resolverLadoMuroParaTramo(info, montaje, ambRef = null) {
+    if (!info) return 1;
+    if (info.esMuroPerimetral) {
+        return montaje === 'SOBRE_EXTERNA' ? info.ladoExterno : info.ladoInterno;
+    }
+    if (ambRef) {
+        if (info.ambPos?.id === ambRef.id) return montaje === 'SOBRE_EXTERNA' ? -1 : 1;
+        if (info.ambNeg?.id === ambRef.id) return montaje === 'SOBRE_EXTERNA' ? 1 : -1;
+    }
+    return montaje === 'SOBRE_EXTERNA' ? info.ladoExterno : info.ladoInterno;
+}
+
+function obtenerEtiquetasCarasPared(elA, elB) {
+    const mA = elA?.muroId ? (estadoPlano.muros || []).find(w => w.id === elA.muroId) : null;
+    if (!mA) {
+        return {
+            interna: 'Sobre pared — Cara Interna (al lado del muro)',
+            externa: 'Sobre pared — Cara Externa (al lado del muro)'
+        };
+    }
+    const infoA = obtenerInfoCarasMuro(mA);
+    if (infoA.esMuroPerimetral) {
+        const ambInt = infoA.ladoInterno === 1 ? infoA.ambPos : infoA.ambNeg;
+        const ambExt = infoA.ladoExterno === 1 ? infoA.ambPos : infoA.ambNeg;
+        return {
+            interna: `Sobre pared — Cara Interna${ambInt ? ' (' + ambInt.nombre + ')' : ''}`,
+            externa: `Sobre pared — Cara Externa${ambExt ? ' (' + ambExt.nombre + ')' : ' (Exterior)'}`
+        };
+    }
+    const ambRef = obtenerAmbReferenciaTramo(elA, mA, infoA);
+    const ladoInt = resolverLadoMuroParaTramo(infoA, 'SOBRE_INTERNA', ambRef);
+    const ambLadoInt = ladoInt === 1 ? infoA.ambPos : infoA.ambNeg;
+    const ambLadoExt = ladoInt === 1 ? infoA.ambNeg : infoA.ambPos;
+    return {
+        interna: `Sobre pared — Cara Interna${ambLadoInt ? ' (Lado ' + ambLadoInt.nombre + ')' : ''}`,
+        externa: `Sobre pared — Cara Externa${ambLadoExt ? ' (Lado ' + ambLadoExt.nombre + ')' : ''}`
+    };
+}
+
+function calcularBaseCurvaTramo(elA, elB, recorrido, curveIndex = 0) {
+    const invertir = String(elA.id) > String(elB.id);
+    const pBase1 = invertir ? elB : elA;
+    const pBase2 = invertir ? elA : elB;
+    const dx = pBase2.x - pBase1.x;
+    const dy = pBase2.y - pBase1.y;
+    const lenBase = Math.hypot(dx, dy) || 1;
+    const nx = -dy / lenBase;
+    const ny = dx / lenBase;
+    const mx = (elA.x + elB.x) / 2;
+    const my = (elA.y + elB.y) / 2;
+    const signo = recorrido === 'CONTRAPISO' ? -1 : 1;
+    const dAuto = 0.5 * lenBase * signo * (0.14 + curveIndex * 0.11);
+    return { mx, my, nx, ny, lenBase, dAuto };
+}
+
+function calcularOffsetParedSeg(seg) {
+    if (seg.montaje === 'EMBUTIDA') {
+        const maxOff = Math.max(0.008, seg.halfEsp - 0.02);
+        const step = Math.min(0.026, maxOff / 1.4);
+        const signedLane = seg.lane === 0
+            ? 0
+            : (seg.lane % 2 === 1 ? 1 : -1) * Math.ceil(seg.lane / 2) * step;
+        return Math.max(-maxOff, Math.min(maxOff, signedLane));
+    }
+    const sepBase = 0.065;
+    const stepExt = 0.048;
+    return seg.ladoResuelto * (seg.halfEsp + sepBase + seg.lane * stepExt);
+}
+
+function limpiarPtsConsecutivos(pts) {
+    const out = [];
+    pts.forEach(p => {
+        if (!p || isNaN(p.x) || isNaN(p.y)) return;
+        const prev = out[out.length - 1];
+        if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) > 0.004) {
+            out.push({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)) });
+        }
+    });
+    return out;
 }
 
 function actualizarSelectCircuitosUI() {
@@ -526,8 +785,32 @@ function inicializarEventosLienzoElectrico() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // 1. MODO SELECCIONAR: arrastrar cajas eléctricas (cede etiquetas a script.js)
+        // 1. MODO SELECCIONAR: arrastrar tirador de arco, cajas eléctricas o seleccionar tramos
         if (h === 'SELECCIONAR') {
+            const arcHandle = e.target.closest('[data-elec-arc-handle]');
+            if (arcHandle) {
+                const trId = arcHandle.getAttribute('data-elec-arc-handle');
+                const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === trId);
+                if (tr && tr.recorrido !== 'PARED') {
+                    const elA = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.origenId);
+                    const elB = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.destinoId);
+                    if (elA && elB) {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, 0);
+                        guardarSnapshotUndo();
+                        elecUI.arrastrandoArcoTramoId = tr.id;
+                        elecUI.arrastrandoArcoMeta = {
+                            ...base,
+                            prevCurvaOffset: (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset)) ? tr.curvaOffset : null
+                        };
+                        cadUI.seleccion = { tipo: 'TRAMO_ELEC', id: tr.id };
+                        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+                        return;
+                    }
+                }
+            }
+
             if (e.target.closest('[data-cad-label-tipo]')) return;
 
             const targetEl = e.target.closest('[data-cad-tipo]');
@@ -644,11 +927,25 @@ function inicializarEventosLienzoElectrico() {
     }, true);
 
     window.addEventListener('mousemove', (e) => {
-       if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
+        if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
         const rect = wrap.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
         const mundoRaw = pantallaAMundo(sx, sy);
+
+        if (elecUI.arrastrandoArcoTramoId && elecUI.arrastrandoArcoMeta) {
+            const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoArcoTramoId);
+            if (tr) {
+                const { mx, my, nx, ny } = elecUI.arrastrandoArcoMeta;
+                const rawD = (mundoRaw.x - mx) * nx + (mundoRaw.y - my) * ny;
+                const paso = e.shiftKey ? 0.01 : 0.05;
+                const dSnap = Math.round(rawD / paso) * paso;
+                const dClamped = Math.max(-6, Math.min(6, dSnap));
+                tr.curvaOffset = Number(dClamped.toFixed(2));
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            }
+            return;
+        }
 
         if (elecUI.arrastrandoElemId) {
             const el = estadoPlano.elementosElectricos.find(x => x.id === elecUI.arrastrandoElemId);
@@ -696,6 +993,12 @@ function inicializarEventosLienzoElectrico() {
     });
 
     window.addEventListener('mouseup', () => {
+        if (elecUI.arrastrandoArcoTramoId) {
+            elecUI.arrastrandoArcoTramoId = null;
+            elecUI.arrastrandoArcoMeta = null;
+            guardarEstadoLocalPlano();
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+        }
         if (elecUI.arrastrandoElemId) {
             elecUI.arrastrandoElemId = null;
             marcarComputoDesactualizado();
@@ -705,8 +1008,20 @@ function inicializarEventosLienzoElectrico() {
     });
 
     window.addEventListener('keydown', (e) => {
-       if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
+        if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === 'Escape' && elecUI.arrastrandoArcoTramoId) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoArcoTramoId);
+            if (tr && elecUI.arrastrandoArcoMeta) {
+                tr.curvaOffset = elecUI.arrastrandoArcoMeta.prevCurvaOffset;
+            }
+            elecUI.arrastrandoArcoTramoId = null;
+            elecUI.arrastrandoArcoMeta = null;
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            return;
+        }
         if (e.key === 'Escape' && elecUI.etapaActiva === 'ELEC') {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -735,6 +1050,20 @@ function crearTramoElectrico(origenId, destinoId) {
         recorrido = 'TECHO';
     }
 
+    const tipoCano = (elecUI.tipoCanoActivo && CATALOGO_TIPOS_CANO[elecUI.tipoCanoActivo])
+        ? elecUI.tipoCanoActivo
+        : 'CORRUGADO';
+
+    const listaMed = obtenerListaMedidasParaTipo(tipoCano);
+    const canoDiam = listaMed.includes(elecUI.canoDiamActivo)
+        ? elecUI.canoDiamActivo
+        : (CATALOGO_TIPOS_CANO[tipoCano]?.esCanal ? '20×10 mm' : '3/4" (Ø 20mm)');
+
+    let montajePared = elecUI.montajeParedActivo || 'EMBUTIDA';
+    if (CATALOGO_TIPOS_CANO[tipoCano]?.esCanal && montajePared === 'EMBUTIDA') {
+        montajePared = 'SOBRE_INTERNA';
+    }
+
     const obstruido = recorrido === 'PARED' ? verificarObstruccionAbertura(elA, elB) : false;
 
     guardarSnapshotUndo();
@@ -744,6 +1073,10 @@ function crearTramoElectrico(origenId, destinoId) {
         destinoId,
         circuitoId: elA.circuitoId || elecUI.circuitoActivo || 'C1',
         recorrido,
+        montajePared,
+        tipoCano,
+        canoDiam,
+        curvaOffset: null, // null = automático; número = flecha del arco en metros
         obstruido,
         labelOffsetX: 0,
         labelOffsetY: 0
@@ -816,7 +1149,6 @@ function calcularLongitudTramo25D(tr) {
 // 5. RENDERIZADO SVG DE CAÑERÍAS (CARRILES PARALELOS) Y SÍMBOLOS IRAM
 // ==========================================================================
 function calcularGeometriaVisualTramos() {
-    const PASO_CARRIL_PARED = 0.045;
     const tramos = estadoPlano.tramosElectricos || [];
     const elems = estadoPlano.elementosElectricos || [];
     const resultado = {};
@@ -830,57 +1162,100 @@ function calcularGeometriaVisualTramos() {
         if (!elA || !elB) return;
 
         if (tr.recorrido === 'PARED') {
-            const ptsBase = obtenerRutaPared2D(elA, elB);
-            const segsTramo = [];
+            const montaje = obtenerMontajeParedTramo(tr);
+            const mA = elA.muroId ? (estadoPlano.muros || []).find(w => w.id === elA.muroId) : null;
+            const mB = elB.muroId ? (estadoPlano.muros || []).find(w => w.id === elB.muroId) : null;
 
-            for (let i = 0; i < ptsBase.length - 1; i++) {
-                const p1 = ptsBase[i];
-                const p2 = ptsBase[i + 1];
-                const dx = p2.x - p1.x;
-                const dy = p2.y - p1.y;
-                const len = Math.hypot(dx, dy);
-                if (len < 0.01) continue;
-
-                const ux = dx / len;
-                const uy = dy / len;
-                const mx = (p1.x + p2.x) / 2;
-                const my = (p1.y + p2.y) / 2;
-
-                let nx = -uy;
-                let ny = ux;
-                const snapM = buscarSnapMuroDobleCara(mx, my);
-                if (snapM) {
-                    const rad = ((snapM.rotacion + 90) * Math.PI) / 180;
-                    nx = Math.cos(rad);
-                    ny = Math.sin(rad);
-                } else {
-                    const refEl = (i === 0 && elA.muroId) ? elA : (elB.muroId ? elB : elA);
-                    if (refEl && refEl.muroId) {
-                        const rad = (((refEl.rotacion || 0) + 90) * Math.PI) / 180;
-                        nx = Math.cos(rad);
-                        ny = Math.sin(rad);
-                    }
-                }
+            // Caso 1: Ambas cajas sobre el mismo muro
+            if (mA && mB && mA.id === mB.id) {
+                const info = obtenerInfoCarasMuro(mA);
+                const ambRef = obtenerAmbReferenciaTramo(elA, mA, info);
+                const ladoResuelto = resolverLadoMuroParaTramo(info, montaje, ambRef);
+                const dA = elA.distSobreMuro ?? ((elA.x - mA.x1) * info.ux + (elA.y - mA.y1) * info.uy);
+                const dB = elB.distSobreMuro ?? ((elB.x - mA.x1) * info.ux + (elB.y - mA.y1) * info.uy);
+                const cA = { x: mA.x1 + info.ux * dA, y: mA.y1 + info.uy * dA };
+                const cB = { x: mA.x1 + info.ux * dB, y: mA.y1 + info.uy * dB };
 
                 const segObj = {
                     tramoId: tr.id,
-                    segIdx: i,
-                    x1: p1.x,
-                    y1: p1.y,
-                    x2: p2.x,
-                    y2: p2.y,
-                    ux,
-                    uy,
-                    nx,
-                    ny,
-                    len,
+                    muroId: mA.id,
+                    montaje,
+                    minD: Math.min(dA, dB),
+                    maxD: Math.max(dA, dB),
+                    cA, cB,
+                    ux: info.ux, uy: info.uy,
+                    nx: info.nx, ny: info.ny,
+                    halfEsp: info.halfEsp,
+                    ladoResuelto,
                     lane: 0
                 };
-                segsTramo.push(segObj);
                 segmentosPared.push(segObj);
+                resultado[tr.id] = { tipo: 'PARED_MISMO_MURO', montaje, elA, elB, segsTramo: [segObj] };
+                return;
             }
 
-            resultado[tr.id] = { tipo: 'PARED', elA, elB, ptsBase, segsTramo };
+            // Caso 2: Cajas sobre dos muros distintos (esquina real en L o muros paralelos)
+            if (mA && mB && mA.id !== mB.id) {
+                const infoA = obtenerInfoCarasMuro(mA);
+                const infoB = obtenerInfoCarasMuro(mB);
+                const ambRef = obtenerAmbReferenciaTramo(elA, mA, infoA);
+                const ladoResA = resolverLadoMuroParaTramo(infoA, montaje, ambRef);
+                const ladoResB = resolverLadoMuroParaTramo(infoB, montaje, ambRef);
+
+                const dA = elA.distSobreMuro ?? ((elA.x - mA.x1) * infoA.ux + (elA.y - mA.y1) * infoA.uy);
+                const dB = elB.distSobreMuro ?? ((elB.x - mB.x1) * infoB.ux + (elB.y - mB.y1) * infoB.uy);
+                const cA = { x: mA.x1 + infoA.ux * dA, y: mA.y1 + infoA.uy * dA };
+                const cB = { x: mB.x1 + infoB.ux * dB, y: mB.y1 + infoB.uy * dB };
+
+                const denom = infoA.ux * infoB.uy - infoA.uy * infoB.ux;
+                let cCorner = null;
+                if (Math.abs(denom) > 0.1) {
+                    const t = ((cB.x - cA.x) * infoB.uy - (cB.y - cA.y) * infoB.ux) / denom;
+                    const cand = { x: cA.x + t * infoA.ux, y: cA.y + t * infoA.uy };
+                    if (Math.hypot(cand.x - cA.x, cand.y - cA.y) < 30 && Math.hypot(cand.x - cB.x, cand.y - cB.y) < 30) {
+                        cCorner = cand;
+                    }
+                }
+
+                const dCornerA = cCorner ? ((cCorner.x - mA.x1) * infoA.ux + (cCorner.y - mA.y1) * infoA.uy) : dA;
+                const dCornerB = cCorner ? ((cCorner.x - mB.x1) * infoB.ux + (cCorner.y - mB.y1) * infoB.uy) : dB;
+
+                const segA = {
+                    tramoId: tr.id,
+                    muroId: mA.id,
+                    montaje,
+                    minD: Math.min(dA, dCornerA),
+                    maxD: Math.max(dA, dCornerA),
+                    cA,
+                    ux: infoA.ux, uy: infoA.uy,
+                    nx: infoA.nx, ny: infoA.ny,
+                    halfEsp: infoA.halfEsp,
+                    ladoResuelto: ladoResA,
+                    lane: 0
+                };
+                const segB = {
+                    tramoId: tr.id,
+                    muroId: mB.id,
+                    montaje,
+                    minD: Math.min(dB, dCornerB),
+                    maxD: Math.max(dB, dCornerB),
+                    cB,
+                    ux: infoB.ux, uy: infoB.uy,
+                    nx: infoB.nx, ny: infoB.ny,
+                    halfEsp: infoB.halfEsp,
+                    ladoResuelto: ladoResB,
+                    lane: 0
+                };
+                segmentosPared.push(segA, segB);
+                resultado[tr.id] = {
+                    tipo: cCorner ? 'PARED_ESQUINA' : 'PARED_PARALELOS',
+                    montaje, elA, elB, segsTramo: [segA, segB]
+                };
+                return;
+            }
+
+            // Respaldo si alguno de los extremos no está anclado a muro
+            resultado[tr.id] = { tipo: 'PARED_FALLBACK', montaje, elA, elB, ptsFinal: obtenerRutaPared2D(elA, elB), maxLane: 0 };
         } else {
             const parOrdenado = [elA.id, elB.id].sort().join('__');
             const claveGrupo = `${tr.recorrido}__${parOrdenado}`;
@@ -891,85 +1266,74 @@ function calcularGeometriaVisualTramos() {
         }
     });
 
+    // Asignación de carriles paralelos separados por muro y tipo de montaje
     for (let i = 0; i < segmentosPared.length; i++) {
         const sA = segmentosPared[i];
-        const carrilesOcupados = new Set();
+        const ocupados = new Set();
 
         for (let j = 0; j < i; j++) {
             const sB = segmentosPared[j];
-            const cross = Math.abs(sA.ux * sB.uy - sA.uy * sB.ux);
-            if (cross > 0.05) continue;
-
-            const distPerp = Math.abs((sB.x1 - sA.x1) * (-sA.uy) + (sB.y1 - sA.y1) * sA.ux);
-            if (distPerp > 0.03) continue;
-
-            const a1 = sA.x1 * sA.ux + sA.y1 * sA.uy;
-            const a2 = sA.x2 * sA.ux + sA.y2 * sA.uy;
-            const b1 = sB.x1 * sA.ux + sB.y1 * sA.uy;
-            const b2 = sB.x2 * sA.ux + sB.y2 * sA.uy;
-
-            const minA = Math.min(a1, a2), maxA = Math.max(a1, a2);
-            const minB = Math.min(b1, b2), maxB = Math.max(b1, b2);
-
-            if (Math.min(maxA, maxB) - Math.max(minA, minB) > 0.05) {
-                carrilesOcupados.add(sB.lane);
+            if (sA.muroId !== sB.muroId || sA.montaje !== sB.montaje) continue;
+            if (sA.montaje !== 'EMBUTIDA' && sA.ladoResuelto !== sB.ladoResuelto) continue;
+            if (Math.min(sA.maxD, sB.maxD) - Math.max(sA.minD, sB.minD) > 0.05) {
+                ocupados.add(sB.lane);
             }
         }
 
         let lane = 0;
-        while (carrilesOcupados.has(lane)) lane++;
+        while (ocupados.has(lane)) lane++;
         sA.lane = lane;
     }
 
+    // Construcción final de vértices para cada cañería en pared
     Object.values(resultado).forEach(info => {
-        if (info.tipo !== 'PARED') return;
-        const { elA, elB, segsTramo } = info;
-
-        if (segsTramo.length === 0) {
-            info.ptsFinal = [{ x: elA.x, y: elA.y }, { x: elB.x, y: elB.y }];
-            info.maxLane = 0;
-            return;
-        }
-
-        if (segsTramo.length === 1) {
+        if (info.tipo === 'PARED_MISMO_MURO') {
+            const { elA, elB, segsTramo } = info;
             const s0 = segsTramo[0];
-            const d0 = s0.lane * PASO_CARRIL_PARED;
+            const off0 = calcularOffsetParedSeg(s0);
+            const p1 = { x: s0.cA.x + s0.nx * off0, y: s0.cA.y + s0.ny * off0 };
+            const p2 = { x: s0.cB.x + s0.nx * off0, y: s0.cB.y + s0.ny * off0 };
+            info.ptsFinal = limpiarPtsConsecutivos([{ x: elA.x, y: elA.y }, p1, p2, { x: elB.x, y: elB.y }]);
             info.maxLane = s0.lane;
-            if (d0 === 0) {
-                info.ptsFinal = [{ x: s0.x1, y: s0.y1 }, { x: s0.x2, y: s0.y2 }];
-            } else {
-                info.ptsFinal = [
-                    { x: s0.x1, y: s0.y1 },
-                    { x: s0.x1 + s0.nx * d0, y: s0.y1 + s0.ny * d0 },
-                    { x: s0.x2 + s0.nx * d0, y: s0.y2 + s0.ny * d0 },
-                    { x: s0.x2, y: s0.y2 }
-                ];
-            }
             return;
         }
 
-        const s0 = segsTramo[0];
-        const s1 = segsTramo[1];
-        const d0 = s0.lane * PASO_CARRIL_PARED;
-        const d1 = s1.lane * PASO_CARRIL_PARED;
-        info.maxLane = Math.max(s0.lane, s1.lane);
+        if (info.tipo === 'PARED_ESQUINA') {
+            const { elA, elB, segsTramo } = info;
+            const sA = segsTramo[0];
+            const sB = segsTramo[1];
+            const offA = calcularOffsetParedSeg(sA);
+            const offB = calcularOffsetParedSeg(sB);
 
-        const pts = [{ x: s0.x1, y: s0.y1 }];
-        if (d0 > 0) {
-            pts.push({ x: s0.x1 + s0.nx * d0, y: s0.y1 + s0.ny * d0 });
+            const pA0 = { x: sA.cA.x + sA.nx * offA, y: sA.cA.y + sA.ny * offA };
+            const pB0 = { x: sB.cB.x + sB.nx * offB, y: sB.cB.y + sB.ny * offB };
+            const denom = sA.ux * sB.uy - sA.uy * sB.ux;
+            const t = Math.abs(denom) > 0.05
+                ? ((pB0.x - pA0.x) * sB.uy - (pB0.y - pA0.y) * sB.ux) / denom
+                : 0;
+            const cornerOff = { x: pA0.x + t * sA.ux, y: pA0.y + t * sA.uy };
+
+            info.ptsFinal = limpiarPtsConsecutivos([{ x: elA.x, y: elA.y }, pA0, cornerOff, pB0, { x: elB.x, y: elB.y }]);
+            info.maxLane = Math.max(sA.lane, sB.lane);
+            return;
         }
 
-        const esS0Horiz = Math.abs(s0.ux) > Math.abs(s0.uy);
-        const cornerX = esS0Horiz ? (s1.x1 + s1.nx * d1) : (s0.x1 + s0.nx * d0);
-        const cornerY = esS0Horiz ? (s0.y1 + s0.ny * d0) : (s1.y1 + s1.ny * d1);
-        pts.push({ x: cornerX, y: cornerY });
+        if (info.tipo === 'PARED_PARALELOS') {
+            const { elA, elB, segsTramo } = info;
+            const sA = segsTramo[0];
+            const sB = segsTramo[1];
+            const offA = calcularOffsetParedSeg(sA);
+            const offB = calcularOffsetParedSeg(sB);
+            const pA0 = { x: sA.cA.x + sA.nx * offA, y: sA.cA.y + sA.ny * offA };
+            const pB0 = { x: sB.cB.x + sB.nx * offB, y: sB.cB.y + sB.ny * offB };
 
-        if (d1 > 0) {
-            pts.push({ x: s1.x2 + s1.nx * d1, y: s1.y2 + s1.ny * d1 });
+            const esHoriz = Math.abs(sA.ux) > Math.abs(sA.uy);
+            const mid1 = esHoriz ? { x: (pA0.x + pB0.x) / 2, y: pA0.y } : { x: pA0.x, y: (pA0.y + pB0.y) / 2 };
+            const mid2 = esHoriz ? { x: (pA0.x + pB0.x) / 2, y: pB0.y } : { x: pB0.x, y: (pA0.y + pB0.y) / 2 };
+
+            info.ptsFinal = limpiarPtsConsecutivos([{ x: elA.x, y: elA.y }, pA0, mid1, mid2, pB0, { x: elB.x, y: elB.y }]);
+            info.maxLane = Math.max(sA.lane, sB.lane);
         }
-        pts.push({ x: s1.x2, y: s1.y2 });
-
-        info.ptsFinal = pts;
     });
 
     Object.values(gruposCurvas).forEach(listaIds => {
@@ -984,6 +1348,7 @@ function calcularGeometriaVisualTramos() {
 function renderizarCapaElectrica() {
     const gTramos = document.getElementById('layerTramosElectricos');
     const gElems = document.getElementById('layerElementosElectricos');
+    const gCtrl = document.getElementById('layerControlesElectricos');
     if (!gTramos || !gElems) return;
 
     actualizarBadgeBotonComputo();
@@ -991,11 +1356,14 @@ function renderizarCapaElectrica() {
     if (cadUI.capas && cadUI.capas.electricidad === false) {
         gTramos.innerHTML = '';
         gElems.innerHTML = '';
+        if (gCtrl) gCtrl.innerHTML = '';
         return;
     }
 
     sincronizarElementosConMuros();
+    const claro = document.documentElement.getAttribute('data-theme') === 'light';
     const geomTramos = calcularGeometriaVisualTramos();
+    let htmlControles = '';
 
     gTramos.innerHTML = (estadoPlano.tramosElectricos || []).map(tr => {
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
@@ -1006,10 +1374,14 @@ function renderizarCapaElectrica() {
         const circ = (estadoPlano.circuitos || []).find(c => c.id === tr.circuitoId) || { color: '#2563eb' };
         const color = tr.obstruido ? '#ef4444' : (sel ? '#f59e0b' : circ.color);
         const geom = geomTramos[tr.id];
+        const tipoCano = obtenerTipoCanoTramo(tr);
+        const metaCano = CATALOGO_TIPOS_CANO[tipoCano] || CATALOGO_TIPOS_CANO.CORRUGADO;
+        const montajePared = obtenerMontajeParedTramo(tr);
 
         let dPath = '';
         let lx = (elA.x + elB.x) / 2;
         let ly = (elA.y + elB.y) / 2;
+        let sufijoVia = '';
 
         if (tr.recorrido === 'PARED') {
             const pts = geom?.ptsFinal || obtenerRutaPared2D(elA, elB);
@@ -1021,7 +1393,9 @@ function renderizarCapaElectrica() {
                 const segDx = pts[i].x - pts[i - 1].x;
                 const segDy = pts[i].y - pts[i - 1].y;
                 const segLen = Math.hypot(segDx, segDy);
-                if (segLen > maxSegLen) {
+                // Evitar ubicar la etiqueta sobre las acometidas cortas hacia la pared
+                const esStubCorto = segLen <= 0.16 && maxSegLen > 0.16;
+                if (!esStubCorto && segLen > maxSegLen) {
                     maxSegLen = segLen;
                     bestUx = segDx / (segLen || 1);
                     bestUy = segDy / (segLen || 1);
@@ -1037,47 +1411,111 @@ function renderizarCapaElectrica() {
                 lx += bestUx * despLong;
                 ly += bestUy * despLong;
             }
+
+            if (montajePared === 'EMBUTIDA') sufijoVia = 'Emb';
+            else if (montajePared === 'SOBRE_INTERNA') sufijoVia = 'Int';
+            else sufijoVia = 'Ext';
+            if (metaCano.esCanal) sufijoVia += '·CC';
         } else {
-            const invertir = String(elA.id) > String(elB.id);
-            const pBase1 = invertir ? elB : elA;
-            const pBase2 = invertir ? elA : elB;
-            const dx = pBase2.x - pBase1.x;
-            const dy = pBase2.y - pBase1.y;
-            const mx = (elA.x + elB.x) / 2;
-            const my = (elA.y + elB.y) / 2;
+            const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
+            const dArco = (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset))
+                ? tr.curvaOffset
+                : base.dAuto;
 
-            const k = geom?.curveIndex || 0;
-            const signo = tr.recorrido === 'CONTRAPISO' ? -1 : 1;
-            const factorCurva = signo * (0.14 + k * 0.11);
-            const cx = mx - dy * factorCurva;
-            const cy = my + dx * factorCurva;
-            dPath = `M ${elA.x} ${elA.y} Q ${cx.toFixed(3)} ${cy.toFixed(3)} ${elB.x} ${elB.y}`;
+            const cx = base.mx + base.nx * (dArco * 2);
+            const cy = base.my + base.ny * (dArco * 2);
+            dPath = `M ${elA.x.toFixed(3)} ${elA.y.toFixed(3)} Q ${cx.toFixed(3)} ${cy.toFixed(3)} ${elB.x.toFixed(3)} ${elB.y.toFixed(3)}`;
 
-            lx = 0.25 * elA.x + 0.5 * cx + 0.25 * elB.x;
-            ly = 0.25 * elA.y + 0.5 * cy + 0.25 * elB.y;
+            // Punto medio exacto sobre el arco (siempre coincide con mx + nx * dArco)
+            const ax = base.mx + base.nx * dArco;
+            const ay = base.my + base.ny * dArco;
+            lx = ax;
+            ly = ay;
+
+            sufijoVia = tr.recorrido === 'CONTRAPISO' ? 'Piso' : 'Techo';
+            if (metaCano.esCanal) sufijoVia += '·CC';
+            else if (metaCano.esMetalico) sufijoVia += '·Met';
+
+            // Tirador interactivo para mover el arco sin soltar los extremos
+            if (sel && !cadUI.soloLectura && cadUI.herramienta === 'SELECCIONAR') {
+                const zoom = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
+                const rHandle = 0.115 / zoom;
+                const swHandle = 0.025 / zoom;
+                const dragging = elecUI.arrastrandoArcoTramoId === tr.id;
+                const txtFlecha = Math.abs(dArco) < 0.02 ? 'Recto' : `Arco ${dArco > 0 ? '+' : ''}${dArco.toFixed(2)} m`;
+                htmlControles += `
+                    <g>
+                        <line x1="${base.mx.toFixed(3)}" y1="${base.my.toFixed(3)}" x2="${ax.toFixed(3)}" y2="${ay.toFixed(3)}"
+                              stroke="#f59e0b" stroke-width="${0.015 / zoom}" stroke-opacity="0.55" pointer-events="none"/>
+                        <circle data-elec-arc-handle="${tr.id}" cx="${ax.toFixed(3)}" cy="${ay.toFixed(3)}" r="${rHandle * 1.45}"
+                                fill="transparent" style="cursor:${dragging ? 'grabbing' : 'grab'};"/>
+                        <circle cx="${ax.toFixed(3)}" cy="${ay.toFixed(3)}" r="${rHandle}"
+                                fill="${dragging ? '#f59e0b' : '#ffffff'}" stroke="#f59e0b" stroke-width="${swHandle}" pointer-events="none"/>
+                        <circle cx="${ax.toFixed(3)}" cy="${ay.toFixed(3)}" r="${rHandle * 0.34}"
+                                fill="${dragging ? '#ffffff' : '#f59e0b'}" pointer-events="none"/>
+                        ${dragging ? `
+                        <rect x="${(ax - 0.44).toFixed(3)}" y="${(ay - 0.36).toFixed(3)}" width="0.88" height="0.20" rx="0.04" fill="#0f172a" pointer-events="none"/>
+                        <text x="${ax.toFixed(3)}" y="${(ay - 0.22).toFixed(3)}" font-size="0.11" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtFlecha}</text>
+                        ` : ''}
+                    </g>
+                `;
+            }
+        }
+
+        // Trazos 100% continuos (sin stroke-dasharray) diferenciados por tipo/montaje
+        let pathsHtml = `<path d="${dPath}" fill="none" stroke="transparent" stroke-width="0.22"/>`;
+        if (metaCano.esCanal) {
+            const bgCanal = claro ? '#ffffff' : '#16181a';
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.068 : 0.054}" stroke-linecap="butt" stroke-linejoin="miter"/>`;
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${bgCanal}" stroke-width="${sel ? 0.032 : 0.024}" stroke-linecap="butt" stroke-linejoin="miter"/>`;
+        } else if (metaCano.esMetalico) {
+            const casingMet = claro ? '#334155' : '#cbd5e1';
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${casingMet}" stroke-width="${sel ? 0.060 : 0.046}" stroke-linecap="round" stroke-linejoin="round"/>`;
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.032 : 0.022}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        } else if (tr.recorrido === 'PARED' && montajePared === 'EMBUTIDA') {
+            const halo = claro ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.85)';
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${halo}" stroke-width="${sel ? 0.060 : 0.046}" stroke-linecap="round" stroke-linejoin="round"/>`;
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.036 : 0.025}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        } else {
+            const wLinea = tipoCano === 'CORRUGADO_PESADO' || tipoCano === 'PEAD_SUBTERRANEO' ? 0.035 : 0.029;
+            pathsHtml += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.044 : wLinea}" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
 
         const long25 = calcularLongitudTramo25D(tr);
         const offX = tr.labelOffsetX || 0;
         const offY = tr.labelOffsetY || 0;
-        const labelX = lx + offX;
-        const labelY = ly + offY;
+        let labelX = lx + offX;
+        let labelY = ly + offY;
+
+        // Evitar que la pastilla de texto tape el tirador del arco mientras el tramo está seleccionado
+        if (sel && tr.recorrido !== 'PARED' && Math.hypot(labelX - lx, labelY - ly) < 0.30) {
+            const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
+            const dArco = (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset)) ? tr.curvaOffset : base.dAuto;
+            const sgn = dArco >= 0 ? 1 : -1;
+            labelX += base.nx * sgn * 0.25;
+            labelY += base.ny * sgn * 0.25;
+        }
+
         const lineaGuia = Math.hypot(offX, offY) > 0.25
             ? `<line x1="${lx}" y1="${ly}" x2="${labelX}" y2="${labelY}" stroke="${color}" stroke-width="0.01" stroke-opacity="0.55"/>`
             : '';
 
+        const textoLabel = `${tr.circuitoId} • ${long25.toFixed(1)}m · ${sufijoVia}`;
+        const pillW = Math.max(0.76, textoLabel.length * 0.060 + 0.14);
+
         return `
             <g data-cad-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:pointer;">
-                <path d="${dPath}" fill="none" stroke="transparent" stroke-width="0.22"/>
-                <path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.042 : 0.028}" stroke-linecap="round" stroke-linejoin="round"/>
+                ${pathsHtml}
                 ${lineaGuia}
                 <g data-cad-label-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:grab;" title="Arrastrá para mover la etiqueta de cañería">
-                    <rect x="${labelX - 0.34}" y="${labelY - 0.10}" width="0.68" height="0.18" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
-                    <text x="${labelX}" y="${labelY + 0.03}" font-size="0.11" font-weight="bold" fill="${color}" text-anchor="middle">${escapeXmlPlano(tr.circuitoId)} • ${long25.toFixed(1)}m</text>
+                    <rect x="${(labelX - pillW / 2).toFixed(3)}" y="${(labelY - 0.10).toFixed(3)}" width="${pillW.toFixed(3)}" height="0.18" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
+                    <text x="${labelX.toFixed(3)}" y="${(labelY + 0.03).toFixed(3)}" font-size="0.102" font-weight="bold" fill="${color}" text-anchor="middle">${escapeXmlPlano(textoLabel)}</text>
                 </g>
             </g>
         `;
     }).join('');
+
+    if (gCtrl) gCtrl.innerHTML = htmlControles;
 
     gElems.innerHTML = (estadoPlano.elementosElectricos || []).map(el => {
         const sel = (cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id) || (elecUI.origenTramoId === el.id);
@@ -1193,7 +1631,16 @@ function renderizarPreviewElectrica() {
             const destX = (candidato && candidato.id !== elecUI.origenTramoId) ? candidato.x : cadUI.mouseMundo.x;
             const destY = (candidato && candidato.id !== elecUI.origenTramoId) ? candidato.y : cadUI.mouseMundo.y;
             if (elA) {
-                s += `<line x1="${elA.x}" y1="${elA.y}" x2="${destX}" y2="${destY}" stroke="#f59e0b" stroke-width="0.03"/>`;
+                const via = (elA.tipo === 'BOCA_TECHO' || candidato?.tipo === 'BOCA_TECHO') ? 'TECHO' : elecUI.recorridoActivo;
+                if (via === 'PARED') {
+                    s += `<line x1="${elA.x}" y1="${elA.y}" x2="${destX}" y2="${destY}" stroke="#f59e0b" stroke-width="0.03"/>`;
+                } else {
+                    const destFake = { id: candidato?.id || 'tmp_dest', x: destX, y: destY };
+                    const base = calcularBaseCurvaTramo(elA, destFake, via, 0);
+                    const cx = base.mx + base.nx * (base.dAuto * 2);
+                    const cy = base.my + base.ny * (base.dAuto * 2);
+                    s += `<path d="M ${elA.x} ${elA.y} Q ${cx.toFixed(3)} ${cy.toFixed(3)} ${destX} ${destY}" fill="none" stroke="#f59e0b" stroke-width="0.03"/>`;
+                }
             }
         }
     }
@@ -1205,7 +1652,69 @@ function renderizarPreviewElectrica() {
 // ==========================================================================
 function actualizarInspectorElectrico(box, badge) {
     const sel = cadUI.seleccion;
-    if (!sel) return false;
+
+    // Sin selección en Etapa Eléctrica: Configuración por defecto para nuevas cañerías
+    if (!sel) {
+        if (elecUI.etapaActiva !== 'ELEC') return false;
+
+        const tipoDef = (elecUI.tipoCanoActivo && CATALOGO_TIPOS_CANO[elecUI.tipoCanoActivo])
+            ? elecUI.tipoCanoActivo
+            : 'CORRUGADO';
+        const diamDef = obtenerListaMedidasParaTipo(tipoDef).includes(elecUI.canoDiamActivo)
+            ? elecUI.canoDiamActivo
+            : (CATALOGO_TIPOS_CANO[tipoDef]?.esCanal ? '20×10 mm' : '3/4" (Ø 20mm)');
+        const optsCirc = (estadoPlano.circuitos || []).map(c =>
+            `<option value="${escapeXmlPlano(c.id)}" ${c.id === elecUI.circuitoActivo ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
+        ).join('');
+
+        badge.textContent = 'Config. Eléctrica';
+        box.innerHTML = `
+            <div class="cad-prop-card">
+                <div style="font-size:0.78rem; font-weight:700; color:var(--ngc-neon);">
+                    <i class="fa-solid fa-bolt" style="color:#f59e0b;"></i> Configuración de Cañería (Nuevos Tramos)
+                </div>
+                <div>
+                    <label class="cad-prop-label">Circuito Activo</label>
+                    <select class="cad-input-mini" onchange="cambiarCircuitoActivo(this.value); actualizarSelectCircuitosUI();">
+                        ${optsCirc}
+                    </select>
+                </div>
+                <div>
+                    <label class="cad-prop-label">Vía de Canalización</label>
+                    <select class="cad-input-mini" onchange="editarConfigDefectoElectrica('recorrido', this.value)">
+                        <option value="TECHO" ${elecUI.recorridoActivo === 'TECHO' ? 'selected' : ''}>Por Techo / Losa</option>
+                        <option value="PARED" ${elecUI.recorridoActivo === 'PARED' ? 'selected' : ''}>Por Pared (Dentro o Sobre Muro)</option>
+                        <option value="CONTRAPISO" ${elecUI.recorridoActivo === 'CONTRAPISO' ? 'selected' : ''}>Bajo Tierra / Contrapiso</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="cad-prop-label">Ubicación en Pared (al trazar por pared)</label>
+                    <select class="cad-input-mini" onchange="editarConfigDefectoElectrica('montajePared', this.value)">
+                        <option value="EMBUTIDA" ${elecUI.montajeParedActivo === 'EMBUTIDA' ? 'selected' : ''}>Dentro del muro (Embutida)</option>
+                        <option value="SOBRE_INTERNA" ${elecUI.montajeParedActivo === 'SOBRE_INTERNA' ? 'selected' : ''}>Sobre pared — Cara Interna</option>
+                        <option value="SOBRE_EXTERNA" ${elecUI.montajeParedActivo === 'SOBRE_EXTERNA' ? 'selected' : ''}>Sobre pared — Cara Externa</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="cad-prop-label">Tipo de Cañería</label>
+                    <select class="cad-input-mini" onchange="editarConfigDefectoElectrica('tipoCano', this.value)">
+                        ${generarOpcionesTipoCanoHtml(tipoDef)}
+                    </select>
+                </div>
+                <div>
+                    <label class="cad-prop-label">${CATALOGO_TIPOS_CANO[tipoDef]?.esCanal ? 'Medida Cable Canal' : 'Diámetro de Caño'}</label>
+                    <select class="cad-input-mini" onchange="editarConfigDefectoElectrica('canoDiam', this.value)">
+                        ${generarOpcionesDiametroHtml(tipoDef, diamDef)}
+                    </select>
+                </div>
+                <div class="cad-cano-summary">
+                    • Al seleccionar una cañería de <strong>Techo</strong> o <strong>Bajo Tierra</strong> podés arrastrar su <strong>tirador circular naranja</strong> para hacer un arco sin soltar los extremos.<br>
+                    • Las cañerías <strong>Por Pared</strong> se dibujan en el centro si van embutidas o al costado interno/externo del muro si van sobre pared.
+                </div>
+            </div>
+        `;
+        return true;
+    }
 
     if (sel.tipo === 'ELEM_ELEC') {
         const el = (estadoPlano.elementosElectricos || []).find(e => e.id === sel.id);
@@ -1270,9 +1779,33 @@ function actualizarInspectorElectrico(box, badge) {
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
         const long25 = calcularLongitudTramo25D(tr);
+        const tipoCano = obtenerTipoCanoTramo(tr);
+        const canoDiam = obtenerDiamCanoTramo(tr);
+        const montaje = obtenerMontajeParedTramo(tr);
+        const metaCano = CATALOGO_TIPOS_CANO[tipoCano] || CATALOGO_TIPOS_CANO.CORRUGADO;
+        const etiCaras = obtenerEtiquetasCarasPared(elA, elB);
+
         const optsCirc = (estadoPlano.circuitos || []).map(c =>
             `<option value="${escapeXmlPlano(c.id)}" ${c.id === tr.circuitoId ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
         ).join('');
+
+        let curvaActual = 0;
+        let esCurvaAuto = true;
+        if (tr.recorrido !== 'PARED' && elA && elB) {
+            const geom = calcularGeometriaVisualTramos()[tr.id];
+            const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
+            if (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset)) {
+                curvaActual = tr.curvaOffset;
+                esCurvaAuto = false;
+            } else {
+                curvaActual = Number(base.dAuto.toFixed(2));
+            }
+        }
+
+        const sliderVal = Math.max(-3, Math.min(3, curvaActual));
+        const descMontaje = tr.recorrido === 'PARED'
+            ? (montaje === 'EMBUTIDA' ? 'Dentro del muro (Embutida)' : (montaje === 'SOBRE_INTERNA' ? 'Sobre pared (Cara interna)' : 'Sobre pared (Cara externa)'))
+            : (tr.recorrido === 'CONTRAPISO' ? 'Bajo tierra / Contrapiso' : 'Por techo / Losa');
 
         badge.textContent = 'Cañería 2.5D';
         box.innerHTML = `
@@ -1283,6 +1816,9 @@ function actualizarInspectorElectrico(box, badge) {
                 <div style="font-size:0.75rem; font-weight:700; color:var(--ngc-neon);">
                     Longitud Real 2.5D: ${long25.toFixed(2)} m
                 </div>
+                <div class="cad-cano-summary">
+                    ${escapeXmlPlano(descMontaje)} • ${escapeXmlPlano(metaCano.corto)} ${escapeXmlPlano(canoDiam)}
+                </div>
                 ${tr.obstruido ? `
                 <div style="font-size:0.72rem; color:#ef4444; font-weight:600;">
                     <i class="fa-solid fa-triangle-exclamation"></i> Cruza una abertura en pared.
@@ -1291,8 +1827,55 @@ function actualizarInspectorElectrico(box, badge) {
                     <label class="cad-prop-label">Vía de Canalización</label>
                     <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'recorrido', this.value)">
                         <option value="TECHO" ${tr.recorrido === 'TECHO' ? 'selected' : ''}>Por Techo / Losa</option>
-                        <option value="PARED" ${tr.recorrido === 'PARED' ? 'selected' : ''}>Por Pared (Horizontal/Vertical)</option>
-                        <option value="CONTRAPISO" ${tr.recorrido === 'CONTRAPISO' ? 'selected' : ''}>Por Contrapiso / Piso</option>
+                        <option value="PARED" ${tr.recorrido === 'PARED' ? 'selected' : ''}>Por Pared (Dentro o Sobre Muro)</option>
+                        <option value="CONTRAPISO" ${tr.recorrido === 'CONTRAPISO' ? 'selected' : ''}>Bajo Tierra / Contrapiso</option>
+                    </select>
+                </div>
+                ${tr.recorrido === 'PARED' ? `
+                <div>
+                    <label class="cad-prop-label">Ubicación en la Pared</label>
+                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'montajePared', this.value)">
+                        <option value="EMBUTIDA" ${montaje === 'EMBUTIDA' ? 'selected' : ''}>Dentro del muro (Embutida)</option>
+                        <option value="SOBRE_INTERNA" ${montaje === 'SOBRE_INTERNA' ? 'selected' : ''}>${escapeXmlPlano(etiCaras.interna)}</option>
+                        <option value="SOBRE_EXTERNA" ${montaje === 'SOBRE_EXTERNA' ? 'selected' : ''}>${escapeXmlPlano(etiCaras.externa)}</option>
+                    </select>
+                </div>
+                ${montaje !== 'EMBUTIDA' ? `
+                <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarTramoElectrico('${tr.id}', 'montajePared', '${montaje === 'SOBRE_INTERNA' ? 'SOBRE_EXTERNA' : 'SOBRE_INTERNA'}')">
+                    <i class="fa-solid fa-repeat"></i> Pasar a Cara ${montaje === 'SOBRE_INTERNA' ? 'Externa' : 'Interna'}
+                </button>` : ''}
+                ` : `
+                <div class="cad-arc-control-box">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label class="cad-prop-label" style="margin:0;">Arco / Desplazamiento Lateral</label>
+                        <span class="cad-mono" style="font-size:0.70rem; color:var(--ngc-neon);">${esCurvaAuto ? 'Auto ' : ''}${curvaActual > 0 ? '+' : ''}${curvaActual.toFixed(2)} m</span>
+                    </div>
+                    <input type="range" min="-3" max="3" step="0.05" value="${sliderVal}" class="cad-arc-slider"
+                           oninput="ajustarCurvaTramo('${tr.id}', parseFloat(this.value), true)"
+                           onchange="ajustarCurvaTramo('${tr.id}', parseFloat(this.value), false)">
+                    <div class="cad-prop-grid-2">
+                        <input type="number" step="0.05" min="-6" max="6" class="cad-input-mini" value="${curvaActual.toFixed(2)}"
+                               onchange="ajustarCurvaTramo('${tr.id}', parseFloat(this.value), false)">
+                        <button type="button" class="corp-btn-small" onclick="ajustarCurvaTramo('${tr.id}', ${Number((-(Math.abs(curvaActual) < 0.05 ? 0.35 : curvaActual)).toFixed(2))}, false)">
+                            <i class="fa-solid fa-arrows-left-right"></i> Invertir
+                        </button>
+                    </div>
+                    <div class="cad-btn-row-3">
+                        <button type="button" class="corp-btn-small" onclick="ajustarCurvaTramo('${tr.id}', 0, false)">Recto</button>
+                        <button type="button" class="corp-btn-small" onclick="ajustarCurvaTramo('${tr.id}', null, false)">Auto</button>
+                    </div>
+                </div>
+                `}
+                <div>
+                    <label class="cad-prop-label">Tipo de Cañería</label>
+                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'tipoCano', this.value)">
+                        ${generarOpcionesTipoCanoHtml(tipoCano)}
+                    </select>
+                </div>
+                <div>
+                    <label class="cad-prop-label">${metaCano.esCanal ? 'Medida Cable Canal' : 'Diámetro de Caño'}</label>
+                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'canoDiam', this.value)">
+                        ${generarOpcionesDiametroHtml(tipoCano, canoDiam)}
                     </select>
                 </div>
                 <div>
@@ -1342,13 +1925,47 @@ function editarTramoElectrico(id, prop, val) {
     if (!tr) return;
     guardarSnapshotUndo();
     tr[prop] = val;
+
     if (prop === 'recorrido') {
+        if (val === 'PARED' && !tr.montajePared) {
+            tr.montajePared = obtenerTipoCanoTramo(tr) === 'CABLE_CANAL' ? 'SOBRE_INTERNA' : 'EMBUTIDA';
+        }
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
         tr.obstruido = (val === 'PARED' && elA && elB) ? verificarObstruccionAbertura(elA, elB) : false;
     }
+
+    if (prop === 'tipoCano') {
+        const meta = CATALOGO_TIPOS_CANO[val];
+        const lista = obtenerListaMedidasParaTipo(val);
+        if (!lista.includes(tr.canoDiam)) {
+            tr.canoDiam = meta?.esCanal ? '20×10 mm' : '3/4" (Ø 20mm)';
+        }
+        if (meta?.esCanal && tr.recorrido === 'PARED' && obtenerMontajeParedTramo(tr) === 'EMBUTIDA') {
+            tr.montajePared = 'SOBRE_INTERNA';
+            notificarCad('Cable Canal', 'El cable canal se ubicó sobre la pared (cara interna). Podés cambiarla a cara externa.');
+        }
+    }
+
     marcarComputoDesactualizado();
     guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function ajustarCurvaTramo(id, valor, enVivo = false) {
+    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
+    if (!tr || tr.recorrido === 'PARED') return;
+    if (!enVivo) guardarSnapshotUndo();
+
+    if (valor === null) {
+        tr.curvaOffset = null;
+    } else {
+        const num = parseFloat(valor);
+        if (isNaN(num)) return;
+        tr.curvaOffset = Number(Math.max(-6, Math.min(6, num)).toFixed(2));
+    }
+
+    if (!enVivo) guardarEstadoLocalPlano();
     if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
 
@@ -1635,6 +2252,7 @@ function actualizarBadgeBotonComputo() {
 function calcularComputoElectrico25D() {
     const factorDesp = 1 + ((elecUI.desperdicioPct || 10) / 100);
     let metrosCanoNeto = 0;
+    const gruposCano = {};
 
     const cables = {
         f15: 0, n15: 0, pe15: 0, ret15: 0,
@@ -1646,6 +2264,21 @@ function calcularComputoElectrico25D() {
         const L = calcularLongitudTramo25D(tr);
         if (L <= 0) return;
         metrosCanoNeto += L;
+
+        const tipoCano = obtenerTipoCanoTramo(tr);
+        const canoDiam = obtenerDiamCanoTramo(tr);
+        const claveCano = `${tipoCano}__${canoDiam}`;
+        if (!gruposCano[claveCano]) {
+            gruposCano[claveCano] = { tipoCano, canoDiam, metros: 0, usos: new Set() };
+        }
+        gruposCano[claveCano].metros += L;
+        if (tr.recorrido === 'PARED') {
+            const mt = obtenerMontajeParedTramo(tr);
+            gruposCano[claveCano].usos.add(mt === 'EMBUTIDA' ? 'Pared emb.' : (mt === 'SOBRE_INTERNA' ? 'Pared s/int.' : 'Pared s/ext.'));
+        } else {
+            gruposCano[claveCano].usos.add(tr.recorrido === 'CONTRAPISO' ? 'Contrapiso' : 'Techo');
+        }
+
         const Lhilo = L + 0.40; // +0,20 m de chicote en cada extremo
 
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
@@ -1694,16 +2327,19 @@ function calcularComputoElectrico25D() {
 
     const items = [];
     const metrosCanoConDesp = Math.ceil(metrosCanoNeto * factorDesp);
-    if (metrosCanoConDesp > 0) {
-        const rollos = Math.ceil(metrosCanoConDesp / 25);
+
+    Object.values(gruposCano).forEach(gc => {
+        const meta = CATALOGO_TIPOS_CANO[gc.tipoCano] || CATALOGO_TIPOS_CANO.CORRUGADO;
+        const mConDesp = Math.ceil(gc.metros * factorDesp);
+        const envases = Math.ceil(mConDesp / (meta.largoComercial || 25));
         items.push({
             rubro: 'Canalización',
-            material: `Caño Corrugado Ignífugo ${elecUI.canoDiamActivo} (~${rollos} rollo/s × 25m)`,
-            cantidad: metrosCanoConDesp,
+            material: `${meta.nombre} ${gc.canoDiam} (~${envases} ${meta.envase} × ${meta.largoComercial}m)`,
+            cantidad: mConDesp,
             unidad: 'MTS',
-            nota: 'Cómputo 2.5D Plano'
+            nota: Array.from(gc.usos).join(', ') || 'Cómputo 2.5D Plano'
         });
-    }
+    });
 
     if (octoGrandes > 0) items.push({ rubro: 'Cajas', material: 'Caja Octogonal Grande (Losa / Centro)', cantidad: octoGrandes, unidad: 'UNID', nota: 'Plano CAD' });
     if (octoChicas > 0) items.push({ rubro: 'Cajas', material: 'Caja Octogonal Chica / Mignon (Aplique)', cantidad: octoChicas, unidad: 'UNID', nota: 'Plano CAD' });
@@ -1794,11 +2430,9 @@ function abrirModalComputoElectrico() {
                     </div>
                     <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px; padding:8px; border-radius:8px; background:var(--ngc-bg-input); border:1px solid var(--ngc-privacy-border); font-size:0.78rem;">
                         <label style="display:inline-flex; align-items:center; gap:5px;">
-                            <span>Caño:</span>
+                            <span>Diámetro por defecto:</span>
                             <select id="selCanoDiamComputo" class="cad-input-mini" style="width:auto;" onchange="cambiarParametroComputoPlano('CANO', this.value)">
-                                <option value='3/4" (Ø 20mm)'>3/4" (Ø 20mm)</option>
-                                <option value='7/8" (Ø 22mm)'>7/8" (Ø 22mm)</option>
-                                <option value='1" (Ø 25mm)'>1" (Ø 25mm)</option>
+                                ${DIAMETROS_CANO_REDONDO.map(d => `<option value="${escapeXmlPlano(d)}">${escapeXmlPlano(d)}</option>`).join('')}
                             </select>
                         </label>
                         <label style="display:inline-flex; align-items:center; gap:5px;">
@@ -1831,12 +2465,12 @@ function abrirModalComputoElectrico() {
 
     const selCano = document.getElementById('selCanoDiamComputo');
     const selDesp = document.getElementById('selDespComputo');
-    if (selCano) selCano.value = elecUI.canoDiamActivo;
+    if (selCano && DIAMETROS_CANO_REDONDO.includes(elecUI.canoDiamActivo)) selCano.value = elecUI.canoDiamActivo;
     if (selDesp) selDesp.value = String(elecUI.desperdicioPct);
-        const soloLectura = typeof cadUI !== 'undefined' && cadUI.soloLectura;
+    const soloLectura = typeof cadUI !== 'undefined' && cadUI.soloLectura;
     if (selCano) selCano.disabled = soloLectura;
     if (selDesp) selDesp.disabled = soloLectura;
-   
+
     const comp = obtenerItemsComputoActivos();
     const cont = document.getElementById('contenidoModalComputoElectrico');
     if (cont) {
@@ -1864,8 +2498,8 @@ function abrirModalComputoElectrico() {
                 <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
                     <span><strong>Bocas / Cajas:</strong> ${comp.totalBocas}</span>
                     <span><strong>Tramos:</strong> ${comp.totalTramos}</span>
-                    <span><strong>Caño Neto:</strong> ${comp.metrosCanoNeto} m</span>
-                    <span><strong>Caño +${elecUI.desperdicioPct}%:</strong> ${comp.metrosCanoConDesp} m</span>
+                    <span><strong>Cañería Neta:</strong> ${comp.metrosCanoNeto} m</span>
+                    <span><strong>Cañería +${elecUI.desperdicioPct}%:</strong> ${comp.metrosCanoConDesp} m</span>
                 </div>
                 <table style="width:100%; border-collapse:collapse; font-size:0.80rem;">
                     <thead>
