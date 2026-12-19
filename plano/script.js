@@ -87,6 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     inicializarEventosLienzo();
     inicializarEventosTactilesLienzo();
     inicializarAtajosTeclado();
+    inicializarMenuAccionesPlano();
     window.addEventListener('resize', () => {
         aplicarModoDispositivo(false);
         renderizarTodoPlano();
@@ -98,7 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderizarTodoPlano();
     }
 });
-
 
 function sincronizarTemaPlano() {
     const temaGuardado = localStorage.getItem('temaVillaser') || 'system';
@@ -153,6 +153,7 @@ function aplicarModoDispositivo(forzar = false) {
         if (hud) {
             hud.innerHTML = `<i class="fa-solid fa-eye"></i> Modo Visualizar • 1 dedo: mover • 2 dedos: zoom`;
         }
+        cerrarMenuAccionesPlano();
         document.getElementById('modalGuiaCad')?.classList.add('oculto');
         document.getElementById('modalAgenda')?.classList.add('oculto');
         document.getElementById('modalCircuitosPlano')?.classList.add('oculto');
@@ -2510,7 +2511,7 @@ function inicializarAtajosTeclado() {
             }
             return;
         }
-       
+
         if (e.code === 'Space') {
             cadUI.espacioPresionado = true;
             document.getElementById('cadCanvasWrapper')?.classList.add('cursor-pan');
@@ -2569,6 +2570,7 @@ function inicializarAtajosTeclado() {
 
         const k = e.key.toLowerCase();
         if (k === 'escape' || k === 'v') {
+            cerrarMenuAccionesPlano();
             cerrarModalGuiaCad();
             cerrarModalAgendaPlano();
             if (typeof cerrarModalPdfPlano === 'function') cerrarModalPdfPlano();
@@ -3081,4 +3083,52 @@ function abrirModalCapasViewer() {
 
 function cerrarModalCapasViewer() {
     document.getElementById('modalCapasViewer')?.classList.add('oculto');
+}
+
+// ==========================================================================
+// 12. MENÚ DESPLEGABLE DE ACCIONES DERECHA (SOLO PC)
+// ==========================================================================
+function toggleMenuAccionesPlano(e) {
+    if (e) e.stopPropagation();
+    if (cadUI.soloLectura) return;
+    const panel = document.getElementById('cadMenuAccionesPanel');
+    const btn = document.getElementById('btnMenuAccionesPlano');
+    if (!panel || !btn) return;
+
+    const estaCerrado = panel.classList.contains('oculto');
+    panel.classList.toggle('oculto', !estaCerrado);
+    btn.classList.toggle('active', estaCerrado);
+    btn.setAttribute('aria-expanded', estaCerrado ? 'true' : 'false');
+}
+
+function cerrarMenuAccionesPlano() {
+    const panel = document.getElementById('cadMenuAccionesPanel');
+    const btn = document.getElementById('btnMenuAccionesPlano');
+    if (panel) panel.classList.add('oculto');
+    if (btn) {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-expanded', 'false');
+    }
+}
+
+function inicializarMenuAccionesPlano() {
+    document.addEventListener('mousedown', (e) => {
+        const panel = document.getElementById('cadMenuAccionesPanel');
+        if (!panel || panel.classList.contains('oculto') || cadUI.soloLectura) return;
+        const rightBar = document.querySelector('.cad-ribbon-right');
+        if (rightBar && !rightBar.contains(e.target)) {
+            cerrarMenuAccionesPlano();
+        }
+    });
+
+    // Cierra con Esc tanto en etapa Arquitectura como en etapa Electricidad
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || cadUI.soloLectura) return;
+        const panel = document.getElementById('cadMenuAccionesPanel');
+        if (panel && !panel.classList.contains('oculto')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            cerrarMenuAccionesPlano();
+        }
+    }, true);
 }
