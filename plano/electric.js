@@ -68,6 +68,9 @@ const elecUI = {
     arrastrandoElemId: null,
     arrastrandoArcoTramoId: null,
     arrastrandoArcoMeta: null,
+    arrastrandoRotLabelTramoId: null,
+    arrastrandoRotLabelMeta: null,
+    _undoRotPendiente: false,
     proyectosPotenciaCache: []
 };
 
@@ -614,6 +617,118 @@ function limpiarPtsConsecutivos(pts) {
     return out;
 }
 
+function elementoTieneTramoFijo(elemId) {
+    return (estadoPlano.tramosElectricos || []).some(
+        t => Boolean(t.fijado) && (t.origenId === elemId || t.destinoId === elemId)
+    );
+}
+
+function normalizarAnguloLectura(deg) {
+    let a = Number(deg) || 0;
+    while (a > 180) a -= 360;
+    while (a <= -180) a += 360;
+    if (a > 90) a -= 180;
+    if (a < -90) a += 180;
+    return Number(a.toFixed(1));
+}
+
+function calcularDatosEtiquetaTramo(tr, elA, elB, geom) {
+    const tipoCano = obtenerTipoCanoTramo(tr);
+    const metaCano = CATALOGO_TIPOS_CANO[tipoCano] || CATALOGO_TIPOS_CANO.CORRUGADO;
+    const montajePared = obtenerMontajeParedTramo(tr);
+    const long25 = calcularLongitudTramo25D(tr);
+    const esFijo = Boolean(tr.fijado);
+    const offX = tr.labelOffsetX || 0;
+    const offY = tr.labelOffsetY || 0;
+    const labelRot = (typeof tr.labelRot === 'number' && !isNaN(tr.labelRot)) ? tr.labelRot : 0;
+
+    let anchorX = (elA.x + elB.x) / 2;
+    let anchorY = (elA.y + elB.y) / 2;
+    let baseLabelX = anchorX;
+    let baseLabelY = anchorY;
+    let angAuto = 0;
+    let sufijoVia = '';
+
+    if (tr.recorrido === 'PARED') {
+        const pts = geom?.ptsFinal || obtenerRutaPared2D(elA, elB);
+        let maxSegLen = -1;
+        let bestUx = 1;
+        let bestUy = 0;
+
+        for (let i = 1; i < pts.length; i++) {
+            const segDx = pts[i].x - pts[i - 1].x;
+            const segDy = pts[i].y - pts[i - 1].y;
+            const segLen = Math.hypot(segDx, segDy);
+            // Evitar ubicar la etiqueta sobre las acometidas cortas hacia la pared
+            const esStubCorto = segLen <= 0.16 && maxSegLen > 0.16;
+            if (!esStubCorto && segLen > maxSegLen) {
+                maxSegLen = segLen;
+                bestUx = segDx / (segLen || 1);
+                bestUy = segDy / (segLen || 1);
+                anchorX = (pts[i - 1].x + pts[i].x) / 2;
+                anchorY = (pts[i - 1].y + pts[i].y) / 2;
+            }
+        }
+
+        const lane = geom?.maxLane || 0;
+        if (lane > 0 && maxSegLen > 0.9) {
+            const signo = lane % 2 === 1 ? 1 : -1;
+            const despLong = Math.min(0.42, maxSegLen * 0.22) * Math.ceil(lane / 2) * signo;
+            anchorX += bestUx * despLong;
+            anchorY += bestUy * despLong;
+        }
+
+        baseLabelX = anchorX;
+        baseLabelY = anchorY;
+        angAuto = normalizarAnguloLectura(Math.atan2(bestUy, bestUx) * (180 / Math.PI));
+
+        if (montajePared === 'EMBUTIDA') sufijoVia = 'Emb';
+        else if (montajePared === 'SOBRE_INTERNA') sufijoVia = 'Int';
+        else sufijoVia = 'Ext';
+        if (metaCano.esCanal) sufijoVia += '·CC';
+    } else {
+        const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
+        const dArco = (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset))
+            ? tr.curvaOffset
+            : base.dAuto;
+
+        // Punto exacto sobre el vértice del arco
+        anchorX = base.mx + base.nx * dArco;
+        anchorY = base.my + base.ny * dArco;
+
+        // Desplazar siempre 0.25 m hacia afuera para que no tape el tirador del arco ni salte al seleccionar
+        const sgn = dArco >= 0 ? 1 : -1;
+        baseLabelX = anchorX + base.nx * sgn * 0.25;
+        baseLabelY = anchorY + base.ny * sgn * 0.25;
+
+        // La tangente exacta en el punto medio de una curva cuadrática es paralela al vector (elB - elA)
+        angAuto = normalizarAnguloLectura(Math.atan2(elB.y - elA.y, elB.x - elA.x) * (180 / Math.PI));
+
+        sufijoVia = tr.recorrido === 'CONTRAPISO' ? 'Piso' : 'Techo';
+        if (metaCano.esCanal) sufijoVia += '·CC';
+        else if (metaCano.esMetalico) sufijoVia += '·Met';
+    }
+
+    const labelX = baseLabelX + offX;
+    const labelY = baseLabelY + offY;
+    const textoLabel = `${tr.circuitoId} • ${long25.toFixed(1)}m · ${sufijoVia}`;
+    const baseW = Math.max(0.76, textoLabel.length * 0.060 + 0.14);
+    const lockSpace = esFijo ? 0.19 : 0;
+    const pillW = baseW + lockSpace;
+    const textShiftX = esFijo ? 0.085 : 0;
+
+    return {
+        anchorX, anchorY,
+        baseLabelX, baseLabelY,
+        labelX, labelY,
+        offX, offY,
+        angAuto, labelRot,
+        sufijoVia, textoLabel,
+        pillW, textShiftX,
+        long25, esFijo
+    };
+}
+
 function actualizarSelectCircuitosUI() {
     const sel = document.getElementById('selCircuitoElectricoActivo');
     if (!sel) return;
@@ -785,24 +900,58 @@ function inicializarEventosLienzoElectrico() {
         const mundoRaw = pantallaAMundo(sx, sy);
         const h = cadUI.herramienta;
 
-        // 1. MODO SELECCIONAR: arrastrar tirador de arco, cajas eléctricas o seleccionar tramos
+        // 1. MODO SELECCIONAR: tirador de arco, tirador de inclinación de etiqueta, cajas eléctricas o tramos
         if (h === 'SELECCIONAR') {
             const arcHandle = e.target.closest('[data-elec-arc-handle]');
             if (arcHandle) {
                 const trId = arcHandle.getAttribute('data-elec-arc-handle');
                 const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === trId);
                 if (tr && tr.recorrido !== 'PARED') {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (tr.fijado) {
+                        notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector para modificar el arco.');
+                        return;
+                    }
                     const elA = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.origenId);
                     const elB = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.destinoId);
                     if (elA && elB) {
-                        e.stopPropagation();
-                        e.preventDefault();
                         const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, 0);
                         guardarSnapshotUndo();
                         elecUI.arrastrandoArcoTramoId = tr.id;
                         elecUI.arrastrandoArcoMeta = {
                             ...base,
                             prevCurvaOffset: (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset)) ? tr.curvaOffset : null
+                        };
+                        cadUI.seleccion = { tipo: 'TRAMO_ELEC', id: tr.id };
+                        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+                        return;
+                    }
+                }
+            }
+
+            const rotHandle = e.target.closest('[data-elec-label-rot-handle]');
+            if (rotHandle) {
+                const trId = rotHandle.getAttribute('data-elec-label-rot-handle');
+                const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === trId);
+                if (tr) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (tr.fijado) {
+                        notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector para inclinar su etiqueta.');
+                        return;
+                    }
+                    const elA = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.origenId);
+                    const elB = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.destinoId);
+                    if (elA && elB) {
+                        const geom = calcularGeometriaVisualTramos()[tr.id];
+                        const datosLbl = calcularDatosEtiquetaTramo(tr, elA, elB, geom);
+                        guardarSnapshotUndo();
+                        elecUI.arrastrandoRotLabelTramoId = tr.id;
+                        elecUI.arrastrandoRotLabelMeta = {
+                            labelX: datosLbl.labelX,
+                            labelY: datosLbl.labelY,
+                            prevLabelRot: datosLbl.labelRot
                         };
                         cadUI.seleccion = { tipo: 'TRAMO_ELEC', id: tr.id };
                         if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
@@ -822,8 +971,13 @@ function inicializarEventosLienzoElectrico() {
             if (tipo === 'ELEM_ELEC') {
                 e.stopPropagation();
                 cadUI.seleccion = { tipo: 'ELEM_ELEC', id };
-                elecUI.arrastrandoElemId = id;
-                guardarSnapshotUndo();
+                if (elementoTieneTramoFijo(id)) {
+                    elecUI.arrastrandoElemId = null;
+                    notificarCad('Cañería fija conectada', 'Desfijá la cañería conectada para poder mover este elemento.');
+                } else {
+                    elecUI.arrastrandoElemId = id;
+                    guardarSnapshotUndo();
+                }
                 if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             } else if (tipo === 'TRAMO_ELEC') {
                 e.stopPropagation();
@@ -933,9 +1087,24 @@ function inicializarEventosLienzoElectrico() {
         const sy = e.clientY - rect.top;
         const mundoRaw = pantallaAMundo(sx, sy);
 
+        if (elecUI.arrastrandoRotLabelTramoId && elecUI.arrastrandoRotLabelMeta) {
+            const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoRotLabelTramoId);
+            if (tr && !tr.fijado) {
+                const { labelX, labelY } = elecUI.arrastrandoRotLabelMeta;
+                const angDeg = Math.atan2(mundoRaw.y - labelY, mundoRaw.x - labelX) * (180 / Math.PI);
+                const paso = e.shiftKey ? 1 : 5;
+                let angSnap = Math.round(angDeg / paso) * paso;
+                if (angSnap > 180) angSnap -= 360;
+                if (angSnap <= -180) angSnap += 360;
+                tr.labelRot = Number(angSnap.toFixed(1));
+                if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            }
+            return;
+        }
+
         if (elecUI.arrastrandoArcoTramoId && elecUI.arrastrandoArcoMeta) {
             const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoArcoTramoId);
-            if (tr) {
+            if (tr && !tr.fijado) {
                 const { mx, my, nx, ny } = elecUI.arrastrandoArcoMeta;
                 const rawD = (mundoRaw.x - mx) * nx + (mundoRaw.y - my) * ny;
                 const paso = e.shiftKey ? 0.01 : 0.05;
@@ -993,6 +1162,12 @@ function inicializarEventosLienzoElectrico() {
     });
 
     window.addEventListener('mouseup', () => {
+        if (elecUI.arrastrandoRotLabelTramoId) {
+            elecUI.arrastrandoRotLabelTramoId = null;
+            elecUI.arrastrandoRotLabelMeta = null;
+            guardarEstadoLocalPlano();
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+        }
         if (elecUI.arrastrandoArcoTramoId) {
             elecUI.arrastrandoArcoTramoId = null;
             elecUI.arrastrandoArcoMeta = null;
@@ -1010,6 +1185,18 @@ function inicializarEventosLienzoElectrico() {
     window.addEventListener('keydown', (e) => {
         if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === 'Escape' && elecUI.arrastrandoRotLabelTramoId) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoRotLabelTramoId);
+            if (tr && elecUI.arrastrandoRotLabelMeta) {
+                tr.labelRot = elecUI.arrastrandoRotLabelMeta.prevLabelRot;
+            }
+            elecUI.arrastrandoRotLabelTramoId = null;
+            elecUI.arrastrandoRotLabelMeta = null;
+            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+            return;
+        }
         if (e.key === 'Escape' && elecUI.arrastrandoArcoTramoId) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -1078,8 +1265,10 @@ function crearTramoElectrico(origenId, destinoId) {
         canoDiam,
         curvaOffset: null, // null = automático; número = flecha del arco en metros
         obstruido,
+        fijado: false,
         labelOffsetX: 0,
-        labelOffsetY: 0
+        labelOffsetY: 0,
+        labelRot: 0
     };
 
     estadoPlano.tramosElectricos.push(nuevoTramo);
@@ -1363,6 +1552,7 @@ function renderizarCapaElectrica() {
     sincronizarElementosConMuros();
     const claro = document.documentElement.getAttribute('data-theme') === 'light';
     const geomTramos = calcularGeometriaVisualTramos();
+    const zoom = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
     let htmlControles = '';
 
     gTramos.innerHTML = (estadoPlano.tramosElectricos || []).map(tr => {
@@ -1377,45 +1567,12 @@ function renderizarCapaElectrica() {
         const tipoCano = obtenerTipoCanoTramo(tr);
         const metaCano = CATALOGO_TIPOS_CANO[tipoCano] || CATALOGO_TIPOS_CANO.CORRUGADO;
         const montajePared = obtenerMontajeParedTramo(tr);
+        const lbl = calcularDatosEtiquetaTramo(tr, elA, elB, geom);
 
         let dPath = '';
-        let lx = (elA.x + elB.x) / 2;
-        let ly = (elA.y + elB.y) / 2;
-        let sufijoVia = '';
-
         if (tr.recorrido === 'PARED') {
             const pts = geom?.ptsFinal || obtenerRutaPared2D(elA, elB);
             dPath = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ');
-
-            let maxSegLen = -1;
-            let bestUx = 1, bestUy = 0;
-            for (let i = 1; i < pts.length; i++) {
-                const segDx = pts[i].x - pts[i - 1].x;
-                const segDy = pts[i].y - pts[i - 1].y;
-                const segLen = Math.hypot(segDx, segDy);
-                // Evitar ubicar la etiqueta sobre las acometidas cortas hacia la pared
-                const esStubCorto = segLen <= 0.16 && maxSegLen > 0.16;
-                if (!esStubCorto && segLen > maxSegLen) {
-                    maxSegLen = segLen;
-                    bestUx = segDx / (segLen || 1);
-                    bestUy = segDy / (segLen || 1);
-                    lx = (pts[i - 1].x + pts[i].x) / 2;
-                    ly = (pts[i - 1].y + pts[i].y) / 2;
-                }
-            }
-
-            const lane = geom?.maxLane || 0;
-            if (lane > 0 && maxSegLen > 0.9) {
-                const signo = lane % 2 === 1 ? 1 : -1;
-                const despLong = Math.min(0.42, maxSegLen * 0.22) * Math.ceil(lane / 2) * signo;
-                lx += bestUx * despLong;
-                ly += bestUy * despLong;
-            }
-
-            if (montajePared === 'EMBUTIDA') sufijoVia = 'Emb';
-            else if (montajePared === 'SOBRE_INTERNA') sufijoVia = 'Int';
-            else sufijoVia = 'Ext';
-            if (metaCano.esCanal) sufijoVia += '·CC';
         } else {
             const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
             const dArco = (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset))
@@ -1426,40 +1583,60 @@ function renderizarCapaElectrica() {
             const cy = base.my + base.ny * (dArco * 2);
             dPath = `M ${elA.x.toFixed(3)} ${elA.y.toFixed(3)} Q ${cx.toFixed(3)} ${cy.toFixed(3)} ${elB.x.toFixed(3)} ${elB.y.toFixed(3)}`;
 
-            // Punto medio exacto sobre el arco (siempre coincide con mx + nx * dArco)
-            const ax = base.mx + base.nx * dArco;
-            const ay = base.my + base.ny * dArco;
-            lx = ax;
-            ly = ay;
-
-            sufijoVia = tr.recorrido === 'CONTRAPISO' ? 'Piso' : 'Techo';
-            if (metaCano.esCanal) sufijoVia += '·CC';
-            else if (metaCano.esMetalico) sufijoVia += '·Met';
-
-            // Tirador interactivo para mover el arco sin soltar los extremos
-            if (sel && !cadUI.soloLectura && cadUI.herramienta === 'SELECCIONAR') {
-                const zoom = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
+            // Tirador naranja de arco (solo cuando está seleccionado y NO fijado)
+            if (sel && !lbl.esFijo && !cadUI.soloLectura && cadUI.herramienta === 'SELECCIONAR') {
                 const rHandle = 0.115 / zoom;
                 const swHandle = 0.025 / zoom;
                 const dragging = elecUI.arrastrandoArcoTramoId === tr.id;
                 const txtFlecha = Math.abs(dArco) < 0.02 ? 'Recto' : `Arco ${dArco > 0 ? '+' : ''}${dArco.toFixed(2)} m`;
                 htmlControles += `
                     <g>
-                        <line x1="${base.mx.toFixed(3)}" y1="${base.my.toFixed(3)}" x2="${ax.toFixed(3)}" y2="${ay.toFixed(3)}"
+                        <line x1="${base.mx.toFixed(3)}" y1="${base.my.toFixed(3)}" x2="${lbl.anchorX.toFixed(3)}" y2="${lbl.anchorY.toFixed(3)}"
                               stroke="#f59e0b" stroke-width="${0.015 / zoom}" stroke-opacity="0.55" pointer-events="none"/>
-                        <circle data-elec-arc-handle="${tr.id}" cx="${ax.toFixed(3)}" cy="${ay.toFixed(3)}" r="${rHandle * 1.45}"
+                        <circle data-elec-arc-handle="${tr.id}" cx="${lbl.anchorX.toFixed(3)}" cy="${lbl.anchorY.toFixed(3)}" r="${rHandle * 1.45}"
                                 fill="transparent" style="cursor:${dragging ? 'grabbing' : 'grab'};"/>
-                        <circle cx="${ax.toFixed(3)}" cy="${ay.toFixed(3)}" r="${rHandle}"
+                        <circle cx="${lbl.anchorX.toFixed(3)}" cy="${lbl.anchorY.toFixed(3)}" r="${rHandle}"
                                 fill="${dragging ? '#f59e0b' : '#ffffff'}" stroke="#f59e0b" stroke-width="${swHandle}" pointer-events="none"/>
-                        <circle cx="${ax.toFixed(3)}" cy="${ay.toFixed(3)}" r="${rHandle * 0.34}"
+                        <circle cx="${lbl.anchorX.toFixed(3)}" cy="${lbl.anchorY.toFixed(3)}" r="${rHandle * 0.34}"
                                 fill="${dragging ? '#ffffff' : '#f59e0b'}" pointer-events="none"/>
                         ${dragging ? `
-                        <rect x="${(ax - 0.44).toFixed(3)}" y="${(ay - 0.36).toFixed(3)}" width="0.88" height="0.20" rx="0.04" fill="#0f172a" pointer-events="none"/>
-                        <text x="${ax.toFixed(3)}" y="${(ay - 0.22).toFixed(3)}" font-size="0.11" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtFlecha}</text>
+                        <rect x="${(lbl.anchorX - 0.44).toFixed(3)}" y="${(lbl.anchorY - 0.36).toFixed(3)}" width="0.88" height="0.20" rx="0.04" fill="#0f172a" pointer-events="none"/>
+                        <text x="${lbl.anchorX.toFixed(3)}" y="${(lbl.anchorY - 0.22).toFixed(3)}" font-size="0.11" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtFlecha}</text>
                         ` : ''}
                     </g>
                 `;
             }
+        }
+
+        // Tirador azul para inclinar la etiqueta (solo cuando está seleccionada y NO fijada)
+        if (sel && !lbl.esFijo && !cadUI.soloLectura && cadUI.herramienta === 'SELECCIONAR') {
+            const rRot = 0.085 / zoom;
+            const swRot = 0.020 / zoom;
+            const radRot = (lbl.labelRot * Math.PI) / 180;
+            const sx0 = lbl.labelX + Math.cos(radRot) * (lbl.pillW / 2);
+            const sy0 = lbl.labelY + Math.sin(radRot) * (lbl.pillW / 2);
+            const rotDist = (lbl.pillW / 2) + (0.24 / zoom);
+            const rhx = lbl.labelX + Math.cos(radRot) * rotDist;
+            const rhy = lbl.labelY + Math.sin(radRot) * rotDist;
+            const draggingRot = elecUI.arrastrandoRotLabelTramoId === tr.id;
+            const txtAng = `${lbl.labelRot > 0 ? '+' : ''}${lbl.labelRot.toFixed(0)}°`;
+
+            htmlControles += `
+                <g>
+                    <line x1="${sx0.toFixed(3)}" y1="${sy0.toFixed(3)}" x2="${rhx.toFixed(3)}" y2="${rhy.toFixed(3)}"
+                          stroke="#2563eb" stroke-width="${0.015 / zoom}" stroke-opacity="0.8" pointer-events="none"/>
+                    <circle data-elec-label-rot-handle="${tr.id}" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
+                            fill="transparent" style="cursor:${draggingRot ? 'grabbing' : 'grab'};"/>
+                    <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot}"
+                            fill="${draggingRot ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="${swRot}" pointer-events="none"/>
+                    <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 0.36}"
+                            fill="${draggingRot ? '#ffffff' : '#2563eb'}" pointer-events="none"/>
+                    ${draggingRot ? `
+                    <rect x="${(rhx - 0.28).toFixed(3)}" y="${(rhy - 0.32).toFixed(3)}" width="0.56" height="0.19" rx="0.04" fill="#0f172a" pointer-events="none"/>
+                    <text x="${rhx.toFixed(3)}" y="${(rhy - 0.19).toFixed(3)}" font-size="0.105" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtAng}</text>
+                    ` : ''}
+                </g>
+            `;
         }
 
         // Trazos 100% continuos (sin stroke-dasharray) diferenciados por tipo/montaje
@@ -1481,35 +1658,30 @@ function renderizarCapaElectrica() {
             pathsHtml += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sel ? 0.044 : wLinea}" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
 
-        const long25 = calcularLongitudTramo25D(tr);
-        const offX = tr.labelOffsetX || 0;
-        const offY = tr.labelOffsetY || 0;
-        let labelX = lx + offX;
-        let labelY = ly + offY;
-
-        // Evitar que la pastilla de texto tape el tirador del arco mientras el tramo está seleccionado
-        if (sel && tr.recorrido !== 'PARED' && Math.hypot(labelX - lx, labelY - ly) < 0.30) {
-            const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
-            const dArco = (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset)) ? tr.curvaOffset : base.dAuto;
-            const sgn = dArco >= 0 ? 1 : -1;
-            labelX += base.nx * sgn * 0.25;
-            labelY += base.ny * sgn * 0.25;
-        }
-
-        const lineaGuia = Math.hypot(offX, offY) > 0.25
-            ? `<line x1="${lx}" y1="${ly}" x2="${labelX}" y2="${labelY}" stroke="${color}" stroke-width="0.01" stroke-opacity="0.55"/>`
+        const lineaGuia = Math.hypot(lbl.offX, lbl.offY) > 0.25
+            ? `<line x1="${lbl.anchorX.toFixed(3)}" y1="${lbl.anchorY.toFixed(3)}" x2="${lbl.labelX.toFixed(3)}" y2="${lbl.labelY.toFixed(3)}" stroke="${color}" stroke-width="0.01" stroke-opacity="0.55"/>`
             : '';
 
-        const textoLabel = `${tr.circuitoId} • ${long25.toFixed(1)}m · ${sufijoVia}`;
-        const pillW = Math.max(0.76, textoLabel.length * 0.060 + 0.14);
+        const borderColor = lbl.esFijo ? (sel ? '#f59e0b' : '#475569') : color;
+        const fillPill = lbl.esFijo ? '#f8fafc' : '#ffffff';
+        const iconLock = lbl.esFijo ? `
+            <g transform="translate(${(-lbl.pillW / 2 + 0.105).toFixed(3)}, 0)" pointer-events="none">
+                <path d="M -0.028 -0.008 V -0.032 A 0.028 0.028 0 0 1 0.028 -0.032 V -0.008" fill="none" stroke="${borderColor}" stroke-width="0.015"/>
+                <rect x="-0.044" y="-0.008" width="0.088" height="0.068" rx="0.012" fill="${borderColor}"/>
+            </g>
+        ` : '';
 
         return `
             <g data-cad-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:pointer;">
                 ${pathsHtml}
                 ${lineaGuia}
-                <g data-cad-label-tipo="TRAMO_ELEC" data-cad-id="${tr.id}" style="cursor:grab;" title="Arrastrá para mover la etiqueta de cañería">
-                    <rect x="${(labelX - pillW / 2).toFixed(3)}" y="${(labelY - 0.10).toFixed(3)}" width="${pillW.toFixed(3)}" height="0.18" rx="0.03" fill="#ffffff" stroke="${color}" stroke-width="0.012"/>
-                    <text x="${labelX.toFixed(3)}" y="${(labelY + 0.03).toFixed(3)}" font-size="0.102" font-weight="bold" fill="${color}" text-anchor="middle">${escapeXmlPlano(textoLabel)}</text>
+                <g data-cad-label-tipo="TRAMO_ELEC" data-cad-id="${tr.id}"
+                   transform="translate(${lbl.labelX.toFixed(3)}, ${lbl.labelY.toFixed(3)}) rotate(${lbl.labelRot.toFixed(1)})"
+                   style="cursor:${lbl.esFijo ? 'pointer' : 'grab'};">
+                    <rect x="${(-lbl.pillW / 2).toFixed(3)}" y="-0.095" width="${lbl.pillW.toFixed(3)}" height="0.19" rx="0.03"
+                          fill="${fillPill}" stroke="${borderColor}" stroke-width="${lbl.esFijo ? '0.018' : '0.012'}"/>
+                    ${iconLock}
+                    <text x="${lbl.textShiftX.toFixed(3)}" y="0.036" font-size="0.102" font-weight="bold" fill="${color}" text-anchor="middle">${escapeXmlPlano(lbl.textoLabel)}</text>
                 </g>
             </g>
         `;
@@ -1519,6 +1691,7 @@ function renderizarCapaElectrica() {
 
     gElems.innerHTML = (estadoPlano.elementosElectricos || []).map(el => {
         const sel = (cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id) || (elecUI.origenTramoId === el.id);
+        const tieneFijo = elementoTieneTramoFijo(el.id);
         const rad = ((el.rotacion || 0) * Math.PI) / 180;
         const labelDist = el.tipo === 'BOCA_TECHO' ? 0.28 : 0.42;
         const baseTx = el.x + Math.cos(rad + Math.PI / 2) * labelDist;
@@ -1535,13 +1708,13 @@ function renderizarCapaElectrica() {
         const subTag = el.letraEncendido ? `${el.tag} (${el.circuitoId}·${el.letraEncendido})` : `${el.tag} (${el.circuitoId})`;
 
         return `
-            <g data-cad-tipo="ELEM_ELEC" data-cad-id="${el.id}" style="cursor:move;">
+            <g data-cad-tipo="ELEM_ELEC" data-cad-id="${el.id}" style="cursor:${tieneFijo ? 'pointer' : 'move'};">
                 <circle cx="${el.x}" cy="${el.y}" r="0.34" fill="${sel ? 'rgba(245,158,11,0.22)' : 'transparent'}" stroke="${sel ? '#f59e0b' : 'none'}" stroke-width="0.02"/>
                 <g transform="translate(${el.x}, ${el.y}) rotate(${el.rotacion || 0})">
                     ${dibujarSimboloIRAM(el, sel)}
                 </g>
                 ${lineaGuia}
-                <text data-cad-label-tipo="ELEM_ELEC" data-cad-id="${el.id}" x="${tx}" y="${ty}" font-size="0.12" font-weight="bold" fill="#0f172a" stroke="#ffffff" stroke-width="0.03" paint-order="stroke" text-anchor="middle" style="cursor:grab;" title="Arrastrá para acomodar el nombre">${escapeXmlPlano(subTag)}</text>
+                <text data-cad-label-tipo="ELEM_ELEC" data-cad-id="${el.id}" x="${tx}" y="${ty}" font-size="0.12" font-weight="bold" fill="#0f172a" stroke="#ffffff" stroke-width="0.03" paint-order="stroke" text-anchor="middle" style="cursor:grab;">${escapeXmlPlano(subTag)}</text>
             </g>
         `;
     }).join('');
@@ -1709,7 +1882,7 @@ function actualizarInspectorElectrico(box, badge) {
                 </div>
                 <div class="cad-cano-summary">
                     • Al seleccionar una cañería de <strong>Techo</strong> o <strong>Bajo Tierra</strong> podés arrastrar su <strong>tirador circular naranja</strong> para hacer un arco sin soltar los extremos.<br>
-                    • Las cañerías <strong>Por Pared</strong> se dibujan en el centro si van embutidas o al costado interno/externo del muro si van sobre pared.
+                    • Podés <strong>Fijar / Desfijar</strong> cualquier cañería conectada y <strong>mover o inclinar</strong> su etiqueta (arrastrando su punto azul).
                 </div>
             </div>
         `;
@@ -1722,6 +1895,8 @@ function actualizarInspectorElectrico(box, badge) {
 
         const meta = CATALOGO_ELEM_IRAM[el.tipo] || { nombre: el.tipo };
         const ubic = detectarUbicacionTerreno(el.x, el.y);
+        const tieneTramoFijo = elementoTieneTramoFijo(el.id);
+        const disFijo = tieneTramoFijo ? 'disabled' : '';
         const optsCirc = (estadoPlano.circuitos || []).map(c =>
             `<option value="${escapeXmlPlano(c.id)}" ${c.id === el.circuitoId ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
         ).join('');
@@ -1733,6 +1908,11 @@ function actualizarInspectorElectrico(box, badge) {
                 <div style="font-size:0.72rem; font-weight:600; color:${ubic.zona === 'EXTERIOR' ? '#f59e0b' : '#10b981'};">
                     <i class="fa-solid fa-location-dot"></i> ${escapeXmlPlano(ubic.detalle)}
                 </div>
+                ${tieneTramoFijo ? `
+                <div class="cad-lock-banner">
+                    <i class="fa-solid fa-lock"></i>
+                    <span>Tiene una cañería fija conectada. Posición, altura Z, cara del muro y borrado están bloqueados.</span>
+                </div>` : ''}
                 <div class="cad-prop-grid-2">
                     <div>
                         <label class="cad-prop-label">Etiqueta / Tag</label>
@@ -1741,7 +1921,7 @@ function actualizarInspectorElectrico(box, badge) {
                     </div>
                     <div>
                         <label class="cad-prop-label">Altura Z (m)</label>
-                        <input type="number" step="0.05" min="0" max="6" class="cad-input-mini" value="${el.z ?? 1.10}"
+                        <input type="number" step="0.05" min="0" max="6" class="cad-input-mini" value="${el.z ?? 1.10}" ${disFijo}
                                onchange="editarElementoElectrico('${el.id}', 'z', parseFloat(this.value))">
                     </div>
                 </div>
@@ -1757,14 +1937,14 @@ function actualizarInspectorElectrico(box, badge) {
                            onchange="editarElementoElectrico('${el.id}', 'letraEncendido', this.value.trim())">
                 </div>
                 ${el.muroId ? `
-                <button type="button" class="corp-btn-small" style="width:100%;" onclick="voltearCaraMuroElemento('${el.id}')">
+                <button type="button" class="corp-btn-small" style="width:100%;" ${disFijo} onclick="voltearCaraMuroElemento('${el.id}')">
                     <i class="fa-solid fa-repeat"></i> Cambiar Cara del Muro
                 </button>` : ''}
                 ${(el.labelOffsetX || el.labelOffsetY) ? `
                 <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarElementoElectrico('${el.id}', 'labelOffsetX', 0); editarElementoElectrico('${el.id}', 'labelOffsetY', 0);">
                     <i class="fa-solid fa-crosshairs"></i> Centrar Etiqueta
                 </button>` : ''}
-                <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" onclick="eliminarElementoSeleccionado()">
+                <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" ${disFijo} onclick="eliminarElementoSeleccionado()">
                     <i class="fa-solid fa-trash-can"></i> Eliminar Elemento
                 </button>
             </div>
@@ -1778,12 +1958,16 @@ function actualizarInspectorElectrico(box, badge) {
 
         const elA = estadoPlano.elementosElectricos.find(e => e.id === tr.origenId);
         const elB = estadoPlano.elementosElectricos.find(e => e.id === tr.destinoId);
+        const geom = calcularGeometriaVisualTramos()[tr.id];
         const long25 = calcularLongitudTramo25D(tr);
         const tipoCano = obtenerTipoCanoTramo(tr);
         const canoDiam = obtenerDiamCanoTramo(tr);
         const montaje = obtenerMontajeParedTramo(tr);
         const metaCano = CATALOGO_TIPOS_CANO[tipoCano] || CATALOGO_TIPOS_CANO.CORRUGADO;
         const etiCaras = obtenerEtiquetasCarasPared(elA, elB);
+        const esFijo = Boolean(tr.fijado);
+        const dis = esFijo ? 'disabled' : '';
+        const labelRot = (typeof tr.labelRot === 'number' && !isNaN(tr.labelRot)) ? tr.labelRot : 0;
 
         const optsCirc = (estadoPlano.circuitos || []).map(c =>
             `<option value="${escapeXmlPlano(c.id)}" ${c.id === tr.circuitoId ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
@@ -1792,7 +1976,6 @@ function actualizarInspectorElectrico(box, badge) {
         let curvaActual = 0;
         let esCurvaAuto = true;
         if (tr.recorrido !== 'PARED' && elA && elB) {
-            const geom = calcularGeometriaVisualTramos()[tr.id];
             const base = calcularBaseCurvaTramo(elA, elB, tr.recorrido, geom?.curveIndex || 0);
             if (typeof tr.curvaOffset === 'number' && !isNaN(tr.curvaOffset)) {
                 curvaActual = tr.curvaOffset;
@@ -1807,7 +1990,7 @@ function actualizarInspectorElectrico(box, badge) {
             ? (montaje === 'EMBUTIDA' ? 'Dentro del muro (Embutida)' : (montaje === 'SOBRE_INTERNA' ? 'Sobre pared (Cara interna)' : 'Sobre pared (Cara externa)'))
             : (tr.recorrido === 'CONTRAPISO' ? 'Bajo tierra / Contrapiso' : 'Por techo / Losa');
 
-        badge.textContent = 'Cañería 2.5D';
+        badge.textContent = esFijo ? 'Cañería 2.5D · Fija' : 'Cañería 2.5D';
         box.innerHTML = `
             <div class="cad-prop-card">
                 <div style="font-size:0.80rem; font-weight:700;">
@@ -1819,13 +2002,24 @@ function actualizarInspectorElectrico(box, badge) {
                 <div class="cad-cano-summary">
                     ${escapeXmlPlano(descMontaje)} • ${escapeXmlPlano(metaCano.corto)} ${escapeXmlPlano(canoDiam)}
                 </div>
+
+                ${esFijo ? `
+                <div class="cad-lock-banner">
+                    <i class="fa-solid fa-lock"></i>
+                    <span>Cañería fija — protegida contra edición, movimiento y borrado.</span>
+                </div>` : ''}
+                <button type="button" class="corp-btn-small cad-lock-btn ${esFijo ? 'is-locked' : ''}" style="width:100%;" onclick="toggleFijarTramo('${tr.id}')">
+                    <i class="fa-solid ${esFijo ? 'fa-lock' : 'fa-lock-open'}"></i>
+                    ${esFijo ? 'Desfijar Cañería (habilitar edición)' : 'Fijar Cañería (bloquear edición)'}
+                </button>
+
                 ${tr.obstruido ? `
                 <div style="font-size:0.72rem; color:#ef4444; font-weight:600;">
                     <i class="fa-solid fa-triangle-exclamation"></i> Cruza una abertura en pared.
                 </div>` : ''}
                 <div>
                     <label class="cad-prop-label">Vía de Canalización</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'recorrido', this.value)">
+                    <select class="cad-input-mini" ${dis} onchange="editarTramoElectrico('${tr.id}', 'recorrido', this.value)">
                         <option value="TECHO" ${tr.recorrido === 'TECHO' ? 'selected' : ''}>Por Techo / Losa</option>
                         <option value="PARED" ${tr.recorrido === 'PARED' ? 'selected' : ''}>Por Pared (Dentro o Sobre Muro)</option>
                         <option value="CONTRAPISO" ${tr.recorrido === 'CONTRAPISO' ? 'selected' : ''}>Bajo Tierra / Contrapiso</option>
@@ -1834,14 +2028,14 @@ function actualizarInspectorElectrico(box, badge) {
                 ${tr.recorrido === 'PARED' ? `
                 <div>
                     <label class="cad-prop-label">Ubicación en la Pared</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'montajePared', this.value)">
+                    <select class="cad-input-mini" ${dis} onchange="editarTramoElectrico('${tr.id}', 'montajePared', this.value)">
                         <option value="EMBUTIDA" ${montaje === 'EMBUTIDA' ? 'selected' : ''}>Dentro del muro (Embutida)</option>
                         <option value="SOBRE_INTERNA" ${montaje === 'SOBRE_INTERNA' ? 'selected' : ''}>${escapeXmlPlano(etiCaras.interna)}</option>
                         <option value="SOBRE_EXTERNA" ${montaje === 'SOBRE_EXTERNA' ? 'selected' : ''}>${escapeXmlPlano(etiCaras.externa)}</option>
                     </select>
                 </div>
                 ${montaje !== 'EMBUTIDA' ? `
-                <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarTramoElectrico('${tr.id}', 'montajePared', '${montaje === 'SOBRE_INTERNA' ? 'SOBRE_EXTERNA' : 'SOBRE_INTERNA'}')">
+                <button type="button" class="corp-btn-small" style="width:100%;" ${dis} onclick="editarTramoElectrico('${tr.id}', 'montajePared', '${montaje === 'SOBRE_INTERNA' ? 'SOBRE_EXTERNA' : 'SOBRE_INTERNA'}')">
                     <i class="fa-solid fa-repeat"></i> Pasar a Cara ${montaje === 'SOBRE_INTERNA' ? 'Externa' : 'Interna'}
                 </button>` : ''}
                 ` : `
@@ -1850,45 +2044,70 @@ function actualizarInspectorElectrico(box, badge) {
                         <label class="cad-prop-label" style="margin:0;">Arco / Desplazamiento Lateral</label>
                         <span class="cad-mono" style="font-size:0.70rem; color:var(--ngc-neon);">${esCurvaAuto ? 'Auto ' : ''}${curvaActual > 0 ? '+' : ''}${curvaActual.toFixed(2)} m</span>
                     </div>
-                    <input type="range" min="-3" max="3" step="0.05" value="${sliderVal}" class="cad-arc-slider"
+                    <input type="range" min="-3" max="3" step="0.05" value="${sliderVal}" class="cad-arc-slider" ${dis}
                            oninput="ajustarCurvaTramo('${tr.id}', parseFloat(this.value), true)"
                            onchange="ajustarCurvaTramo('${tr.id}', parseFloat(this.value), false)">
                     <div class="cad-prop-grid-2">
-                        <input type="number" step="0.05" min="-6" max="6" class="cad-input-mini" value="${curvaActual.toFixed(2)}"
+                        <input type="number" step="0.05" min="-6" max="6" class="cad-input-mini" value="${curvaActual.toFixed(2)}" ${dis}
                                onchange="ajustarCurvaTramo('${tr.id}', parseFloat(this.value), false)">
-                        <button type="button" class="corp-btn-small" onclick="ajustarCurvaTramo('${tr.id}', ${Number((-(Math.abs(curvaActual) < 0.05 ? 0.35 : curvaActual)).toFixed(2))}, false)">
+                        <button type="button" class="corp-btn-small" ${dis} onclick="ajustarCurvaTramo('${tr.id}', ${Number((-(Math.abs(curvaActual) < 0.05 ? 0.35 : curvaActual)).toFixed(2))}, false)">
                             <i class="fa-solid fa-arrows-left-right"></i> Invertir
                         </button>
                     </div>
                     <div class="cad-btn-row-3">
-                        <button type="button" class="corp-btn-small" onclick="ajustarCurvaTramo('${tr.id}', 0, false)">Recto</button>
-                        <button type="button" class="corp-btn-small" onclick="ajustarCurvaTramo('${tr.id}', null, false)">Auto</button>
+                        <button type="button" class="corp-btn-small" ${dis} onclick="ajustarCurvaTramo('${tr.id}', 0, false)">Recto</button>
+                        <button type="button" class="corp-btn-small" ${dis} onclick="ajustarCurvaTramo('${tr.id}', null, false)">Auto</button>
                     </div>
                 </div>
                 `}
+
+                <div class="cad-label-control-box">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label class="cad-prop-label" style="margin:0;">Etiqueta en el Plano (Mover / Inclinar)</label>
+                        <span id="lblAngEtiquetaTramo" class="cad-mono" style="font-size:0.70rem; color:var(--ngc-neon);">${labelRot > 0 ? '+' : ''}${labelRot.toFixed(0)}°</span>
+                    </div>
+                    <input type="range" min="-180" max="180" step="1" value="${labelRot}" class="cad-rot-slider" ${dis}
+                           oninput="ajustarRotacionEtiquetaTramo('${tr.id}', parseFloat(this.value), true)"
+                           onchange="ajustarRotacionEtiquetaTramo('${tr.id}', parseFloat(this.value), false)">
+                    <div class="cad-prop-grid-2">
+                        <input id="inpAngEtiquetaTramo" type="number" step="1" min="-180" max="180" class="cad-input-mini" value="${labelRot.toFixed(0)}" ${dis}
+                               onchange="ajustarRotacionEtiquetaTramo('${tr.id}', parseFloat(this.value), false)">
+                        <button type="button" class="corp-btn-small" ${dis} onclick="alinearEtiquetaTramo('${tr.id}')">
+                            <i class="fa-solid fa-ruler-horizontal"></i> Alinear
+                        </button>
+                    </div>
+                    <div class="cad-btn-row-3">
+                        <button type="button" class="corp-btn-small" ${dis} onclick="ajustarRotacionEtiquetaTramo('${tr.id}', 0, false)">0° Horiz.</button>
+                        <button type="button" class="corp-btn-small" ${dis} onclick="centrarEtiquetaTramo('${tr.id}')">
+                            <i class="fa-solid fa-crosshairs"></i> Centrar
+                        </button>
+                    </div>
+                    <div style="font-size:0.68rem; color:var(--ngc-text-faded); line-height:1.3;">
+                        ${esFijo
+                            ? 'Desfijá la cañería para mover o inclinar su etiqueta.'
+                            : 'Arrastrá la etiqueta para moverla o su <strong>punto azul</strong> para inclinarla (Shift: 1°).'}
+                    </div>
+                </div>
+
                 <div>
                     <label class="cad-prop-label">Tipo de Cañería</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'tipoCano', this.value)">
+                    <select class="cad-input-mini" ${dis} onchange="editarTramoElectrico('${tr.id}', 'tipoCano', this.value)">
                         ${generarOpcionesTipoCanoHtml(tipoCano)}
                     </select>
                 </div>
                 <div>
                     <label class="cad-prop-label">${metaCano.esCanal ? 'Medida Cable Canal' : 'Diámetro de Caño'}</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'canoDiam', this.value)">
+                    <select class="cad-input-mini" ${dis} onchange="editarTramoElectrico('${tr.id}', 'canoDiam', this.value)">
                         ${generarOpcionesDiametroHtml(tipoCano, canoDiam)}
                     </select>
                 </div>
                 <div>
                     <label class="cad-prop-label">Circuito</label>
-                    <select class="cad-input-mini" onchange="editarTramoElectrico('${tr.id}', 'circuitoId', this.value)">
+                    <select class="cad-input-mini" ${dis} onchange="editarTramoElectrico('${tr.id}', 'circuitoId', this.value)">
                         ${optsCirc}
                     </select>
                 </div>
-                ${(tr.labelOffsetX || tr.labelOffsetY) ? `
-                <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarTramoElectrico('${tr.id}', 'labelOffsetX', 0); editarTramoElectrico('${tr.id}', 'labelOffsetY', 0);">
-                    <i class="fa-solid fa-crosshairs"></i> Centrar Etiqueta de Cañería
-                </button>` : ''}
-                <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" onclick="eliminarElementoSeleccionado()">
+                <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" ${dis} onclick="eliminarElementoSeleccionado()">
                     <i class="fa-solid fa-trash-can"></i> Eliminar Tramo
                 </button>
             </div>
@@ -1899,10 +2118,103 @@ function actualizarInspectorElectrico(box, badge) {
     return false;
 }
 
+function toggleFijarTramo(id) {
+    if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
+    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
+    if (!tr) return;
+    guardarSnapshotUndo();
+    tr.fijado = !Boolean(tr.fijado);
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+    notificarCad(
+        tr.fijado ? 'Cañería fija' : 'Cañería desfijada',
+        tr.fijado
+            ? 'Quedó bloqueada contra edición, movimiento y borrado.'
+            : 'Ya podés editarla, mover su arco o inclinar su etiqueta.'
+    );
+}
+
+function ajustarRotacionEtiquetaTramo(id, valor, enVivo = false) {
+    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
+    if (!tr) return;
+    if (tr.fijado) {
+        notificarCad('Cañería fija', 'Desfijá la cañería para inclinar su etiqueta.');
+        return;
+    }
+    const num = parseFloat(valor);
+    if (isNaN(num)) return;
+
+    let ang = num;
+    while (ang > 180) ang -= 360;
+    while (ang <= -180) ang += 360;
+    ang = Number(ang.toFixed(1));
+
+    if (enVivo) {
+        if (!elecUI._undoRotPendiente) {
+            guardarSnapshotUndo();
+            elecUI._undoRotPendiente = true;
+        }
+        tr.labelRot = ang;
+        const lbl = document.getElementById('lblAngEtiquetaTramo');
+        if (lbl) lbl.textContent = `${ang > 0 ? '+' : ''}${ang.toFixed(0)}°`;
+        const numInp = document.getElementById('inpAngEtiquetaTramo');
+        if (numInp && document.activeElement !== numInp) numInp.value = ang.toFixed(0);
+        renderizarCapaElectrica();
+        return;
+    }
+
+    if (!elecUI._undoRotPendiente && (tr.labelRot || 0) !== ang) {
+        guardarSnapshotUndo();
+    }
+    elecUI._undoRotPendiente = false;
+    tr.labelRot = ang;
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function alinearEtiquetaTramo(id) {
+    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
+    if (!tr) return;
+    if (tr.fijado) {
+        notificarCad('Cañería fija', 'Desfijá la cañería para inclinar su etiqueta.');
+        return;
+    }
+    const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === tr.origenId);
+    const elB = (estadoPlano.elementosElectricos || []).find(e => e.id === tr.destinoId);
+    if (!elA || !elB) return;
+
+    const geom = calcularGeometriaVisualTramos()[tr.id];
+    const datos = calcularDatosEtiquetaTramo(tr, elA, elB, geom);
+    guardarSnapshotUndo();
+    tr.labelRot = datos.angAuto;
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function centrarEtiquetaTramo(id) {
+    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
+    if (!tr) return;
+    if (tr.fijado) {
+        notificarCad('Cañería fija', 'Desfijá la cañería para mover su etiqueta.');
+        return;
+    }
+    guardarSnapshotUndo();
+    tr.labelOffsetX = 0;
+    tr.labelOffsetY = 0;
+    tr.labelRot = 0;
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
 function editarElementoElectrico(id, prop, val) {
     const el = (estadoPlano.elementosElectricos || []).find(e => e.id === id);
     if (!el) return;
     if (typeof val === 'number' && isNaN(val)) return;
+    if (prop === 'z' && elementoTieneTramoFijo(id)) {
+        notificarCad('Cañería fija conectada', 'Desfijá la cañería conectada para cambiar la altura Z.');
+        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+        return;
+    }
     guardarSnapshotUndo();
     el[prop] = val;
     marcarComputoDesactualizado();
@@ -1913,6 +2225,10 @@ function editarElementoElectrico(id, prop, val) {
 function voltearCaraMuroElemento(id) {
     const el = (estadoPlano.elementosElectricos || []).find(e => e.id === id);
     if (!el || !el.muroId) return;
+    if (elementoTieneTramoFijo(id)) {
+        notificarCad('Cañería fija conectada', 'Desfijá la cañería conectada para cambiar la cara del muro.');
+        return;
+    }
     guardarSnapshotUndo();
     el.lado = (el.lado || 1) * -1;
     sincronizarElementosConMuros();
@@ -1923,6 +2239,11 @@ function voltearCaraMuroElemento(id) {
 function editarTramoElectrico(id, prop, val) {
     const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
     if (!tr) return;
+    if (tr.fijado) {
+        notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector para editarla.');
+        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+        return;
+    }
     guardarSnapshotUndo();
     tr[prop] = val;
 
@@ -1955,6 +2276,11 @@ function editarTramoElectrico(id, prop, val) {
 function ajustarCurvaTramo(id, valor, enVivo = false) {
     const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === id);
     if (!tr || tr.recorrido === 'PARED') return;
+    if (tr.fijado) {
+        notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector para modificar el arco.');
+        if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+        return;
+    }
     if (!enVivo) guardarSnapshotUndo();
 
     if (valor === null) {
@@ -1974,6 +2300,11 @@ function eliminarSeleccionElectrica() {
     if (!sel) return false;
 
     if (sel.tipo === 'ELEM_ELEC') {
+        if (elementoTieneTramoFijo(sel.id)) {
+            notificarCad('Cañería fija conectada', 'No podés eliminar este elemento porque tiene una cañería fija conectada. Desfijala primero.');
+            return true;
+        }
+        guardarSnapshotUndo();
         estadoPlano.elementosElectricos = estadoPlano.elementosElectricos.filter(e => e.id !== sel.id);
         estadoPlano.tramosElectricos = estadoPlano.tramosElectricos.filter(t => t.origenId !== sel.id && t.destinoId !== sel.id);
         cadUI.seleccion = null;
@@ -1984,6 +2315,12 @@ function eliminarSeleccionElectrica() {
     }
 
     if (sel.tipo === 'TRAMO_ELEC') {
+        const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === sel.id);
+        if (tr?.fijado) {
+            notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector antes de eliminarla.');
+            return true;
+        }
+        guardarSnapshotUndo();
         estadoPlano.tramosElectricos = estadoPlano.tramosElectricos.filter(t => t.id !== sel.id);
         cadUI.seleccion = null;
         marcarComputoDesactualizado();
