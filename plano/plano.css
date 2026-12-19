@@ -961,3 +961,86 @@ body.modo-visualizacion #hudAyudaHerramienta {
     }
 }
 
+/* ==========================================================================
+   7. MENÚ DESPLEGABLE DE ACCIONES DERECHA (SOLO PC)
+   ========================================================================== */
+body:not(.modo-visualizacion) .cad-ribbon {
+    overflow: visible;
+}
+
+body:not(.modo-visualizacion) .cad-ribbon-right {
+    position: relative;
+}
+
+.cad-menu-trigger-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem !important;
+    flex-shrink: 0;
+}
+
+body:not(.modo-visualizacion) .cad-menu-trigger-btn.active {
+    background: var(--ngc-neon);
+    border-color: var(--ngc-neon);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(35, 116, 225, 0.35);
+}
+
+body:not(.modo-visualizacion) .cad-actions-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 220px;
+    padding: 7px;
+    border-radius: 10px;
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 120;
+}
+
+[data-theme="light"] body:not(.modo-visualizacion) .cad-actions-dropdown {
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+}
+
+body:not(.modo-visualizacion) .cad-actions-dropdown.oculto {
+    display: none;
+}
+
+body:not(.modo-visualizacion) .cad-actions-dropdown .corp-btn-small:not(.cad-only-viewer) {
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    min-height: 34px;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+body:not(.modo-visualizacion) .cad-actions-dropdown .corp-btn-small i {
+    width: 16px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+body:not(.modo-visualizacion) .cad-menu-sep {
+    height: 1px;
+    background: var(--ngc-privacy-border);
+    margin: 2px 2px;
+}
+
+/* En móvil y tablet el contenedor desaparece del flujo y los 4 botones quedan iguales */
+body.modo-visualizacion .cad-actions-dropdown,
+body.modo-visualizacion .cad-actions-dropdown.oculto {
+    display: contents !important;
+}
