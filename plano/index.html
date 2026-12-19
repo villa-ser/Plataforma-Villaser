@@ -109,35 +109,44 @@
             </button>
         </div>
 
-        <!-- Bloque Derecho: Archivo y Acciones Visor/PC -->
+        <!-- Bloque Derecho: Menú desplegable en PC / 4 botones directos en Móvil-Tablet -->
         <div class="cad-ribbon-group cad-ribbon-right">
-            <button type="button" class="corp-btn-small cad-only-edit" onclick="abrirModalGuiaCad()" title="Ver guía de uso con mouse y atajos de teclado (Tecla ?)">
-                <i class="fa-solid fa-circle-question"></i> Guía
+            <!-- Disparador del menú de acciones (Solo PC, icono distinto al sándwich izquierdo) -->
+            <button type="button" id="btnMenuAccionesPlano" class="corp-btn-small cad-only-edit cad-menu-trigger-btn" onclick="toggleMenuAccionesPlano(event)" title="Opciones del plano (Guía, Demo, Cliente, Borradores, Guardar, PDF, Nuevo)" aria-label="Opciones del plano" aria-expanded="false" aria-controls="cadMenuAccionesPanel">
+                <i class="fa-solid fa-ellipsis-vertical"></i>
             </button>
-            <button type="button" class="corp-btn-small cad-only-edit" onclick="cargarViviendaEjemplo()" title="Cargar planta de vivienda de ejemplo">
-                <i class="fa-solid fa-house-chimney"></i> Demo
-            </button>
-            <button type="button" class="corp-btn-small cad-only-edit" onclick="abrirModalAgendaPlano()" title="Vincular cliente de Agenda">
-                <i class="fa-solid fa-address-book"></i> Cliente
-            </button>
-            <button type="button" id="btnAbrirBorradoresPlano" class="corp-btn-small" onclick="abrirModalBorradoresPlano()" title="Ver y abrir borradores guardados en Firebase">
-                <i class="fa-solid fa-folder-open" style="color:#f59e0b;"></i> Borradores
-            </button>
-            <button type="button" id="btnCapasViewer" class="corp-btn-small cad-only-viewer" onclick="abrirModalCapasViewer()" title="Capas visibles y resumen de superficies">
-                <i class="fa-solid fa-layer-group" style="color:var(--ngc-neon);"></i> Capas
-            </button>
-            <button type="button" id="btnComputoViewer" class="corp-btn-small cad-only-viewer" onclick="abrirModalComputoElectrico()" title="Ver cómputo de materiales 2.5D">
-                <i class="fa-solid fa-calculator" style="color:#10b981;"></i> Cómputo
-            </button>
-            <button type="button" class="corp-btn-small primary-action cad-only-edit" onclick="guardarPlanoNube()" title="Guardar proyecto en Firebase">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Guardar
-            </button>
-            <button type="button" class="corp-btn-small" onclick="abrirModalExportarPdfPlano()" title="Vista previa y exportación a PDF Horizontal o Vertical">
-                <i class="fa-solid fa-file-pdf" style="color:#ef4444;"></i> PDF
-            </button>
-            <button type="button" class="corp-btn-small danger cad-only-edit" onclick="confirmarLimpiarPlano()" title="Nuevo plano en blanco">
-                <i class="fa-solid fa-file-circle-plus"></i>
-            </button>
+
+            <!-- Panel desplegable en PC (en móvil/tablet desaparece como caja vía display: contents) -->
+            <div id="cadMenuAccionesPanel" class="cad-actions-dropdown oculto">
+                <button type="button" class="corp-btn-small cad-only-edit" onclick="cerrarMenuAccionesPlano(); abrirModalGuiaCad()" title="Ver guía de uso con mouse y atajos de teclado (Tecla ?)">
+                    <i class="fa-solid fa-circle-question"></i> Guía
+                </button>
+                <button type="button" class="corp-btn-small cad-only-edit" onclick="cerrarMenuAccionesPlano(); cargarViviendaEjemplo()" title="Cargar planta de vivienda de ejemplo">
+                    <i class="fa-solid fa-house-chimney"></i> Demo
+                </button>
+                <button type="button" class="corp-btn-small cad-only-edit" onclick="cerrarMenuAccionesPlano(); abrirModalAgendaPlano()" title="Vincular cliente de Agenda">
+                    <i class="fa-solid fa-address-book"></i> Cliente
+                </button>
+                <button type="button" id="btnAbrirBorradoresPlano" class="corp-btn-small" onclick="cerrarMenuAccionesPlano(); abrirModalBorradoresPlano()" title="Ver y abrir borradores guardados en Firebase">
+                    <i class="fa-solid fa-folder-open" style="color:#f59e0b;"></i> Borradores
+                </button>
+                <button type="button" id="btnCapasViewer" class="corp-btn-small cad-only-viewer" onclick="cerrarMenuAccionesPlano(); abrirModalCapasViewer()" title="Capas visibles y resumen de superficies">
+                    <i class="fa-solid fa-layer-group" style="color:var(--ngc-neon);"></i> Capas
+                </button>
+                <button type="button" id="btnComputoViewer" class="corp-btn-small cad-only-viewer" onclick="cerrarMenuAccionesPlano(); abrirModalComputoElectrico()" title="Ver cómputo de materiales 2.5D">
+                    <i class="fa-solid fa-calculator" style="color:#10b981;"></i> Cómputo
+                </button>
+                <button type="button" class="corp-btn-small primary-action cad-only-edit" onclick="cerrarMenuAccionesPlano(); guardarPlanoNube()" title="Guardar proyecto en Firebase">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Guardar
+                </button>
+                <button type="button" class="corp-btn-small" onclick="cerrarMenuAccionesPlano(); abrirModalExportarPdfPlano()" title="Vista previa y exportación a PDF Horizontal o Vertical">
+                    <i class="fa-solid fa-file-pdf" style="color:#ef4444;"></i> PDF
+                </button>
+                <div class="cad-menu-sep cad-only-edit"></div>
+                <button type="button" class="corp-btn-small danger cad-only-edit" onclick="cerrarMenuAccionesPlano(); confirmarLimpiarPlano()" title="Nuevo plano en blanco">
+                    <i class="fa-solid fa-file-circle-plus"></i> Nuevo plano en blanco
+                </button>
+            </div>
         </div>
     </header>
 
