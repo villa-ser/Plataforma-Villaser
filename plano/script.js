@@ -498,6 +498,10 @@ function inicializarEventosLienzo() {
                 else if (targetTipo === 'ELEM_ELEC') itemRef = estadoPlano.elementosElectricos.find(el => el.id === id);
 
                 if (itemRef) {
+                    if (targetTipo === 'TRAMO_ELEC' && itemRef.fijado) {
+                        renderizarTodoPlano();
+                        return;
+                    }
                     cadUI.interaccion = {
                         tipo: 'MOVER_ETIQUETA',
                         targetTipo,
@@ -1031,6 +1035,7 @@ function procesarArrastreInteraccion(mundoRaw) {
         else if (it.targetTipo === 'ELEM_ELEC') itemRef = estadoPlano.elementosElectricos.find(el => el.id === it.id);
 
         if (itemRef) {
+            if (it.targetTipo === 'TRAMO_ELEC' && itemRef.fijado) return;
             itemRef.labelOffsetX = Number((it.origOffX + rawDx).toFixed(3));
             itemRef.labelOffsetY = Number((it.origOffY + rawDy).toFixed(3));
             renderizarTodoPlano();
@@ -2310,11 +2315,11 @@ function redimensionarLongitudCota(id, nuevaLong) {
 }
 
 function eliminarElementoSeleccionado() {
-   if (cadUI.soloLectura) return;
+    if (cadUI.soloLectura) return;
     const sel = cadUI.seleccion;
     if (!sel) return;
-    guardarSnapshotUndo();
     if (typeof eliminarSeleccionElectrica === 'function' && eliminarSeleccionElectrica()) return;
+    guardarSnapshotUndo();
 
     if (sel.tipo === 'TERRENO') {
         if (estadoPlano.terreno) estadoPlano.terreno.activo = false;
