@@ -1044,3 +1044,39 @@ body.modo-visualizacion .cad-actions-dropdown,
 body.modo-visualizacion .cad-actions-dropdown.oculto {
     display: contents !important;
 }
+
+/* ==========================================================================
+   8. CONTROLES DE ARCO Y CONFIGURACIÓN DE CAÑERÍAS (INSPECTOR DERECHO)
+   ========================================================================== */
+.cad-cano-summary {
+    font-size: 0.71rem;
+    line-height: 1.38;
+    color: var(--ngc-text-faded);
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+.cad-arc-control-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+}
+
+.cad-arc-slider {
+    width: 100%;
+    cursor: pointer;
+    accent-color: #f59e0b;
+    margin: 2px 0;
+}
+
+.cad-btn-row-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
