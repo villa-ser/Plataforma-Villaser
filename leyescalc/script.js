@@ -61,6 +61,8 @@ function cambiarCalculadora(id) {
     }
 
     renderQuickStrip();
+    actualizarDockStatus();
+    sincronizarEspacioDockCalc();
 }
 
 function reiniciarModuloActivo() {
@@ -77,6 +79,149 @@ function toggleNumpadVisibilidad() {
     if (!grid || !icon) return;
     const oculto = grid.classList.toggle('oculto');
     icon.className = oculto ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+    sincronizarEspacioDockCalc();
+}
+
+// --- DOCK FIJO INFERIOR: ESPACIO DINÁMICO, VISOR EN VIVO Y SALTO AL CAMPO ---
+let dockCalcRaf = null;
+let dockCalcObserver = null;
+let dockCalcResizeObserver = null;
+
+function sincronizarEspacioDockCalc() {
+    const dock = document.getElementById('calcPadWrapper');
+    if (!dock) return;
+    if (window.innerWidth >= 992) {
+        document.body.style.paddingBottom = '';
+        return;
+    }
+    document.body.style.paddingBottom = `${dock.offsetHeight + 18}px`;
+}
+
+function actualizarDockStatus() {
+    const lblEl = document.getElementById('calcDockLabel');
+    const valEl = document.getElementById('calcDockValue');
+    const resEl = document.getElementById('calcDockResult');
+    if (!lblEl || !valEl || !resEl) return;
+
+    let label = 'Campo';
+    let valor = '—';
+    let res = '';
+    let colorRes = 'var(--ngc-text-faded)';
+
+    if (calcActiva === 'leyes') {
+        const etiquetasLeyes = {
+            v: 'Tensión (V)',
+            i: 'Corriente (A)',
+            r: 'Resistencia (Ω)',
+            p: 'Potencia (W)'
+        };
+        const unidadesLeyes = { v: 'V', i: 'A', r: 'Ω', p: 'W' };
+        const k = leyesState.foco || 'v';
+        label = etiquetasLeyes[k] || 'Valor';
+        valor = leyesState.vals[k] !== '' ? `${leyesState.vals[k]} ${unidadesLeyes[k]}` : '—';
+
+        if (leyesState.resuelto) {
+            const visibles = leyesState.modo === 'OHM' ? ['v', 'i', 'r']
+                : leyesState.modo === 'WATT' ? ['v', 'i', 'p']
+                : ['v', 'i', 'r', 'p'];
+            const calculados = visibles.filter(key => !leyesState.userOrder.includes(key));
+            res = calculados.map(key => `${leyesState.vals[key]}${unidadesLeyes[key]}`).join(' · ');
+            colorRes = 'var(--success-green)';
+        } else {
+            const cant = leyesState.userOrder.length;
+            res = cant === 2 ? 'Listo — tocá =' : `Datos: ${cant}/2`;
+            colorRes = cant === 2 ? 'var(--ngc-neon)' : 'var(--ngc-text-faded)';
+        }
+    } else if (calcActiva === 'caida') {
+        const etiquetasCaida = {
+            amp: 'Amp (I)',
+            mts: 'Metros (L)',
+            vnom: 'V. Nom (V)',
+            cosphi: 'cos φ',
+            senphi: 'sen φ'
+        };
+        label = etiquetasCaida[caidaActiveField] || 'Valor';
+        valor = caidaData[caidaActiveField] !== '' ? caidaData[caidaActiveField] : '0';
+
+        const statusBanner = document.getElementById('caida-aea-status');
+        const outU = document.getElementById('caida-out-u')?.innerText || '0.00 V';
+        const outPct = document.getElementById('caida-out-pct')?.innerText || '0.00 %';
+        if (parseFloat(caidaData.amp) > 0 && parseFloat(caidaData.mts) > 0) {
+            res = `${outU} (${outPct})`;
+            if (statusBanner?.classList.contains('ok')) colorRes = 'var(--success-green)';
+            else if (statusBanner?.classList.contains('warn')) colorRes = 'var(--ngc-warning)';
+            else if (statusBanner?.classList.contains('err')) colorRes = 'var(--error-red)';
+        } else {
+            res = 'Ingresá I y L';
+        }
+    } else if (calcActiva === 'termico') {
+        label = termState.activeField === 'aux' ? 'Auxiliares P_au (W)' : 'Amperes (A)';
+        valor = termState.inputs[termState.activeField] || '0';
+
+        const pTot = document.getElementById('term-res-ptot')?.innerText || '0.0';
+        const recBox = (document.getElementById('term-rec-box')?.innerText || '').replace('Gabinete:', 'Gab:');
+        res = `${pTot} W · ${recBox}`;
+        colorRes = parseFloat(pTot) > 0 ? 'var(--success-green)' : 'var(--ngc-text-faded)';
+    } else if (calcActiva === 'potencia') {
+        if (potActiveF === 'P') {
+            label = potActiveCat === 'mot' ? `Potencia (${potMotUnit})` : 'Potencia P (W)';
+        } else {
+            label = potLabelsMap[potActiveF] || 'Valor';
+        }
+        valor = potCurrentVals[potActiveF] ?? '0';
+
+        res = document.getElementById('pot-main-result')?.innerText || '0.00';
+        colorRes = parseFloat(res) > 0 ? 'var(--ngc-neon)' : 'var(--ngc-text-faded)';
+    }
+
+    lblEl.innerText = label;
+    valEl.innerText = valor;
+    resEl.innerText = res;
+    resEl.style.color = colorRes;
+}
+
+function enfocarCampoActivoEnVista() {
+    const el = document.querySelector(`#sec-${calcActiva} .calc-box.active`);
+    if (!el) return;
+    const dock = document.getElementById('calcPadWrapper');
+    const dockH = (window.innerWidth < 992 && dock) ? dock.offsetHeight : 0;
+    const areaVisible = window.innerHeight - dockH;
+    const rect = el.getBoundingClientRect();
+    const targetY = window.scrollY + rect.top - Math.max(20, (areaVisible - rect.height) / 2);
+    window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+}
+
+function iniciarDockCalc() {
+    const zona = document.getElementById('zonaCaptura');
+    const dock = document.getElementById('calcPadWrapper');
+
+    if (zona && !dockCalcObserver) {
+        dockCalcObserver = new MutationObserver(() => {
+            if (dockCalcRaf) return;
+            dockCalcRaf = requestAnimationFrame(() => {
+                dockCalcRaf = null;
+                actualizarDockStatus();
+            });
+        });
+        dockCalcObserver.observe(zona, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class']
+        });
+    }
+
+    if (dock && !dockCalcResizeObserver && typeof ResizeObserver !== 'undefined') {
+        dockCalcResizeObserver = new ResizeObserver(() => {
+            sincronizarEspacioDockCalc();
+        });
+        dockCalcResizeObserver.observe(dock);
+    }
+
+    window.addEventListener('resize', sincronizarEspacioDockCalc);
+    actualizarDockStatus();
+    sincronizarEspacioDockCalc();
 }
 
 // --- BARRA DE ACCESOS RÁPIDOS ADAPTATIVA ---
