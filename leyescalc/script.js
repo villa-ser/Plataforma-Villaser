@@ -1690,6 +1690,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     potUpdateCat('mono');
     renderQuickStrip();
+    iniciarDockCalc();
 });
 
 // ==========================================
