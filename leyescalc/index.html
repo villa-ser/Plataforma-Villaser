@@ -444,8 +444,17 @@
             <!-- ========================================================= -->
             <!-- TECLADO NUMÉRICO COMPARTIDO + ACCESOS RÁPIDOS             -->
             <!-- ========================================================= -->
-            <div class="calc-pad-wrapper">
+            <div class="calc-pad-wrapper" id="calcPadWrapper">
+                <div id="calcDockStatus" class="calc-dock-status" onclick="enfocarCampoActivoEnVista()" title="Ir al campo activo">
+                    <span class="calc-dock-field">
+                        <span id="calcDockLabel">Tensión (V)</span>:
+                        <strong id="calcDockValue">—</strong>
+                    </span>
+                    <span class="calc-dock-result" id="calcDockResult">Datos: 0/2</span>
+                </div>
+
                 <div class="calc-pad-header">
+
                     <div id="calcQuickStrip" class="calc-quick-strip flex-1"></div>
                     <button type="button" class="corp-btn-small" id="btnToggleNumpad" onclick="toggleNumpadVisibilidad()" title="Mostrar/Ocultar teclado">
                         <i class="fa-solid fa-chevron-down" id="iconToggleNumpad"></i>
