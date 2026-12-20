@@ -2706,7 +2706,7 @@ function confirmarSeleccionPotenciaPlano(idx) {
 }
 
 async function importarCircuitosDesdePotencia() {
-   const opciones = [];
+    const opciones = [];
 
     if (!db && typeof inicializarFirebasePlano === 'function') inicializarFirebasePlano();
     const uid = typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null;
@@ -2714,10 +2714,9 @@ async function importarCircuitosDesdePotencia() {
     // 1. Revisar si hay estado activo local en Potencia (solo del usuario actual)
     try {
         const rawLocal = localStorage.getItem('potencia_estado_actual');
-        if (rawLocal && uid) {
+        if (rawLocal) {
             const parsed = JSON.parse(rawLocal);
-            const potOwner = parsed?.ownerUid || parsed?.uid || null;
-            if (potOwner === uid && Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0) {
+            if (parsed && uid && parsed.ownerUid === uid && Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0) {
                 opciones.push({
                     titulo: parsed.proyecto || parsed.cliNombre || 'Borrador Local de Potencia',
                     cliente: parsed.cliNombre || '',
@@ -2728,14 +2727,12 @@ async function importarCircuitosDesdePotencia() {
     } catch (e) {}
 
     // 2. Consultar todos los proyectos en Firebase Firestore
-    if (!db && typeof inicializarFirebasePlano === 'function') inicializarFirebasePlano();
-    const uid = typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null;
     if (uid && db) {
         try {
             const snap = await db.collection('perfiles').doc(uid).collection('borradores_potencia').get();
             snap.forEach(doc => {
                 const d = doc.data();
-                if (Array.isArray(d.circuitos) && d.circuitos.length > 0) {
+                if (d && Array.isArray(d.circuitos) && d.circuitos.length > 0) {
                     opciones.push({
                         titulo: d.nombre || d.proyecto || d.cliNombre || `Proyecto (${doc.id.slice(0, 6)})`,
                         cliente: d.cliNombre || d.cliente?.nombre || '',
@@ -2754,11 +2751,11 @@ async function importarCircuitosDesdePotencia() {
     }
 
     // Priorizar proyectos que coincidan con el cliente vinculado al plano
-    const cliPlano = (estadoPlano.cliente?.nombre || '').trim().toLowerCase();
+    const cliPlano = (estadoPlano?.cliente?.nombre || '').trim().toLowerCase();
     if (cliPlano) {
         opciones.sort((a, b) => {
-            const matchA = a.cliente.toLowerCase().includes(cliPlano) ? 1 : 0;
-            const matchB = b.cliente.toLowerCase().includes(cliPlano) ? 1 : 0;
+            const matchA = (a.cliente || '').toLowerCase().includes(cliPlano) ? 1 : 0;
+            const matchB = (b.cliente || '').toLowerCase().includes(cliPlano) ? 1 : 0;
             return matchB - matchA;
         });
     }
