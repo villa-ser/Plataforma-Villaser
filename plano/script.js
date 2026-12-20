@@ -6,36 +6,42 @@
    ========================================================================== */
 
 const BASE_PX_PER_M = 65;
-const STORAGE_KEY_PLANO = 'villaser_plano_integral_v1';
+const STORAGE_KEY_PLANO_PREFIX = 'villaser_plano_integral_v1';
+const CIRCUITOS_DEFAULT_PLANO = [
+    { id: 'C1', nombre: 'C1 - IUG General', color: '#2563eb' },
+    { id: 'C2', nombre: 'C2 - TUG General', color: '#059669' },
+    { id: 'C3', nombre: 'C3 - TUG Cocina/Lavadero', color: '#d97706' },
+    { id: 'C4', nombre: 'C4 - ACU Aire Acond.', color: '#dc2626' }
+];
 
-let estadoPlano = {
-    id: null,
-    nombre: 'Vivienda Unifamiliar - Planta Baja',
-    cliente: null,
-    alturaLosaDefault: 2.60,
-    terreno: {
-        activo: false,
-        x: -1.50,
-        y: -1.50,
-        ancho: 12.00,
-        largo: 20.00,
-        frente: 'SUR' // 'NORTE' | 'SUR' | 'ESTE' | 'OESTE'
-    },
-    ambientes: [],   // { id, nombre, tipo, zona, x, y, ancho, largo, alto, muroIds: [], labelOffsetX, labelOffsetY }
-    muros: [],       // { id, x1, y1, x2, y2, espesor }
-    aberturas: [],   // { id, muroId, tipo: 'PUERTA'|'VENTANA', offset, ancho, invertirHinge, invertirLado }
-    cotas: [],       // { id, x1, y1, x2, y2, offset }
-    circuitos: [
-        { id: 'C1', nombre: 'C1 - IUG General', color: '#2563eb' },
-        { id: 'C2', nombre: 'C2 - TUG General', color: '#059669' },
-        { id: 'C3', nombre: 'C3 - TUG Cocina/Lavadero', color: '#d97706' },
-        { id: 'C4', nombre: 'C4 - ACU Aire Acond.', color: '#dc2626' }
-    ],
-    elementosElectricos: [],
-    tramosElectricos: [],
-    materialesEditados: null,
-    computoDesactualizado: false
-};
+function crearEstadoPlanoVacio(ownerUid = null) {
+    return {
+        id: null,
+        ownerUid,
+        nombre: 'Vivienda Unifamiliar - Planta Baja',
+        cliente: null,
+        alturaLosaDefault: 2.60,
+        terreno: {
+            activo: false,
+            x: -1.50,
+            y: -1.50,
+            ancho: 12.00,
+            largo: 20.00,
+            frente: 'SUR' // 'NORTE' | 'SUR' | 'ESTE' | 'OESTE'
+        },
+        ambientes: [],
+        muros: [],
+        aberturas: [],
+        cotas: [],
+        circuitos: CIRCUITOS_DEFAULT_PLANO.map(c => ({ ...c })),
+        elementosElectricos: [],
+        tramosElectricos: [],
+        materialesEditados: null,
+        computoDesactualizado: false
+    };
+}
+
+let estadoPlano = crearEstadoPlanoVacio(null);
 
 const cadUI = {
     soloLectura: false,
@@ -76,6 +82,8 @@ let listaAgendaCache = [];
 let listaBorradoresPlanoCache = [];
 let db = null;
 let uidSeguro = null;
+let uidActivoActual = null;
+let authListenerPlanoRegistrado = false;
 
 // ==========================================================================
 // 1. INICIALIZACIÓN, FIREBASE Y HISTORIAL UNDO
@@ -83,22 +91,18 @@ let uidSeguro = null;
 document.addEventListener('DOMContentLoaded', () => {
     sincronizarTemaPlano();
     aplicarModoDispositivo(true);
-    inicializarFirebasePlano();
-    cargarEstadoLocalPlano();
+    estadoPlano = crearEstadoPlanoVacio(null);
     inicializarEventosLienzo();
     inicializarEventosTactilesLienzo();
     inicializarAtajosTeclado();
     inicializarMenuAccionesPlano();
+    renderizarTodoPlano();
+    inicializarFirebasePlano();
+
     window.addEventListener('resize', () => {
         aplicarModoDispositivo(false);
         renderizarTodoPlano();
     });
-
-    if (estadoPlano.muros.length > 0 || estadoPlano.ambientes.length > 0 || estadoPlano.terreno?.activo) {
-        setTimeout(encuadrarPlano, 60);
-    } else {
-        renderizarTodoPlano();
-    }
 });
 
 function sincronizarTemaPlano() {
@@ -188,35 +192,19 @@ window.addEventListener('storage', (e) => {
 
 function inicializarFirebasePlano() {
     try {
-        if (typeof firebase === 'undefined') return;
+        if (typeof firebase === 'undefined') {
+            actualizarEstadoNubeUI(false);
+            return;
+        }
         if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
             firebase.initializeApp(firebaseConfig);
         }
         if (firebase.apps.length > 0) {
             db = firebase.firestore();
-            if (typeof firebase.auth === 'function') {
-                const userActual = firebase.auth().currentUser;
-                if (userActual) {
-                    uidSeguro = userActual.uid;
-                    actualizarEstadoNubeUI(true);
-                }
+            if (typeof firebase.auth === 'function' && !authListenerPlanoRegistrado) {
+                authListenerPlanoRegistrado = true;
                 firebase.auth().onAuthStateChanged(user => {
-                    if (user) {
-                        uidSeguro = user.uid;
-                        actualizarEstadoNubeUI(true);
-                        const modalAg = document.getElementById('modalAgenda');
-                        if (modalAg && !modalAg.classList.contains('oculto')) {
-                            abrirModalAgendaPlano();
-                        }
-                        const modalBorr = document.getElementById('modalBorradoresPlano');
-                        if (modalBorr && !modalBorr.classList.contains('oculto')) {
-                            abrirModalBorradoresPlano();
-                        }
-                       
-                    } else {
-                        uidSeguro = null;
-                        actualizarEstadoNubeUI(false);
-                    }
+                    sincronizarSesionPlano(user);
                 });
             }
         }
@@ -225,14 +213,102 @@ function inicializarFirebasePlano() {
     }
 }
 
+function limpiarEstadoTransitorioPlano() {
+    cadUI.seleccion = null;
+    cadUI.dibujoActivo = null;
+    cadUI.interaccion = null;
+    cadUI.guiasAcople = [];
+    cadUI.historialUndo = [];
+    cadUI._undoRotAmbPendiente = false;
+    listaAgendaCache = [];
+    listaBorradoresPlanoCache = [];
+    if (typeof resetearEstadoElectricoUI === 'function') {
+        resetearEstadoElectricoUI();
+    }
+}
+
+function sincronizarSesionPlano(user) {
+    const nuevoUid = user ? user.uid : null;
+    const cambioUsuario = uidActivoActual !== nuevoUid;
+
+    if (!nuevoUid) {
+        uidSeguro = null;
+        uidActivoActual = null;
+        estadoPlano = crearEstadoPlanoVacio(null);
+        limpiarEstadoTransitorioPlano();
+
+        document.getElementById('modalAgenda')?.classList.add('oculto');
+        document.getElementById('modalBorradoresPlano')?.classList.add('oculto');
+        document.getElementById('modalCircuitosPlano')?.classList.add('oculto');
+        document.getElementById('modalComputoElectrico')?.classList.add('oculto');
+
+        const inp = document.getElementById('inputNombreProyecto');
+        if (inp) inp.value = estadoPlano.nombre;
+        actualizarBadgeCliente();
+        if (typeof actualizarSelectCircuitosUI === 'function') actualizarSelectCircuitosUI();
+        if (typeof actualizarBadgeBotonComputo === 'function') actualizarBadgeBotonComputo();
+        actualizarEstadoNubeUI(false);
+        renderizarTodoPlano();
+        encuadrarPlano();
+        return;
+    }
+
+    uidSeguro = nuevoUid;
+
+    if (cambioUsuario) {
+        uidActivoActual = nuevoUid;
+        limpiarEstadoTransitorioPlano();
+        estadoPlano = crearEstadoPlanoVacio(nuevoUid);
+        cargarEstadoLocalPlano(nuevoUid);
+
+        if (typeof verificarRetornoMaterialesPlano === 'function') {
+            verificarRetornoMaterialesPlano(nuevoUid);
+        }
+
+        const inp = document.getElementById('inputNombreProyecto');
+        if (inp) inp.value = estadoPlano.nombre;
+        actualizarBadgeCliente();
+        if (typeof actualizarSelectCircuitosUI === 'function') actualizarSelectCircuitosUI();
+        if (typeof actualizarBadgeBotonComputo === 'function') actualizarBadgeBotonComputo();
+        renderizarTodoPlano();
+
+        if (estadoPlano.muros.length > 0 || estadoPlano.ambientes.length > 0 || estadoPlano.terreno?.activo) {
+            setTimeout(encuadrarPlano, 60);
+        } else {
+            encuadrarPlano();
+        }
+    }
+
+    actualizarEstadoNubeUI(true);
+
+    if (cambioUsuario) {
+        const modalAg = document.getElementById('modalAgenda');
+        if (modalAg && !modalAg.classList.contains('oculto')) {
+            abrirModalAgendaPlano();
+        }
+        const modalBorr = document.getElementById('modalBorradoresPlano');
+        if (modalBorr && !modalBorr.classList.contains('oculto')) {
+            abrirModalBorradoresPlano();
+        }
+    }
+}
+
 function obtenerUidPlano() {
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+        const current = firebase.auth().currentUser;
+        if (current && current.uid) {
+            uidSeguro = current.uid;
+            return current.uid;
+        }
+        return null;
+    }
     if (uidSeguro) return uidSeguro;
     if (typeof obtenerUid === 'function' && obtenerUid()) return obtenerUid();
-    if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
-        uidSeguro = firebase.auth().currentUser.uid;
-        return uidSeguro;
-    }
     return null;
+}
+
+function obtenerClaveStoragePlano(uid = obtenerUidPlano()) {
+    return uid ? `${STORAGE_KEY_PLANO_PREFIX}_${uid}` : null;
 }
 
 function actualizarEstadoNubeUI(conectado) {
@@ -241,7 +317,7 @@ function actualizarEstadoNubeUI(conectado) {
     if (conectado) {
         lbl.innerHTML = `<i class="fa-solid fa-cloud" style="color: var(--success-green);"></i> Nube lista`;
     } else {
-        lbl.innerHTML = `<i class="fa-solid fa-hard-drive"></i> Local`;
+        lbl.innerHTML = `<i class="fa-solid fa-hard-drive"></i> Sin sesión`;
     }
 }
 
@@ -2869,8 +2945,27 @@ function actualizarMetadatosProyecto() {
 
 function guardarEstadoLocalPlano() {
     try {
-        localStorage.setItem(STORAGE_KEY_PLANO, JSON.stringify(estadoPlano));
+        const uid = obtenerUidPlano();
+        const key = obtenerClaveStoragePlano(uid);
         const lbl = document.getElementById('lblEstadoGuardado');
+
+        if (!uid || !key) {
+            if (lbl) {
+                lbl.innerHTML = cadUI.soloLectura
+                    ? `<i class="fa-solid fa-eye" style="color:#f59e0b;"></i> Solo lectura`
+                    : `<i class="fa-solid fa-hard-drive"></i> Sin sesión`;
+            }
+            return;
+        }
+
+        if (estadoPlano.ownerUid && estadoPlano.ownerUid !== uid) {
+            console.warn('Guardado local bloqueado: el plano en memoria pertenece a otro usuario.');
+            return;
+        }
+
+        estadoPlano.ownerUid = uid;
+        localStorage.setItem(key, JSON.stringify(estadoPlano));
+
         if (lbl) {
             lbl.innerHTML = cadUI.soloLectura
                 ? `<i class="fa-solid fa-eye" style="color:#f59e0b;"></i> Solo lectura`
@@ -2879,52 +2974,81 @@ function guardarEstadoLocalPlano() {
     } catch (e) {}
 }
 
-
-function cargarEstadoLocalPlano() {
+function cargarEstadoLocalPlano(uidForzado = null) {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY_PLANO);
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            estadoPlano = { ...estadoPlano, ...parsed };
-            if (!estadoPlano.terreno) {
-                estadoPlano.terreno = { activo: false, x: -1.50, y: -1.50, ancho: 12.00, largo: 20.00, frente: 'SUR' };
-            }
-            const inp = document.getElementById('inputNombreProyecto');
-            if (inp) inp.value = estadoPlano.nombre || 'Vivienda Unifamiliar';
-        }
-        if (!estadoPlano.cliente) {
-            const rawCli = localStorage.getItem('villaser_cliente_global');
-            if (rawCli) {
-                const cli = JSON.parse(rawCli);
-                if (cli && cli.nombre) {
-                    estadoPlano.cliente = {
-                        id: cli.id || 'global',
-                        nombre: cli.nombre,
-                        direccion: cli.direccion || '',
-                        telefono: cli.telefono || ''
+        const uid = uidForzado || obtenerUidPlano();
+        const key = obtenerClaveStoragePlano(uid);
+        estadoPlano = crearEstadoPlanoVacio(uid || null);
+
+        if (uid && key) {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && parsed.ownerUid === uid) {
+                    const base = crearEstadoPlanoVacio(uid);
+                    estadoPlano = {
+                        ...base,
+                        ...parsed,
+                        ownerUid: uid,
+                        terreno: parsed.terreno || base.terreno,
+                        ambientes: Array.isArray(parsed.ambientes) ? parsed.ambientes : [],
+                        muros: Array.isArray(parsed.muros) ? parsed.muros : [],
+                        aberturas: Array.isArray(parsed.aberturas) ? parsed.aberturas : [],
+                        cotas: Array.isArray(parsed.cotas) ? parsed.cotas : [],
+                        circuitos: (Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0)
+                            ? parsed.circuitos
+                            : base.circuitos,
+                        elementosElectricos: Array.isArray(parsed.elementosElectricos) ? parsed.elementosElectricos : [],
+                        tramosElectricos: Array.isArray(parsed.tramosElectricos) ? parsed.tramosElectricos : [],
+                        materialesEditados: Array.isArray(parsed.materialesEditados) ? parsed.materialesEditados : null,
+                        computoDesactualizado: Boolean(parsed.computoDesactualizado)
                     };
                 }
             }
+
+            if (!estadoPlano.cliente) {
+                const rawCli = localStorage.getItem('villaser_cliente_global');
+                if (rawCli) {
+                    const cli = JSON.parse(rawCli);
+                    const cliOwner = cli?.ownerUid || cli?.uid || null;
+                    if (cli && cli.nombre && cliOwner === uid) {
+                        estadoPlano.cliente = {
+                            id: cli.id || 'global',
+                            nombre: cli.nombre,
+                            direccion: cli.direccion || '',
+                            telefono: cli.telefono || ''
+                        };
+                    }
+                }
+            }
         }
+
+        const inp = document.getElementById('inputNombreProyecto');
+        if (inp) inp.value = estadoPlano.nombre;
         actualizarBadgeCliente();
-    } catch (e) {}
+    } catch (e) {
+        console.warn('Error cargando estado local del plano:', e);
+        estadoPlano = crearEstadoPlanoVacio(uidForzado || obtenerUidPlano() || null);
+    }
 }
 
 function confirmarLimpiarPlano() {
-   if (cadUI.soloLectura) return;
+    if (cadUI.soloLectura) return;
     if (!confirm('¿Iniciar un nuevo plano en blanco? Se borrará el dibujo actual.')) return;
     guardarSnapshotUndo();
-    estadoPlano.id = null;
-    if (estadoPlano.terreno) estadoPlano.terreno.activo = false;
-    estadoPlano.ambientes = [];
-    estadoPlano.muros = [];
-    estadoPlano.aberturas = [];
-    estadoPlano.cotas = [];
-    estadoPlano.elementosElectricos = [];
-    estadoPlano.tramosElectricos = [];
-    estadoPlano.materialesEditados = null;
-    estadoPlano.computoDesactualizado = false;
+    estadoPlano = crearEstadoPlanoVacio(obtenerUidPlano());
     cadUI.seleccion = null;
+    cadUI.dibujoActivo = null;
+    cadUI.interaccion = null;
+    cadUI.guiasAcople = [];
+    if (typeof resetearEstadoElectricoUI === 'function') resetearEstadoElectricoUI();
+
+    const inp = document.getElementById('inputNombreProyecto');
+    if (inp) inp.value = estadoPlano.nombre;
+    actualizarBadgeCliente();
+    if (typeof actualizarSelectCircuitosUI === 'function') actualizarSelectCircuitosUI();
+    if (typeof actualizarBadgeBotonComputo === 'function') actualizarBadgeBotonComputo();
+
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
     encuadrarPlano();
@@ -2943,6 +3067,12 @@ async function guardarPlanoNube() {
     if (lbl) lbl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Guardando...`;
 
     try {
+       if (estadoPlano.ownerUid && estadoPlano.ownerUid !== uid) {
+    notificarCad('Sesión cambiada', 'El plano en pantalla no pertenece a este usuario. Recargá la página.');
+    return;
+}
+estadoPlano.ownerUid = uid;
+       
         const docId = estadoPlano.id || ('plano_' + Date.now());
         estadoPlano.id = docId;
         const payload = JSON.parse(JSON.stringify(estadoPlano));
@@ -3173,6 +3303,7 @@ function cargarBorradorPlano(docId) {
         id: docId,
         nombre: copiaLimpia.nombre || 'Plano Sin Título',
         cliente: copiaLimpia.cliente || null,
+        ownerUid: obtenerUidPlano(),
         alturaLosaDefault: Number(copiaLimpia.alturaLosaDefault) || 2.60,
         terreno: copiaLimpia.terreno || { activo: false, x: -1.50, y: -1.50, ancho: 12.00, largo: 20.00, frente: 'SUR' },
         ambientes: Array.isArray(copiaLimpia.ambientes) ? copiaLimpia.ambientes : [],
