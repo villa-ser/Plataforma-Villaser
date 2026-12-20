@@ -78,11 +78,42 @@ const elecUI = {
 // ==========================================================================
 // 1. INICIALIZACIÓN, INYECCIÓN DE BARRA Y SINCRONIZACIÓN DE CAPAS SVG
 // ==========================================================================
+function resetearEstadoElectricoUI() {
+    elecUI.etapaActiva = 'ARQ';
+    elecUI.herramienta = null;
+    elecUI.circuitoActivo = 'C1';
+    elecUI.origenTramoId = null;
+    elecUI.snapMuroActual = null;
+    elecUI.arrastrandoElemId = null;
+    elecUI.arrastrandoArcoTramoId = null;
+    elecUI.arrastrandoArcoMeta = null;
+    elecUI.arrastrandoRotLabelTipo = null;
+    elecUI.arrastrandoRotLabelId = null;
+    elecUI.arrastrandoRotLabelMeta = null;
+    elecUI._undoRotPendiente = false;
+    elecUI.proyectosPotenciaCache = [];
+
+    document.getElementById('modalCircuitosPlano')?.classList.add('oculto');
+    document.getElementById('modalComputoElectrico')?.classList.add('oculto');
+
+    const btnArq = document.getElementById('btnEtapaArq');
+    const btnElec = document.getElementById('btnEtapaElec');
+    const ribArq = document.getElementById('ribbonArquitectura');
+    const ribElec = document.getElementById('ribbonElectricidad');
+    if (btnArq) btnArq.classList.add('active');
+    if (btnElec) btnElec.classList.remove('active');
+    if (ribArq) ribArq.classList.remove('oculto');
+    if (ribElec) ribElec.classList.add('oculto');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     inyectarCapasSvgElectricas();
     inyectarInterfazElectrica();
     inicializarEventosLienzoElectrico();
-    verificarRetornoMaterialesPlano();
+    const uidInicial = typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null;
+    if (uidInicial) {
+        verificarRetornoMaterialesPlano(uidInicial);
+    }
     actualizarSelectCircuitosUI();
     actualizarBadgeBotonComputo();
     if (typeof renderizarTodoPlano === 'function') {
@@ -2675,14 +2706,18 @@ function confirmarSeleccionPotenciaPlano(idx) {
 }
 
 async function importarCircuitosDesdePotencia() {
-    const opciones = [];
+   const opciones = [];
 
-    // 1. Revisar si hay estado activo local en Potencia
+    if (!db && typeof inicializarFirebasePlano === 'function') inicializarFirebasePlano();
+    const uid = typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null;
+
+    // 1. Revisar si hay estado activo local en Potencia (solo del usuario actual)
     try {
         const rawLocal = localStorage.getItem('potencia_estado_actual');
-        if (rawLocal) {
+        if (rawLocal && uid) {
             const parsed = JSON.parse(rawLocal);
-            if (Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0) {
+            const potOwner = parsed?.ownerUid || parsed?.uid || null;
+            if (potOwner === uid && Array.isArray(parsed.circuitos) && parsed.circuitos.length > 0) {
                 opciones.push({
                     titulo: parsed.proyecto || parsed.cliNombre || 'Borrador Local de Potencia',
                     cliente: parsed.cliNombre || '',
@@ -3072,8 +3107,9 @@ function enviarComputoPlanoAMateriales() {
     }
 
     guardarEstadoLocalPlano();
-    const paquete = {
+      const paquete = {
         origen: 'plano',
+        ownerUid: typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null,
         timestamp: Date.now(),
         cliNombre: estadoPlano.cliente?.nombre || '',
         cliDireccion: estadoPlano.cliente?.direccion || '',
@@ -3097,13 +3133,22 @@ function enviarComputoPlanoAMateriales() {
     window.location.href = '../materiales/index.html?from=plano';
 }
 
-function verificarRetornoMaterialesPlano() {
-   if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
+function verificarRetornoMaterialesPlano(uidEsperado = null) {
+    if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
+    const uid = uidEsperado || (typeof obtenerUidPlano === 'function' ? obtenerUidPlano() : null);
+    if (!uid) return;
+
     const raw = localStorage.getItem('villaser_computo_croquis_return') || localStorage.getItem('villaser_computo_plano_return');
     if (!raw) return;
+
     try {
         const ret = JSON.parse(raw);
         if (ret.origen && ret.origen !== 'plano') return;
+        const retOwner = ret.ownerUid || ret.uid || null;
+        if (!retOwner || retOwner !== uid) {
+            console.warn('Retorno de Materiales ignorado: no pertenece al usuario activo.');
+            return;
+        }
         if (Array.isArray(ret.items)) {
             estadoPlano.materialesEditados = ret.items.map(it => ({
                 rubro: it.rubro || 'Material',
@@ -3117,9 +3162,10 @@ function verificarRetornoMaterialesPlano() {
             actualizarBadgeBotonComputo();
             notificarCad('Materiales Sincronizados', 'Se actualizaron los materiales editados desde el catálogo.');
         }
+        localStorage.removeItem('villaser_computo_croquis_return');
+        localStorage.removeItem('villaser_computo_plano_return');
     } catch (e) {
         console.warn('Error leyendo retorno de materiales en Plano:', e);
-    } finally {
         localStorage.removeItem('villaser_computo_croquis_return');
         localStorage.removeItem('villaser_computo_plano_return');
     }
