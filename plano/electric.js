@@ -68,7 +68,8 @@ const elecUI = {
     arrastrandoElemId: null,
     arrastrandoArcoTramoId: null,
     arrastrandoArcoMeta: null,
-    arrastrandoRotLabelTramoId: null,
+    arrastrandoRotLabelTipo: null, // 'TRAMO_ELEC' | 'ELEM_ELEC'
+    arrastrandoRotLabelId: null,
     arrastrandoRotLabelMeta: null,
     _undoRotPendiente: false,
     proyectosPotenciaCache: []
@@ -729,6 +730,30 @@ function calcularDatosEtiquetaTramo(tr, elA, elB, geom) {
     };
 }
 
+function calcularDatosEtiquetaElem(el) {
+    const rad = ((el.rotacion || 0) * Math.PI) / 180;
+    const labelDist = el.tipo === 'BOCA_TECHO' ? 0.28 : 0.42;
+    const baseTx = el.x + Math.cos(rad + Math.PI / 2) * labelDist;
+    const baseTy = el.y + Math.sin(rad + Math.PI / 2) * labelDist + (el.tipo === 'BOCA_TECHO' ? 0.06 : 0.04);
+
+    const offX = el.labelOffsetX || 0;
+    const offY = el.labelOffsetY || 0;
+    const labelX = baseTx + offX;
+    // Centrado vertical exacto del texto (font-size 0.12 -> línea base ~ +0.042 debajo del centro)
+    const labelY = baseTy + offY - 0.042;
+    const labelRot = (typeof el.labelRot === 'number' && !isNaN(el.labelRot)) ? el.labelRot : 0;
+    const subTag = el.letraEncendido ? `${el.tag} (${el.circuitoId}·${el.letraEncendido})` : `${el.tag} (${el.circuitoId})`;
+    const labelW = Math.max(0.46, subTag.length * 0.068 + 0.08);
+    const angWallAuto = normalizarAnguloLectura(el.rotacion || 0);
+
+    return {
+        labelX, labelY,
+        offX, offY,
+        labelRot, angWallAuto,
+        labelW, subTag
+    };
+}
+
 function actualizarSelectCircuitosUI() {
     const sel = document.getElementById('selCircuitoElectricoActivo');
     if (!sel) return;
@@ -932,28 +957,49 @@ function inicializarEventosLienzoElectrico() {
 
             const rotHandle = e.target.closest('[data-elec-label-rot-handle]');
             if (rotHandle) {
-                const trId = rotHandle.getAttribute('data-elec-label-rot-handle');
-                const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === trId);
-                if (tr) {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    if (tr.fijado) {
-                        notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector para inclinar su etiqueta.');
-                        return;
+                const rotId = rotHandle.getAttribute('data-elec-label-rot-handle');
+                const rotTipo = rotHandle.getAttribute('data-elec-label-rot-tipo') || 'TRAMO_ELEC';
+                e.stopPropagation();
+                e.preventDefault();
+
+                if (rotTipo === 'TRAMO_ELEC') {
+                    const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === rotId);
+                    if (tr) {
+                        if (tr.fijado) {
+                            notificarCad('Cañería fija', 'Desfijá la cañería en el Inspector para inclinar su etiqueta.');
+                            return;
+                        }
+                        const elA = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.origenId);
+                        const elB = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.destinoId);
+                        if (elA && elB) {
+                            const geom = calcularGeometriaVisualTramos()[tr.id];
+                            const datosLbl = calcularDatosEtiquetaTramo(tr, elA, elB, geom);
+                            guardarSnapshotUndo();
+                            elecUI.arrastrandoRotLabelTipo = 'TRAMO_ELEC';
+                            elecUI.arrastrandoRotLabelId = tr.id;
+                            elecUI.arrastrandoRotLabelMeta = {
+                                labelX: datosLbl.labelX,
+                                labelY: datosLbl.labelY,
+                                prevLabelRot: datosLbl.labelRot
+                            };
+                            cadUI.seleccion = { tipo: 'TRAMO_ELEC', id: tr.id };
+                            if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+                            return;
+                        }
                     }
-                    const elA = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.origenId);
-                    const elB = (estadoPlano.elementosElectricos || []).find(x => x.id === tr.destinoId);
-                    if (elA && elB) {
-                        const geom = calcularGeometriaVisualTramos()[tr.id];
-                        const datosLbl = calcularDatosEtiquetaTramo(tr, elA, elB, geom);
+                } else if (rotTipo === 'ELEM_ELEC') {
+                    const el = (estadoPlano.elementosElectricos || []).find(x => x.id === rotId);
+                    if (el) {
+                        const datosLbl = calcularDatosEtiquetaElem(el);
                         guardarSnapshotUndo();
-                        elecUI.arrastrandoRotLabelTramoId = tr.id;
+                        elecUI.arrastrandoRotLabelTipo = 'ELEM_ELEC';
+                        elecUI.arrastrandoRotLabelId = el.id;
                         elecUI.arrastrandoRotLabelMeta = {
                             labelX: datosLbl.labelX,
                             labelY: datosLbl.labelY,
                             prevLabelRot: datosLbl.labelRot
                         };
-                        cadUI.seleccion = { tipo: 'TRAMO_ELEC', id: tr.id };
+                        cadUI.seleccion = { tipo: 'ELEM_ELEC', id: el.id };
                         if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
                         return;
                     }
@@ -1069,7 +1115,8 @@ function inicializarEventosLienzoElectrico() {
                 rotacion,
                 letraEncendido: '',
                 labelOffsetX: 0,
-                labelOffsetY: 0
+                labelOffsetY: 0,
+                labelRot: 0
             };
 
             estadoPlano.elementosElectricos.push(nuevoElem);
@@ -1087,16 +1134,23 @@ function inicializarEventosLienzoElectrico() {
         const sy = e.clientY - rect.top;
         const mundoRaw = pantallaAMundo(sx, sy);
 
-        if (elecUI.arrastrandoRotLabelTramoId && elecUI.arrastrandoRotLabelMeta) {
-            const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoRotLabelTramoId);
-            if (tr && !tr.fijado) {
+        if (elecUI.arrastrandoRotLabelId && elecUI.arrastrandoRotLabelMeta) {
+            let item = null;
+            if (elecUI.arrastrandoRotLabelTipo === 'TRAMO_ELEC') {
+                item = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoRotLabelId);
+                if (item && item.fijado) return;
+            } else if (elecUI.arrastrandoRotLabelTipo === 'ELEM_ELEC') {
+                item = (estadoPlano.elementosElectricos || []).find(x => x.id === elecUI.arrastrandoRotLabelId);
+            }
+
+            if (item) {
                 const { labelX, labelY } = elecUI.arrastrandoRotLabelMeta;
                 const angDeg = Math.atan2(mundoRaw.y - labelY, mundoRaw.x - labelX) * (180 / Math.PI);
                 const paso = e.shiftKey ? 1 : 5;
                 let angSnap = Math.round(angDeg / paso) * paso;
                 if (angSnap > 180) angSnap -= 360;
                 if (angSnap <= -180) angSnap += 360;
-                tr.labelRot = Number(angSnap.toFixed(1));
+                item.labelRot = Number(angSnap.toFixed(1));
                 if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             }
             return;
@@ -1162,8 +1216,9 @@ function inicializarEventosLienzoElectrico() {
     });
 
     window.addEventListener('mouseup', () => {
-        if (elecUI.arrastrandoRotLabelTramoId) {
-            elecUI.arrastrandoRotLabelTramoId = null;
+        if (elecUI.arrastrandoRotLabelId) {
+            elecUI.arrastrandoRotLabelTipo = null;
+            elecUI.arrastrandoRotLabelId = null;
             elecUI.arrastrandoRotLabelMeta = null;
             guardarEstadoLocalPlano();
             if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
@@ -1185,14 +1240,17 @@ function inicializarEventosLienzoElectrico() {
     window.addEventListener('keydown', (e) => {
         if (typeof cadUI !== 'undefined' && cadUI.soloLectura) return;
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-        if (e.key === 'Escape' && elecUI.arrastrandoRotLabelTramoId) {
+        if (e.key === 'Escape' && elecUI.arrastrandoRotLabelId) {
             e.preventDefault();
             e.stopImmediatePropagation();
-            const tr = (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoRotLabelTramoId);
-            if (tr && elecUI.arrastrandoRotLabelMeta) {
-                tr.labelRot = elecUI.arrastrandoRotLabelMeta.prevLabelRot;
+            const item = elecUI.arrastrandoRotLabelTipo === 'TRAMO_ELEC'
+                ? (estadoPlano.tramosElectricos || []).find(t => t.id === elecUI.arrastrandoRotLabelId)
+                : (estadoPlano.elementosElectricos || []).find(x => x.id === elecUI.arrastrandoRotLabelId);
+            if (item && elecUI.arrastrandoRotLabelMeta) {
+                item.labelRot = elecUI.arrastrandoRotLabelMeta.prevLabelRot;
             }
-            elecUI.arrastrandoRotLabelTramoId = null;
+            elecUI.arrastrandoRotLabelTipo = null;
+            elecUI.arrastrandoRotLabelId = null;
             elecUI.arrastrandoRotLabelMeta = null;
             if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
             return;
@@ -1608,7 +1666,7 @@ function renderizarCapaElectrica() {
             }
         }
 
-        // Tirador azul para inclinar la etiqueta (solo cuando está seleccionada y NO fijada)
+        // Tirador azul para inclinar la etiqueta de cañería (solo cuando está seleccionada y NO fijada)
         if (sel && !lbl.esFijo && !cadUI.soloLectura && cadUI.herramienta === 'SELECCIONAR') {
             const rRot = 0.085 / zoom;
             const swRot = 0.020 / zoom;
@@ -1618,14 +1676,14 @@ function renderizarCapaElectrica() {
             const rotDist = (lbl.pillW / 2) + (0.24 / zoom);
             const rhx = lbl.labelX + Math.cos(radRot) * rotDist;
             const rhy = lbl.labelY + Math.sin(radRot) * rotDist;
-            const draggingRot = elecUI.arrastrandoRotLabelTramoId === tr.id;
+            const draggingRot = elecUI.arrastrandoRotLabelTipo === 'TRAMO_ELEC' && elecUI.arrastrandoRotLabelId === tr.id;
             const txtAng = `${lbl.labelRot > 0 ? '+' : ''}${lbl.labelRot.toFixed(0)}°`;
 
             htmlControles += `
                 <g>
                     <line x1="${sx0.toFixed(3)}" y1="${sy0.toFixed(3)}" x2="${rhx.toFixed(3)}" y2="${rhy.toFixed(3)}"
                           stroke="#2563eb" stroke-width="${0.015 / zoom}" stroke-opacity="0.8" pointer-events="none"/>
-                    <circle data-elec-label-rot-handle="${tr.id}" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
+                    <circle data-elec-label-rot-handle="${tr.id}" data-elec-label-rot-tipo="TRAMO_ELEC" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
                             fill="transparent" style="cursor:${draggingRot ? 'grabbing' : 'grab'};"/>
                     <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot}"
                             fill="${draggingRot ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="${swRot}" pointer-events="none"/>
@@ -1687,25 +1745,46 @@ function renderizarCapaElectrica() {
         `;
     }).join('');
 
-    if (gCtrl) gCtrl.innerHTML = htmlControles;
-
     gElems.innerHTML = (estadoPlano.elementosElectricos || []).map(el => {
-        const sel = (cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id) || (elecUI.origenTramoId === el.id);
+        const estaSel = cadUI.seleccion?.tipo === 'ELEM_ELEC' && cadUI.seleccion?.id === el.id;
+        const sel = estaSel || (elecUI.origenTramoId === el.id);
         const tieneFijo = elementoTieneTramoFijo(el.id);
-        const rad = ((el.rotacion || 0) * Math.PI) / 180;
-        const labelDist = el.tipo === 'BOCA_TECHO' ? 0.28 : 0.42;
-        const baseTx = el.x + Math.cos(rad + Math.PI / 2) * labelDist;
-        const baseTy = el.y + Math.sin(rad + Math.PI / 2) * labelDist + (el.tipo === 'BOCA_TECHO' ? 0.06 : 0.04);
+        const lblEl = calcularDatosEtiquetaElem(el);
 
-        const offX = el.labelOffsetX || 0;
-        const offY = el.labelOffsetY || 0;
-        const tx = baseTx + offX;
-        const ty = baseTy + offY;
-        const lineaGuia = Math.hypot(offX, offY) > 0.25
-            ? `<line x1="${el.x}" y1="${el.y}" x2="${tx}" y2="${ty - 0.03}" stroke="#64748b" stroke-width="0.01" stroke-opacity="0.55"/>`
+        const lineaGuia = Math.hypot(lblEl.offX, lblEl.offY) > 0.25
+            ? `<line x1="${el.x}" y1="${el.y}" x2="${lblEl.labelX.toFixed(3)}" y2="${lblEl.labelY.toFixed(3)}" stroke="#64748b" stroke-width="0.01" stroke-opacity="0.55"/>`
             : '';
 
-        const subTag = el.letraEncendido ? `${el.tag} (${el.circuitoId}·${el.letraEncendido})` : `${el.tag} (${el.circuitoId})`;
+        // Tirador azul para inclinar la etiqueta del elemento IRAM
+        if (estaSel && !cadUI.soloLectura && cadUI.herramienta === 'SELECCIONAR') {
+            const rRot = 0.085 / zoom;
+            const swRot = 0.020 / zoom;
+            const radRot = (lblEl.labelRot * Math.PI) / 180;
+            const sx0 = lblEl.labelX + Math.cos(radRot) * (lblEl.labelW / 2);
+            const sy0 = lblEl.labelY + Math.sin(radRot) * (lblEl.labelW / 2);
+            const rotDist = (lblEl.labelW / 2) + (0.24 / zoom);
+            const rhx = lblEl.labelX + Math.cos(radRot) * rotDist;
+            const rhy = lblEl.labelY + Math.sin(radRot) * rotDist;
+            const draggingRot = elecUI.arrastrandoRotLabelTipo === 'ELEM_ELEC' && elecUI.arrastrandoRotLabelId === el.id;
+            const txtAng = `${lblEl.labelRot > 0 ? '+' : ''}${lblEl.labelRot.toFixed(0)}°`;
+
+            htmlControles += `
+                <g>
+                    <line x1="${sx0.toFixed(3)}" y1="${sy0.toFixed(3)}" x2="${rhx.toFixed(3)}" y2="${rhy.toFixed(3)}"
+                          stroke="#2563eb" stroke-width="${0.015 / zoom}" stroke-opacity="0.8" pointer-events="none"/>
+                    <circle data-elec-label-rot-handle="${el.id}" data-elec-label-rot-tipo="ELEM_ELEC" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
+                            fill="transparent" style="cursor:${draggingRot ? 'grabbing' : 'grab'};"/>
+                    <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot}"
+                            fill="${draggingRot ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="${swRot}" pointer-events="none"/>
+                    <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 0.36}"
+                            fill="${draggingRot ? '#ffffff' : '#2563eb'}" pointer-events="none"/>
+                    ${draggingRot ? `
+                    <rect x="${(rhx - 0.28).toFixed(3)}" y="${(rhy - 0.32).toFixed(3)}" width="0.56" height="0.19" rx="0.04" fill="#0f172a" pointer-events="none"/>
+                    <text x="${rhx.toFixed(3)}" y="${(rhy - 0.19).toFixed(3)}" font-size="0.105" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtAng}</text>
+                    ` : ''}
+                </g>
+            `;
+        }
 
         return `
             <g data-cad-tipo="ELEM_ELEC" data-cad-id="${el.id}" style="cursor:${tieneFijo ? 'pointer' : 'move'};">
@@ -1714,10 +1793,17 @@ function renderizarCapaElectrica() {
                     ${dibujarSimboloIRAM(el, sel)}
                 </g>
                 ${lineaGuia}
-                <text data-cad-label-tipo="ELEM_ELEC" data-cad-id="${el.id}" x="${tx}" y="${ty}" font-size="0.12" font-weight="bold" fill="#0f172a" stroke="#ffffff" stroke-width="0.03" paint-order="stroke" text-anchor="middle" style="cursor:grab;">${escapeXmlPlano(subTag)}</text>
+                <g data-cad-label-tipo="ELEM_ELEC" data-cad-id="${el.id}"
+                   transform="translate(${lblEl.labelX.toFixed(3)}, ${lblEl.labelY.toFixed(3)}) rotate(${lblEl.labelRot.toFixed(1)})"
+                   style="cursor:grab;">
+                    <rect x="${(-lblEl.labelW / 2).toFixed(3)}" y="-0.08" width="${lblEl.labelW.toFixed(3)}" height="0.16" fill="transparent"/>
+                    <text x="0" y="0.042" font-size="0.12" font-weight="bold" fill="#0f172a" stroke="#ffffff" stroke-width="0.03" paint-order="stroke" text-anchor="middle">${escapeXmlPlano(lblEl.subTag)}</text>
+                </g>
             </g>
         `;
     }).join('');
+
+    if (gCtrl) gCtrl.innerHTML = htmlControles;
 }
 
 function dibujarSimboloIRAM(el, seleccionado = false) {
@@ -1897,6 +1983,7 @@ function actualizarInspectorElectrico(box, badge) {
         const ubic = detectarUbicacionTerreno(el.x, el.y);
         const tieneTramoFijo = elementoTieneTramoFijo(el.id);
         const disFijo = tieneTramoFijo ? 'disabled' : '';
+        const labelRot = (typeof el.labelRot === 'number' && !isNaN(el.labelRot)) ? el.labelRot : 0;
         const optsCirc = (estadoPlano.circuitos || []).map(c =>
             `<option value="${escapeXmlPlano(c.id)}" ${c.id === el.circuitoId ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
         ).join('');
@@ -1940,10 +2027,33 @@ function actualizarInspectorElectrico(box, badge) {
                 <button type="button" class="corp-btn-small" style="width:100%;" ${disFijo} onclick="voltearCaraMuroElemento('${el.id}')">
                     <i class="fa-solid fa-repeat"></i> Cambiar Cara del Muro
                 </button>` : ''}
-                ${(el.labelOffsetX || el.labelOffsetY) ? `
-                <button type="button" class="corp-btn-small" style="width:100%;" onclick="editarElementoElectrico('${el.id}', 'labelOffsetX', 0); editarElementoElectrico('${el.id}', 'labelOffsetY', 0);">
-                    <i class="fa-solid fa-crosshairs"></i> Centrar Etiqueta
-                </button>` : ''}
+
+                <div class="cad-label-control-box">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label class="cad-prop-label" style="margin:0;">Etiqueta en el Plano (Mover / Inclinar)</label>
+                        <span id="lblAngEtiquetaElem" class="cad-mono" style="font-size:0.70rem; color:var(--ngc-neon);">${labelRot > 0 ? '+' : ''}${labelRot.toFixed(0)}°</span>
+                    </div>
+                    <input type="range" min="-180" max="180" step="1" value="${labelRot}" class="cad-rot-slider"
+                           oninput="ajustarRotacionEtiquetaElem('${el.id}', parseFloat(this.value), true)"
+                           onchange="ajustarRotacionEtiquetaElem('${el.id}', parseFloat(this.value), false)">
+                    <div class="cad-prop-grid-2">
+                        <input id="inpAngEtiquetaElem" type="number" step="1" min="-180" max="180" class="cad-input-mini" value="${labelRot.toFixed(0)}"
+                               onchange="ajustarRotacionEtiquetaElem('${el.id}', parseFloat(this.value), false)">
+                        <button type="button" class="corp-btn-small" ${el.muroId ? '' : 'disabled title="Disponible para elementos apoyados en muro"'} onclick="alinearEtiquetaElem('${el.id}')">
+                            <i class="fa-solid fa-ruler-horizontal"></i> Alinear
+                        </button>
+                    </div>
+                    <div class="cad-btn-row-3">
+                        <button type="button" class="corp-btn-small" onclick="ajustarRotacionEtiquetaElem('${el.id}', 0, false)">0° Horiz.</button>
+                        <button type="button" class="corp-btn-small" onclick="centrarEtiquetaElem('${el.id}')">
+                            <i class="fa-solid fa-crosshairs"></i> Centrar
+                        </button>
+                    </div>
+                    <div style="font-size:0.68rem; color:var(--ngc-text-faded); line-height:1.3;">
+                        Arrastrá la etiqueta para moverla o su <strong>punto azul</strong> para inclinarla (Shift: 1°).
+                    </div>
+                </div>
+
                 <button type="button" class="corp-btn-small danger" style="width:100%; margin-top:4px;" ${disFijo} onclick="eliminarElementoSeleccionado()">
                     <i class="fa-solid fa-trash-can"></i> Eliminar Elemento
                 </button>
@@ -2202,6 +2312,61 @@ function centrarEtiquetaTramo(id) {
     tr.labelOffsetX = 0;
     tr.labelOffsetY = 0;
     tr.labelRot = 0;
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function ajustarRotacionEtiquetaElem(id, valor, enVivo = false) {
+    const el = (estadoPlano.elementosElectricos || []).find(x => x.id === id);
+    if (!el) return;
+    const num = parseFloat(valor);
+    if (isNaN(num)) return;
+
+    let ang = num;
+    while (ang > 180) ang -= 360;
+    while (ang <= -180) ang += 360;
+    ang = Number(ang.toFixed(1));
+
+    if (enVivo) {
+        if (!elecUI._undoRotPendiente) {
+            guardarSnapshotUndo();
+            elecUI._undoRotPendiente = true;
+        }
+        el.labelRot = ang;
+        const lbl = document.getElementById('lblAngEtiquetaElem');
+        if (lbl) lbl.textContent = `${ang > 0 ? '+' : ''}${ang.toFixed(0)}°`;
+        const numInp = document.getElementById('inpAngEtiquetaElem');
+        if (numInp && document.activeElement !== numInp) numInp.value = ang.toFixed(0);
+        renderizarCapaElectrica();
+        return;
+    }
+
+    if (!elecUI._undoRotPendiente && (el.labelRot || 0) !== ang) {
+        guardarSnapshotUndo();
+    }
+    elecUI._undoRotPendiente = false;
+    el.labelRot = ang;
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function alinearEtiquetaElem(id) {
+    const el = (estadoPlano.elementosElectricos || []).find(x => x.id === id);
+    if (!el || !el.muroId) return;
+    const datos = calcularDatosEtiquetaElem(el);
+    guardarSnapshotUndo();
+    el.labelRot = datos.angWallAuto;
+    guardarEstadoLocalPlano();
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function centrarEtiquetaElem(id) {
+    const el = (estadoPlano.elementosElectricos || []).find(x => x.id === id);
+    if (!el) return;
+    guardarSnapshotUndo();
+    el.labelOffsetX = 0;
+    el.labelOffsetY = 0;
+    el.labelRot = 0;
     guardarEstadoLocalPlano();
     if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
 }
