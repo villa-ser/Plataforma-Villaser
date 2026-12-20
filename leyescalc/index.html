@@ -66,6 +66,29 @@
     </div>
 </div>
 
+<!-- MODAL SELECTOR DE ESCALA / UNIDAD -->
+<div id="modalEscalaCalc" class="modal-overlay oculto" onclick="if(event.target === this) cerrarModalEscala()">
+    <div class="corp-modal-card" style="max-width: 340px;">
+        <h3><i class="fa-solid fa-ruler-horizontal corp-accent-color"></i> <span id="modalEscalaTitulo">Escala</span></h3>
+        <p id="modalEscalaSub" style="margin-bottom: 12px; font-size: 0.8rem;"></p>
+
+        <div id="modalEscalaModoWrap" class="unit-toggle oculto" style="margin-bottom: 12px;">
+            <button type="button" id="btnEscalaModoMantener" class="corp-btn-small flex-1 primary-action" style="border-radius: 0;" onclick="setModoEscalaModal('mantener')">Cambiar escala</button>
+            <button type="button" id="btnEscalaModoConvertir" class="corp-btn-small flex-1" style="border-radius: 0; background: transparent;" onclick="setModoEscalaModal('convertir')">Convertir valor</button>
+        </div>
+
+        <p id="modalEscalaNotaCalc" class="oculto" style="margin: -4px 0 12px 0; font-size: 0.74rem; color: var(--success-green); font-weight: 600;">
+            Convierte automáticamente el resultado calculado.
+        </p>
+
+        <div id="modalEscalaGrid" class="calc-scale-grid"></div>
+
+        <div class="corp-modal-actions">
+            <button type="button" class="corp-btn" onclick="cerrarModalEscala()">Cerrar</button>
+        </div>
+    </div>
+</div>
+
 <div class="layout-wrapper">
     <main class="container">
         
@@ -131,31 +154,44 @@
                         Calculadora PRO: Ingresa <b>2</b> valores y presiona <b>=</b> para despejar el resto.
                     </p>
 
-                    <div class="row-group-stretch" style="margin-bottom: 0;">
+                                        <div class="row-group-stretch" style="margin-bottom: 0;">
                         <div class="flex-1 calc-box active" id="leyes-box-v" onclick="leyesSetFoco('v')">
                             <span id="leyes-tag-v" class="calc-box-tag oculto"></span>
-                            <label style="color: var(--ngc-warning);"><i class="fa-solid fa-bolt"></i> Tensión (V)</label>
-                            <span id="leyes-val-v" class="calc-val" style="color: var(--ngc-text-faded);">Volts</span>
+                            <label style="color: var(--ngc-warning);"><i class="fa-solid fa-bolt"></i> Tensión</label>
+                            <div class="calc-val-row">
+                                <span id="leyes-val-v" class="calc-val" style="color: var(--ngc-text-faded);">—</span>
+                                <button type="button" id="leyes-unit-v" class="calc-unit-btn" onclick="abrirModalEscala(event, 'leyes', 'v')" title="Cambiar escala">V <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
                         <div class="flex-1 calc-box" id="leyes-box-i" onclick="leyesSetFoco('i')">
                             <span id="leyes-tag-i" class="calc-box-tag oculto"></span>
-                            <label style="color: var(--ngc-neon);"><i class="fa-solid fa-wave-square"></i> Corriente (A)</label>
-                            <span id="leyes-val-i" class="calc-val" style="color: var(--ngc-text-faded);">Amps</span>
+                            <label style="color: var(--ngc-neon);"><i class="fa-solid fa-wave-square"></i> Corriente</label>
+                            <div class="calc-val-row">
+                                <span id="leyes-val-i" class="calc-val" style="color: var(--ngc-text-faded);">—</span>
+                                <button type="button" id="leyes-unit-i" class="calc-unit-btn" onclick="abrirModalEscala(event, 'leyes', 'i')" title="Cambiar escala">A <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
                     </div>
 
                     <div class="row-group-stretch" style="margin-bottom: 0;">
                         <div class="flex-1 calc-box" id="leyes-box-r" onclick="leyesSetFoco('r')">
                             <span id="leyes-tag-r" class="calc-box-tag oculto"></span>
-                            <label style="color: var(--success-green);"><i class="fa-solid fa-omega"></i> Resistencia (Ω)</label>
-                            <span id="leyes-val-r" class="calc-val" style="color: var(--ngc-text-faded);">Ohms</span>
+                            <label style="color: var(--success-green);"><i class="fa-solid fa-omega"></i> Resistencia</label>
+                            <div class="calc-val-row">
+                                <span id="leyes-val-r" class="calc-val" style="color: var(--ngc-text-faded);">—</span>
+                                <button type="button" id="leyes-unit-r" class="calc-unit-btn" onclick="abrirModalEscala(event, 'leyes', 'r')" title="Cambiar escala">Ω <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
                         <div class="flex-1 calc-box" id="leyes-box-p" onclick="leyesSetFoco('p')">
                             <span id="leyes-tag-p" class="calc-box-tag oculto"></span>
-                            <label style="color: var(--error-red);"><i class="fa-solid fa-fire-flame-curved"></i> Potencia (W)</label>
-                            <span id="leyes-val-p" class="calc-val" style="color: var(--ngc-text-faded);">Watts</span>
+                            <label style="color: var(--error-red);"><i class="fa-solid fa-fire-flame-curved"></i> Potencia</label>
+                            <div class="calc-val-row">
+                                <span id="leyes-val-p" class="calc-val" style="color: var(--ngc-text-faded);">—</span>
+                                <button type="button" id="leyes-unit-p" class="calc-unit-btn" onclick="abrirModalEscala(event, 'leyes', 'p')" title="Cambiar escala">W <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
                     </div>
+
 
                     <div class="formula-box" id="leyes-formula-box">
                         <span class="formula-title"><i class="fa-solid fa-square-root-variable"></i> Fórmulas Aplicadas</span>
@@ -227,13 +263,20 @@
                     <!-- Fila 1 de Entradas -->
                     <div class="row-group-stretch" style="margin-bottom: 0;">
                         <div class="flex-1 calc-box active" id="caida-grp-amp" onclick="caidaSetActive('amp')">
-                            <label>Amp (I)</label>
-                            <span id="caida-disp-amp" class="calc-val">0</span>
+                            <label>Corriente (I)</label>
+                            <div class="calc-val-row stacked">
+                                <span id="caida-disp-amp" class="calc-val">0</span>
+                                <button type="button" id="caida-unit-amp" class="calc-unit-btn" onclick="abrirModalEscala(event, 'caida', 'amp')" title="Cambiar escala">A <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
                         <div class="flex-1 calc-box" id="caida-grp-mts" onclick="caidaSetActive('mts')">
-                            <label>Metros (L)</label>
-                            <span id="caida-disp-mts" class="calc-val">0</span>
+                            <label>Longitud (L)</label>
+                            <div class="calc-val-row stacked">
+                                <span id="caida-disp-mts" class="calc-val">0</span>
+                                <button type="button" id="caida-unit-mts" class="calc-unit-btn" onclick="abrirModalEscala(event, 'caida', 'mts')" title="Cambiar escala">m <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
+
                         <div class="flex-1">
                             <label style="margin: 0 0 4px 0; text-align: center; font-size: 0.7rem;">Sec (mm²)</label>
                             <details id="detSec" class="corp-custom-select">
@@ -263,8 +306,12 @@
                     <div class="row-group-stretch" style="margin-bottom: 0;">
                         <div class="flex-1 calc-box" id="caida-grp-vnom" onclick="caidaSetActive('vnom')">
                             <label>V. Nom</label>
-                            <span id="caida-disp-vnom" class="calc-val">220</span>
+                            <div class="calc-val-row stacked">
+                                <span id="caida-disp-vnom" class="calc-val">220</span>
+                                <button type="button" id="caida-unit-vnom" class="calc-unit-btn" onclick="abrirModalEscala(event, 'caida', 'vnom')" title="Cambiar escala">V <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
+
                         <div class="flex-1 calc-box" id="caida-grp-phi">
                             <label>cos φ | sen φ</label>
                             <div class="calc-val" style="font-size: 0.9rem;">
@@ -331,9 +378,13 @@
                             <span id="term-v-val" class="calc-val">0</span>
                         </div>
                         <div class="flex-1 calc-box" id="term-in-aux" onclick="termSetFocus('aux')">
-                            <label>Auxiliares P_au (W)</label>
-                            <span id="term-v-aux" class="calc-val">0</span>
+                            <label>Auxiliares P_au</label>
+                            <div class="calc-val-row">
+                                <span id="term-v-aux" class="calc-val">0</span>
+                                <button type="button" id="term-unit-aux" class="calc-unit-btn" onclick="abrirModalEscala(event, 'termico', 'aux')" title="Cambiar escala">W <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>
+                            </div>
                         </div>
+
                     </div>
 
                     <!-- Botones Añadir Cabecera / Salida -->
@@ -447,11 +498,13 @@
             <div class="calc-pad-wrapper" id="calcPadWrapper">
                 <div id="calcDockStatus" class="calc-dock-status" onclick="enfocarCampoActivoEnVista()" title="Ir al campo activo">
                     <span class="calc-dock-field">
-                        <span id="calcDockLabel">Tensión (V)</span>:
+                        <span id="calcDockLabel">Tensión</span>:
                         <strong id="calcDockValue">—</strong>
+                        <button type="button" id="calcDockUnitBtn" class="calc-dock-unit-btn oculto" onclick="abrirModalEscalaDesdeDock(event)" title="Cambiar escala">V <i class="fa-solid fa-caret-down"></i></button>
                     </span>
                     <span class="calc-dock-result" id="calcDockResult">Datos: 0/2</span>
                 </div>
+
 
                 <div class="calc-pad-header">
 
