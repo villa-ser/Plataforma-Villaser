@@ -2144,66 +2144,86 @@ function actualizarInspectorDerecho() {
     }
 
     if (sel.tipo === 'AMBIENTE') {
-        const amb = estadoPlano.ambientes.find(a => a.id === sel.id);
-        if (!amb) return;
-        badge.textContent = 'Ambiente';
-        box.innerHTML = `
-            <div class="cad-prop-card">
-                <div>
-                    <label class="cad-prop-label">Nombre del Ambiente</label>
-                    <input type="text" class="cad-input-mini" value="${escapeXmlPlano(amb.nombre)}"
-                           onchange="editarPropiedadAmbiente('${amb.id}', 'nombre', this.value)">
-                </div>
-                <div>
-                    <label class="cad-prop-label">Clasificación de Zona</label>
-                    <select class="cad-input-mini" onchange="editarPropiedadAmbiente('${amb.id}', 'zona', this.value)">
-                        <option value="INTERIOR" ${(amb.zona || 'INTERIOR') === 'INTERIOR' ? 'selected' : ''}>Interior (Superficie Cubierta)</option>
-                        <option value="EXTERIOR" ${amb.zona === 'EXTERIOR' ? 'selected' : ''}>Exterior / Patio / Galería (Descubierta)</option>
-                    </select>
-                </div>
-                <div class="cad-prop-grid-2">
-                    <div>
-                        <label class="cad-prop-label">Posición X (m)</label>
-                        <input type="number" step="0.10" class="cad-input-mini" value="${amb.x}"
-                               onchange="editarPropiedadAmbiente('${amb.id}', 'x', parseFloat(this.value))">
-                    </div>
-                    <div>
-                        <label class="cad-prop-label">Posición Y (m)</label>
-                        <input type="number" step="0.10" class="cad-input-mini" value="${amb.y}"
-                               onchange="editarPropiedadAmbiente('${amb.id}', 'y', parseFloat(this.value))">
-                    </div>
-                </div>
-                <div class="cad-prop-grid-2">
-                    <div>
-                        <label class="cad-prop-label">Ancho X (m)</label>
-                        <input type="number" step="0.05" min="0.60" class="cad-input-mini" value="${amb.ancho}"
-                               onchange="editarPropiedadAmbiente('${amb.id}', 'ancho', parseFloat(this.value))">
-                    </div>
-                    <div>
-                        <label class="cad-prop-label">Largo Y (m)</label>
-                        <input type="number" step="0.05" min="0.60" class="cad-input-mini" value="${amb.largo}"
-                               onchange="editarPropiedadAmbiente('${amb.id}', 'largo', parseFloat(this.value))">
-                    </div>
-                </div>
-                <div>
-                    <label class="cad-prop-label">Altura Losa Z (m)</label>
-                    <input type="number" step="0.05" class="cad-input-mini" value="${amb.alto || 2.60}"
-                           onchange="editarPropiedadAmbiente('${amb.id}', 'alto', parseFloat(this.value))">
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 700; color: var(--ngc-neon);">
-                    Superficie: ${(amb.ancho * amb.largo).toFixed(2)} m²
-                </div>
-                ${(amb.labelOffsetX || amb.labelOffsetY) ? `
-                <button type="button" class="corp-btn-small" style="width: 100%;" onclick="centrarEtiquetaAmbiente('${amb.id}')">
-                    <i class="fa-solid fa-crosshairs"></i> Centrar Nombre del Ambiente
-                </button>` : ''}
-                <button type="button" class="corp-btn-small danger" style="width: 100%; margin-top: 4px;" onclick="eliminarElementoSeleccionado()">
-                    <i class="fa-solid fa-trash-can"></i> Eliminar Ambiente
-                </button>
+    const amb = estadoPlano.ambientes.find(a => a.id === sel.id);
+    if (!amb) return;
+    const labelRot = (typeof amb.labelRot === 'number' && !isNaN(amb.labelRot)) ? amb.labelRot : 0;
+    badge.textContent = 'Ambiente';
+    box.innerHTML = `
+        <div class="cad-prop-card">
+            <div>
+                <label class="cad-prop-label">Nombre del Ambiente</label>
+                <input type="text" class="cad-input-mini" value="${escapeXmlPlano(amb.nombre)}"
+                       onchange="editarPropiedadAmbiente('${amb.id}', 'nombre', this.value)">
             </div>
-        `;
-        return;
-    }
+            <div>
+                <label class="cad-prop-label">Clasificación de Zona</label>
+                <select class="cad-input-mini" onchange="editarPropiedadAmbiente('${amb.id}', 'zona', this.value)">
+                    <option value="INTERIOR" ${(amb.zona || 'INTERIOR') === 'INTERIOR' ? 'selected' : ''}>Interior (Superficie Cubierta)</option>
+                    <option value="EXTERIOR" ${amb.zona === 'EXTERIOR' ? 'selected' : ''}>Exterior / Patio / Galería (Descubierta)</option>
+                </select>
+            </div>
+            <div class="cad-prop-grid-2">
+                <div>
+                    <label class="cad-prop-label">Posición X (m)</label>
+                    <input type="number" step="0.10" class="cad-input-mini" value="${amb.x}"
+                           onchange="editarPropiedadAmbiente('${amb.id}', 'x', parseFloat(this.value))">
+                </div>
+                <div>
+                    <label class="cad-prop-label">Posición Y (m)</label>
+                    <input type="number" step="0.10" class="cad-input-mini" value="${amb.y}"
+                           onchange="editarPropiedadAmbiente('${amb.id}', 'y', parseFloat(this.value))">
+                </div>
+            </div>
+            <div class="cad-prop-grid-2">
+                <div>
+                    <label class="cad-prop-label">Ancho X (m)</label>
+                    <input type="number" step="0.05" min="0.60" class="cad-input-mini" value="${amb.ancho}"
+                           onchange="editarPropiedadAmbiente('${amb.id}', 'ancho', parseFloat(this.value))">
+                </div>
+                <div>
+                    <label class="cad-prop-label">Largo Y (m)</label>
+                    <input type="number" step="0.05" min="0.60" class="cad-input-mini" value="${amb.largo}"
+                           onchange="editarPropiedadAmbiente('${amb.id}', 'largo', parseFloat(this.value))">
+                </div>
+            </div>
+            <div>
+                <label class="cad-prop-label">Altura Losa Z (m)</label>
+                <input type="number" step="0.05" class="cad-input-mini" value="${amb.alto || 2.60}"
+                       onchange="editarPropiedadAmbiente('${amb.id}', 'alto', parseFloat(this.value))">
+            </div>
+            <div style="font-size: 0.75rem; font-weight: 700; color: var(--ngc-neon);">
+                Superficie: ${(amb.ancho * amb.largo).toFixed(2)} m²
+            </div>
+
+            <div class="cad-label-control-box">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <label class="cad-prop-label" style="margin:0;">Etiqueta en el Plano (Mover / Inclinar)</label>
+                    <span id="lblAngEtiquetaAmb" class="cad-mono" style="font-size:0.70rem; color:var(--ngc-neon);">${labelRot > 0 ? '+' : ''}${labelRot.toFixed(0)}°</span>
+                </div>
+                <input type="range" min="-180" max="180" step="1" value="${labelRot}" class="cad-rot-slider"
+                       oninput="ajustarRotacionEtiquetaAmbiente('${amb.id}', parseFloat(this.value), true)"
+                       onchange="ajustarRotacionEtiquetaAmbiente('${amb.id}', parseFloat(this.value), false)">
+                <input id="inpAngEtiquetaAmb" type="number" step="1" min="-180" max="180" class="cad-input-mini" value="${labelRot.toFixed(0)}"
+                       onchange="ajustarRotacionEtiquetaAmbiente('${amb.id}', parseFloat(this.value), false)">
+                <div class="cad-btn-row-3">
+                    <button type="button" class="corp-btn-small" onclick="ajustarRotacionEtiquetaAmbiente('${amb.id}', 0, false)">0° Horiz.</button>
+                    <button type="button" class="corp-btn-small" onclick="ajustarRotacionEtiquetaAmbiente('${amb.id}', -90, false)">-90° Vert.</button>
+                    <button type="button" class="corp-btn-small" onclick="centrarEtiquetaAmbiente('${amb.id}')">
+                        <i class="fa-solid fa-crosshairs"></i> Centrar
+                    </button>
+                </div>
+                <div style="font-size:0.68rem; color:var(--ngc-text-faded); line-height:1.3;">
+                    Arrastrá el nombre para moverlo o su <strong>punto azul</strong> para inclinarlo (Shift: 1°).
+                </div>
+            </div>
+
+            <button type="button" class="corp-btn-small danger" style="width: 100%; margin-top: 4px;" onclick="eliminarElementoSeleccionado()">
+                <i class="fa-solid fa-trash-can"></i> Eliminar Ambiente
+            </button>
+        </div>
+    `;
+    return;
+}
 
     if (sel.tipo === 'MURO') {
         const m = estadoPlano.muros.find(w => w.id === sel.id);
@@ -2324,12 +2344,52 @@ function editarPropiedadAmbiente(id, prop, val) {
     renderizarTodoPlano();
 }
 
+function ajustarRotacionEtiquetaAmbiente(id, valor, enVivo = false) {
+    const amb = estadoPlano.ambientes.find(a => a.id === id);
+    if (!amb) return;
+    const num = parseFloat(valor);
+    if (isNaN(num)) return;
+
+    let ang = num;
+    while (ang > 180) ang -= 360;
+    while (ang <= -180) ang += 360;
+    ang = Number(ang.toFixed(1));
+
+    if (enVivo) {
+        if (!cadUI._undoRotAmbPendiente) {
+            guardarSnapshotUndo();
+            cadUI._undoRotAmbPendiente = true;
+        }
+        amb.labelRot = ang;
+        const lbl = document.getElementById('lblAngEtiquetaAmb');
+        if (lbl) lbl.textContent = `${ang > 0 ? '+' : ''}${ang.toFixed(0)}°`;
+        const numInp = document.getElementById('inpAngEtiquetaAmb');
+        if (numInp && document.activeElement !== numInp) numInp.value = ang.toFixed(0);
+        const datos = calcularDatosEtiquetaAmbiente(amb);
+        const gLabel = document.querySelector(`[data-cad-label-tipo="AMBIENTE"][data-cad-id="${amb.id}"]`);
+        if (gLabel) {
+            gLabel.setAttribute('transform', `translate(${datos.cx.toFixed(3)}, ${datos.cy.toFixed(3)}) rotate(${datos.labelRot.toFixed(1)})`);
+        }
+        renderizarTiradoresSeleccion();
+        return;
+    }
+
+    if (!cadUI._undoRotAmbPendiente && (amb.labelRot || 0) !== ang) {
+        guardarSnapshotUndo();
+    }
+    cadUI._undoRotAmbPendiente = false;
+    amb.labelRot = ang;
+    guardarEstadoLocalPlano();
+    renderizarTodoPlano();
+}
+
 function centrarEtiquetaAmbiente(id) {
     const amb = estadoPlano.ambientes.find(a => a.id === id);
     if (!amb) return;
     guardarSnapshotUndo();
     amb.labelOffsetX = 0;
     amb.labelOffsetY = 0;
+    amb.labelRot = 0;
     guardarEstadoLocalPlano();
     renderizarTodoPlano();
 }
