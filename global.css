@@ -1224,15 +1224,71 @@ html.modo-modal-embebido main.container {
     color: var(--ngc-text-faded);
 }
 
-/* Barra de accesos rápidos y teclado táctico */
+/* Barra de accesos rápidos y teclado táctico (Dock Fijo Inferior) */
 .calc-pad-wrapper {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 500px;
+    margin: 0 auto;
+    z-index: 9985;
     background: var(--ngc-glass);
     border: var(--ngc-border-glass);
-    border-radius: 12px;
-    padding: 10px;
+    border-top: 1px solid var(--ngc-neon);
+    border-bottom: none;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35);
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom)) 10px;
     display: flex;
     flex-direction: column;
+    gap: 6px;
+}
+
+[data-theme="light"] .calc-pad-wrapper {
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.calc-dock-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
+    background: var(--ngc-bg-input);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+}
+
+.calc-dock-status:active {
+    border-color: var(--ngc-neon);
+}
+
+.calc-dock-field {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ngc-text-faded);
+    font-weight: 600;
+}
+
+.calc-dock-field strong {
+    color: var(--ngc-neon);
+    font-weight: 800;
+}
+
+.calc-dock-result {
+    flex-shrink: 0;
+    font-weight: 800;
+    color: var(--ngc-text-faded);
+    white-space: nowrap;
 }
 
 .calc-pad-header {
@@ -1275,14 +1331,33 @@ html.modo-modal-embebido main.container {
 }
 
 .teclado-grid {
-    display: grid; 
-    grid-template-columns: repeat(4, 1fr); 
-    gap: 7px; 
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
 }
 
 .teclado-grid .corp-btn {
-    padding: 13px 8px;
-    font-size: 1.15rem;
+    padding: 9px 6px;
+    font-size: 1.1rem;
+}
+
+@media (min-width: 992px) {
+    .calc-pad-wrapper {
+        position: sticky;
+        left: auto;
+        right: auto;
+        bottom: 12px;
+        max-width: none;
+        margin: 0;
+        border: var(--ngc-border-glass);
+        border-radius: 12px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+        padding: 10px;
+    }
+
+    [data-theme="light"] .calc-pad-wrapper {
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+    }
 }
 
 .export-actions {
