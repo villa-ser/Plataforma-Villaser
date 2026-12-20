@@ -466,18 +466,22 @@ function inicializarEventosLienzo() {
         }
 
         // Clic derecho: cancelar acción activa
-        if (e.button === 2) {
-            e.preventDefault();
-            if (cadUI.dibujoActivo || cadUI.interaccion) {
-                cadUI.dibujoActivo = null;
-                cadUI.interaccion = null;
-                cadUI.guiasAcople = [];
-                renderizarTodoPlano();
-            } else {
-                seleccionarHerramienta('SELECCIONAR');
+    if (e.button === 2) {
+        e.preventDefault();
+        if (cadUI.dibujoActivo || cadUI.interaccion) {
+            if (cadUI.interaccion?.tipo === 'ROTAR_ETIQUETA_AMB') {
+                const amb = estadoPlano.ambientes.find(a => a.id === cadUI.interaccion.id);
+                if (amb) amb.labelRot = cadUI.interaccion.prevLabelRot;
             }
-            return;
+            cadUI.dibujoActivo = null;
+            cadUI.interaccion = null;
+            cadUI.guiasAcople = [];
+            renderizarTodoPlano();
+        } else {
+            seleccionarHerramienta('SELECCIONAR');
         }
+        return;
+    }
 
         if (e.button !== 0) return;
 
@@ -486,6 +490,26 @@ function inicializarEventosLienzo() {
 
         // MODO SELECCIONAR: Etiquetas movibles, Tiradores (handles) o arrastre de objetos
         if (h === 'SELECCIONAR') {
+           // 0. Tirador azul para inclinar etiqueta de Ambiente
+        const ambRotHandle = e.target.closest('[data-amb-label-rot-handle]');
+        if (ambRotHandle) {
+            const ambId = ambRotHandle.getAttribute('data-amb-label-rot-handle');
+            const amb = estadoPlano.ambientes.find(a => a.id === ambId);
+            if (amb) {
+                const datos = calcularDatosEtiquetaAmbiente(amb);
+                guardarSnapshotUndo();
+                cadUI.seleccion = { tipo: 'AMBIENTE', id: amb.id };
+                cadUI.interaccion = {
+                    tipo: 'ROTAR_ETIQUETA_AMB',
+                    id: amb.id,
+                    cx: datos.cx,
+                    cy: datos.cy,
+                    prevLabelRot: datos.labelRot
+                };
+                renderizarTodoPlano();
+                return;
+            }
+        }
             // 1. Prioridad: arrastrar etiquetas de Ambientes, Cañerías o Elementos Eléctricos
             const labelEl = e.target.closest('[data-cad-label-tipo]');
             if (labelEl) {
@@ -1044,6 +1068,21 @@ function procesarArrastreInteraccion(mundoRaw) {
         return;
     }
 
+    // 0A-BIS. ROTAR ETIQUETA DE AMBIENTE CON TIRADOR AZUL
+if (it.tipo === 'ROTAR_ETIQUETA_AMB') {
+    const amb = estadoPlano.ambientes.find(a => a.id === it.id);
+    if (amb) {
+        const angDeg = Math.atan2(mundoRaw.y - it.cy, mundoRaw.x - it.cx) * (180 / Math.PI);
+        const paso = cadUI.shiftPresionado ? 1 : 5;
+        let angSnap = Math.round(angDeg / paso) * paso;
+        if (angSnap > 180) angSnap -= 360;
+        if (angSnap <= -180) angSnap += 360;
+        amb.labelRot = Number(angSnap.toFixed(1));
+        renderizarTodoPlano();
+    }
+    return;
+}
+   
     // 0B. MOVER TERRENO PRINCIPAL
     if (it.tipo === 'MOVER_TERRENO' && estadoPlano.terreno?.activo) {
         const rawDx = mundoRaw.x - it.startMundoX;
@@ -2625,6 +2664,10 @@ function inicializarAtajosTeclado() {
         const k = e.key.toLowerCase();
         if (k === 'escape' || k === 'v') {
             cerrarMenuAccionesPlano();
+           if (cadUI.interaccion?.tipo === 'ROTAR_ETIQUETA_AMB') {
+            const amb = estadoPlano.ambientes.find(a => a.id === cadUI.interaccion.id);
+            if (amb) amb.labelRot = cadUI.interaccion.prevLabelRot;
+        }
             cerrarModalGuiaCad();
             cerrarModalAgendaPlano();
             if (typeof cerrarModalPdfPlano === 'function') cerrarModalPdfPlano();
