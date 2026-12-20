@@ -5,6 +5,369 @@ let calcActiva = 'leyes'; // 'leyes' | 'caida' | 'termico' | 'potencia'
 let toastTimeout = null;
 const CALC_HISTORIAL_KEY = 'villaser_calc_historial_v1';
 
+// ==========================================================================
+// MOTOR CENTRAL DE ESCALAS / UNIDADES (COMPARTIDO POR LOS 4 SUB-MÓDULOS)
+// ==========================================================================
+const ESCALAS_GRUPOS = {
+    tension: {
+        titulo: 'Escala de Tensión',
+        base: 'V',
+        opciones: [
+            { unidad: 'mV', nombre: 'Milivoltios', factor: 0.001 },
+            { unidad: 'V', nombre: 'Voltios (Base)', factor: 1 },
+            { unidad: 'kV', nombre: 'Kilovoltios', factor: 1000 }
+        ]
+    },
+    corriente: {
+        titulo: 'Escala de Corriente',
+        base: 'A',
+        opciones: [
+            { unidad: 'mA', nombre: 'Miliamperes', factor: 0.001 },
+            { unidad: 'A', nombre: 'Amperes (Base)', factor: 1 },
+            { unidad: 'kA', nombre: 'Kiloamperes', factor: 1000 }
+        ]
+    },
+    resistencia: {
+        titulo: 'Escala de Resistencia',
+        base: 'Ω',
+        opciones: [
+            { unidad: 'mΩ', nombre: 'Miliohmios', factor: 0.001 },
+            { unidad: 'Ω', nombre: 'Ohmios (Base)', factor: 1 },
+            { unidad: 'kΩ', nombre: 'Kiloohmios', factor: 1000 },
+            { unidad: 'MΩ', nombre: 'Megaohmios', factor: 1000000 }
+        ]
+    },
+    potencia: {
+        titulo: 'Escala de Potencia',
+        base: 'W',
+        opciones: [
+            { unidad: 'mW', nombre: 'Milivatios', factor: 0.001 },
+            { unidad: 'W', nombre: 'Vatios (Base)', factor: 1 },
+            { unidad: 'kW', nombre: 'Kilovatios', factor: 1000 },
+            { unidad: 'MW', nombre: 'Megavatios', factor: 1000000 }
+        ]
+    },
+    potencia_motor: {
+        titulo: 'Escala de Potencia (Motor)',
+        base: 'W',
+        opciones: [
+            { unidad: 'W', nombre: 'Vatios (Base)', factor: 1 },
+            { unidad: 'kW', nombre: 'Kilovatios', factor: 1000 },
+            { unidad: 'HP', nombre: 'Horse Power (745.7 W)', factor: 745.7 },
+            { unidad: 'CV', nombre: 'Caballo Vapor (735.5 W)', factor: 735.5 }
+        ]
+    },
+    longitud: {
+        titulo: 'Escala de Longitud',
+        base: 'm',
+        opciones: [
+            { unidad: 'cm', nombre: 'Centímetros', factor: 0.01 },
+            { unidad: 'm', nombre: 'Metros (Base)', factor: 1 },
+            { unidad: 'km', nombre: 'Kilómetros', factor: 1000 }
+        ]
+    }
+};
+
+const MAPA_ESCALAS_CAMPO = {
+    leyes: { v: 'tension', i: 'corriente', r: 'resistencia', p: 'potencia' },
+    caida: { amp: 'corriente', mts: 'longitud', vnom: 'tension' },
+    termico: { aux: 'potencia' },
+    potencia: { U: 'tension', I: 'corriente', P: 'potencia' }
+};
+
+const calcScales = {
+    leyes: { v: 'V', i: 'A', r: 'Ω', p: 'W' },
+    caida: { amp: 'A', mts: 'm', vnom: 'V' },
+    termico: { aux: 'W' }
+};
+
+let potScaleStore = {}; // Clave `${potActiveCat}_${campo}` para no mezclar escalas entre Motor y Capacitor
+let modalEscalaCtx = null;
+
+function fmtNumEscala(n) {
+    if (!isFinite(n) || n === 0) return '0';
+    const abs = Math.abs(n);
+    if (abs >= 1000) return Number(n.toFixed(2)).toString();
+    if (abs >= 1) return Number(n.toFixed(3)).toString();
+    if (abs >= 0.01) return Number(n.toFixed(4)).toString();
+    if (abs >= 0.0001) return Number(n.toFixed(6)).toString();
+    return Number(n.toPrecision(4)).toString();
+}
+
+function obtenerGrupoEscala(modulo, campo, catOverride = null) {
+    const cat = catOverride || (typeof potActiveCat !== 'undefined' ? potActiveCat : 'mono');
+    if (modulo === 'potencia' && cat === 'mot' && campo === 'P') {
+        return 'potencia_motor';
+    }
+    return MAPA_ESCALAS_CAMPO[modulo]?.[campo] || null;
+}
+
+function obtenerUnidadCampo(modulo, campo, catOverride = null) {
+    const grupoKey = obtenerGrupoEscala(modulo, campo, catOverride);
+    if (!grupoKey) return '';
+    const base = ESCALAS_GRUPOS[grupoKey].base;
+    if (modulo === 'potencia') {
+        const cat = catOverride || potActiveCat;
+        return potScaleStore[`${cat}_${campo}`] || base;
+    }
+    return calcScales[modulo]?.[campo] || base;
+}
+
+function setUnidadCampo(modulo, campo, unidad, catOverride = null) {
+    if (modulo === 'potencia') {
+        const cat = catOverride || potActiveCat;
+        potScaleStore[`${cat}_${campo}`] = unidad;
+        if (cat === 'mot' && campo === 'P') potMotUnit = unidad;
+        return;
+    }
+    if (calcScales[modulo] && calcScales[modulo][campo] !== undefined) {
+        calcScales[modulo][campo] = unidad;
+    }
+}
+
+function obtenerInfoEscala(modulo, campo, catOverride = null) {
+    const grupoKey = obtenerGrupoEscala(modulo, campo, catOverride);
+    if (!grupoKey) return null;
+    const grupo = ESCALAS_GRUPOS[grupoKey];
+    const unidad = obtenerUnidadCampo(modulo, campo, catOverride);
+    const opt = grupo.opciones.find(o => o.unidad === unidad) || grupo.opciones.find(o => o.unidad === grupo.base);
+    return { ...opt, base: grupo.base, titulo: grupo.titulo, opciones: grupo.opciones };
+}
+
+function aUnidadBase(modulo, campo, valorRaw, catOverride = null) {
+    const num = parseFloat(valorRaw);
+    if (isNaN(num)) return 0;
+    const info = obtenerInfoEscala(modulo, campo, catOverride);
+    return info ? num * info.factor : num;
+}
+
+function desdeUnidadBase(modulo, campo, valorBase, catOverride = null) {
+    const info = obtenerInfoEscala(modulo, campo, catOverride);
+    return info ? valorBase / info.factor : valorBase;
+}
+
+function resetearEscalasModulo(modulo) {
+    if (modulo === 'leyes') calcScales.leyes = { v: 'V', i: 'A', r: 'Ω', p: 'W' };
+    else if (modulo === 'caida') calcScales.caida = { amp: 'A', mts: 'm', vnom: 'V' };
+    else if (modulo === 'termico') calcScales.termico = { aux: 'W' };
+    else if (modulo === 'potencia') {
+        potScaleStore = {};
+        potMotUnit = 'W';
+    }
+}
+
+function actualizarBotonesEscalaUI() {
+    const arrow = ' <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i>';
+
+    ['v', 'i', 'r', 'p'].forEach(k => {
+        const btn = document.getElementById(`leyes-unit-${k}`);
+        if (btn) btn.innerHTML = `${obtenerUnidadCampo('leyes', k)}${arrow}`;
+    });
+
+    ['amp', 'mts', 'vnom'].forEach(k => {
+        const btn = document.getElementById(`caida-unit-${k}`);
+        if (btn) btn.innerHTML = `${obtenerUnidadCampo('caida', k)}${arrow}`;
+    });
+
+    const termAuxBtn = document.getElementById('term-unit-aux');
+    if (termAuxBtn) termAuxBtn.innerHTML = `${obtenerUnidadCampo('termico', 'aux')}${arrow}`;
+
+    if (typeof potCurrentVals !== 'undefined') {
+        Object.keys(potCurrentVals).forEach(k => {
+            const btn = document.getElementById(`pot-unit-${k}`);
+            if (btn) btn.innerHTML = `${obtenerUnidadCampo('potencia', k)}${arrow}`;
+        });
+    }
+}
+
+function obtenerRawCampoModulo(modulo, campo) {
+    if (modulo === 'leyes') return String(leyesState.vals[campo] ?? '');
+    if (modulo === 'caida') return String(caidaData[campo] ?? '');
+    if (modulo === 'termico') return String(termState.inputs[campo] ?? '');
+    if (modulo === 'potencia') return String(potCurrentVals[campo] ?? '');
+    return '';
+}
+
+function abrirModalEscala(event, modulo, campo) {
+    if (event) event.stopPropagation();
+    const info = obtenerInfoEscala(modulo, campo);
+    if (!info) return;
+
+    const rawStr = obtenerRawCampoModulo(modulo, campo);
+    const valNum = parseFloat(rawStr);
+    const tieneValor = !isNaN(valNum) && valNum !== 0;
+    const esCalcLeyes = (modulo === 'leyes' && leyesState.resuelto && rawStr !== '' && !leyesState.userOrder.includes(campo));
+
+    modalEscalaCtx = {
+        modulo,
+        campo,
+        modo: esCalcLeyes ? 'convertir' : 'mantener',
+        esCalcLeyes,
+        tieneValor
+    };
+
+    document.getElementById('modalEscalaTitulo').innerText = info.titulo;
+    const subEl = document.getElementById('modalEscalaSub');
+    if (subEl) {
+        subEl.innerText = tieneValor
+            ? `Valor actual: ${rawStr} ${info.unidad}`
+            : `Elegí la unidad en la que vas a ingresar el dato.`;
+    }
+
+    const modoWrap = document.getElementById('modalEscalaModoWrap');
+    const notaCalc = document.getElementById('modalEscalaNotaCalc');
+    if (modoWrap && notaCalc) {
+        if (esCalcLeyes) {
+            modoWrap.classList.add('oculto');
+            notaCalc.classList.remove('oculto');
+        } else if (tieneValor) {
+            modoWrap.classList.remove('oculto');
+            notaCalc.classList.add('oculto');
+        } else {
+            modoWrap.classList.add('oculto');
+            notaCalc.classList.add('oculto');
+        }
+    }
+
+    setModoEscalaModal(modalEscalaCtx.modo);
+    document.getElementById('modalEscalaCalc')?.classList.remove('oculto');
+}
+
+function abrirModalEscalaDesdeDock(event) {
+    if (event) event.stopPropagation();
+    let campo = null;
+    if (calcActiva === 'leyes') campo = leyesState.foco || 'v';
+    else if (calcActiva === 'caida') campo = caidaActiveField;
+    else if (calcActiva === 'termico') campo = termState.activeField;
+    else if (calcActiva === 'potencia') campo = potActiveF;
+
+    if (campo && obtenerGrupoEscala(calcActiva, campo)) {
+        abrirModalEscala(event, calcActiva, campo);
+    }
+}
+
+function setModoEscalaModal(modo) {
+    if (!modalEscalaCtx) return;
+    modalEscalaCtx.modo = modo;
+
+    const btnMant = document.getElementById('btnEscalaModoMantener');
+    const btnConv = document.getElementById('btnEscalaModoConvertir');
+    if (btnMant && btnConv) {
+        const esMant = modo === 'mantener';
+        btnMant.classList.toggle('primary-action', esMant);
+        btnMant.style.background = esMant ? '' : 'transparent';
+        btnConv.classList.toggle('primary-action', !esMant);
+        btnConv.style.background = !esMant ? '' : 'transparent';
+    }
+
+    renderOpcionesModalEscala();
+}
+
+function renderOpcionesModalEscala() {
+    const grid = document.getElementById('modalEscalaGrid');
+    if (!grid || !modalEscalaCtx) return;
+
+    const { modulo, campo, modo, esCalcLeyes, tieneValor } = modalEscalaCtx;
+    const info = obtenerInfoEscala(modulo, campo);
+    const rawStr = obtenerRawCampoModulo(modulo, campo);
+    const valNum = parseFloat(rawStr);
+    const baseActual = (esCalcLeyes && leyesState.lastBaseVals?.[campo] !== null && leyesState.lastBaseVals?.[campo] !== undefined)
+        ? leyesState.lastBaseVals[campo]
+        : (tieneValor ? valNum * info.factor : 0);
+
+    grid.innerHTML = info.opciones.map(opt => {
+        const activa = opt.unidad === info.unidad;
+        let subTxt = opt.nombre;
+        if (activa) {
+            subTxt = 'Escala actual';
+        } else if (tieneValor) {
+            if (esCalcLeyes || modo === 'convertir') {
+                subTxt = `= ${fmtNumEscala(baseActual / opt.factor)} ${opt.unidad}`;
+            } else {
+                subTxt = `${rawStr} ${opt.unidad} (${fmtNumEscala(valNum * opt.factor)} ${info.base})`;
+            }
+        }
+        return `
+            <button type="button" class="calc-scale-btn ${activa ? 'active' : ''}" onclick="seleccionarEscalaModal('${opt.unidad}')">
+                <strong>${opt.unidad}</strong>
+                <small>${subTxt}</small>
+            </button>
+        `;
+    }).join('');
+}
+
+function seleccionarEscalaModal(nuevaUnidad) {
+    if (!modalEscalaCtx) return;
+    const { modulo, campo, modo, esCalcLeyes, tieneValor } = modalEscalaCtx;
+    const infoActual = obtenerInfoEscala(modulo, campo);
+    if (!infoActual || nuevaUnidad === infoActual.unidad) {
+        cerrarModalEscala();
+        return;
+    }
+
+    const rawStr = obtenerRawCampoModulo(modulo, campo);
+    const valNum = parseFloat(rawStr);
+    const baseGuardada = (esCalcLeyes && leyesState.lastBaseVals?.[campo] !== null && leyesState.lastBaseVals?.[campo] !== undefined)
+        ? leyesState.lastBaseVals[campo]
+        : (valNum * infoActual.factor);
+
+    setUnidadCampo(modulo, campo, nuevaUnidad);
+    const infoNueva = obtenerInfoEscala(modulo, campo);
+
+    if (modulo === 'leyes') {
+        if (esCalcLeyes) {
+            leyesState.vals[campo] = fmtNumEscala(baseGuardada / infoNueva.factor);
+            leyesRenderInputs();
+            leyesCalcular(true);
+        } else {
+            if (modo === 'convertir' && tieneValor) {
+                leyesState.vals[campo] = fmtNumEscala(baseGuardada / infoNueva.factor);
+            }
+            leyesRenderInputs();
+            if (leyesState.resuelto) {
+                leyesCalcular(true);
+            }
+        }
+    } else if (modulo === 'caida') {
+        if (modo === 'convertir' && tieneValor) {
+            const nuevoStr = fmtNumEscala(baseGuardada / infoNueva.factor);
+            caidaData[campo] = nuevoStr;
+            const el = document.getElementById(`caida-disp-${campo}`);
+            if (el) el.innerText = nuevoStr;
+        }
+        caidaCalc();
+    } else if (modulo === 'termico') {
+        if (modo === 'convertir' && tieneValor) {
+            const nuevoStr = fmtNumEscala(baseGuardada / infoNueva.factor);
+            termState.inputs[campo] = nuevoStr;
+            const el = document.getElementById(`term-v-${campo}`);
+            if (el) el.innerText = nuevoStr;
+        }
+        termCalculate();
+    } else if (modulo === 'potencia') {
+        if (modo === 'convertir' && tieneValor) {
+            const nuevoStr = fmtNumEscala(baseGuardada / infoNueva.factor);
+            potCurrentVals[campo] = nuevoStr;
+            potPersistentStore[`${potActiveCat}_${campo}`] = nuevoStr;
+            const el = document.getElementById(`pot-v-${campo}`);
+            if (el) el.innerText = nuevoStr;
+        }
+        if (potActiveCat === 'mot' && campo === 'P') {
+            potRenderHelperBar();
+        }
+        potCalc();
+    }
+
+    actualizarBotonesEscalaUI();
+    actualizarDockStatus();
+    cerrarModalEscala();
+}
+
+function cerrarModalEscala() {
+    document.getElementById('modalEscalaCalc')?.classList.add('oculto');
+    modalEscalaCtx = null;
+}
+
 // --- SISTEMA DE TOAST CORPORATIVO ---
 function mostrarToast(titulo, mensaje, esError = false) {
     const toast = document.getElementById('toastNotificacion');
@@ -100,32 +463,34 @@ function sincronizarEspacioDockCalc() {
 function actualizarDockStatus() {
     const lblEl = document.getElementById('calcDockLabel');
     const valEl = document.getElementById('calcDockValue');
+    const unitBtn = document.getElementById('calcDockUnitBtn');
     const resEl = document.getElementById('calcDockResult');
     if (!lblEl || !valEl || !resEl) return;
 
     let label = 'Campo';
     let valor = '—';
+    let campoEscala = null;
     let res = '';
     let colorRes = 'var(--ngc-text-faded)';
 
     if (calcActiva === 'leyes') {
         const etiquetasLeyes = {
-            v: 'Tensión (V)',
-            i: 'Corriente (A)',
-            r: 'Resistencia (Ω)',
-            p: 'Potencia (W)'
+            v: 'Tensión',
+            i: 'Corriente',
+            r: 'Resistencia',
+            p: 'Potencia'
         };
-        const unidadesLeyes = { v: 'V', i: 'A', r: 'Ω', p: 'W' };
         const k = leyesState.foco || 'v';
         label = etiquetasLeyes[k] || 'Valor';
-        valor = leyesState.vals[k] !== '' ? `${leyesState.vals[k]} ${unidadesLeyes[k]}` : '—';
+        valor = leyesState.vals[k] !== '' ? leyesState.vals[k] : '—';
+        campoEscala = k;
 
         if (leyesState.resuelto) {
             const visibles = leyesState.modo === 'OHM' ? ['v', 'i', 'r']
                 : leyesState.modo === 'WATT' ? ['v', 'i', 'p']
                 : ['v', 'i', 'r', 'p'];
             const calculados = visibles.filter(key => !leyesState.userOrder.includes(key));
-            res = calculados.map(key => `${leyesState.vals[key]}${unidadesLeyes[key]}`).join(' · ');
+            res = calculados.map(key => `${leyesState.vals[key]} ${obtenerUnidadCampo('leyes', key)}`).join(' · ');
             colorRes = 'var(--success-green)';
         } else {
             const cant = leyesState.userOrder.length;
@@ -134,14 +499,15 @@ function actualizarDockStatus() {
         }
     } else if (calcActiva === 'caida') {
         const etiquetasCaida = {
-            amp: 'Amp (I)',
-            mts: 'Metros (L)',
-            vnom: 'V. Nom (V)',
+            amp: 'Corriente (I)',
+            mts: 'Longitud (L)',
+            vnom: 'V. Nom',
             cosphi: 'cos φ',
             senphi: 'sen φ'
         };
         label = etiquetasCaida[caidaActiveField] || 'Valor';
         valor = caidaData[caidaActiveField] !== '' ? caidaData[caidaActiveField] : '0';
+        campoEscala = obtenerGrupoEscala('caida', caidaActiveField) ? caidaActiveField : null;
 
         const statusBanner = document.getElementById('caida-aea-status');
         const outU = document.getElementById('caida-out-u')?.innerText || '0.00 V';
@@ -155,8 +521,9 @@ function actualizarDockStatus() {
             res = 'Ingresá I y L';
         }
     } else if (calcActiva === 'termico') {
-        label = termState.activeField === 'aux' ? 'Auxiliares P_au (W)' : 'Amperes (A)';
+        label = termState.activeField === 'aux' ? 'Auxiliares P_au' : 'Amperes (A)';
         valor = termState.inputs[termState.activeField] || '0';
+        campoEscala = termState.activeField === 'aux' ? 'aux' : null;
 
         const pTot = document.getElementById('term-res-ptot')?.innerText || '0.0';
         const recBox = (document.getElementById('term-rec-box')?.innerText || '').replace('Gabinete:', 'Gab:');
@@ -164,11 +531,16 @@ function actualizarDockStatus() {
         colorRes = parseFloat(pTot) > 0 ? 'var(--success-green)' : 'var(--ngc-text-faded)';
     } else if (calcActiva === 'potencia') {
         if (potActiveF === 'P') {
-            label = potActiveCat === 'mot' ? `Potencia (${potMotUnit})` : 'Potencia P (W)';
+            label = 'Potencia P';
+        } else if (potActiveF === 'U') {
+            label = 'Tensión U';
+        } else if (potActiveF === 'I') {
+            label = 'Corriente I';
         } else {
             label = potLabelsMap[potActiveF] || 'Valor';
         }
         valor = potCurrentVals[potActiveF] ?? '0';
+        campoEscala = obtenerGrupoEscala('potencia', potActiveF) ? potActiveF : null;
 
         res = document.getElementById('pot-main-result')?.innerText || '0.00';
         colorRes = parseFloat(res) > 0 ? 'var(--ngc-neon)' : 'var(--ngc-text-faded)';
@@ -176,6 +548,14 @@ function actualizarDockStatus() {
 
     lblEl.innerText = label;
     valEl.innerText = valor;
+    if (unitBtn) {
+        if (campoEscala) {
+            unitBtn.classList.remove('oculto');
+            unitBtn.innerHTML = `${obtenerUnidadCampo(calcActiva, campoEscala)} <i class="fa-solid fa-caret-down"></i>`;
+        } else {
+            unitBtn.classList.add('oculto');
+        }
+    }
     resEl.innerText = res;
     resEl.style.color = colorRes;
 }
@@ -326,13 +706,14 @@ const leyesState = {
     foco: 'v',
     modo: 'PRO',
     vals: { v: '', i: '', r: '', p: '' },
-    userOrder: [],        // Mantiene el historial de hasta 2 campos ingresados por el usuario
+    lastBaseVals: { v: null, i: null, r: null, p: null },
+    userOrder: [],
     resuelto: false,
     sobreescribirFoco: false,
     ultimoResumenTexto: ''
 };
 
-const leyesPlaceholders = { v: 'Volts', i: 'Amps', r: 'Ohms', p: 'Watts' };
+const leyesPlaceholders = { v: '—', i: '—', r: '—', p: '—' };
 
 function leyesSetFoco(campo) {
     leyesState.foco = campo;
@@ -416,6 +797,11 @@ function leyesPrepararEscritura(campo) {
 
 function leyesQuickSet(campo, valor) {
     leyesSetFoco(campo);
+    const grupoKey = MAPA_ESCALAS_CAMPO.leyes[campo];
+    if (grupoKey) {
+        setUnidadCampo('leyes', campo, ESCALAS_GRUPOS[grupoKey].base);
+        actualizarBotonesEscalaUI();
+    }
     leyesPrepararEscritura(campo);
     leyesState.vals[campo] = valor;
     leyesRenderInputs();
@@ -500,10 +886,13 @@ function leyesLimpiarCampoActivo() {
 
 function leyesLimpiarTodo() {
     leyesState.vals = { v: '', i: '', r: '', p: '' };
+    leyesState.lastBaseVals = { v: null, i: null, r: null, p: null };
     leyesState.userOrder = [];
     leyesState.resuelto = false;
     leyesState.sobreescribirFoco = false;
     leyesState.ultimoResumenTexto = '';
+    resetearEscalasModulo('leyes');
+    actualizarBotonesEscalaUI();
     leyesRenderInputs();
     document.getElementById('leyes-formula-box').innerHTML = `
         <span class="formula-title"><i class="fa-solid fa-square-root-variable"></i> Fórmulas Aplicadas</span>
@@ -512,80 +901,94 @@ function leyesLimpiarTodo() {
     leyesSetFoco(leyesState.foco || 'v');
 }
 
-function leyesCalcular() {
-    // Si ya estaba resuelto y el usuario vuelve a presionar '=', recalcula usando los 2 datos originales
+function leyesCalcular(silencioso = false) {
+    // Si ya estaba resuelto y se recalcula, preserva exactamente los 2 datos del usuario
     if (leyesState.resuelto && leyesState.userOrder.length === 2) {
         ['v', 'i', 'r', 'p'].forEach(key => {
             if (!leyesState.userOrder.includes(key)) leyesState.vals[key] = '';
         });
     }
 
-    let v = parseFloat(leyesState.vals.v);
-    let i = parseFloat(leyesState.vals.i);
-    let r = parseFloat(leyesState.vals.r);
-    let p = parseFloat(leyesState.vals.p);
+    const v_raw = parseFloat(leyesState.vals.v);
+    const i_raw = parseFloat(leyesState.vals.i);
+    const r_raw = parseFloat(leyesState.vals.r);
+    const p_raw = parseFloat(leyesState.vals.p);
 
-    let v_ok = !isNaN(v);
-    let i_ok = !isNaN(i);
-    let r_ok = !isNaN(r);
-    let p_ok = !isNaN(p);
+    const v_ok = !isNaN(v_raw);
+    const i_ok = !isNaN(i_raw);
+    const r_ok = !isNaN(r_raw);
+    const p_ok = !isNaN(p_raw);
 
-    let activos = [v_ok, i_ok, r_ok, p_ok].filter(Boolean).length;
+    const activos = [v_ok, i_ok, r_ok, p_ok].filter(Boolean).length;
 
     if (activos < 2) {
-        mostrarToast("Faltan Datos", "Debes ingresar exactamente 2 valores.", true);
+        if (!silencioso) mostrarToast("Faltan Datos", "Debes ingresar exactamente 2 valores.", true);
         return;
     }
     if (activos > 2) {
-        mostrarToast("Exceso de Datos", "Borra con 'C' e ingresa solo 2 valores.", true);
+        if (!silencioso) mostrarToast("Exceso de Datos", "Borra con 'C' e ingresa solo 2 valores.", true);
         return;
     }
 
+    let v = v_ok ? aUnidadBase('leyes', 'v', v_raw) : NaN;
+    let i = i_ok ? aUnidadBase('leyes', 'i', i_raw) : NaN;
+    let r = r_ok ? aUnidadBase('leyes', 'r', r_raw) : NaN;
+    let p = p_ok ? aUnidadBase('leyes', 'p', p_raw) : NaN;
+
+    const fmtTerm = (k, baseVal) => {
+        const info = obtenerInfoEscala('leyes', k);
+        const baseStr = `${fmtNumEscala(baseVal)} ${info.base}`;
+        if (info.unidad === info.base) return baseStr;
+        const valEsc = leyesState.userOrder.includes(k)
+            ? leyesState.vals[k]
+            : fmtNumEscala(baseVal / info.factor);
+        return `${baseStr} (${valEsc} ${info.unidad})`;
+    };
+
     let f1 = '', f2 = '';
     let fOhm = '', fWatt = '';
-    const fmt = n => Number(n.toFixed(2)).toString();
 
     try {
         if (v_ok && i_ok) {
             p = v * i;
             r = v / i;
-            fOhm = `R = V / I = ${fmt(v)} / ${fmt(i)} = ${fmt(r)} Ω`;
-            fWatt = `P = V × I = ${fmt(v)} × ${fmt(i)} = ${fmt(p)} W`;
+            fOhm = `R = V / I = ${fmtTerm('v', v)} / ${fmtTerm('i', i)} = ${fmtTerm('r', r)}`;
+            fWatt = `P = V × I = ${fmtTerm('v', v)} × ${fmtTerm('i', i)} = ${fmtTerm('p', p)}`;
             f1 = fWatt;
             f2 = fOhm;
         } else if (v_ok && r_ok) {
             i = v / r;
             p = (v * v) / r;
-            fOhm = `I = V / R = ${fmt(v)} / ${fmt(r)} = ${fmt(i)} A`;
-            fWatt = `P = V² / R = ${fmt(v)}² / ${fmt(r)} = ${fmt(p)} W`;
+            fOhm = `I = V / R = ${fmtTerm('v', v)} / ${fmtTerm('r', r)} = ${fmtTerm('i', i)}`;
+            fWatt = `P = V² / R = (${fmtTerm('v', v)})² / ${fmtTerm('r', r)} = ${fmtTerm('p', p)}`;
             f1 = fOhm;
             f2 = fWatt;
         } else if (v_ok && p_ok) {
             i = p / v;
             r = (v * v) / p;
-            fWatt = `I = P / V = ${fmt(p)} / ${fmt(v)} = ${fmt(i)} A`;
-            fOhm = `R = V² / P = ${fmt(v)}² / ${fmt(p)} = ${fmt(r)} Ω`;
+            fWatt = `I = P / V = ${fmtTerm('p', p)} / ${fmtTerm('v', v)} = ${fmtTerm('i', i)}`;
+            fOhm = `R = V² / P = (${fmtTerm('v', v)})² / ${fmtTerm('p', p)} = ${fmtTerm('r', r)}`;
             f1 = fWatt;
             f2 = fOhm;
         } else if (i_ok && r_ok) {
             v = i * r;
             p = (i * i) * r;
-            fOhm = `V = I × R = ${fmt(i)} × ${fmt(r)} = ${fmt(v)} V`;
-            fWatt = `P = I² × R = ${fmt(i)}² × ${fmt(r)} = ${fmt(p)} W`;
+            fOhm = `V = I × R = ${fmtTerm('i', i)} × ${fmtTerm('r', r)} = ${fmtTerm('v', v)}`;
+            fWatt = `P = I² × R = (${fmtTerm('i', i)})² × ${fmtTerm('r', r)} = ${fmtTerm('p', p)}`;
             f1 = fOhm;
             f2 = fWatt;
         } else if (i_ok && p_ok) {
             v = p / i;
             r = p / (i * i);
-            fWatt = `V = P / I = ${fmt(p)} / ${fmt(i)} = ${fmt(v)} V`;
-            fOhm = `R = P / I² = ${fmt(p)} / ${fmt(i)}² = ${fmt(r)} Ω`;
+            fWatt = `V = P / I = ${fmtTerm('p', p)} / ${fmtTerm('i', i)} = ${fmtTerm('v', v)}`;
+            fOhm = `R = P / I² = ${fmtTerm('p', p)} / (${fmtTerm('i', i)})² = ${fmtTerm('r', r)}`;
             f1 = fWatt;
             f2 = fOhm;
         } else if (r_ok && p_ok) {
             v = Math.sqrt(p * r);
             i = Math.sqrt(p / r);
-            f1 = `V = √(P × R) = √(${fmt(p)} × ${fmt(r)}) = ${fmt(v)} V`;
-            f2 = `I = √(P / R) = √(${fmt(p)} / ${fmt(r)}) = ${fmt(i)} A`;
+            f1 = `V = √(P × R) = √(${fmtTerm('p', p)} × ${fmtTerm('r', r)}) = ${fmtTerm('v', v)}`;
+            f2 = `I = √(P / R) = √(${fmtTerm('p', p)} / ${fmtTerm('r', r)}) = ${fmtTerm('i', i)}`;
             fOhm = f1;
             fWatt = f2;
         }
@@ -594,42 +997,58 @@ function leyesCalcular() {
             throw new Error("División por cero");
         }
 
-        leyesState.vals.v = fmt(v);
-        leyesState.vals.i = fmt(i);
-        leyesState.vals.r = (leyesState.modo !== 'WATT') ? fmt(r) : '';
-        leyesState.vals.p = (leyesState.modo !== 'OHM') ? fmt(p) : '';
+        leyesState.lastBaseVals = { v, i, r, p };
+
+        if (!v_ok) leyesState.vals.v = fmtNumEscala(desdeUnidadBase('leyes', 'v', v));
+        if (!i_ok) leyesState.vals.i = fmtNumEscala(desdeUnidadBase('leyes', 'i', i));
+        leyesState.vals.r = (leyesState.modo !== 'WATT')
+            ? (r_ok ? leyesState.vals.r : fmtNumEscala(desdeUnidadBase('leyes', 'r', r)))
+            : '';
+        leyesState.vals.p = (leyesState.modo !== 'OHM')
+            ? (p_ok ? leyesState.vals.p : fmtNumEscala(desdeUnidadBase('leyes', 'p', p)))
+            : '';
+
         leyesState.resuelto = true;
         leyesState.sobreescribirFoco = true;
 
         leyesRenderInputs();
 
-        const extraKw = p >= 1000 ? ` (${(p / 1000).toFixed(2)} kW)` : '';
+        const extraKw = (p >= 1000 && obtenerUnidadCampo('leyes', 'p') === 'W')
+            ? ` (${fmtNumEscala(p / 1000)} kW)`
+            : '';
+
         let htmlDesarrollo = `<span class="formula-title"><i class="fa-solid fa-square-root-variable"></i> Desarrollo Matemático (${leyesState.modo})</span>`;
         let textoDesarrollo = `CÁLCULO DE LEYES ELÉCTRICAS (Modo ${leyesState.modo})\n`;
 
+        const uV = obtenerUnidadCampo('leyes', 'v');
+        const uI = obtenerUnidadCampo('leyes', 'i');
+        const uR = obtenerUnidadCampo('leyes', 'r');
+        const uP = obtenerUnidadCampo('leyes', 'p');
+
         if (leyesState.modo === 'OHM') {
             htmlDesarrollo += `<b>${fOhm}</b>`;
-            textoDesarrollo += `Fórmula y reemplazo:\n• ${fOhm}\n\nResultados:\n• Tensión (V): ${leyesState.vals.v} V\n• Corriente (A): ${leyesState.vals.i} A\n• Resistencia (Ω): ${leyesState.vals.r} Ω`;
+            textoDesarrollo += `Fórmula y reemplazo:\n• ${fOhm}\n\nResultados:\n• Tensión (V): ${leyesState.vals.v} ${uV}\n• Corriente (A): ${leyesState.vals.i} ${uI}\n• Resistencia (Ω): ${leyesState.vals.r} ${uR}`;
         } else if (leyesState.modo === 'WATT') {
             htmlDesarrollo += `<b>${fWatt}${extraKw}</b>`;
-            textoDesarrollo += `Fórmula y reemplazo:\n• ${fWatt}${extraKw}\n\nResultados:\n• Tensión (V): ${leyesState.vals.v} V\n• Corriente (A): ${leyesState.vals.i} A\n• Potencia (W): ${leyesState.vals.p} W${extraKw}`;
+            textoDesarrollo += `Fórmula y reemplazo:\n• ${fWatt}${extraKw}\n\nResultados:\n• Tensión (V): ${leyesState.vals.v} ${uV}\n• Corriente (A): ${leyesState.vals.i} ${uI}\n• Potencia (W): ${leyesState.vals.p} ${uP}${extraKw}`;
         } else {
             htmlDesarrollo += `• <b>${f1}${extraKw}</b><br>• <b>${f2}</b>`;
-            textoDesarrollo += `Fórmulas y reemplazos:\n• ${f1}${extraKw}\n• ${f2}\n\nResultados:\n• Tensión (V): ${leyesState.vals.v} V\n• Corriente (A): ${leyesState.vals.i} A\n• Resistencia (Ω): ${leyesState.vals.r} Ω\n• Potencia (W): ${leyesState.vals.p} W${extraKw}`;
+            textoDesarrollo += `Fórmulas y reemplazos:\n• ${f1}${extraKw}\n• ${f2}\n\nResultados:\n• Tensión (V): ${leyesState.vals.v} ${uV}\n• Corriente (A): ${leyesState.vals.i} ${uI}\n• Resistencia (Ω): ${leyesState.vals.r} ${uR}\n• Potencia (W): ${leyesState.vals.p} ${uP}${extraKw}`;
         }
 
         document.getElementById('leyes-formula-box').innerHTML = htmlDesarrollo;
         leyesState.ultimoResumenTexto = textoDesarrollo;
 
-        registrarHistorialCalc(
-            `Leyes Eléctricas (${leyesState.modo})`,
-            `${leyesState.vals.v}V · ${leyesState.vals.i}A · ${leyesState.vals.p || '-'}W`,
-            textoDesarrollo
-        );
-
-        mostrarToast("¡Cálculo Exitoso!", "Resultados despejados correctamente.");
+        if (!silencioso) {
+            registrarHistorialCalc(
+                `Leyes Eléctricas (${leyesState.modo})`,
+                `${leyesState.vals.v} ${uV} · ${leyesState.vals.i} ${uI} · ${leyesState.vals.p ? `${leyesState.vals.p} ${uP}` : '-'}`,
+                textoDesarrollo
+            );
+            mostrarToast("¡Cálculo Exitoso!", "Resultados despejados correctamente.");
+        }
     } catch (error) {
-        mostrarToast("Error Matemático", "Operación imposible (verifique ceros).", true);
+        if (!silencioso) mostrarToast("Error Matemático", "Operación imposible (verifique ceros).", true);
     }
 }
 
@@ -662,6 +1081,11 @@ function caidaSetActive(field) {
 
 function caidaQuickSet(field, valor) {
     caidaSetActive(field);
+    if (MAPA_ESCALAS_CAMPO.caida[field]) {
+        const baseU = ESCALAS_GRUPOS[MAPA_ESCALAS_CAMPO.caida[field]].base;
+        setUnidadCampo('caida', field, baseU);
+        actualizarBotonesEscalaUI();
+    }
     caidaData[field] = valor;
     document.getElementById('caida-disp-' + field).innerText = valor;
     caidaCalc();
@@ -670,12 +1094,17 @@ function caidaQuickSet(field, valor) {
 function caidaActualizarSistema() {
     const sisEl = document.querySelector('input[name="caida-sis"]:checked');
     if (sisEl) {
-        if (sisEl.value === '1.732' && caidaData.vnom === '220') {
+        const vBase = aUnidadBase('caida', 'vnom', caidaData.vnom);
+        if (sisEl.value === '1.732' && Math.abs(vBase - 220) < 0.001) {
             caidaData.vnom = '380';
+            setUnidadCampo('caida', 'vnom', 'V');
             document.getElementById('caida-disp-vnom').innerText = '380';
-        } else if (sisEl.value === '2' && caidaData.vnom === '380') {
+            actualizarBotonesEscalaUI();
+        } else if (sisEl.value === '2' && Math.abs(vBase - 380) < 0.001) {
             caidaData.vnom = '220';
+            setUnidadCampo('caida', 'vnom', 'V');
             document.getElementById('caida-disp-vnom').innerText = '220';
+            actualizarBotonesEscalaUI();
         }
     }
     caidaCalc();
@@ -757,17 +1186,20 @@ function caidaLimpiarCampoActivo() {
 
 function caidaResetAll() {
     caidaData = { amp: '', mts: '', vnom: '220', cosphi: '0.85', senphi: '0.53' };
+    resetearEscalasModulo('caida');
+    actualizarBotonesEscalaUI();
+
     document.getElementById('caida-disp-amp').innerText = '0';
     document.getElementById('caida-disp-mts').innerText = '0';
     document.getElementById('caida-disp-vnom').innerText = '220';
     document.getElementById('caida-disp-cosphi').innerText = '0.85';
     document.getElementById('caida-disp-senphi').innerText = '0.53';
-    
+
     caidaSetSec('2.5');
     document.getElementById('caida-pre-normal').checked = true;
     document.getElementById('caida-sis-mono').checked = true;
     document.getElementById('caida-mat-cu').checked = true;
-    
+
     caidaUpdateTable();
     caidaSetActive('amp');
 }
@@ -788,11 +1220,11 @@ function caidaCalc() {
     const matNombre = matKey === 'cu' ? 'Cobre' : 'Aluminio';
     const sec = document.getElementById('caida-sec-val').value;
 
-    const Vn = parseFloat(caidaData.vnom) || 220;
-    const I = parseFloat(caidaData.amp) || 0;
-    const M = parseFloat(caidaData.mts) || 0;
+    const Vn = aUnidadBase('caida', 'vnom', caidaData.vnom) || 220;
+    const I = aUnidadBase('caida', 'amp', caidaData.amp) || 0;
+    const M = aUnidadBase('caida', 'mts', caidaData.mts) || 0;
     const R = parseFloat(document.getElementById('caida-disp-res').innerText);
-    const X = 0.08; 
+    const X = 0.08;
     const cp = parseFloat(caidaData.cosphi) || 0;
     const sp = parseFloat(caidaData.senphi) || 0;
     const statusBanner = document.getElementById('caida-aea-status');
@@ -808,7 +1240,7 @@ function caidaCalc() {
         document.getElementById('caida-formula-box').innerHTML = `
             <span class="formula-title"><i class="fa-solid fa-square-root-variable"></i> Desarrollo ΔU (AEA 90364-5-52)</span>
             ΔU = k · I · L · (R · cos φ + X · sen φ)<br>
-            <span style="color: var(--ngc-text-faded);">Ingrese Amperes (I) y Metros (L) para ver el reemplazo.</span>
+            <span style="color: var(--ngc-text-faded);">Ingrese Corriente (I) y Longitud (L) para ver el reemplazo.</span>
         `;
         caidaUltimoResumen = '';
         return;
@@ -823,7 +1255,6 @@ function caidaCalc() {
     document.getElementById('caida-out-pct').innerText = pc.toFixed(2) + " %";
     document.getElementById('caida-out-fin').innerText = vf.toFixed(2) + " V";
 
-    // Evaluar cumplimiento AEA 90364-5-52 y sugerir sección mínima
     const esArranque = document.getElementById('caida-pre-motor')?.checked;
     const limiteObjetivo = esArranque ? 15 : 3;
     const seccionesComerciales = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95];
@@ -863,9 +1294,21 @@ function caidaCalc() {
         statusBanner.innerHTML = `<i class="fa-solid fa-shield-halved"></i> ${estadoTexto}`;
     }
 
+    const fmtCaida = (campo, baseVal) => {
+        const info = obtenerInfoEscala('caida', campo);
+        const bStr = fmtNumEscala(baseVal);
+        if (!info || info.unidad === info.base) return bStr;
+        return `${bStr} [${caidaData[campo]} ${info.unidad}]`;
+    };
+
+    const uMts = obtenerUnidadCampo('caida', 'mts');
+    const distTxt = uMts === 'm'
+        ? `${fmtNumEscala(M)} m (${L.toFixed(4)} km)`
+        : `${caidaData.mts} ${uMts} = ${fmtNumEscala(M)} m (${L.toFixed(4)} km)`;
+
     const eqBase = `ΔU = k · I · L · (R · cos φ + X · sen φ)`;
-    const eqReemp = `ΔU = ${k} · ${I} · ${L.toFixed(4)} · (${R} · ${cp} + ${X} · ${sp}) = ${du.toFixed(2)} V`;
-    const eqPct = `ΔU% = (${du.toFixed(2)} / ${Vn}) · 100 = ${pc.toFixed(2)} % | U_llegada = ${vf.toFixed(2)} V`;
+    const eqReemp = `ΔU = ${k} · ${fmtCaida('amp', I)} · ${L.toFixed(4)} · (${R} · ${cp} + ${X} · ${sp}) = ${du.toFixed(2)} V`;
+    const eqPct = `ΔU% = (${du.toFixed(2)} / ${fmtCaida('vnom', Vn)}) · 100 = ${pc.toFixed(2)} % | U_llegada = ${vf.toFixed(2)} V`;
 
     document.getElementById('caida-formula-box').innerHTML = `
         <span class="formula-title"><i class="fa-solid fa-square-root-variable"></i> Desarrollo ΔU (${sisNombre} - ${matNombre} ${sec}mm²)</span>
@@ -875,12 +1318,12 @@ function caidaCalc() {
     `;
 
     caidaUltimoResumen = `CÁLCULO DE CAÍDA DE TENSIÓN (AEA 90364-5-52)\n` +
-        `Sistema: ${sisNombre} | Conductor: ${matNombre} ${sec} mm² | V_nom: ${Vn} V\n` +
-        `Distancia: ${M} m (${L.toFixed(4)} km) | Corriente: ${I} A | cos φ: ${cp} | sen φ: ${sp}\n` +
+        `Sistema: ${sisNombre} | Conductor: ${matNombre} ${sec} mm² | V_nom: ${fmtCaida('vnom', Vn)} V\n` +
+        `Distancia: ${distTxt} | Corriente: ${fmtCaida('amp', I)} A | cos φ: ${cp} | sen φ: ${sp}\n` +
         `Diagnóstico AEA: ${estadoTexto}\n\n` +
         `Fórmula:\n${eqBase}\n\n` +
         `Reemplazo de valores:\n${eqReemp}\n${eqPct}`;
-        }
+}
 
 // ==========================================================================
 // 3. MÓDULO BALANCE TÉRMICO EN TABLEROS (AEA 770)
@@ -1031,21 +1474,26 @@ function termCalculate() {
     else if (n >= 6 && n <= 9) k = 0.6;
     else if (n >= 10) k = 0.5;
 
-    const ke = 0.85; 
+    const ke = 0.85;
     const poles = (termState.phase === 'mono') ? 2 : 4;
     const sisTexto = termState.phase === 'mono' ? 'Monofásico (2 Polos)' : 'Trifásico (4 Polos)';
 
     let p_cab_total = 0;
-    termState.cabeceras.forEach(amp => { 
-        p_cab_total += (termGetWatts(amp) * poles * (ke ** 2)); 
+    termState.cabeceras.forEach(amp => {
+        p_cab_total += (termGetWatts(amp) * poles * (ke ** 2));
     });
 
     let p_sal_total = 0;
-    termState.salidas.forEach(amp => { 
-        p_sal_total += (termGetWatts(amp) * poles * (k ** 2)); 
+    termState.salidas.forEach(amp => {
+        p_sal_total += (termGetWatts(amp) * poles * (k ** 2));
     });
 
-    const p_aux = parseFloat(termState.inputs.aux) || 0;
+    const p_aux = aUnidadBase('termico', 'aux', termState.inputs.aux) || 0;
+    const uAux = obtenerUnidadCampo('termico', 'aux');
+    const auxDesc = uAux === 'W'
+        ? `${fmtNumEscala(p_aux)} W`
+        : `${termState.inputs.aux} ${uAux} (= ${fmtNumEscala(p_aux)} W)`;
+
     const ptot = ((p_cab_total + p_sal_total) * 1.2) + p_aux;
     const sugGabinete = Math.ceil(ptot * 1.1);
 
@@ -1064,12 +1512,13 @@ function termCalculate() {
     }
 
     const eqBase = `P_tot = (P_cab + P_sal) · 1.2 + P_aux`;
-    const eqReemp = `P_tot = (${p_cab_total.toFixed(2)} + ${p_sal_total.toFixed(2)}) · 1.2 + ${p_aux} = ${ptot.toFixed(1)} W`;
+    const eqReemp = `P_tot = (${p_cab_total.toFixed(2)} + ${p_sal_total.toFixed(2)}) · 1.2 + ${fmtNumEscala(p_aux)} = ${ptot.toFixed(1)} W`;
 
     document.getElementById('term-math-breakdown').innerHTML = `
         <span class="formula-title"><i class="fa-solid fa-square-root-variable"></i> Desglose Térmico (${sisTexto})</span>
         • Cabeceras (${termState.cabeceras.length} ud, Ke=${ke}): <b>${p_cab_total.toFixed(2)} W</b><br>
         • Salidas (${termState.salidas.length} ud, K=${k}): <b>${p_sal_total.toFixed(2)} W</b><br>
+        • Auxiliares (P_aux): <b>${auxDesc}</b><br>
         • Fórmula: ${eqBase}<br>
         • Reemplazo: <b>${eqReemp}</b><br>
         • Gabinete recomendado (+10%): <b style="color: var(--success-green);">> ${sugGabinete} W</b>
@@ -1082,7 +1531,7 @@ function termCalculate() {
         `Sistema: ${sisTexto}\n` +
         `Cabeceras (${termState.cabeceras.length} ud, Ke=${ke}): [${listaCabTxt}] -> ${p_cab_total.toFixed(2)} W\n` +
         `Salidas (${termState.salidas.length} ud, K=${k}): [${listaSalTxt}] -> ${p_sal_total.toFixed(2)} W\n` +
-        `Auxiliares (P_aux): ${p_aux} W\n\n` +
+        `Auxiliares (P_aux): ${auxDesc}\n\n` +
         `Fórmula:\n${eqBase}\n\n` +
         `Reemplazo de valores:\n${eqReemp}\n` +
         `Sugerencia Gabinete: > ${sugGabinete} W`;
@@ -1093,6 +1542,8 @@ function termResetAll() {
     termState.salidas = [];
     termState.inputs.val = "0";
     termState.inputs.aux = "0";
+    resetearEscalasModulo('termico');
+    actualizarBotonesEscalaUI();
     document.getElementById('term-v-val').innerText = "0";
     document.getElementById('term-v-aux').innerText = "0";
     document.getElementById('term-phase-mono').checked = true;
@@ -1100,7 +1551,7 @@ function termResetAll() {
     termUpdateList();
     termCalculate();
     termSetFocus('val');
-      }
+}
 
 // ==========================================================================
 // 4. MÓDULO POTENCIA, MOTORES Y CAPACITORES
@@ -1127,9 +1578,15 @@ const potLabelsMap = {
 };
 
 function potGetMotorWatts(rawP) {
-    if (potMotUnit === 'kW') return rawP * 1000;
-    if (potMotUnit === 'HP') return rawP * 745.7;
-    return rawP;
+    const info = obtenerInfoEscala('potencia', 'P', 'mot');
+    return info ? rawP * info.factor : rawP;
+}
+
+function potFmtMag(campo, valBase) {
+    const info = obtenerInfoEscala('potencia', campo);
+    const baseStr = fmtNumEscala(valBase);
+    if (!info || info.unidad === info.base) return baseStr;
+    return `${baseStr} [${potCurrentVals[campo]} ${info.unidad}]`;
 }
 
 const potDb = {
@@ -1142,21 +1599,21 @@ const potDb = {
                 f_txt: "P = U · I · cos φ",
                 v: { U: 220, I: 0, cos: 0.85 },
                 f: d => d.U * d.I * d.cos,
-                sub: (d, r) => `P = ${d.U} · ${d.I} · ${d.cos} = ${r.toFixed(2)} W`
+                sub: (d, r) => `P = ${potFmtMag('U', d.U)} · ${potFmtMag('I', d.I)} · ${d.cos} = ${r.toFixed(2)} W`
             },
             s_m: {
                 n: "Potencia Aparente (VA)", unit: "VA", short: "Aparente (VA)",
                 f_txt: "S = U · I",
                 v: { U: 220, I: 0 },
                 f: d => d.U * d.I,
-                sub: (d, r) => `S = ${d.U} · ${d.I} = ${r.toFixed(2)} VA`
+                sub: (d, r) => `S = ${potFmtMag('U', d.U)} · ${potFmtMag('I', d.I)} = ${r.toFixed(2)} VA`
             },
             q_m: {
                 n: "Potencia Reactiva (VAr)", unit: "VAr", short: "Reactiva (VAr)",
                 f_txt: "Q = U · I · sen φ",
                 v: { U: 220, I: 0, sen: 0.53 },
                 f: d => d.U * d.I * d.sen,
-                sub: (d, r) => `Q = ${d.U} · ${d.I} · ${d.sen} = ${r.toFixed(2)} VAr`
+                sub: (d, r) => `Q = ${potFmtMag('U', d.U)} · ${potFmtMag('I', d.I)} · ${d.sen} = ${r.toFixed(2)} VAr`
             }
         }
     },
@@ -1169,21 +1626,21 @@ const potDb = {
                 f_txt: "P = √3 · U · I · cos φ",
                 v: { U: 380, I: 0, cos: 0.85 },
                 f: d => SQRT3 * d.U * d.I * d.cos,
-                sub: (d, r) => `P = 1.732 · ${d.U} · ${d.I} · ${d.cos} = ${r.toFixed(2)} W`
+                sub: (d, r) => `P = 1.732 · ${potFmtMag('U', d.U)} · ${potFmtMag('I', d.I)} · ${d.cos} = ${r.toFixed(2)} W`
             },
             s_t: {
                 n: "Potencia Aparente (VA)", unit: "VA", short: "Aparente (VA)",
                 f_txt: "S = √3 · U · I",
                 v: { U: 380, I: 0 },
                 f: d => SQRT3 * d.U * d.I,
-                sub: (d, r) => `S = 1.732 · ${d.U} · ${d.I} = ${r.toFixed(2)} VA`
+                sub: (d, r) => `S = 1.732 · ${potFmtMag('U', d.U)} · ${potFmtMag('I', d.I)} = ${r.toFixed(2)} VA`
             },
             q_t: {
                 n: "Potencia Reactiva (VAr)", unit: "VAr", short: "Reactiva (VAr)",
                 f_txt: "Q = √3 · U · I · sen φ",
                 v: { U: 380, I: 0, sen: 0.53 },
                 f: d => SQRT3 * d.U * d.I * d.sen,
-                sub: (d, r) => `Q = 1.732 · ${d.U} · ${d.I} · ${d.sen} = ${r.toFixed(2)} VAr`
+                sub: (d, r) => `Q = 1.732 · ${potFmtMag('U', d.U)} · ${potFmtMag('I', d.I)} · ${d.sen} = ${r.toFixed(2)} VAr`
             }
         }
     },
@@ -1195,23 +1652,15 @@ const potDb = {
                 n: "Corriente Motor Monofásico (A)", unit: "A", short: "Motor Mono [A]",
                 f_txt: "I = P / (U · η · cos φ)",
                 v: { P: 1500, U: 220, n: 0.85, cos: 0.8 },
-                f: d => potGetMotorWatts(d.P) / (d.U * d.n * d.cos),
-                sub: (d, r) => {
-                    const pw = potGetMotorWatts(d.P);
-                    const conv = potMotUnit !== 'W' ? ` [${d.P} ${potMotUnit} = ${pw.toFixed(0)} W]` : '';
-                    return `I = ${pw.toFixed(0)}${conv} / (${d.U} · ${d.n} · ${d.cos}) = ${r.toFixed(2)} A`;
-                }
+                f: d => d.P / (d.U * d.n * d.cos),
+                sub: (d, r) => `I = ${potFmtMag('P', d.P)} / (${potFmtMag('U', d.U)} · ${d.n} · ${d.cos}) = ${r.toFixed(2)} A`
             },
             i_mt: {
                 n: "Corriente Motor Trifásico (A)", unit: "A", short: "Motor Trif [A]",
                 f_txt: "I = P / (√3 · U · η · cos φ)",
                 v: { P: 5500, U: 380, n: 0.88, cos: 0.82 },
-                f: d => potGetMotorWatts(d.P) / (SQRT3 * d.U * d.n * d.cos),
-                sub: (d, r) => {
-                    const pw = potGetMotorWatts(d.P);
-                    const conv = potMotUnit !== 'W' ? ` [${d.P} ${potMotUnit} = ${pw.toFixed(0)} W]` : '';
-                    return `I = ${pw.toFixed(0)}${conv} / (1.732 · ${d.U} · ${d.n} · ${d.cos}) = ${r.toFixed(2)} A`;
-                }
+                f: d => d.P / (SQRT3 * d.U * d.n * d.cos),
+                sub: (d, r) => `I = ${potFmtMag('P', d.P)} / (1.732 · ${potFmtMag('U', d.U)} · ${d.n} · ${d.cos}) = ${r.toFixed(2)} A`
             }
         }
     },
@@ -1224,7 +1673,7 @@ const potDb = {
                 f_txt: "C = [P · (tg φ1 - tg φ2) · 10⁶] / (ω · U²)",
                 v: { P: 1000, tg1: 0.75, tg2: 0.33, U: 220 },
                 f: d => (d.P * (d.tg1 - d.tg2) * 1000000) / (314.16 * Math.pow(d.U, 2)),
-                sub: (d, r) => `C = [${d.P} · (${d.tg1} - ${d.tg2}) · 10⁶] / (314.16 · ${d.U}²) = ${r.toFixed(2)} µF`
+                sub: (d, r) => `C = [${potFmtMag('P', d.P)} · (${d.tg1} - ${d.tg2}) · 10⁶] / (314.16 · ${potFmtMag('U', d.U)}²) = ${r.toFixed(2)} µF`
             }
         }
     }
@@ -1232,24 +1681,33 @@ const potDb = {
 
 function potSetMotUnit(unit) {
     potMotUnit = unit;
+    setUnidadCampo('potencia', 'P', unit, 'mot');
     potRenderHelperBar();
     potRenderInputs();
+    actualizarDockStatus();
 }
 
 function potQuickMotorHP(hp) {
     potMotUnit = 'HP';
+    setUnidadCampo('potencia', 'P', 'HP', 'mot');
     potCurrentVals.P = hp.toString();
     potPersistentStore[`${potActiveCat}_P`] = hp.toString();
     potRenderHelperBar();
     potRenderInputs();
+    actualizarDockStatus();
 }
 
 function potQuickSet(field, valor) {
     if (potCurrentVals[field] === undefined) return;
+    if (obtenerGrupoEscala('potencia', field)) {
+        const baseU = ESCALAS_GRUPOS[obtenerGrupoEscala('potencia', field)].base;
+        setUnidadCampo('potencia', field, baseU);
+    }
     potCurrentVals[field] = valor;
     potPersistentStore[`${potActiveCat}_${field}`] = valor;
     const el = document.getElementById('pot-v-' + field);
     if (el) el.innerText = valor;
+    actualizarBotonesEscalaUI();
     potCalc();
 }
 
@@ -1275,13 +1733,16 @@ function potRenderHelperBar() {
     if (!bar) return;
 
     if (potActiveCat === 'mot') {
+        const uMot = obtenerUnidadCampo('potencia', 'P', 'mot');
+        potMotUnit = uMot;
         bar.classList.remove('oculto');
         bar.innerHTML = `
-            <span style="color: var(--ngc-text-faded); font-weight: 600;">Unidad de Potencia P:</span>
+            <span style="color: var(--ngc-text-faded); font-weight: 600;">Unidad P (Motor):</span>
             <div class="calc-mini-pills">
-                <button type="button" class="calc-mini-pill ${potMotUnit === 'W' ? 'active' : ''}" onclick="potSetMotUnit('W')">Watts (W)</button>
-                <button type="button" class="calc-mini-pill ${potMotUnit === 'kW' ? 'active' : ''}" onclick="potSetMotUnit('kW')">kW</button>
-                <button type="button" class="calc-mini-pill ${potMotUnit === 'HP' ? 'active' : ''}" onclick="potSetMotUnit('HP')">HP</button>
+                <button type="button" class="calc-mini-pill ${uMot === 'W' ? 'active' : ''}" onclick="potSetMotUnit('W')">W</button>
+                <button type="button" class="calc-mini-pill ${uMot === 'kW' ? 'active' : ''}" onclick="potSetMotUnit('kW')">kW</button>
+                <button type="button" class="calc-mini-pill ${uMot === 'HP' ? 'active' : ''}" onclick="potSetMotUnit('HP')">HP</button>
+                <button type="button" class="calc-mini-pill ${uMot === 'CV' ? 'active' : ''}" onclick="potSetMotUnit('CV')">CV</button>
             </div>
         `;
     } else if (potActiveCat === 'cap') {
@@ -1342,33 +1803,47 @@ function potRenderInputs() {
     const area = document.getElementById('pot-input-area');
     area.innerHTML = '';
     potCurrentVals = {};
-    
-    Object.keys(eq.v).forEach((k, i) => {
+
+    const keys = Object.keys(eq.v);
+    const stackedClass = keys.length >= 3 ? ' stacked' : '';
+
+    keys.forEach((k, i) => {
         const storeKey = `${potActiveCat}_${k}`;
-        if (potPersistentStore[storeKey] !== undefined) {
-            potCurrentVals[k] = potPersistentStore[storeKey];
-        } else {
-            potCurrentVals[k] = eq.v[k].toString();
-        }
-        
-        let div = document.createElement('div');
+        potCurrentVals[k] = (potPersistentStore[storeKey] !== undefined)
+            ? potPersistentStore[storeKey]
+            : eq.v[k].toString();
+
+        const div = document.createElement('div');
         div.className = 'flex-1 calc-box' + (i === 0 ? ' active' : '');
         div.onclick = () => {
             potActiveF = k;
             document.querySelectorAll('#pot-input-area .calc-box').forEach(x => x.classList.remove('active'));
             div.classList.add('active');
+            actualizarDockStatus();
         };
-        
+
         let labelTxt = potLabelsMap[k] || k.toUpperCase();
-        if (k === 'P') {
-            labelTxt = potActiveCat === 'mot' ? `Potencia (${potMotUnit})` : 'Potencia P (W)';
-        }
-        div.innerHTML = `<label>${labelTxt}</label><span id="pot-v-${k}" class="calc-val">${potCurrentVals[k]}</span>`;
+        if (k === 'U') labelTxt = 'Tensión U';
+        else if (k === 'I') labelTxt = 'Corriente I';
+        else if (k === 'P') labelTxt = 'Potencia P';
+
+        const tieneEscala = Boolean(obtenerGrupoEscala('potencia', k));
+        const unitBtnHtml = tieneEscala
+            ? `<button type="button" id="pot-unit-${k}" class="calc-unit-btn" onclick="abrirModalEscala(event, 'potencia', '${k}')" title="Cambiar escala">${obtenerUnidadCampo('potencia', k)} <i class="fa-solid fa-caret-down" data-html2canvas-ignore="true"></i></button>`
+            : '';
+
+        div.innerHTML = `
+            <label>${labelTxt}</label>
+            <div class="calc-val-row${stackedClass}">
+                <span id="pot-v-${k}" class="calc-val">${potCurrentVals[k]}</span>
+                ${unitBtnHtml}
+            </div>
+        `;
         area.appendChild(div);
-        
+
         if (i === 0) potActiveF = k;
     });
-    
+
     document.getElementById('pot-res-label').innerText = eq.n;
     potCalc();
 }
@@ -1409,8 +1884,12 @@ function potLimpiarCampoActivo() {
 function potCalc() {
     const eq = potDb[potActiveCat].eqs[potSelectedEqId];
     const d = {};
-    Object.keys(potCurrentVals).forEach(k => d[k] = parseFloat(potCurrentVals[k]) || 0);
-    
+    Object.keys(potCurrentVals).forEach(k => {
+        d[k] = obtenerGrupoEscala('potencia', k)
+            ? aUnidadBase('potencia', k, potCurrentVals[k])
+            : (parseFloat(potCurrentVals[k]) || 0);
+    });
+
     const rawRes = eq.f(d);
     const resVal = isFinite(rawRes) ? rawRes : 0;
     const resStr = `${resVal.toFixed(2)} ${eq.unit}`;
@@ -1433,9 +1912,10 @@ function potCalc() {
 
 function potResetAll() {
     potPersistentStore = {};
-    potMotUnit = 'W';
+    resetearEscalasModulo('potencia');
     potUpdateCat('mono');
-                      }
+    actualizarBotonesEscalaUI();
+}
 
 // ==========================================================================
 // 5. COPIADO, WHATSAPP, HISTORIAL LOCAL Y CAPTURA PNG
@@ -1640,6 +2120,10 @@ async function capturarResultado() {
 // ==========================================================================
 document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (!document.getElementById('modalEscalaCalc')?.classList.contains('oculto')) {
+        if (e.key === 'Escape') cerrarModalEscala();
+        return;
+    }
     if (!document.getElementById('modalHistorialCalc')?.classList.contains('oculto')) {
         if (e.key === 'Escape') cerrarModalHistorial();
         return;
@@ -1689,6 +2173,7 @@ document.addEventListener('DOMContentLoaded', () => {
     termSetFocus('val');
 
     potUpdateCat('mono');
+    actualizarBotonesEscalaUI();
     renderQuickStrip();
     iniciarDockCalc();
 });
