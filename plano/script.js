@@ -118,9 +118,25 @@ function detectarDispositivoSoloLectura() {
     return anchoMenorAPc || esTactilSinMouse;
 }
 
+function ubicarMetadatosProyecto(soloLectura) {
+    const meta = document.getElementById('cadProjectMeta');
+    const ribbonLeft = document.getElementById('cadRibbonLeft');
+    const inspectorSlot = document.getElementById('cadMetaSlotInspector');
+    if (!meta) return;
+
+    const destino = soloLectura ? ribbonLeft : inspectorSlot;
+    if (destino && meta.parentElement !== destino) {
+        destino.appendChild(meta);
+    }
+    if (typeof actualizarFlechasCintaElectrica === 'function') {
+        requestAnimationFrame(actualizarFlechasCintaElectrica);
+    }
+}
+
 function aplicarModoDispositivo(forzar = false) {
     const eraSoloLectura = cadUI.soloLectura;
     const nuevoModo = detectarDispositivoSoloLectura();
+    ubicarMetadatosProyecto(nuevoModo);
     if (!forzar && eraSoloLectura === nuevoModo) return false;
 
     cadUI.soloLectura = nuevoModo;
