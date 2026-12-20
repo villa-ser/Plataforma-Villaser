@@ -1592,6 +1592,31 @@ function calcularGeometriaVisualTramos() {
     return resultado;
 }
 
+function dibujarHaloSeleccionIRAM(el, stroke = '#f59e0b', fill = 'rgba(245,158,11,0.22)') {
+    const z = Math.max(0.75, Math.min(2.2, cadUI.viewport?.zoom || 1));
+    const sw = (0.02 / z).toFixed(4);
+    switch (el.tipo) {
+        case 'BOCA_TECHO':
+            return `<circle cx="0" cy="0" r="0.20" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        case 'APLIQUE':
+            return `<circle cx="0" cy="0.16" r="0.18" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        case 'LLAVE_1P':
+        case 'LLAVE_2P':
+        case 'LLAVE_3P':
+            return `<circle cx="0.02" cy="0.08" r="0.16" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        case 'LLAVE_COMB':
+            return `<circle cx="0" cy="0.11" r="0.18" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        case 'TOMA_10A':
+        case 'TOMA_DOBLE':
+        case 'TOMA_20A':
+            return `<circle cx="0" cy="0.12" r="0.17" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        case 'TABLERO':
+            return `<rect x="-0.22" y="-0.02" width="0.44" height="0.22" rx="0.04" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        default:
+            return `<rect x="-0.13" y="-0.01" width="0.26" height="0.26" rx="0.04" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    }
+}
+
 function renderizarCapaElectrica() {
     const gTramos = document.getElementById('layerTramosElectricos');
     const gElems = document.getElementById('layerElementosElectricos');
@@ -1788,8 +1813,9 @@ function renderizarCapaElectrica() {
 
         return `
             <g data-cad-tipo="ELEM_ELEC" data-cad-id="${el.id}" style="cursor:${tieneFijo ? 'pointer' : 'move'};">
-                <circle cx="${el.x}" cy="${el.y}" r="0.34" fill="${sel ? 'rgba(245,158,11,0.22)' : 'transparent'}" stroke="${sel ? '#f59e0b' : 'none'}" stroke-width="0.02"/>
+                <circle cx="${el.x}" cy="${el.y}" r="0.24" fill="transparent"/>
                 <g transform="translate(${el.x}, ${el.y}) rotate(${el.rotacion || 0})">
+                    ${sel ? dibujarHaloSeleccionIRAM(el) : ''}
                     ${dibujarSimboloIRAM(el, sel)}
                 </g>
                 ${lineaGuia}
@@ -1875,7 +1901,7 @@ function renderizarPreviewElectrica() {
         const p = elecUI.snapMuroActual;
         const tipoSym = cadUI.herramienta.replace('ELEC_', '');
         s += `<g opacity="0.78" transform="translate(${p.x}, ${p.y}) rotate(${p.rotacion || 0})">
-                <circle cx="0" cy="0" r="0.22" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="0.025"/>
+                ${dibujarHaloSeleccionIRAM({ tipo: tipoSym }, '#10b981', 'rgba(16,185,129,0.22)')}
                 ${dibujarSimboloIRAM({ tipo: tipoSym, circuitoId: elecUI.circuitoActivo }, false)}
               </g>`;
     }
@@ -1883,7 +1909,9 @@ function renderizarPreviewElectrica() {
     if (cadUI.herramienta === 'ELEC_TRAMO' && cadUI.mouseMundo) {
         const candidato = buscarElementoElectricoCercano(cadUI.mouseMundo.x, cadUI.mouseMundo.y, 0.40);
         if (candidato && candidato.id !== elecUI.origenTramoId) {
-            s += `<circle cx="${candidato.x}" cy="${candidato.y}" r="0.28" fill="rgba(16,185,129,0.24)" stroke="#10b981" stroke-width="0.03"/>`;
+            s += `<g transform="translate(${candidato.x}, ${candidato.y}) rotate(${candidato.rotacion || 0})">
+                    ${dibujarHaloSeleccionIRAM(candidato, '#10b981', 'rgba(16,185,129,0.24)')}
+                  </g>`;
         }
         if (elecUI.origenTramoId) {
             const elA = (estadoPlano.elementosElectricos || []).find(e => e.id === elecUI.origenTramoId);
