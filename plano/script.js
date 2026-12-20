@@ -68,7 +68,8 @@ const cadUI = {
     espacioPresionado: false,
     shiftPresionado: false,
     ultimoMousePantalla: { x: 0, y: 0 },
-    historialUndo: []
+   _undoRotAmbPendiente: false, 
+   historialUndo: []
 };
 
 let listaAgendaCache = [];
@@ -1394,7 +1395,8 @@ function crearAmbienteRectangular(x, y, ancho, largo, nombreCustom = null, zonaC
         alto: estadoPlano.alturaLosaDefault || 2.60,
         muroIds: [mTop.id, mRight.id, mBottom.id, mLeft.id],
         labelOffsetX: 0,
-        labelOffsetY: 0
+        labelOffsetY: 0,
+        labelRot: 0
     };
     estadoPlano.ambientes.push(nuevoAmb);
     cadUI.seleccion = { tipo: 'AMBIENTE', id: nuevoAmb.id };
@@ -1501,6 +1503,22 @@ function renderizarGrillaInfinita() {
     g.innerHTML = s;
 }
 
+function calcularDatosEtiquetaAmbiente(amb) {
+    const esExt = amb.zona === 'EXTERIOR';
+    const sup = (amb.ancho * amb.largo).toFixed(2);
+    const offX = amb.labelOffsetX || 0;
+    const offY = amb.labelOffsetY || 0;
+    const cx = amb.x + amb.ancho / 2 + offX;
+    const cy = amb.y + amb.largo / 2 + offY;
+    const labelRot = (typeof amb.labelRot === 'number' && !isNaN(amb.labelRot)) ? amb.labelRot : 0;
+    const tagZona = esExt ? ' [EXT]' : '';
+    const titulo = (amb.nombre || 'Ambiente').toUpperCase() + tagZona;
+    const subtitulo = `${amb.ancho.toFixed(2)}×${amb.largo.toFixed(2)} m (${sup} m²)`;
+    const halfW = Math.max(0.65, titulo.length * 0.145, subtitulo.length * 0.092) / 2;
+
+    return { cx, cy, offX, offY, labelRot, halfW, titulo, subtitulo, esExt };
+}
+
 function renderizarTodoPlano() {
     actualizarTransformacionViewport();
     const claro = esTemaClaroPlano();
@@ -1544,44 +1562,43 @@ function renderizarTodoPlano() {
         }
     }
 
-    // 1. AMBIENTES (CON ETIQUETAS MOVIBLES Y DISTINCIÓN INTERIOR / EXTERIOR)
-    const gAmb = document.getElementById('layerAmbientes');
-    if (gAmb) {
-        if (cadUI.capas.ambientes) {
-            gAmb.innerHTML = estadoPlano.ambientes.map(amb => {
-                const sel = cadUI.seleccion?.tipo === 'AMBIENTE' && cadUI.seleccion?.id === amb.id;
-                const esExt = amb.zona === 'EXTERIOR';
-                const sup = (amb.ancho * amb.largo).toFixed(2);
-                const cx = amb.x + amb.ancho / 2 + (amb.labelOffsetX || 0);
-                const cy = amb.y + amb.largo / 2 + (amb.labelOffsetY || 0);
+    // 1. AMBIENTES (CON ETIQUETAS MOVIBLES, INCLINABLES Y DISTINCIÓN INTERIOR / EXTERIOR)
+const gAmb = document.getElementById('layerAmbientes');
+if (gAmb) {
+    if (cadUI.capas.ambientes) {
+        gAmb.innerHTML = estadoPlano.ambientes.map(amb => {
+            const sel = cadUI.seleccion?.tipo === 'AMBIENTE' && cadUI.seleccion?.id === amb.id;
+            const lbl = calcularDatosEtiquetaAmbiente(amb);
 
-                const fillAmb = sel
-                    ? 'rgba(35,116,225,0.18)'
-                    : esExt
-                        ? (claro ? 'rgba(254,243,199,0.55)' : 'rgba(245,158,11,0.12)')
-                        : (claro ? 'rgba(241,245,249,0.88)' : 'rgba(30,41,59,0.52)');
+            const fillAmb = sel
+                ? 'rgba(35,116,225,0.18)'
+                : lbl.esExt
+                    ? (claro ? 'rgba(254,243,199,0.55)' : 'rgba(245,158,11,0.12)')
+                    : (claro ? 'rgba(241,245,249,0.88)' : 'rgba(30,41,59,0.52)');
 
-                const strokeAmb = sel ? '#2374E1' : (esExt ? '#f59e0b' : 'none');
-                const titleColor = sel ? '#2563eb' : (esExt ? '#f59e0b' : (claro ? '#334155' : '#e2e8f0'));
-                const subColor = claro ? '#64748b' : '#94a3b8';
-                const tagZona = esExt ? ' [EXT]' : '';
+            const strokeAmb = sel ? '#2374E1' : (lbl.esExt ? '#f59e0b' : 'none');
+            const titleColor = sel ? '#2563eb' : (lbl.esExt ? '#f59e0b' : (claro ? '#334155' : '#e2e8f0'));
+            const subColor = claro ? '#64748b' : '#94a3b8';
 
-                return `
-                    <g data-cad-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
-                        <rect x="${amb.x}" y="${amb.y}" width="${amb.ancho}" height="${amb.largo}"
-                              fill="${fillAmb}"
-                              stroke="${strokeAmb}" stroke-width="0.035" stroke-dasharray="0.08,0.05"/>
-                        <g data-cad-label-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: grab;" title="Arrastrá para acomodar el nombre del ambiente">
-                            <text x="${cx}" y="${cy - 0.06}" font-size="0.22" font-weight="bold" fill="${titleColor}" text-anchor="middle">${escapeXmlPlano(amb.nombre.toUpperCase() + tagZona)}</text>
-                            <text x="${cx}" y="${cy + 0.16}" font-size="0.16" fill="${subColor}" text-anchor="middle">${amb.ancho.toFixed(2)}×${amb.largo.toFixed(2)} m (${sup} m²)</text>
-                        </g>
+            return `
+                <g data-cad-tipo="AMBIENTE" data-cad-id="${amb.id}" style="cursor: ${sel ? 'move' : 'pointer'};">
+                    <rect x="${amb.x}" y="${amb.y}" width="${amb.ancho}" height="${amb.largo}"
+                          fill="${fillAmb}"
+                          stroke="${strokeAmb}" stroke-width="0.035" stroke-dasharray="0.08,0.05"/>
+                    <g data-cad-label-tipo="AMBIENTE" data-cad-id="${amb.id}"
+                       transform="translate(${lbl.cx.toFixed(3)}, ${lbl.cy.toFixed(3)}) rotate(${lbl.labelRot.toFixed(1)})"
+                       style="cursor: grab;" title="Arrastrá para mover o usá el punto azul para inclinar">
+                        <rect x="${(-lbl.halfW).toFixed(3)}" y="-0.27" width="${(lbl.halfW * 2).toFixed(3)}" height="0.50" fill="transparent"/>
+                        <text x="0" y="-0.06" font-size="0.22" font-weight="bold" fill="${titleColor}" text-anchor="middle">${escapeXmlPlano(lbl.titulo)}</text>
+                        <text x="0" y="0.16" font-size="0.16" fill="${subColor}" text-anchor="middle">${lbl.subtitulo}</text>
                     </g>
-                `;
-            }).join('');
-        } else {
-            gAmb.innerHTML = '';
-        }
+                </g>
+            `;
+        }).join('');
+    } else {
+        gAmb.innerHTML = '';
     }
+}
 
     // 2. MUROS
     const gMuros = document.getElementById('layerMuros');
@@ -1746,27 +1763,59 @@ function renderizarTiradoresSeleccion() {
     }
 
     if (cadUI.seleccion.tipo === 'AMBIENTE') {
-        const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
-        if (!amb) { gHandles.innerHTML = ''; return; }
+    const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
+    if (!amb) { gHandles.innerHTML = ''; return; }
 
-        const pts = [
-            { id: 'NW', x: amb.x, y: amb.y, cur: 'nwse-resize' },
-            { id: 'N',  x: amb.x + amb.ancho / 2, y: amb.y, cur: 'ns-resize' },
-            { id: 'NE', x: amb.x + amb.ancho, y: amb.y, cur: 'nesw-resize' },
-            { id: 'E',  x: amb.x + amb.ancho, y: amb.y + amb.largo / 2, cur: 'ew-resize' },
-            { id: 'SE', x: amb.x + amb.ancho, y: amb.y + amb.largo, cur: 'nwse-resize' },
-            { id: 'S',  x: amb.x + amb.ancho / 2, y: amb.y + amb.largo, cur: 'ns-resize' },
-            { id: 'SW', x: amb.x, y: amb.y + amb.largo, cur: 'nesw-resize' },
-            { id: 'W',  x: amb.x, y: amb.y + amb.largo / 2, cur: 'ew-resize' }
-        ];
+    const pts = [
+        { id: 'NW', x: amb.x, y: amb.y, cur: 'nwse-resize' },
+        { id: 'N',  x: amb.x + amb.ancho / 2, y: amb.y, cur: 'ns-resize' },
+        { id: 'NE', x: amb.x + amb.ancho, y: amb.y, cur: 'nesw-resize' },
+        { id: 'E',  x: amb.x + amb.ancho, y: amb.y + amb.largo / 2, cur: 'ew-resize' },
+        { id: 'SE', x: amb.x + amb.ancho, y: amb.y + amb.largo, cur: 'nwse-resize' },
+        { id: 'S',  x: amb.x + amb.ancho / 2, y: amb.y + amb.largo, cur: 'ns-resize' },
+        { id: 'SW', x: amb.x, y: amb.y + amb.largo, cur: 'nesw-resize' },
+        { id: 'W',  x: amb.x, y: amb.y + amb.largo / 2, cur: 'ew-resize' }
+    ];
 
-        gHandles.innerHTML = pts.map(p => `
-            <rect data-handle="${p.id}" x="${p.x - half}" y="${p.y - half}" width="${sz}" height="${sz}"
-                  fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: ${p.cur};"/>
-        `).join('');
-        return;
-    }
+    const lbl = calcularDatosEtiquetaAmbiente(amb);
+    const zoom = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
+    const rRot = 0.085 / zoom;
+    const swRot = 0.020 / zoom;
+    const radRot = (lbl.labelRot * Math.PI) / 180;
+    const sx0 = lbl.cx + Math.cos(radRot) * lbl.halfW;
+    const sy0 = lbl.cy + Math.sin(radRot) * lbl.halfW;
+    const rotDist = lbl.halfW + (0.28 / zoom);
+    const rhx = lbl.cx + Math.cos(radRot) * rotDist;
+    const rhy = lbl.cy + Math.sin(radRot) * rotDist;
+    const draggingRot = cadUI.interaccion?.tipo === 'ROTAR_ETIQUETA_AMB' && cadUI.interaccion?.id === amb.id;
+    const txtAng = `${lbl.labelRot > 0 ? '+' : ''}${lbl.labelRot.toFixed(0)}°`;
 
+    const handlesResize = pts.map(p => `
+        <rect data-handle="${p.id}" x="${p.x - half}" y="${p.y - half}" width="${sz}" height="${sz}"
+              fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: ${p.cur};"/>
+    `).join('');
+
+    const handleRot = `
+        <g>
+            <line x1="${sx0.toFixed(3)}" y1="${sy0.toFixed(3)}" x2="${rhx.toFixed(3)}" y2="${rhy.toFixed(3)}"
+                  stroke="#2563eb" stroke-width="${0.015 / zoom}" stroke-opacity="0.8" pointer-events="none"/>
+            <circle data-amb-label-rot-handle="${amb.id}" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
+                    fill="transparent" style="cursor:${draggingRot ? 'grabbing' : 'grab'};"/>
+            <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot}"
+                    fill="${draggingRot ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="${swRot}" pointer-events="none"/>
+            <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 0.36}"
+                    fill="${draggingRot ? '#ffffff' : '#2563eb'}" pointer-events="none"/>
+            ${draggingRot ? `
+            <rect x="${(rhx - 0.28).toFixed(3)}" y="${(rhy - 0.32).toFixed(3)}" width="0.56" height="0.19" rx="0.04" fill="#0f172a" pointer-events="none"/>
+            <text x="${rhx.toFixed(3)}" y="${(rhy - 0.19).toFixed(3)}" font-size="0.105" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtAng}</text>
+            ` : ''}
+        </g>
+    `;
+
+    gHandles.innerHTML = handlesResize + handleRot;
+    return;
+}
+   
     if (cadUI.seleccion.tipo === 'MURO') {
         const m = estadoPlano.muros.find(w => w.id === cadUI.seleccion.id);
         if (!m) { gHandles.innerHTML = ''; return; }
