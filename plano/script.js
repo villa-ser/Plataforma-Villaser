@@ -1818,59 +1818,59 @@ function renderizarTiradoresSeleccion() {
     }
 
     if (cadUI.seleccion.tipo === 'AMBIENTE') {
-    const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
-    if (!amb) { gHandles.innerHTML = ''; return; }
+        const amb = estadoPlano.ambientes.find(a => a.id === cadUI.seleccion.id);
+        if (!amb) { gHandles.innerHTML = ''; return; }
 
-    const pts = [
-        { id: 'NW', x: amb.x, y: amb.y, cur: 'nwse-resize' },
-        { id: 'N',  x: amb.x + amb.ancho / 2, y: amb.y, cur: 'ns-resize' },
-        { id: 'NE', x: amb.x + amb.ancho, y: amb.y, cur: 'nesw-resize' },
-        { id: 'E',  x: amb.x + amb.ancho, y: amb.y + amb.largo / 2, cur: 'ew-resize' },
-        { id: 'SE', x: amb.x + amb.ancho, y: amb.y + amb.largo, cur: 'nwse-resize' },
-        { id: 'S',  x: amb.x + amb.ancho / 2, y: amb.y + amb.largo, cur: 'ns-resize' },
-        { id: 'SW', x: amb.x, y: amb.y + amb.largo, cur: 'nesw-resize' },
-        { id: 'W',  x: amb.x, y: amb.y + amb.largo / 2, cur: 'ew-resize' }
-    ];
+        const pts = [
+            { id: 'NW', x: amb.x, y: amb.y, cur: 'nwse-resize' },
+            { id: 'N',  x: amb.x + amb.ancho / 2, y: amb.y, cur: 'ns-resize' },
+            { id: 'NE', x: amb.x + amb.ancho, y: amb.y, cur: 'nesw-resize' },
+            { id: 'E',  x: amb.x + amb.ancho, y: amb.y + amb.largo / 2, cur: 'ew-resize' },
+            { id: 'SE', x: amb.x + amb.ancho, y: amb.y + amb.largo, cur: 'nwse-resize' },
+            { id: 'S',  x: amb.x + amb.ancho / 2, y: amb.y + amb.largo, cur: 'ns-resize' },
+            { id: 'SW', x: amb.x, y: amb.y + amb.largo, cur: 'nesw-resize' },
+            { id: 'W',  x: amb.x, y: amb.y + amb.largo / 2, cur: 'ew-resize' }
+        ];
 
-    const lbl = calcularDatosEtiquetaAmbiente(amb);
-    const zoom = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
-    const rRot = 0.085 / zoom;
-    const swRot = 0.020 / zoom;
-    const radRot = (lbl.labelRot * Math.PI) / 180;
-    const sx0 = lbl.cx + Math.cos(radRot) * lbl.halfW;
-    const sy0 = lbl.cy + Math.sin(radRot) * lbl.halfW;
-    const rotDist = lbl.halfW + (0.28 / zoom);
-    const rhx = lbl.cx + Math.cos(radRot) * rotDist;
-    const rhy = lbl.cy + Math.sin(radRot) * rotDist;
-    const draggingRot = cadUI.interaccion?.tipo === 'ROTAR_ETIQUETA_AMB' && cadUI.interaccion?.id === amb.id;
-    const txtAng = `${lbl.labelRot > 0 ? '+' : ''}${lbl.labelRot.toFixed(0)}°`;
+        const lbl = calcularDatosEtiquetaAmbiente(amb);
+        const zoom = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
+        const rRot = 0.085 / zoom;
+        const swRot = 0.020 / zoom;
+        const radRot = (lbl.labelRot * Math.PI) / 180;
+        const sx0 = lbl.cx + Math.cos(radRot) * lbl.halfW;
+        const sy0 = lbl.cy + Math.sin(radRot) * lbl.halfW;
+        const rotDist = lbl.halfW + (0.28 / zoom);
+        const rhx = lbl.cx + Math.cos(radRot) * rotDist;
+        const rhy = lbl.cy + Math.sin(radRot) * rotDist;
+        const draggingRot = cadUI.interaccion?.tipo === 'ROTAR_ETIQUETA_AMB' && cadUI.interaccion?.id === amb.id;
+        const txtAng = `${lbl.labelRot > 0 ? '+' : ''}${lbl.labelRot.toFixed(0)}°`;
 
-    const handlesResize = pts.map(p => `
-        <rect data-handle="${p.id}" x="${p.x - half}" y="${p.y - half}" width="${sz}" height="${sz}"
-              fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: ${p.cur};"/>
-    `).join('');
+        const handlesResize = pts.map(p => `
+            <rect data-handle="${p.id}" x="${p.x - half}" y="${p.y - half}" width="${sz}" height="${sz}"
+                  fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: ${p.cur};"/>
+        `).join('');
 
-    const handleRot = `
-        <g>
-            <line x1="${sx0.toFixed(3)}" y1="${sy0.toFixed(3)}" x2="${rhx.toFixed(3)}" y2="${rhy.toFixed(3)}"
-                  stroke="#2563eb" stroke-width="${0.015 / zoom}" stroke-opacity="0.8" pointer-events="none"/>
-            <circle data-amb-label-rot-handle="${amb.id}" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
-                    fill="transparent" style="cursor:${draggingRot ? 'grabbing' : 'grab'};"/>
-            <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot}"
-                    fill="${draggingRot ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="${swRot}" pointer-events="none"/>
-            <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 0.36}"
-                    fill="${draggingRot ? '#ffffff' : '#2563eb'}" pointer-events="none"/>
-            ${draggingRot ? `
-            <rect x="${(rhx - 0.28).toFixed(3)}" y="${(rhy - 0.32).toFixed(3)}" width="0.56" height="0.19" rx="0.04" fill="#0f172a" pointer-events="none"/>
-            <text x="${rhx.toFixed(3)}" y="${(rhy - 0.19).toFixed(3)}" font-size="0.105" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtAng}</text>
-            ` : ''}
-        </g>
-    `;
+        const handleRot = `
+            <g>
+                <line x1="${sx0.toFixed(3)}" y1="${sy0.toFixed(3)}" x2="${rhx.toFixed(3)}" y2="${rhy.toFixed(3)}"
+                      stroke="#2563eb" stroke-width="${0.015 / zoom}" stroke-opacity="0.8" pointer-events="none"/>
+                <circle data-amb-label-rot-handle="${amb.id}" cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 1.6}"
+                        fill="transparent" style="cursor:${draggingRot ? 'grabbing' : 'grab'};"/>
+                <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot}"
+                        fill="${draggingRot ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="${swRot}" pointer-events="none"/>
+                <circle cx="${rhx.toFixed(3)}" cy="${rhy.toFixed(3)}" r="${rRot * 0.36}"
+                        fill="${draggingRot ? '#ffffff' : '#2563eb'}" pointer-events="none"/>
+                ${draggingRot ? `
+                <rect x="${(rhx - 0.28).toFixed(3)}" y="${(rhy - 0.32).toFixed(3)}" width="0.56" height="0.19" rx="0.04" fill="#0f172a" pointer-events="none"/>
+                <text x="${rhx.toFixed(3)}" y="${(rhy - 0.19).toFixed(3)}" font-size="0.105" font-weight="bold" fill="#ffffff" text-anchor="middle" pointer-events="none">${txtAng}</text>
+                ` : ''}
+            </g>
+        `;
 
-    gHandles.innerHTML = handlesResize + handleRot;
-    return;
-}
-   
+        gHandles.innerHTML = handlesResize + handleRot;
+        return;
+    }
+
     if (cadUI.seleccion.tipo === 'MURO') {
         const m = estadoPlano.muros.find(w => w.id === cadUI.seleccion.id);
         if (!m) { gHandles.innerHTML = ''; return; }
@@ -1894,11 +1894,12 @@ function renderizarTiradoresSeleccion() {
         const off = ct.offset ?? 0.35;
         const mx = (ct.x1 + ct.x2) / 2 + nx * off;
         const my = (ct.y1 + ct.y2) / 2 + ny * off;
+        const zoomCota = Math.max(0.4, Math.min(2.5, cadUI.viewport?.zoom || 1));
 
         gHandles.innerHTML = `
             <circle data-handle="p1" cx="${ct.x1}" cy="${ct.y1}" r="${half * 1.15}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
             <circle data-handle="p2" cx="${ct.x2}" cy="${ct.y2}" r="${half * 1.15}" fill="#ffffff" stroke="#2374E1" stroke-width="${sw}" style="cursor: move;"/>
-            <rect data-handle="offset" x="${mx - half}" y="${my - half - 0.16}" width="${sz}" height="${sz}"
+            <rect data-handle="offset" x="${mx - half}" y="${my - half - (0.16 / zoomCota)}" width="${sz}" height="${sz}"
                   fill="#2374E1" stroke="#ffffff" stroke-width="${sw}" style="cursor: grab;" title="Arrastrar separación de cota"/>
         `;
         return;
