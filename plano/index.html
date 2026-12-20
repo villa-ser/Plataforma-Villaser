@@ -40,22 +40,9 @@
     <!-- BARRA SUPERIOR DE HERRAMIENTAS (RIBBON CAD COMPACTO)                -->
     <!-- =================================================================== -->
     <header class="cad-ribbon">
-        <!-- Bloque Izquierdo: Navegación y Proyecto -->
-        <div class="cad-ribbon-group cad-ribbon-left">
+        <!-- Bloque Izquierdo: Navegación (en móvil/tablet recibe #cadProjectMeta) -->
+        <div id="cadRibbonLeft" class="cad-ribbon-group cad-ribbon-left">
             <div id="vsDrawerSlot"></div>
-            <div class="cad-project-meta">
-                
-                <div class="cad-title-row">
-                    <span class="cad-badge-stage">CAD 2D</span>
-                    <span id="badgeSoloLectura" class="cad-badge-readonly oculto"><i class="fa-solid fa-eye"></i> Solo lectura</span>
-                    <input type="text" id="inputNombreProyecto" class="cad-project-input" value="Vivienda Unifamiliar - Planta Baja" oninput="actualizarMetadatosProyecto()" title="Nombre del proyecto">
-                </div>
-                <div class="cad-subtitle-row">
-                    <span id="lblClienteActivo"><i class="fa-solid fa-user-tag"></i> Sin cliente</span>
-                    <span>•</span>
-                    <span id="lblEstadoGuardado" class="cad-saved-ok"><i class="fa-solid fa-check"></i> Guardado</span>
-                </div>
-            </div>
         </div>
 
         <!-- Bloque Central: Herramientas de Arquitectura (Solo PC) -->
@@ -301,6 +288,22 @@
 
         <!-- COLUMNA DERECHA: INSPECTOR DE PROPIEDADES (290px) -->
         <aside class="cad-sidebar-right">
+            <!-- Datos del proyecto (en PC viven arriba del Inspector; en móvil/tablet pasan a #cadRibbonLeft) -->
+            <div id="cadMetaSlotInspector" class="cad-inspector-meta">
+                <div id="cadProjectMeta" class="cad-project-meta">
+                    <div class="cad-title-row">
+                        <span class="cad-badge-stage">CAD 2D</span>
+                        <span id="badgeSoloLectura" class="cad-badge-readonly oculto"><i class="fa-solid fa-eye"></i> Solo lectura</span>
+                        <input type="text" id="inputNombreProyecto" class="cad-project-input" value="Vivienda Unifamiliar - Planta Baja" oninput="actualizarMetadatosProyecto()" title="Nombre del proyecto">
+                    </div>
+                    <div class="cad-subtitle-row">
+                        <span id="lblClienteActivo"><i class="fa-solid fa-user-tag"></i> Sin cliente</span>
+                        <span>•</span>
+                        <span id="lblEstadoGuardado" class="cad-saved-ok"><i class="fa-solid fa-check"></i> Guardado</span>
+                    </div>
+                </div>
+            </div>
+
             <div class="cad-panel-header">
                 <span><i class="fa-solid fa-sliders corp-accent-color"></i> Inspector Técnico</span>
                 <span id="badgeTipoSeleccion" class="cad-sel-badge">Planta General</span>
