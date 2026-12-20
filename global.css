@@ -1089,6 +1089,140 @@ html.modo-modal-embebido main.container {
     min-height: 1.3rem;
 }
 
+/* Espacio superior fijo en Leyes para que DATO/CALC no toque el label */
+#sec-leyes .calc-box {
+    padding: 15px 6px 8px 6px;
+}
+
+.calc-val-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 3px;
+    min-height: 1.55rem;
+}
+
+.calc-val-row .calc-val {
+    margin-top: 0;
+    min-height: 0;
+    line-height: 1.15;
+}
+
+.calc-val-row.stacked {
+    flex-direction: column;
+    gap: 3px;
+}
+
+.calc-unit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 24px;
+    min-width: 38px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(35, 116, 225, 0.4);
+    background: var(--ngc-glass);
+    color: var(--ngc-neon);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.calc-unit-btn:active {
+    transform: scale(0.94);
+    border-color: var(--ngc-neon);
+}
+
+.calc-unit-btn i {
+    font-size: 0.6rem;
+    opacity: 0.85;
+}
+
+.calc-box.solved .calc-unit-btn {
+    border-color: rgba(49, 162, 76, 0.5);
+    color: var(--success-green);
+}
+
+.calc-dock-unit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    margin-left: 4px;
+    border-radius: 5px;
+    border: 1px solid rgba(35, 116, 225, 0.45);
+    background: var(--ngc-glass);
+    color: var(--ngc-neon);
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.1;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.calc-dock-unit-btn i {
+    font-size: 0.58rem;
+}
+
+/* Modal Selector de Escala */
+.calc-scale-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.calc-scale-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-bg-input);
+    color: var(--ngc-text-main);
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+.calc-scale-btn:active {
+    transform: scale(0.96);
+}
+
+.calc-scale-btn strong {
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.calc-scale-btn small {
+    font-size: 0.7rem;
+    color: var(--ngc-text-faded);
+    font-weight: 600;
+}
+
+.calc-scale-btn.active {
+    border-color: var(--ngc-neon);
+    background: rgba(35, 116, 225, 0.15);
+    color: var(--ngc-neon);
+}
+
+.calc-scale-btn.active small {
+    color: var(--ngc-neon);
+}
+
 .sub-active {
     color: var(--ngc-neon) !important;
     text-decoration: underline;
