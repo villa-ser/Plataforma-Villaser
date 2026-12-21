@@ -11,19 +11,95 @@
     let etiquetasCompactas = false;      // Alterna descripción completa vs corta en 3D
     let mostrarDetalleLista = true;      // Muestra tarjetas resumen muro por muro debajo
 
-    const NOMBRES_HUMANOS = {
-        BOCA_TECHO: 'Luz de Techo',
-        APLIQUE:    'Aplique de Pared',
-        LLAVE_1P:   'Llave de Luz',
-        LLAVE_2P:   'Llave Doble (2 pts)',
-        LLAVE_3P:   'Llave Triple (3 pts)',
-        LLAVE_COMB: 'Llave Combinada',
-        TOMA_10A:   'Tomacorriente',
-        TOMA_DOBLE: 'Toma Doble',
-        TOMA_20A:   'Toma Especial (20A)',
-        TABLERO:    'Tablero Eléctrico',
-        CAJA_PASO:  'Caja de Registro'
+        const NOMBRES_HUMANOS = {
+        BOCA_TECHO:      'Luz de Techo',
+        APLIQUE:         'Aplique de Pared',
+        LLAVE_1P:        'Llave de Luz',
+        LLAVE_2P:        'Llave Doble (2 pts)',
+        LLAVE_3P:        'Llave Triple (3 pts)',
+        LLAVE_COMB:      'Llave Combinada',
+        TOMA_10A:        'Tomacorriente',
+        TOMA_DOBLE:      'Toma Doble',
+        TOMA_20A:        'Toma Especial (20A)',
+        TOMA_LLAVE_BANO: 'Toma + Llave (Baño)',
+        CODO_CANERIA:    'Codo de Cañería',
+        TABLERO:         'Tablero Eléctrico',
+        CAJA_PASO:       'Caja de Registro',
+        ALIM_AMBIENTE:   'Entrada de Alimentación'
     };
+
+    function nombreCortoMuro(muro) {
+        if (!muro) return '';
+        if (muro.id === 'NORTE') return 'Norte';
+        if (muro.id === 'SUR') return 'Sur';
+        if (muro.id === 'ESTE') return 'Este';
+        if (muro.id === 'OESTE') return 'Oeste';
+        if (muro.id === 'QUIEBRE_H') return 'Quiebre H';
+        if (muro.id === 'QUIEBRE_V') return 'Quiebre V';
+        return muro.nombre || muro.id;
+    }
+
+        function obtenerSegmentoAbertura(ab, muroObj, H) {
+        if (!ab || !muroObj) return null;
+
+        const len = Math.max(0.01, Number(muroObj.longitud) || 0.01);
+        const anchoAb = Math.max(0.10, Math.min(Number(ab.ancho) || 0.80, len));
+        const off = Math.max(0, Math.min(Math.max(0, len - anchoAb), Number(ab.offset) || 0));
+        const esHoriz = Math.abs(muroObj.y2 - muroObj.y1) < 0.001;
+
+        let x1, y1, x2, y2, distIzqAb;
+        if (esHoriz) {
+            const minX = Math.min(muroObj.x1, muroObj.x2);
+            x1 = minX + off;
+            x2 = minX + off + anchoAb;
+            y1 = muroObj.y1;
+            y2 = muroObj.y1;
+            distIzqAb = muroObj.x1 <= muroObj.x2
+                ? off
+                : Math.max(0, len - (off + anchoAb));
+        } else {
+            const minY = Math.min(muroObj.y1, muroObj.y2);
+            x1 = muroObj.x1;
+            x2 = muroObj.x1;
+            y1 = minY + off;
+            y2 = minY + off + anchoAb;
+            distIzqAb = muroObj.y1 <= muroObj.y2
+                ? off
+                : Math.max(0, len - (off + anchoAb));
+        }
+
+        const esVentana = ab.tipo === 'VENTANA' || ab.tipo === 'VENTANUCO';
+        const esPuertaDoble = ab.tipo === 'PUERTA_DOBLE';
+        const zDefault = ab.tipo === 'VENTANUCO'
+            ? Math.min(1.60, H * 0.60)
+            : Math.min(0.90, H * 0.35);
+        const zBaseRaw = esVentana
+            ? (typeof ab.z === 'number' && !Number.isNaN(ab.z) ? ab.z : zDefault)
+            : 0;
+        const zBase = Math.max(0, Math.min(Math.max(0, H - 0.30), zBaseRaw));
+        const zTopDef = Math.min(2.05, H * 0.85);
+        const zTop = esVentana
+            ? Math.min(H, Math.max(zBase + 0.30, zTopDef))
+            : Math.max(0.30, zTopDef);
+
+        const etiqueta = esVentana
+            ? (ab.tipo === 'VENTANUCO' ? 'VENTANUCO' : 'VENTANA')
+            : (esPuertaDoble ? 'PUERTA DOBLE' : 'PUERTA');
+
+        return {
+            x1,
+            y1,
+            x2,
+            y2,
+            anchoAb,
+            distIzqAb,
+            zBase,
+            zTop,
+            esVentana,
+            esPuertaDoble,
+            etiqueta
+        };
+    }
 
     // ======================================================================
     // 1. INYECCIÓN AUTOMÁTICA DE BOTÓN Y MODAL EN EL DOM
@@ -118,7 +194,7 @@
     // ======================================================================
     // 2. API PÚBLICA DE APERTURA, CIERRE Y NAVEGACIÓN
     // ======================================================================
-    window.abrirVistaCliente = function () {
+        window.abrirVistaCliente = function () {
         if (typeof estadoCroquis === 'undefined' || !estadoCroquis) {
             if (typeof mostrarAlertaCorp === 'function') {
                 mostrarAlertaCorp('Sin Datos', 'No se encontró un croquis activo para previsualizar.');
@@ -148,10 +224,21 @@
         }
 
         const cli = (document.getElementById('cliNombre')?.value || '').trim();
+        const W = Number(estadoCroquis.ancho) || 0;
+        const L = Number(estadoCroquis.largo) || 0;
+        const H = Number(estadoCroquis.alto || 2.60);
+        const esL = estadoCroquis.forma === 'L';
+        const sup = typeof window.calcularSuperficieAmbiente === 'function'
+            ? window.calcularSuperficieAmbiente(estadoCroquis)
+            : W * L;
+        const medidasTxt = esL
+            ? `En L (${W.toFixed(2)} × ${L.toFixed(2)} m máx. • ${sup.toFixed(2).replace('.', ',')} m²)`
+            : `${W.toFixed(2)} × ${L.toFixed(2)} m`;
+
         document.getElementById('vcTituloAmbiente').innerText = estadoCroquis.nombre || 'Ambiente';
         document.getElementById('vcSubtituloCliente').innerText = cli
-            ? `Cliente: ${cli} • ${estadoCroquis.ancho.toFixed(2)} × ${estadoCroquis.largo.toFixed(2)} m`
-            : `${estadoCroquis.ancho.toFixed(2)} × ${estadoCroquis.largo.toFixed(2)} m • Altura ${Number(estadoCroquis.alto || 2.6).toFixed(2)} m`;
+            ? `Cliente: ${cli} • ${medidasTxt}`
+            : `${medidasTxt} • Altura ${H.toFixed(2)} m`;
 
         const modal = document.getElementById('modalVistaCliente');
         modal.classList.remove('oculto');
@@ -194,56 +281,40 @@
     // ======================================================================
     // 3. LECTURA DE GEOMETRÍA (SOPORTA RECTANGULAR Y AMBIENTES EN L)
     // ======================================================================
-    function obtenerMurosAmbiente() {
+        function obtenerMurosAmbiente() {
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
 
         if (typeof window.obtenerGeometriaPoligonoAmbiente === 'function') {
             try {
-                const poly = window.obtenerGeometriaPoligonoAmbiente();
-                if (poly) {
-                    const listaMuros = poly.muros || poly.paredes || poly.segmentos;
-                    if (Array.isArray(listaMuros) && listaMuros.length >= 4) {
-                        return listaMuros.map((m, i) => {
-                            const id = m.id || m.nombre || m.pared || `MURO_${i + 1}`;
-                            const largo = m.largo ?? Math.hypot((m.x2 ?? 0) - (m.x1 ?? 0), (m.y2 ?? 0) - (m.y1 ?? 0));
-                            return {
-                                id,
-                                nombre: m.etiqueta || m.nombre || id,
-                                x1: m.x1 ?? 0,
-                                y1: m.y1 ?? 0,
-                                x2: m.x2 ?? W,
-                                y2: m.y2 ?? 0,
-                                largo
-                            };
-                        });
-                    }
-
-                    const verts = poly.vertices || poly.puntos || (Array.isArray(poly) ? poly : null);
-                    if (Array.isArray(verts) && verts.length >= 4) {
-                        const res = [];
-                        for (let i = 0; i < verts.length; i++) {
-                            const a = verts[i];
-                            const b = verts[(i + 1) % verts.length];
-                            const largo = Math.hypot(b.x - a.x, b.y - a.y);
-                            let id = `PARED_${i + 1}`;
-                            if (Math.abs(a.y - b.y) < 0.01 && Math.abs(a.y) < 0.01) id = 'NORTE';
-                            else if (Math.abs(a.y - b.y) < 0.01 && Math.abs(a.y - L) < 0.01) id = 'SUR';
-                            else if (Math.abs(a.x - b.x) < 0.01 && Math.abs(a.x) < 0.01) id = 'OESTE';
-                            else if (Math.abs(a.x - b.x) < 0.01 && Math.abs(a.x - W) < 0.01) id = 'ESTE';
-
-                            res.push({
-                                id: a.muro || id,
-                                nombre: a.muro || id,
-                                x1: a.x,
-                                y1: a.y,
-                                x2: b.x,
-                                y2: b.y,
-                                largo
-                            });
-                        }
-                        return res;
-                    }
+                const poly = window.obtenerGeometriaPoligonoAmbiente(estadoCroquis);
+                const listaMuros = poly?.muros || poly?.paredes || poly?.segmentos;
+                if (Array.isArray(listaMuros) && listaMuros.length >= 4) {
+                    return listaMuros.map((m, i) => {
+                        const x1 = Number(m.x1) || 0;
+                        const y1 = Number(m.y1) || 0;
+                        const x2 = Number(m.x2) || 0;
+                        const y2 = Number(m.y2) || 0;
+                        const id = m.id || m.pared || `MURO_${i + 1}`;
+                        const longitud = Number(m.longitud ?? m.largo) || Math.hypot(x2 - x1, y2 - y1);
+                        const dx = x2 - x1;
+                        const dy = y2 - y1;
+                        const esHoriz = Math.abs(dy) < 0.001;
+                        const nx = typeof m.nx === 'number' ? m.nx : (esHoriz ? 0 : (dy > 0 ? -1 : 1));
+                        const ny = typeof m.ny === 'number' ? m.ny : (esHoriz ? (dx > 0 ? 1 : -1) : 0);
+                        return {
+                            id,
+                            nombre: m.etiqueta || m.nombre || id,
+                            x1,
+                            y1,
+                            x2,
+                            y2,
+                            nx,
+                            ny,
+                            rot: typeof m.rot === 'number' ? m.rot : 0,
+                            longitud
+                        };
+                    });
                 }
             } catch (e) {
                 console.warn('Fallback geometría rectangular en Vista Cliente:', e);
@@ -251,10 +322,10 @@
         }
 
         return [
-            { id: 'NORTE', nombre: 'NORTE', x1: 0, y1: 0, x2: W, y2: 0, largo: W },
-            { id: 'ESTE',  nombre: 'ESTE',  x1: W, y1: 0, x2: W, y2: L, largo: L },
-            { id: 'SUR',   nombre: 'SUR',   x1: W, y1: L, x2: 0, y2: L, largo: W },
-            { id: 'OESTE', nombre: 'OESTE', x1: 0, y1: L, x2: 0, y2: 0, largo: L }
+            { id: 'NORTE', nombre: 'Pared Superior (Norte)',  x1: 0, y1: 0, x2: W, y2: 0, nx: 0,  ny: 1,  rot: 0,   longitud: W },
+            { id: 'ESTE',  nombre: 'Pared Derecha (Este)',    x1: W, y1: 0, x2: W, y2: L, nx: -1, ny: 0,  rot: 90,  longitud: L },
+            { id: 'SUR',   nombre: 'Pared Inferior (Sur)',    x1: W, y1: L, x2: 0, y2: L, nx: 0,  ny: -1, rot: 180, longitud: W },
+            { id: 'OESTE', nombre: 'Pared Izquierda (Oeste)', x1: 0, y1: L, x2: 0, y2: 0, nx: 1,  ny: 0,  rot: 270, longitud: L }
         ];
     }
 
@@ -293,7 +364,7 @@
             || 'Punto Eléctrico';
 
         const notaLimpia = (el.nota || '').trim();
-        const esTecho = el.muro === 'TECHO' || el.tipo === 'BOCA_TECHO';
+        const esTecho = el.muro === 'TECHO' || el.muro === 'LOSA / RECTA' || el.tipo === 'BOCA_TECHO' || el.tipo === 'CODO_CANERIA';
         const cotaZ = esTecho ? '' : formatearMetros(el.z ?? 0);
 
         if (compacta) {
@@ -318,7 +389,7 @@
     // ======================================================================
     // 5. RENDERIZADO DE CONTROLES, SVG Y RESUMEN POR PARED
     // ======================================================================
-    function renderizarVistaCliente() {
+        function renderizarVistaCliente() {
         const btn3D = document.getElementById('vcTab3D');
         const btnAlz = document.getElementById('vcTabAlzado');
         if (btn3D && btnAlz) {
@@ -347,7 +418,7 @@
                 const activo = muroAlzadoActivo === m.id;
                 return `
                     <button type="button" class="corp-btn-small ${activo ? 'primary-action' : ''}" onclick="seleccionarMuroAlzado('${escapeAttr(m.id)}')">
-                        ${escapeXml(m.nombre)} ${cant > 0 ? `(${cant})` : ''}
+                        ${escapeXml(nombreCortoMuro(m))} ${cant > 0 ? `(${cant})` : ''}
                     </button>
                 `;
             }).join('');
@@ -378,10 +449,10 @@
     // ======================================================================
     // 6. MOTOR SVG 1: CUBO 3D LIMPIO PARA CLIENTE (SIN CÓDIGOS NI CAÑOS)
     // ======================================================================
-    function generarSVG3DCliente() {
+        function generarSVG3DCliente() {
         const vbW = 600;
         const vbH = 520;
-        const padL = 54, padR = 54, padT = 48, padB = 54;
+        const padL = 58, padR = 58, padT = 52, padB = 58;
 
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
@@ -408,6 +479,8 @@
             };
         };
 
+        const muros = obtenerMurosAmbiente();
+        const murosMap = new Map(muros.map(m => [m.id, m]));
         const verts = obtenerVerticesPoligono();
         const pisoPts = verts.map(v => proj(v.x, v.y, 0));
         const techoPts = verts.map(v => proj(v.x, v.y, H));
@@ -419,7 +492,10 @@
         const polyPiso = pisoPts.map(p => `${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(' ');
         s += `<polygon points="${polyPiso}" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>`;
 
-        // Grilla sutil de cerámicos en el piso cada 0,50 m
+        // Grilla sutil cada 0,50 m recortada al polígono real (RECT o en L)
+        const clipId = 'vcPisoClip';
+        s += `<defs><clipPath id="${clipId}"><polygon points="${polyPiso}"/></clipPath></defs>`;
+        s += `<g clip-path="url(#${clipId})">`;
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const p1 = proj(gx, 0, 0);
             const p2 = proj(gx, L, 0);
@@ -430,6 +506,7 @@
             const p2 = proj(W, gy, 0);
             s += `<line x1="${p1.px.toFixed(1)}" y1="${p1.py.toFixed(1)}" x2="${p2.px.toFixed(1)}" y2="${p2.py.toFixed(1)}" stroke="#eef2f6" stroke-width="1"/>`;
         }
+        s += `</g>`;
 
         // Paredes del cubo 3D (ordenadas de fondo hacia adelante)
         const caras = [];
@@ -438,7 +515,7 @@
             const vA = verts[i];
             const vB = verts[j];
             const midY = (vA.y + vB.y) / 2;
-            const esFrontal = midY > L * 0.75;
+            const esFrontal = Math.abs(vA.y - L) < 0.01 && Math.abs(vB.y - L) < 0.01;
             caras.push({
                 t1: techoPts[i],
                 t2: techoPts[j],
@@ -463,77 +540,63 @@
             s += `<line x1="${techoPts[i].px.toFixed(1)}" y1="${techoPts[i].py.toFixed(1)}" x2="${pisoPts[i].px.toFixed(1)}" y2="${pisoPts[i].py.toFixed(1)}" stroke="#475569" stroke-width="1.4"/>`;
         }
 
-        // Aberturas (Puertas y Ventanas limpias)
-        const murosMap = new Map(obtenerMurosAmbiente().map(m => [m.id, m]));
+        // Aberturas desde la geometría real (incluye ab.z, L invertida y PUERTA_DOBLE)
         (estadoCroquis.aberturas || []).forEach(ab => {
             const muroObj = murosMap.get(ab.pared);
-            const esHoriz = muroObj
-                ? Math.abs(muroObj.y2 - muroObj.y1) < 0.01
-                : (ab.pared === 'NORTE' || ab.pared === 'SUR');
-            const maxDim = muroObj ? muroObj.largo : (esHoriz ? W : L);
-            const anchoAb = Math.min(ab.ancho, maxDim);
-            const off = Math.min(ab.offset, Math.max(0, maxDim - anchoAb));
-            const esVentana = ab.tipo === 'VENTANA' || ab.tipo === 'VENTANUCO';
+            const seg = obtenerSegmentoAbertura(ab, muroObj, H);
+            if (!seg) return;
 
-            const zBase = esVentana ? (ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.95, H * 0.36)) : 0;
-            const zTop = Math.min(2.05, H * 0.85);
+            const p1 = proj(seg.x1, seg.y1, seg.zBase);
+            const p2 = proj(seg.x2, seg.y2, seg.zBase);
+            const p3 = proj(seg.x2, seg.y2, seg.zTop);
+            const p4 = proj(seg.x1, seg.y1, seg.zTop);
 
-            let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-            if (ab.pared === 'NORTE') { x1 = off; y1 = 0; x2 = off + anchoAb; y2 = 0; }
-            else if (ab.pared === 'SUR') { x1 = off; y1 = L; x2 = off + anchoAb; y2 = L; }
-            else if (ab.pared === 'OESTE') { x1 = 0; y1 = off; x2 = 0; y2 = off + anchoAb; }
-            else if (ab.pared === 'ESTE') { x1 = W; y1 = off; x2 = W; y2 = off + anchoAb; }
-            else if (muroObj && muroObj.largo > 0) {
-                const ux = (muroObj.x2 - muroObj.x1) / muroObj.largo;
-                const uy = (muroObj.y2 - muroObj.y1) / muroObj.largo;
-                x1 = muroObj.x1 + ux * off;
-                y1 = muroObj.y1 + uy * off;
-                x2 = muroObj.x1 + ux * (off + anchoAb);
-                y2 = muroObj.y1 + uy * (off + anchoAb);
-            }
-
-            const p1 = proj(x1, y1, zBase);
-            const p2 = proj(x2, y2, zBase);
-            const p3 = proj(x2, y2, zTop);
-            const p4 = proj(x1, y1, zTop);
-
-            const fillAb = esVentana ? 'rgba(186, 230, 253, 0.85)' : '#ffffff';
-            const strokeAb = esVentana ? '#0284c7' : '#334155';
+            const fillAb = seg.esVentana ? 'rgba(186, 230, 253, 0.85)' : '#ffffff';
+            const strokeAb = seg.esVentana ? '#0284c7' : '#334155';
             s += `<polygon points="${p1.px.toFixed(1)},${p1.py.toFixed(1)} ${p2.px.toFixed(1)},${p2.py.toFixed(1)} ${p3.px.toFixed(1)},${p3.py.toFixed(1)} ${p4.px.toFixed(1)},${p4.py.toFixed(1)}" fill="${fillAb}" stroke="${strokeAb}" stroke-width="1.6"/>`;
+
+            if (seg.esPuertaDoble) {
+                const pmB = proj((seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2, seg.zBase);
+                const pmT = proj((seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2, seg.zTop);
+                s += `<line x1="${pmB.px.toFixed(1)}" y1="${pmB.py.toFixed(1)}" x2="${pmT.px.toFixed(1)}" y2="${pmT.py.toFixed(1)}" stroke="${strokeAb}" stroke-width="1.1"/>`;
+            }
 
             const mx = (p1.px + p2.px + p3.px + p4.px) / 4;
             const my = (p1.py + p2.py + p3.py + p4.py) / 4;
-            s += `<text x="${mx.toFixed(1)}" y="${(my + 3).toFixed(1)}" fill="${strokeAb}" font-size="7.5" font-weight="bold" text-anchor="middle">${esVentana ? 'VENTANA' : 'PUERTA'}</text>`;
+            s += `<text x="${mx.toFixed(1)}" y="${(my + 3).toFixed(1)}" fill="${strokeAb}" font-size="7.2" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)}</text>`;
         });
 
-        // Etiquetas cardinales discretas de orientación
-        s += `<text x="${cx}" y="${oy - 14}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle">PARED NORTE (${formatearMetros(W)})</text>`;
-        s += `<text x="${cx}" y="${oy + roomH + 22}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle">PARED SUR</text>`;
-        s += `<text x="${ox - 16}" y="${cy}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 16} ${cy})">PARED OESTE (${formatearMetros(L)})</text>`;
-        s += `<text x="${ox + roomW + 16}" y="${cy}" fill="#64748b" font-size="9" font-weight="bold" text-anchor="middle" transform="rotate(90 ${ox + roomW + 16} ${cy})">PARED ESTE</text>`;
+        // Etiquetas dinámicas de pared con longitud real (incluye QUIEBRE_H y QUIEBRE_V)
+        muros.forEach(m => {
+            const midX = (m.x1 + m.x2) / 2;
+            const midY = (m.y1 + m.y2) / 2;
+            const pMid = proj(midX, midY, H);
+            const esHoriz = Math.abs(m.y2 - m.y1) < 0.001;
+            const offPx = 15;
+            const tx = Math.max(24, Math.min(vbW - 24, pMid.px - m.nx * offPx));
+            const ty = Math.max(18, Math.min(vbH - 12, pMid.py - m.ny * offPx));
+            const label = `${nombreCortoMuro(m).toUpperCase()} (${formatearMetros(m.longitud)})`;
+            if (esHoriz) {
+                s += `<text x="${tx.toFixed(1)}" y="${(ty + 3).toFixed(1)}" fill="#64748b" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(label)}</text>`;
+            } else {
+                const ang = m.nx < 0 ? 90 : -90;
+                s += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#64748b" font-size="8.2" font-weight="bold" text-anchor="middle" transform="rotate(${ang} ${tx.toFixed(1)} ${ty.toFixed(1)})">${escapeXml(label)}</text>`;
+            }
+        });
 
-        // Preparar nodos y etiquetas humanas orientadas hacia el interior y con antisolapamiento
+        // Nodos y etiquetas humanas orientadas hacia el interior real de cada muro
         const nodos = (estadoCroquis.elementos || []).map(el => {
             const pt = proj(el.x, el.y, el.z ?? 0);
             const texto = obtenerDescripcionHumana(el, etiquetasCompactas);
             const anchoBox = calcularAnchoPildora(texto, 8.2);
             const altoBox = 18;
+            const muroEl = murosMap.get(el.muro);
 
-            // Posición inicial inteligente hacia el interior del ambiente para no salirse de los bordes
             let lx = pt.px;
             let ly = pt.py - 22;
-            if (el.muro === 'NORTE') {
-                lx = pt.px;
-                ly = pt.py + 22;
-            } else if (el.muro === 'SUR') {
-                lx = pt.px;
-                ly = pt.py - 24;
-            } else if (el.muro === 'OESTE') {
-                lx = pt.px + anchoBox / 2 + 14;
-                ly = pt.py - 14;
-            } else if (el.muro === 'ESTE') {
-                lx = pt.px - anchoBox / 2 - 14;
-                ly = pt.py + 14;
+            if (muroEl) {
+                lx = pt.px + muroEl.nx * (anchoBox / 2 + 14);
+                ly = pt.py + muroEl.ny * 22;
             }
 
             return {
@@ -578,7 +641,8 @@
         // Dibujar guía vertical al piso, ícono amigable y línea guía a etiqueta
         nodos.forEach(n => {
             const el = n.el;
-            if ((el.z ?? 0) > 0.05 && el.muro !== 'TECHO') {
+            const esEnLosa = el.muro === 'TECHO' || el.muro === 'LOSA / RECTA';
+            if ((el.z ?? 0) > 0.05 && !esEnLosa) {
                 const ptPiso = proj(el.x, el.y, 0);
                 s += `<line x1="${n.px.toFixed(1)}" y1="${n.py.toFixed(1)}" x2="${ptPiso.px.toFixed(1)}" y2="${ptPiso.py.toFixed(1)}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,2"/>`;
                 s += `<circle cx="${ptPiso.px.toFixed(1)}" cy="${ptPiso.py.toFixed(1)}" r="2" fill="#94a3b8"/>`;
@@ -604,13 +668,16 @@
 
     function colorPorTipoCliente(tipo) {
         if (tipo === 'BOCA_TECHO' || tipo === 'APLIQUE') return '#f59e0b';
+        if (tipo === 'TOMA_LLAVE_BANO') return '#0ea5e9';
+        if (tipo === 'CODO_CANERIA') return '#64748b';
+        if (tipo === 'ALIM_AMBIENTE') return '#7c3aed';
         if (tipo.startsWith('LLAVE_')) return '#0284c7';
         if (tipo === 'TOMA_20A') return '#dc2626';
         if (tipo.startsWith('TOMA_')) return '#16a34a';
         return '#475569';
     }
 
-    function dibujarIconoCliente3D(el, x, y) {
+        function dibujarIconoCliente3D(el, x, y) {
         const color = colorPorTipoCliente(el.tipo);
         let g = `<g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})">`;
         g += `<circle cx="0" cy="0" r="10.5" fill="#ffffff" stroke="${color}" stroke-width="2"/>`;
@@ -621,6 +688,14 @@
             g += `<line x1="0" y1="5.5" x2="0" y2="7.5" stroke="${color}" stroke-width="1.4"/>`;
             g += `<line x1="-7.5" y1="0" x2="-5.5" y2="0" stroke="${color}" stroke-width="1.4"/>`;
             g += `<line x1="5.5" y1="0" x2="7.5" y2="0" stroke="${color}" stroke-width="1.4"/>`;
+        } else if (el.tipo === 'TOMA_LLAVE_BANO') {
+            g += `<rect x="-5.5" y="-4" width="4.5" height="8" rx="1" fill="#e0f2fe" stroke="${color}" stroke-width="1.2"/>`;
+            g += `<circle cx="2.8" cy="-1.5" r="1.1" fill="${color}"/>`;
+            g += `<line x1="2.8" y1="1.2" x2="2.8" y2="4" stroke="${color}" stroke-width="1.3"/>`;
+        } else if (el.tipo === 'CODO_CANERIA') {
+            g += `<path d="M -4.5 4.5 L -4.5 -1 Q -4.5 -4.5 -1 -4.5 L 4.5 -4.5" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`;
+        } else if (el.tipo === 'ALIM_AMBIENTE') {
+            g += `<polygon points="-1,-6 3,-1 0.5,-1 1.5,6 -3,0.5 -0.5,0.5" fill="${color}"/>`;
         } else if (el.tipo.startsWith('LLAVE_')) {
             g += `<rect x="-3.5" y="-5" width="7" height="10" rx="1.5" fill="none" stroke="${color}" stroke-width="1.6"/>`;
             g += `<line x1="-3.5" y1="0" x2="3.5" y2="0" stroke="${color}" stroke-width="1.3"/>`;
@@ -634,26 +709,36 @@
 
         g += `</g>`;
         return g;
-                                               }
+    }
 
 // ======================================================================
     // 7. MOTOR SVG 2: ALZADO / ELEVACIÓN FRONTAL DE PARED
     // ======================================================================
-    function calcularCoordenadaHorizontalEnMuro(muroId, x, y, W, L) {
-        if (muroId === 'NORTE') return { distIzq: x, largoMuro: W, esqIzq: 'Pared Oeste', esqDer: 'Pared Este' };
-        if (muroId === 'SUR')   return { distIzq: W - x, largoMuro: W, esqIzq: 'Pared Este', esqDer: 'Pared Oeste' };
-        if (muroId === 'ESTE')  return { distIzq: y, largoMuro: L, esqIzq: 'Pared Norte', esqDer: 'Pared Sur' };
-        if (muroId === 'OESTE') return { distIzq: L - y, largoMuro: L, esqIzq: 'Pared Sur', esqDer: 'Pared Norte' };
-
-        const muroObj = obtenerMurosAmbiente().find(m => m.id === muroId);
-        if (muroObj) {
-            const d = Math.hypot(x - muroObj.x1, y - muroObj.y1);
-            return { distIzq: d, largoMuro: muroObj.largo || W, esqIzq: 'Izquierda', esqDer: 'Derecha' };
+        function calcularCoordenadaHorizontalEnMuro(muroId, x, y, W, L) {
+        const muros = obtenerMurosAmbiente();
+        const idx = muros.findIndex(m => m.id === muroId);
+        if (idx !== -1) {
+            const muroObj = muros[idx];
+            const prevMuro = muros[(idx - 1 + muros.length) % muros.length];
+            const nextMuro = muros[(idx + 1) % muros.length];
+            const dx = muroObj.x2 - muroObj.x1;
+            const dy = muroObj.y2 - muroObj.y1;
+            const len = Math.max(0.01, muroObj.longitud || Math.hypot(dx, dy));
+            const ux = dx / len;
+            const uy = dy / len;
+            const distIzq = Math.max(0, Math.min(len, (x - muroObj.x1) * ux + (y - muroObj.y1) * uy));
+            return {
+                distIzq,
+                largoMuro: len,
+                esqIzq: `Pared ${nombreCortoMuro(prevMuro)}`,
+                esqDer: `Pared ${nombreCortoMuro(nextMuro)}`
+            };
         }
-        return { distIzq: x, largoMuro: W, esqIzq: 'Izquierda', esqDer: 'Derecha' };
+
+        return { distIzq: Math.max(0, x), largoMuro: W, esqIzq: 'Izquierda', esqDer: 'Derecha' };
     }
 
-    function generarSVGAlzadoPared(muroId, compacto = false) {
+        function generarSVGAlzadoPared(muroId, compacto = false) {
         const vbW = compacto ? 480 : 600;
         const vbH = compacto ? 340 : 420;
         const padL = compacto ? 50 : 64;
@@ -665,8 +750,11 @@
         const L = Number(estadoCroquis.largo) || 3.20;
         const H = Number(estadoCroquis.alto) || 2.60;
 
+        const muros = obtenerMurosAmbiente();
+        const muroObj = muros.find(m => m.id === muroId) || null;
+        const tituloPared = muroObj ? nombreCortoMuro(muroObj).toUpperCase() : String(muroId).toUpperCase();
         const infoMuro = calcularCoordenadaHorizontalEnMuro(muroId, 0, 0, W, L);
-        const largoMuro = Math.max(1, infoMuro.largoMuro);
+        const largoMuro = Math.max(0.5, infoMuro.largoMuro);
 
         const dispW = vbW - padL - padR;
         const dispH = vbH - padT - padB;
@@ -682,7 +770,7 @@
         let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" style="width:100%; height:auto; display:block;">`;
         s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
-        s += `<text x="${vbW / 2}" y="22" fill="#0f172a" font-size="${compacto ? 11 : 12.5}" font-weight="bold" text-anchor="middle">VISTA DE FRENTE: PARED ${escapeXml(muroId)} (${formatearMetros(largoMuro)} × ${formatearMetros(H)})</text>`;
+        s += `<text x="${vbW / 2}" y="22" fill="#0f172a" font-size="${compacto ? 11 : 12.5}" font-weight="bold" text-anchor="middle">VISTA DE FRENTE: PARED ${escapeXml(tituloPared)} (${formatearMetros(largoMuro)} × ${formatearMetros(H)})</text>`;
         s += `<text x="${ox}" y="${oy - 8}" fill="#64748b" font-size="8.5" font-weight="bold">← ${escapeXml(infoMuro.esqIzq)}</text>`;
         s += `<text x="${ox + wallW}" y="${oy - 8}" fill="#64748b" font-size="8.5" font-weight="bold" text-anchor="end">${escapeXml(infoMuro.esqDer)} →</text>`;
 
@@ -701,29 +789,28 @@
 
         const aberturasMuro = (estadoCroquis.aberturas || []).filter(ab => ab.pared === muroId);
         aberturasMuro.forEach(ab => {
-            const anchoAb = Math.min(ab.ancho, largoMuro);
-            const off = Math.min(ab.offset, Math.max(0, largoMuro - anchoAb));
-            const distIzqAb = (muroId === 'SUR' || muroId === 'OESTE')
-                ? Math.max(0, largoMuro - (off + anchoAb))
-                : off;
+            const seg = obtenerSegmentoAbertura(ab, muroObj, H);
+            if (!seg) return;
 
-            const esVentana = ab.tipo === 'VENTANA' || ab.tipo === 'VENTANUCO';
-            const zBase = esVentana ? (ab.tipo === 'VENTANUCO' ? Math.min(1.60, H * 0.6) : Math.min(0.95, H * 0.36)) : 0;
-            const zTop = Math.min(2.05, H * 0.85);
+            const ax = toPxX(seg.distIzqAb);
+            const aw = seg.anchoAb * scale;
+            const ay = toPxY(seg.zTop);
+            const ah = Math.max(2, (seg.zTop - seg.zBase) * scale);
 
-            const ax = toPxX(distIzqAb);
-            const aw = anchoAb * scale;
-            const ay = toPxY(zTop);
-            const ah = (zTop - zBase) * scale;
-
-            if (esVentana) {
+            if (seg.esVentana) {
                 s += `<rect x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>`;
                 s += `<line x1="${(ax + aw / 2).toFixed(1)}" y1="${ay.toFixed(1)}" x2="${(ax + aw / 2).toFixed(1)}" y2="${(ay + ah).toFixed(1)}" stroke="#0284c7" stroke-width="1.2"/>`;
-                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#0369a1" font-size="8.5" font-weight="bold" text-anchor="middle">VENTANA (${formatearMetros(anchoAb)})</text>`;
+                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#0369a1" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)} (${formatearMetros(seg.anchoAb)})</text>`;
             } else {
                 s += `<rect x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" fill="#ffffff" stroke="#334155" stroke-width="2"/>`;
-                s += `<circle cx="${(ax + aw - 8).toFixed(1)}" cy="${(ay + ah * 0.52).toFixed(1)}" r="2.5" fill="#475569"/>`;
-                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#334155" font-size="8.5" font-weight="bold" text-anchor="middle">PUERTA (${formatearMetros(anchoAb)})</text>`;
+                if (seg.esPuertaDoble) {
+                    s += `<line x1="${(ax + aw / 2).toFixed(1)}" y1="${ay.toFixed(1)}" x2="${(ax + aw / 2).toFixed(1)}" y2="${(ay + ah).toFixed(1)}" stroke="#334155" stroke-width="1.4"/>`;
+                    s += `<circle cx="${(ax + aw / 2 - 5).toFixed(1)}" cy="${(ay + ah * 0.52).toFixed(1)}" r="2.2" fill="#475569"/>`;
+                    s += `<circle cx="${(ax + aw / 2 + 5).toFixed(1)}" cy="${(ay + ah * 0.52).toFixed(1)}" r="2.2" fill="#475569"/>`;
+                } else {
+                    s += `<circle cx="${(ax + aw - 8).toFixed(1)}" cy="${(ay + ah * 0.52).toFixed(1)}" r="2.5" fill="#475569"/>`;
+                }
+                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)} (${formatearMetros(seg.anchoAb)})</text>`;
             }
         });
 
@@ -818,7 +905,7 @@
         return `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">${items}</div>`;
     }
 
-    function dibujarBastidorFrontal(el, x, y) {
+        function dibujarBastidorFrontal(el, x, y) {
         const color = colorPorTipoCliente(el.tipo);
         let g = `<g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})">`;
 
@@ -828,6 +915,14 @@
         } else if (el.tipo === 'TABLERO') {
             g += `<rect x="-15" y="-18" width="30" height="36" rx="3" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>`;
             g += `<rect x="-10" y="-11" width="20" height="22" rx="1.5" fill="#ffffff" stroke="#475569" stroke-width="1.2"/>`;
+        } else if (el.tipo === 'ALIM_AMBIENTE') {
+            g += `<rect x="-10" y="-10" width="20" height="20" rx="4" fill="#f3e8ff" stroke="${color}" stroke-width="2"/>`;
+            g += `<polygon points="-1,-6 3,-1 0.5,-1 1.5,6 -3,0.5 -0.5,0.5" fill="${color}"/>`;
+        } else if (el.tipo === 'TOMA_LLAVE_BANO') {
+            g += `<rect x="-10" y="-12" width="20" height="24" rx="2.5" fill="#ffffff" stroke="${color}" stroke-width="2"/>`;
+            g += `<rect x="-6.5" y="-6" width="5" height="12" rx="1" fill="#e0f2fe" stroke="${color}" stroke-width="1"/>`;
+            g += `<circle cx="3.5" cy="-2" r="2.2" fill="none" stroke="${color}" stroke-width="1.2"/>`;
+            g += `<line x1="3.5" y1="2" x2="3.5" y2="5.5" stroke="${color}" stroke-width="1.2"/>`;
         } else {
             g += `<rect x="-8" y="-12" width="16" height="24" rx="2.5" fill="#ffffff" stroke="${color}" stroke-width="2"/>`;
             if (el.tipo.startsWith('LLAVE_')) {
@@ -851,25 +946,25 @@
     // ======================================================================
     // 8. GUÍA AMIGABLE POR PARED DEBAJO DEL PLANO
     // ======================================================================
-    function generarHTMLGuiaClientePorPared() {
+        function generarHTMLGuiaClientePorPared() {
         const muros = obtenerMurosAmbiente();
         const grupos = [
-            { id: 'TECHO', titulo: 'Techo / Iluminación Central', icono: 'fa-lightbulb', color: '#f59e0b' },
-            ...muros.map(m => ({ id: m.id, titulo: `Pared ${m.nombre}`, icono: 'fa-border-all', color: 'var(--ngc-neon, #2374E1)' }))
+            { id: 'TECHO', ids: ['TECHO', 'LOSA / RECTA'], titulo: 'Techo / Iluminación y Losa', icono: 'fa-lightbulb', color: '#f59e0b' },
+            ...muros.map(m => ({ id: m.id, ids: [m.id], titulo: `Pared ${nombreCortoMuro(m)}`, icono: 'fa-border-all', color: 'var(--ngc-neon, #2374E1)' }))
         ];
 
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
 
         const tarjetas = grupos.map(gr => {
-            const lista = (estadoCroquis.elementos || []).filter(el => el.muro === gr.id);
+            const lista = (estadoCroquis.elementos || []).filter(el => gr.ids.includes(el.muro));
             if (lista.length === 0) return '';
 
             const filas = lista.map(el => {
                 const desc = obtenerDescripcionHumana(el, false);
                 let ubicTxt = '';
                 if (gr.id === 'TECHO') {
-                    ubicTxt = `A ${formatearMetros(el.x)} de Pared Oeste y ${formatearMetros(el.y)} de Pared Norte`;
+                    ubicTxt = `A ${formatearMetros(el.x)} de Oeste y ${formatearMetros(el.y)} de Norte`;
                 } else {
                     const posH = calcularCoordenadaHorizontalEnMuro(gr.id, el.x, el.y, W, L);
                     ubicTxt = `A ${formatearMetros(posH.distIzq)} de ${posH.esqIzq} • Altura ${formatearMetros(el.z ?? 0)}`;
