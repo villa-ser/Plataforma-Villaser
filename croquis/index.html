@@ -127,6 +127,13 @@
         .croq-medida-stepper input[type="number"] {
             -moz-appearance: textfield;
         }
+
+        .croq-sym-icon {
+            width: 24px;
+            height: 16px;
+            display: block;
+            flex-shrink: 0;
+        }
             
         </style>
 </head>
@@ -327,18 +334,34 @@
                                 <i class="fa-solid fa-shuffle" style="color: var(--ngc-neon);"></i>
                                 <span>Combinación</span>
                             </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_10A'))">
-                                <i class="fa-solid fa-plug" style="color: var(--success-green);"></i>
+                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_10A" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_10A'))">
+                                <svg class="croq-sym-icon" viewBox="0 0 1000 500" fill="none" stroke="currentColor" stroke-width="80" style="color: var(--success-green);" aria-hidden="true">
+                                    <line x1="500" y1="0" x2="500" y2="180" />
+                                    <path d="M 175 500 A 325 325 0 0 1 825 500" />
+                                    <line x1="0" y1="460" x2="180" y2="460" />
+                                    <line x1="820" y1="460" x2="1000" y2="460" />
+                                </svg>
                                 <span>Toma 10A</span>
                             </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_DOBLE'))">
-                                <i class="fa-solid fa-plug-circle-plus" style="color: var(--success-green);"></i>
+                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_DOBLE" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_DOBLE'))">
+                                <svg class="croq-sym-icon" viewBox="0 0 1000 500" fill="none" stroke="currentColor" stroke-width="80" style="color: var(--success-green);" aria-hidden="true">
+                                    <line x1="500" y1="0" x2="500" y2="180" />
+                                    <path d="M 175 500 A 325 325 0 0 1 825 500" />
+                                    <line x1="0" y1="460" x2="180" y2="460" />
+                                    <line x1="820" y1="460" x2="1000" y2="460" />
+                                </svg>
                                 <span>Toma ×2</span>
                             </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_20A'))">
-                                <i class="fa-solid fa-plug-circle-bolt" style="color: var(--error-red);"></i>
+                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_20A" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_20A'))">
+                                <svg class="croq-sym-icon" viewBox="0 0 1000 500" fill="none" stroke="currentColor" stroke-width="80" style="color: var(--error-red);" aria-hidden="true">
+                                    <line x1="500" y1="0" x2="500" y2="180" />
+                                    <path d="M 175 500 A 325 325 0 0 1 825 500" />
+                                    <line x1="0" y1="460" x2="180" y2="460" />
+                                    <line x1="820" y1="460" x2="1000" y2="460" />
+                                </svg>
                                 <span>Toma 20A</span>
                             </button>
+
                             <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => agregarElementoRapido('TABLERO'))">
                                 <i class="fa-solid fa-table-cells"></i>
                                 <span>Tablero</span>
@@ -439,18 +462,34 @@
                                 <i class="fa-solid fa-shuffle" style="color: var(--ngc-neon);"></i>
                                 <span class="croq-pin-label">Combinación</span>
                             </button>
-                            <button type="button" class="croq-pinned-btn" onclick="agregarElementoRapido('TOMA_10A')" title="+ Toma 10A">
-                                <i class="fa-solid fa-plug" style="color: var(--success-green);"></i>
+                            <button type="button" class="croq-pinned-btn" data-tipo-punto="TOMA_10A" onclick="agregarElementoRapido('TOMA_10A')" title="+ Toma 10A">
+                                <svg class="croq-sym-icon" viewBox="0 0 1000 500" fill="none" stroke="currentColor" stroke-width="80" style="color: var(--success-green);" aria-hidden="true">
+                                    <line x1="500" y1="0" x2="500" y2="180" />
+                                    <path d="M 175 500 A 325 325 0 0 1 825 500" />
+                                    <line x1="0" y1="460" x2="180" y2="460" />
+                                    <line x1="820" y1="460" x2="1000" y2="460" />
+                                </svg>
                                 <span class="croq-pin-label">Toma 10A</span>
                             </button>
-                            <button type="button" class="croq-pinned-btn" onclick="agregarElementoRapido('TOMA_DOBLE')" title="+ Toma ×2">
-                                <i class="fa-solid fa-plug-circle-plus" style="color: var(--success-green);"></i>
+                            <button type="button" class="croq-pinned-btn" data-tipo-punto="TOMA_DOBLE" onclick="agregarElementoRapido('TOMA_DOBLE')" title="+ Toma ×2">
+                                <svg class="croq-sym-icon" viewBox="0 0 1000 500" fill="none" stroke="currentColor" stroke-width="80" style="color: var(--success-green);" aria-hidden="true">
+                                    <line x1="500" y1="0" x2="500" y2="180" />
+                                    <path d="M 175 500 A 325 325 0 0 1 825 500" />
+                                    <line x1="0" y1="460" x2="180" y2="460" />
+                                    <line x1="820" y1="460" x2="1000" y2="460" />
+                                </svg>
                                 <span class="croq-pin-label">Toma ×2</span>
                             </button>
-                            <button type="button" class="croq-pinned-btn" onclick="agregarElementoRapido('TOMA_20A')" title="+ Toma 20A">
-                                <i class="fa-solid fa-plug-circle-bolt" style="color: var(--error-red);"></i>
+                            <button type="button" class="croq-pinned-btn" data-tipo-punto="TOMA_20A" onclick="agregarElementoRapido('TOMA_20A')" title="+ Toma 20A">
+                                <svg class="croq-sym-icon" viewBox="0 0 1000 500" fill="none" stroke="currentColor" stroke-width="80" style="color: var(--error-red);" aria-hidden="true">
+                                    <line x1="500" y1="0" x2="500" y2="180" />
+                                    <path d="M 175 500 A 325 325 0 0 1 825 500" />
+                                    <line x1="0" y1="460" x2="180" y2="460" />
+                                    <line x1="820" y1="460" x2="1000" y2="460" />
+                                </svg>
                                 <span class="croq-pin-label">Toma 20A</span>
                             </button>
+
                             <button type="button" class="croq-pinned-btn" onclick="agregarElementoRapido('TABLERO')" title="+ Tablero">
                                 <i class="fa-solid fa-table-cells"></i>
                                 <span class="croq-pin-label">Tablero</span>
