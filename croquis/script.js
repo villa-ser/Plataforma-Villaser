@@ -4382,24 +4382,30 @@ function dibujarSimboloCroquis(el, x, y) {
         case 'TOMA_10A':
         case 'TOMA_DOBLE':
         case 'TOMA_20A': {
-            g += `<line x1="0" y1="0" x2="0" y2="7" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<path d="M -7 14 A 7 7 0 0 1 7 14" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<line x1="-8" y1="14" x2="8" y2="14" stroke="${stroke}" stroke-width="1.6"/>`;
+            // Vástago vertical (supera el espesor del muro de 2.5px y solapa 0.3px al arco)
+            g += `<line x1="0" y1="0" x2="0" y2="6.8" stroke="${stroke}" stroke-width="1.8"/>`;
+            // Arco semicircular central abierto abajo
+            g += `<path d="M -6.5 13 A 6.5 6.5 0 0 1 6.5 13" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
+            // Alas horizontales laterales inferiores (base flush en y=13: 13 - 0.9 = 12.1)
+            g += `<line x1="-10" y1="12.1" x2="-6.3" y2="12.1" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="6.3" y1="12.1" x2="10" y2="12.1" stroke="${stroke}" stroke-width="1.8"/>`;
+            // Etiquetas contra-rotadas para que siempre se lean derechas en las 4 paredes
             if (el.tipo === 'TOMA_DOBLE') {
-                g += `<text x="10" y="16" fill="${stroke}" font-size="8" font-weight="bold">×2</text>`;
+                g += `<text x="16.5" y="13.2" fill="${stroke}" font-size="8" font-weight="bold" text-anchor="middle" transform="rotate(${-rot} 16.5 10.4)">×2</text>`;
             } else if (el.tipo === 'TOMA_20A') {
-                g += `<text x="10" y="16" fill="#dc2626" font-size="7.5" font-weight="bold">20A</text>`;
+                g += `<text x="18" y="13" fill="#dc2626" font-size="7.5" font-weight="bold" text-anchor="middle" transform="rotate(${-rot} 18 10.3)">20A</text>`;
             }
             break;
         }
         case 'TOMA_LLAVE_BANO':
             // Tronco común desde pared (y=0) hacia ambos módulos en la misma caja
             g += `<line x1="0" y1="0" x2="0" y2="3" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<line x1="-6.5" y1="3" x2="6.5" y2="3" stroke="${stroke}" stroke-width="1.6"/>`;
-            // Módulo izquierdo: Tomacorriente 10A
-            g += `<line x1="-6.5" y1="3" x2="-6.5" y2="7" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<path d="M -11.5 12 A 5 5 0 0 1 -1.5 12" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="-12" y1="12" x2="-1" y2="12" stroke="${stroke}" stroke-width="1.5"/>`;
+            g += `<line x1="-7.5" y1="3" x2="6.5" y2="3" stroke="${stroke}" stroke-width="1.6" stroke-linecap="square"/>`;
+            // Módulo izquierdo: nuevo tomacorriente 10A escalado y alineado
+            g += `<line x1="-7.5" y1="3" x2="-7.5" y2="7.8" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<path d="M -11.5 11.5 A 4 4 0 0 1 -3.5 11.5" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-13.7" y1="10.7" x2="-11.3" y2="10.7" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-3.7" y1="10.7" x2="-1.3" y2="10.7" stroke="${stroke}" stroke-width="1.6"/>`;
             // Módulo derecho: Interruptor 1 punto
             g += `<line x1="6.5" y1="3" x2="6.5" y2="6.2" stroke="${stroke}" stroke-width="1.6"/>`;
             g += `<circle cx="6.5" cy="10.2" r="4" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
