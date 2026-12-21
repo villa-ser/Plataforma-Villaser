@@ -1835,10 +1835,22 @@ function sincronizarVistaPreviaPDF(svgCode, totales) {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
     const dir = document.getElementById('cliDireccion').value.trim();
     const proy = document.getElementById('cliProyecto').value.trim();
+    const fechaHoy = new Date().toLocaleDateString('es-AR');
 
     document.getElementById('pdf-cliente').innerText = cli;
-    document.getElementById('pdf-fecha').innerText = new Date().toLocaleDateString('es-AR');
+    document.getElementById('pdf-fecha').innerText = fechaHoy;
     document.getElementById('pdf-suministro').innerText = esquema.nivel0.suministro;
+
+    const p2Cli = document.getElementById('pdf-p2-cliente');
+    const p2Fecha = document.getElementById('pdf-p2-fecha');
+    const p2Sum = document.getElementById('pdf-p2-suministro');
+    if (p2Cli) p2Cli.innerText = cli;
+    if (p2Fecha) p2Fecha.innerText = fechaHoy;
+    if (p2Sum) p2Sum.innerText = esquema.nivel0.suministro;
+
+    const footP1 = document.getElementById('pdf-p1-footer-contacto');
+    const footP2 = document.getElementById('pdf-footer-contacto');
+    if (footP1 && footP2) footP1.innerText = footP2.innerText;
 
     const dirWrap = document.getElementById('pdf-direccion-wrap');
     const proyWrap = document.getElementById('pdf-proyecto-wrap');
