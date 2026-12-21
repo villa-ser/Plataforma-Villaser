@@ -39,34 +39,24 @@
         return muro.nombre || muro.id;
     }
 
-        function obtenerSegmentoAbertura(ab, muroObj, H) {
+    function obtenerSegmentoAbertura(ab, muroObj, H) {
         if (!ab || !muroObj) return null;
 
         const len = Math.max(0.01, Number(muroObj.longitud) || 0.01);
         const anchoAb = Math.max(0.10, Math.min(Number(ab.ancho) || 0.80, len));
         const off = Math.max(0, Math.min(Math.max(0, len - anchoAb), Number(ab.offset) || 0));
-        const esHoriz = Math.abs(muroObj.y2 - muroObj.y1) < 0.001;
 
-        let x1, y1, x2, y2, distIzqAb;
-        if (esHoriz) {
-            const minX = Math.min(muroObj.x1, muroObj.x2);
-            x1 = minX + off;
-            x2 = minX + off + anchoAb;
-            y1 = muroObj.y1;
-            y2 = muroObj.y1;
-            distIzqAb = muroObj.x1 <= muroObj.x2
-                ? off
-                : Math.max(0, len - (off + anchoAb));
-        } else {
-            const minY = Math.min(muroObj.y1, muroObj.y2);
-            x1 = muroObj.x1;
-            x2 = muroObj.x1;
-            y1 = minY + off;
-            y2 = minY + off + anchoAb;
-            distIzqAb = muroObj.y1 <= muroObj.y2
-                ? off
-                : Math.max(0, len - (off + anchoAb));
-        }
+        const dx = muroObj.x2 - muroObj.x1;
+        const dy = muroObj.y2 - muroObj.y1;
+        const norm = Math.hypot(dx, dy) || len;
+        const ux = dx / norm;
+        const uy = dy / norm;
+
+        const x1 = muroObj.x1 + ux * off;
+        const y1 = muroObj.y1 + uy * off;
+        const x2 = muroObj.x1 + ux * (off + anchoAb);
+        const y2 = muroObj.y1 + uy * (off + anchoAb);
+        const distIzqAb = off;
 
         const esVentana = ab.tipo === 'VENTANA' || ab.tipo === 'VENTANUCO';
         const esPuertaDoble = ab.tipo === 'PUERTA_DOBLE';
