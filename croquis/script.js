@@ -1367,36 +1367,50 @@ function actualizarPreviewModalAmbiente() {
 
 function guardarConfigAmbiente() {
     registrarHistorialCroquis();
-    const oldW = estadoCroquis.ancho;
-    const oldL = estadoCroquis.largo;
 
-    const nuevoW = Math.max(1.2, Math.min(25, parseFloat(document.getElementById('ambAncho').value) || 3.50));
-    const nuevoL = Math.max(1.2, Math.min(25, parseFloat(document.getElementById('ambLargo').value) || 3.20));
+    const nuevoW = Math.max(1.2, Math.min(25, parseFloat(document.getElementById('ambAncho')?.value) || 3.50));
+    const nuevoL = Math.max(1.2, Math.min(25, parseFloat(document.getElementById('ambLargo')?.value) || 3.20));
+    const oldW = Math.max(0.1, parseFloat(estadoCroquis.ancho) || nuevoW);
+    const oldL = Math.max(0.1, parseFloat(estadoCroquis.largo) || nuevoL);
 
-    estadoCroquis.nombre = document.getElementById('ambNombre').value.trim() || 'Ambiente';
-    estadoCroquis.forma = draftFormaModal;
+    const altoRaw = parseFloat(document.getElementById('ambAlto')?.value);
+    const nuevoAlto = Math.max(2, Math.min(6, Number.isFinite(altoRaw) ? altoRaw : 2.60));
+
+    const despRaw = parseFloat(document.getElementById('ambDesperdicio')?.value);
+    const nuevoDesp = Number.isFinite(despRaw) ? Math.max(0, despRaw) : 10;
+
+    estadoCroquis.nombre = document.getElementById('ambNombre')?.value.trim() || 'Ambiente';
+    estadoCroquis.forma = draftFormaModal === 'L' ? 'L' : 'RECT';
     estadoCroquis.ancho = nuevoW;
     estadoCroquis.largo = nuevoL;
-    estadoCroquis.alto = Math.max(2, Math.min(6, parseFloat(document.getElementById('ambAlto').value) || 2.60));
-    estadoCroquis.desperdicio = parseFloat(document.getElementById('ambDesperdicio').value) || 10;
-    estadoCroquis.canoDiam = document.getElementById('ambCanoDiam').value;
+    estadoCroquis.alto = nuevoAlto;
+    estadoCroquis.desperdicio = nuevoDesp;
+    estadoCroquis.canoDiam = document.getElementById('ambCanoDiam')?.value || estadoCroquis.canoDiam || '3/4" (Ø 20mm)';
 
     if (estadoCroquis.forma === 'L') {
-        estadoCroquis.anchoAla = Math.max(0.60, Math.min(+(nuevoW - 0.50).toFixed(2), parseFloat(document.getElementById('ambAnchoAla').value) || +(nuevoW * 0.5).toFixed(2)));
-        estadoCroquis.largoAla = Math.max(0.60, Math.min(+(nuevoL - 0.50).toFixed(2), parseFloat(document.getElementById('ambLargoAla').value) || +(nuevoL * 0.5).toFixed(2)));
-        estadoCroquis.invX = draftInvXModal;
-        estadoCroquis.invY = draftInvYModal;
+        const anchoAlaRaw = parseFloat(document.getElementById('ambAnchoAla')?.value);
+        const largoAlaRaw = parseFloat(document.getElementById('ambLargoAla')?.value);
+        estadoCroquis.anchoAla = Math.max(
+            0.60,
+            Math.min(+(nuevoW - 0.50).toFixed(2), Number.isFinite(anchoAlaRaw) ? anchoAlaRaw : +(nuevoW * 0.5).toFixed(2))
+        );
+        estadoCroquis.largoAla = Math.max(
+            0.60,
+            Math.min(+(nuevoL - 0.50).toFixed(2), Number.isFinite(largoAlaRaw) ? largoAlaRaw : +(nuevoL * 0.5).toFixed(2))
+        );
+        estadoCroquis.invX = Boolean(draftInvXModal);
+        estadoCroquis.invY = Boolean(draftInvYModal);
     } else {
         estadoCroquis.invX = false;
         estadoCroquis.invY = false;
     }
 
     const polNuevo = obtenerGeometriaPoligonoAmbiente(estadoCroquis);
-    const idsMurosValidos = new Set(polNuevo.muros.map(m => m.id));
+    const murosPorId = new Map(polNuevo.muros.map(m => [m.id, m]));
 
-    estadoCroquis.elementos.forEach(el => {
-        const escX = (el.x / oldW) * nuevoW;
-        const escY = (el.y / oldL) * nuevoL;
+    (estadoCroquis.elementos || []).forEach(el => {
+        const escX = ((parseFloat(el.x) || 0) / oldW) * nuevoW;
+        const escY = ((parseFloat(el.y) || 0) / oldL) * nuevoL;
         const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
 
         if (preset.pared) {
@@ -1409,15 +1423,53 @@ function guardarConfigAmbiente() {
             const pt = clampPuntoEnAmbiente(escX, escY, 0.05);
             el.x = pt.x;
             el.y = pt.y;
-            el.muro = 'TECHO';
+            el.muro = el.tipo === 'CODO_CANERIA' ? 'LOSA / RECTA' : 'TECHO';
             el.rot = 0;
         }
 
-        if (el.tipo === 'BOCA_TECHO') el.z = estadoCroquis.alto;
-        else el.z = Math.min(estadoCroquis.alto, Math.max(0, el.z ?? 1.10));
+        if (el.tipo === 'BOCA_TECHO') {
+            el.z = estadoCroquis.alto;
+        } else {
+            const zRaw = parseFloat(el.z);
+            el.z = Math.min(
+                estadoCroquis.alto,
+                Math.max(0, Number.isFinite(zRaw) ? zRaw : (preset.zDefault ?? 1.10))
+            );
+        }
     });
 
-    estadoCroquis.aberturas = (estadoCroquis.aberturas || []).filter(ab => idsMurosValidos.has(ab.pared));
+    const maxZVentana = Math.max(0.30, +(estadoCroquis.alto - 0.30).toFixed(2));
+    estadoCroquis.aberturas = (estadoCroquis.aberturas || [])
+        .filter(ab => murosPorId.has(ab.pared))
+        .map(ab => {
+            const muro = murosPorId.get(ab.pared);
+            const maxLen = +Math.max(0, muro.longitud).toFixed(2);
+            const anchoRaw = parseFloat(ab.ancho);
+            const anchoBase = Number.isFinite(anchoRaw) ? anchoRaw : 0.80;
+            const anchoAjust = maxLen <= 0.40
+                ? maxLen
+                : Math.max(0.40, Math.min(maxLen, anchoBase));
+
+            const maxOffset = Math.max(0, +(maxLen - anchoAjust).toFixed(2));
+            const offRaw = parseFloat(ab.offset);
+            const offBase = Number.isFinite(offRaw) ? offRaw : 0;
+            const offsetAjust = Math.max(0, Math.min(maxOffset, Math.round(offBase * 100) / 100));
+
+            const esVentana = String(ab.tipo || '').startsWith('VENTAN');
+            const zDefault = ab.tipo === 'VENTANUCO' ? 1.60 : 0.90;
+            const zRaw = parseFloat(ab.z);
+            const zAjust = esVentana
+                ? Math.max(0, Math.min(maxZVentana, Number.isFinite(zRaw) ? zRaw : zDefault))
+                : 0;
+
+            return {
+                ...ab,
+                ancho: Math.round(anchoAjust * 100) / 100,
+                offset: offsetAjust,
+                z: Math.round(zAjust * 100) / 100
+            };
+        });
+
     aberturaSeleccionadaIndex = null;
 
     cerrarModalAmbiente();
