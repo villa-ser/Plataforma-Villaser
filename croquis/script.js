@@ -2967,29 +2967,40 @@ function calcularComputo25D() {
         const itemsAdaptados = materialesEditadosDesdeCatalogo.map(it => ({
             rubro: (it.nota || 'Catálogo').split('•')[0].trim() || 'Catálogo',
             desc: it.material || '',
-            cant: Number(it.cantidad || 1),
+            cant: Number(it.cantidad || 0),
             unid: it.unidad || 'UNID'
         }));
-        const canoItem = itemsAdaptados.find(i => i.desc.toLowerCase().includes('caño') || i.desc.toLowerCase().includes('cable canal'));
-        const canoTotal = canoItem ? canoItem.cant : 0;
-        return { canoNeto: canoTotal, canoTotal, items: itemsAdaptados };
+        const canoTotal = itemsAdaptados
+            .filter(esItemCanalizacion)
+            .reduce((acc, it) => acc + (Number.isFinite(it.cant) ? it.cant : 0), 0);
+        return {
+            canoNeto: +canoTotal.toFixed(2),
+            canoTotal: +canoTotal.toFixed(2),
+            items: itemsAdaptados
+        };
     }
 
     if (
         Array.isArray(estadoCroquis.itemsPersonalizados) &&
         estadoCroquis.itemsPersonalizados.length > 0
     ) {
-        const canoItem = estadoCroquis.itemsPersonalizados.find(i => (i.desc || '').toLowerCase().includes('caño'));
-        const canoTotal = canoItem ? Number(canoItem.cant || 0) : 0;
+        const canoTotal = estadoCroquis.itemsPersonalizados
+            .filter(esItemCanalizacion)
+            .reduce((acc, it) => {
+                const c = Number(it.cant ?? it.cantidad ?? 0);
+                return acc + (Number.isFinite(c) ? c : 0);
+            }, 0);
         return {
-            canoNeto: canoTotal,
-            canoTotal,
+            canoNeto: +canoTotal.toFixed(2),
+            canoTotal: +canoTotal.toFixed(2),
             items: estadoCroquis.itemsPersonalizados,
             editadoEnMateriales: true
         };
     }
 
-    const factorDesp = 1 + ((estadoCroquis.desperdicio || 10) / 100);
+    const despRaw = parseFloat(estadoCroquis.desperdicio);
+    const despPct = Number.isFinite(despRaw) ? Math.max(0, despRaw) : 10;
+    const factorDesp = 1 + (despPct / 100);
     let canoNetoTotal = 0;
 
     const metrosPorTipoCano = {
@@ -3007,7 +3018,7 @@ function calcularComputo25D() {
         f25: 0,  n25: 0,  pe25: 0,  ret25: 0,
         f40: 0,  n40: 0,  pe40: 0,  ret40: 0,
         f60: 0,  n60: 0,  pe60: 0,  ret60: 0,
-        f100: 0, n100: 0, pe100: 0
+        f100: 0, n100: 0, pe100: 0, ret100: 0
     };
 
     (estadoCroquis.tramos || []).forEach(tr => {
@@ -3021,7 +3032,7 @@ function calcularComputo25D() {
         // 1. Sumar cañería SOLO si NO está marcada como existente
         if (!tr.canoExistente) {
             canoNetoTotal += L;
-            const tipoCano = (tr.tipoCano && metrosPorTipoCano.hasOwnProperty(tr.tipoCano))
+            const tipoCano = (tr.tipoCano && Object.prototype.hasOwnProperty.call(metrosPorTipoCano, tr.tipoCano))
                 ? tr.tipoCano
                 : (via === 'CABLE_CANAL' ? 'CABLE_CANAL' : 'CORRUGADO');
             metrosPorTipoCano[tipoCano] += L;
@@ -3034,30 +3045,30 @@ function calcularComputo25D() {
             const cond = obtenerConductoresDeTramo(tr);
 
             if (sec === '10' || sec === '10.0') {
-                cables.f100  += Lhilo * cond.f;
-                cables.n100  += Lhilo * cond.n;
-                cables.pe100 += Lhilo * cond.pe;
-                cables.ret40 += Lhilo * cond.r;
+                cables.f100   += Lhilo * cond.f;
+                cables.n100   += Lhilo * cond.n;
+                cables.pe100  += Lhilo * cond.pe;
+                cables.ret100 += Lhilo * cond.r;
             } else if (sec === '6' || sec === '6.0') {
-                cables.f60   += Lhilo * cond.f;
-                cables.n60   += Lhilo * cond.n;
-                cables.pe60  += Lhilo * cond.pe;
-                cables.ret60 += Lhilo * cond.r;
+                cables.f60    += Lhilo * cond.f;
+                cables.n60    += Lhilo * cond.n;
+                cables.pe60   += Lhilo * cond.pe;
+                cables.ret60  += Lhilo * cond.r;
             } else if (sec === '4' || sec === '4.0') {
-                cables.f40   += Lhilo * cond.f;
-                cables.n40   += Lhilo * cond.n;
-                cables.pe40  += Lhilo * cond.pe;
-                cables.ret40 += Lhilo * cond.r;
+                cables.f40    += Lhilo * cond.f;
+                cables.n40    += Lhilo * cond.n;
+                cables.pe40   += Lhilo * cond.pe;
+                cables.ret40  += Lhilo * cond.r;
             } else if (sec === '2.5') {
-                cables.f25   += Lhilo * cond.f;
-                cables.n25   += Lhilo * cond.n;
-                cables.pe25  += Lhilo * cond.pe;
-                cables.ret25 += Lhilo * cond.r;
+                cables.f25    += Lhilo * cond.f;
+                cables.n25    += Lhilo * cond.n;
+                cables.pe25   += Lhilo * cond.pe;
+                cables.ret25  += Lhilo * cond.r;
             } else {
-                cables.f15   += Lhilo * cond.f;
-                cables.n15   += Lhilo * cond.n;
-                cables.pe15  += Lhilo * cond.pe;
-                cables.ret15 += Lhilo * cond.r;
+                cables.f15    += Lhilo * cond.f;
+                cables.n15    += Lhilo * cond.n;
+                cables.pe15   += Lhilo * cond.pe;
+                cables.ret15  += Lhilo * cond.r;
             }
         }
     });
@@ -3142,25 +3153,26 @@ function calcularComputo25D() {
     if (gabinetes > 0) items.push({ rubro: 'Tableros', desc: 'Gabinete Seccional DIN Embutir', cant: gabinetes, unid: 'UNID' });
 
     const definicionConductores = [
-        { key: 'f15',   desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Fase (Marrón)' },
-        { key: 'n15',   desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Neutro (Celeste)' },
-        { key: 'ret15', desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Retorno / Puente (Negro/Blanco)' },
-        { key: 'pe15',  desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
-        { key: 'f25',   desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Fase (Marrón)' },
-        { key: 'n25',   desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Neutro (Celeste)' },
-        { key: 'ret25', desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Retorno (Negro/Blanco)' },
-        { key: 'pe25',  desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
-        { key: 'f40',   desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Fase (Marrón)' },
-        { key: 'n40',   desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Neutro (Celeste)' },
-        { key: 'ret40', desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
-        { key: 'pe40',  desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
-        { key: 'f60',   desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Fase (Marrón)' },
-        { key: 'n60',   desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Neutro (Celeste)' },
-        { key: 'ret60', desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
-        { key: 'pe60',  desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
-        { key: 'f100',  desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Fase (Marrón)' },
-        { key: 'n100',  desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Neutro (Celeste)' },
-        { key: 'pe100', desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' }
+        { key: 'f15',    desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n15',    desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret15',  desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Retorno / Puente (Negro/Blanco)' },
+        { key: 'pe15',   desc: 'Cable Unipolar 1,5 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f25',    desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n25',    desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret25',  desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Retorno / Puente (Negro/Blanco)' },
+        { key: 'pe25',   desc: 'Cable Unipolar 2,5 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f40',    desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n40',    desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret40',  desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
+        { key: 'pe40',   desc: 'Cable Unipolar 4,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f60',    desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n60',    desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret60',  desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
+        { key: 'pe60',   desc: 'Cable Unipolar 6,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' },
+        { key: 'f100',   desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Fase (Marrón)' },
+        { key: 'n100',   desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Neutro (Celeste)' },
+        { key: 'ret100', desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Retorno / Auxiliar' },
+        { key: 'pe100',  desc: 'Cable Unipolar 10,0 mm² IRAM 247-3 — Protección PE (Verde/Amarillo)' }
     ];
 
     definicionConductores.forEach(c => {
