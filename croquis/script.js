@@ -2840,9 +2840,51 @@ function obtenerPuntosRecorridoPared(a, b) {
     return pts;
 }
 
+function segmentoCruzaHuecoL(x1, y1, x2, y2, hueco) {
+    if (!hueco) return false;
+    const eps = 0.005;
+    const minX = hueco.x1 + eps;
+    const maxX = hueco.x2 - eps;
+    const minY = hueco.y1 + eps;
+    const maxY = hueco.y2 - eps;
+    if (minX >= maxX || minY >= maxY) return false;
+
+    let t0 = 0;
+    let t1 = 1;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+
+    const checks = [
+        [-dx, x1 - minX],
+        [ dx, maxX - x1],
+        [-dy, y1 - minY],
+        [ dy, maxY - y1]
+    ];
+
+    for (let i = 0; i < checks.length; i++) {
+        const p = checks[i][0];
+        const q = checks[i][1];
+        if (Math.abs(p) < 1e-9) {
+            if (q <= 0) return false;
+        } else {
+            const r = q / p;
+            if (p < 0) {
+                if (r > t1) return false;
+                if (r > t0) t0 = r;
+            } else {
+                if (r < t0) return false;
+                if (r < t1) t1 = r;
+            }
+        }
+    }
+
+    return t1 > t0 + 1e-6;
+}
+
 function calcularLongitudTramo25D(tramo) {
-    const a = estadoCroquis.elementos.find(e => e.id === tramo.desde);
-    const b = estadoCroquis.elementos.find(e => e.id === tramo.hasta);
+    if (!tramo) return 0;
+    const a = (estadoCroquis.elementos || []).find(e => e.id === tramo.desde);
+    const b = (estadoCroquis.elementos || []).find(e => e.id === tramo.hasta);
     if (!a || !b) return 0;
 
     const dx = Math.abs(b.x - a.x);
@@ -2850,16 +2892,28 @@ function calcularLongitudTramo25D(tramo) {
     const zA = a.z ?? 0;
     const zB = b.z ?? 0;
     const dz = Math.abs(zB - zA);
-    const techo = estadoCroquis.alto || 2.60;
+    const altoRaw = parseFloat(estadoCroquis.alto);
+    const techo = Number.isFinite(altoRaw) && altoRaw > 0 ? altoRaw : 2.60;
     const via = tramo.via || inferirViaTramo(a, b);
 
     if (via === 'CABLE_CANAL') {
-        // Tramo recto bajo losa / vista entre puntos o codos
-        return Math.hypot(dx, dy) + dz;
+        const pol = obtenerGeometriaPoligonoAmbiente();
+        let distPlanta = Math.hypot(dx, dy);
+
+        if (pol.forma === 'L' && pol.hueco && segmentoCruzaHuecoL(a.x, a.y, b.x, b.y, pol.hueco)) {
+            const cornerX = pol.invX ? pol.hueco.x2 : pol.hueco.x1;
+            const cornerY = pol.invY ? pol.hueco.y1 : pol.hueco.y2;
+            distPlanta = Math.hypot(cornerX - a.x, cornerY - a.y)
+                       + Math.hypot(b.x - cornerX, b.y - cornerY);
+        }
+
+        return distPlanta + dz;
     }
+
     if (via === 'CONTRAPISO') {
         return zA + dx + dy + zB;
     }
+
     if (via === 'PARED') {
         const pts = obtenerPuntosRecorridoPared(a, b);
         let total = 0;
@@ -2870,10 +2924,38 @@ function calcularLongitudTramo25D(tramo) {
         }
         return total;
     }
+
     if (a.muro === 'TECHO' || b.muro === 'TECHO') {
         return dx + dy + dz;
     }
+
     return Math.abs(techo - zA) + dx + dy + Math.abs(techo - zB);
+}
+
+function esItemCanalizacion(item) {
+    if (!item) return false;
+    const rubro = String(item.rubro || '').toLowerCase();
+    const desc = String(item.desc || item.material || '').toLowerCase();
+    const unid = String(item.unid || item.unidad || '').trim().toUpperCase();
+
+    if (unid === 'UNID' || unid === 'U' || unid === 'CAJA' || unid === 'BOLSA') {
+        return false;
+    }
+
+    if (
+        rubro.includes('accesorio') ||
+        desc.includes('codo') ||
+        desc.includes('curva') ||
+        desc.includes('conector') ||
+        desc.includes('grampa')
+    ) {
+        return false;
+    }
+
+    return rubro.includes('canalización') ||
+        rubro.includes('canalizacion') ||
+        desc.includes('caño') ||
+        desc.includes('cable canal');
 }
 
 function calcularComputo25D() {
