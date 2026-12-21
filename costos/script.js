@@ -505,6 +505,30 @@ function mostrarSugerenciasRapidas(lastWord, allWords) {
     suggestionsList.classList.remove('oculto');
 }
 
+function irAModoAvanzado(verTodos = false) {
+    const params = new URLSearchParams();
+    const qInput = document.getElementById('quickSearchInput');
+    const termino = qInput ? qInput.value.trim() : '';
+
+    if (termino) {
+        params.set('servicio', termino);
+    }
+
+    const fuentesTotales = [...new Set(allData.map(d => d.fuente))].filter(f => f);
+    if (selectedFuentes.length === 1 && selectedFuentes.length < fuentesTotales.length) {
+        params.set('fuente', selectedFuentes[0]);
+    }
+
+    if (verTodos && termino) {
+        params.set('todos', '1');
+    }
+
+    const queryString = params.toString();
+    window.location.href = queryString
+        ? `busquedaavanzada/index.html?${queryString}`
+        : 'busquedaavanzada/index.html';
+}
+
 function ejecutarBusquedaRapidaInline(rawQuery) {
     const resultsBox = document.getElementById('quickResultsBox');
     const resultsList = document.getElementById('quickResultsList');
@@ -590,14 +614,17 @@ function ejecutarBusquedaRapidaInline(rawQuery) {
     }
 
     coincidencias.sort((a, b) => b.score - a.score);
+    const totalCoincidencias = coincidencias.length;
     const topResultados = coincidencias.slice(0, 8).map(c => c.item);
 
-    countBadge.innerText = `${coincidencias.length} ${coincidencias.length === 1 ? 'resultado' : 'resultados'}`;
+    countBadge.innerText = totalCoincidencias > topResultados.length
+        ? `${topResultados.length} de ${totalCoincidencias}`
+        : `${totalCoincidencias} ${totalCoincidencias === 1 ? 'resultado' : 'resultados'}`;
     countBadge.classList.remove('oculto');
     resultsList.innerHTML = '';
 
     if (topResultados.length === 0) {
-        resultsList.innerHTML = `<div class="pres-select-empty">Sin coincidencias para "${queryLimpia}". Probá con términos más generales.</div>`;
+        resultsList.innerHTML = `<div class="pres-select-empty">Sin coincidencias para "${escaparHTMLCostos(queryLimpia)}". Probá con términos más generales.</div>`;
         resultsBox.classList.remove('oculto');
         return;
     }
@@ -609,13 +636,13 @@ function ejecutarBusquedaRapidaInline(rawQuery) {
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
                 <div style="flex: 1; min-width: 0;">
                     <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap;">
-                        <span style="font-size: 0.68rem; background: var(--ngc-neon); color: #fff; padding: 1px 6px; border-radius: 4px; font-weight: 700;">${item.codigo}</span>
-                        <span style="font-size: 0.7rem; color: var(--ngc-text-faded); font-weight: 600;">${item.fuente} • ${item.tema}</span>
+                        <span style="font-size: 0.68rem; background: var(--ngc-neon); color: #fff; padding: 1px 6px; border-radius: 4px; font-weight: 700;">${escaparHTMLCostos(item.codigo)}</span>
+                        <span style="font-size: 0.7rem; color: var(--ngc-text-faded); font-weight: 600;">${escaparHTMLCostos(item.fuente)} • ${escaparHTMLCostos(item.tema)}</span>
                     </div>
-                    <div style="font-size: 0.86rem; font-weight: 700; color: var(--ngc-text-main); line-height: 1.35;">${item.concepto}</div>
+                    <div style="font-size: 0.86rem; font-weight: 700; color: var(--ngc-text-main); line-height: 1.35;">${escaparHTMLCostos(item.concepto)}</div>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
-                    <span style="font-size: 1rem; font-weight: 800; color: var(--success-green); display: block;">${formatearMoneda(item.precio)}</span>
+                    <span style="font-size: 1rem; font-weight: 800; color: var(--success-green); display: block;">${escaparHTMLCostos(formatearMoneda(item.precio))}</span>
                     <span style="font-size: 0.65rem; color: var(--ngc-neon); font-weight: 700;">Cotizar <i class="fa-solid fa-chevron-right"></i></span>
                 </div>
             </div>
@@ -626,8 +653,20 @@ function ejecutarBusquedaRapidaInline(rawQuery) {
         resultsList.appendChild(card);
     });
 
+    if (totalCoincidencias > topResultados.length) {
+        const restantes = totalCoincidencias - topResultados.length;
+        const textoRestantes = restantes === 1 ? 'el resultado restante' : 'los ' + restantes + ' restantes';
+        const btnVerTodos = document.createElement('button');
+        btnVerTodos.type = 'button';
+        btnVerTodos.className = 'corp-btn primary-action';
+        btnVerTodos.style.cssText = 'padding: 10px 12px; font-size: 0.82rem; margin-top: 2px;';
+        btnVerTodos.innerHTML = `<i class="fa-solid fa-magnifying-glass-plus"></i> Ver ${textoRestantes} en Modo Avanzado`;
+        btnVerTodos.onclick = () => irAModoAvanzado(true);
+        resultsList.appendChild(btnVerTodos);
+    }
+
     resultsBox.classList.remove('oculto');
-      }
+}
 
 // =======================================================
 // SELECTOR FLOTANTE EN CASCADA CON BUSCADOR
