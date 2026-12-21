@@ -140,6 +140,17 @@ function inicializarEventosBuscador() {
 function verificarParametroURL() {
     const parametrosURL = new URLSearchParams(window.location.search);
     const servicioSolicitado = parametrosURL.get('servicio');
+    const fuenteSolicitada = parametrosURL.get('fuente');
+    const verTodos = parametrosURL.get('todos') === '1';
+
+    if (fuenteSolicitada) {
+        const existeFuente = allData.some(d => d.organizacion === fuenteSolicitada);
+        if (fuenteSolicitada === 'ALL' || existeFuente) {
+            fuenteFiltroActiva = fuenteSolicitada;
+            renderizarChipsFuentes();
+        }
+    }
+
     if (!servicioSolicitado) return;
 
     const searchInput = document.getElementById("searchInput");
@@ -150,7 +161,7 @@ function verificarParametroURL() {
         searchInput.value = servicioSolicitado.replace(/_/g, ' ');
         btnBuscar.disabled = false;
         if (suggestionsList) suggestionsList.classList.add("oculto");
-        ejecutarBusqueda();
+        ejecutarBusqueda(verTodos);
     }
 }
 
@@ -431,7 +442,7 @@ function sonSimilares(buscada, objetivo) {
     return distanciaLevenshtein(buscada, objetivo) <= maxErrores;
 }
 
-function ejecutarBusqueda() {
+function ejecutarBusqueda(mostrarTodos = false) {
     const rawQuery = document.getElementById("searchInput").value;
     const resultsContainer = document.getElementById("resultsContainer");
     const countBadge = document.getElementById("resultsCountBadge");
@@ -509,10 +520,13 @@ function ejecutarBusqueda() {
     }
 
     coincidencias.sort((a, b) => b.score - a.score);
-    const mejoresResultados = coincidencias.slice(0, 15).map(c => c.item);
+    const totalCoincidencias = coincidencias.length;
+    const mejoresResultados = (mostrarTodos ? coincidencias : coincidencias.slice(0, 15)).map(c => c.item);
 
     if (countBadge) {
-        countBadge.innerText = `${coincidencias.length} ${coincidencias.length === 1 ? 'resultado' : 'resultados'}`;
+        countBadge.innerText = totalCoincidencias > mejoresResultados.length
+            ? `${mejoresResultados.length} de ${totalCoincidencias}`
+            : `${totalCoincidencias} ${totalCoincidencias === 1 ? 'resultado' : 'resultados'}`;
         countBadge.classList.remove("oculto");
     }
 
@@ -655,6 +669,26 @@ function ejecutarBusqueda() {
 
         resultsContainer.appendChild(card);
     });
+
+    if (totalCoincidencias > mejoresResultados.length) {
+        const restantes = totalCoincidencias - mejoresResultados.length;
+        const textoRestantes = restantes === 1 ? 'el resultado restante' : 'los ' + restantes + ' restantes';
+        const cardMas = document.createElement("div");
+        cardMas.className = "corp-card";
+        cardMas.style.cssText = "text-align: center; padding: 14px 12px;";
+        cardMas.innerHTML = `
+            <div style="font-size: 0.78rem; color: var(--ngc-text-faded); margin-bottom: 8px;">
+                Mostrando ${mejoresResultados.length} de ${totalCoincidencias} resultados
+            </div>
+            <button type="button" class="corp-btn primary-action" id="btnMostrarTodosResultados">
+                <i class="fa-solid fa-angles-down"></i> Mostrar ${textoRestantes}
+            </button>
+        `;
+        cardMas.querySelector('#btnMostrarTodosResultados').addEventListener('click', () => {
+            ejecutarBusqueda(true);
+        });
+        resultsContainer.appendChild(cardMas);
+    }
 }
 
 function busquedaRapida(termino) {
