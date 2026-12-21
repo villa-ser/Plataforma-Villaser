@@ -1918,16 +1918,17 @@ let escalaActualPreview = 1;
 let gestosPreviewIniciados = false;
 
 function aplicarEscalaVistaPrevia(nuevaEscala) {
-    escalaActualPreview = Math.min(2.4, Math.max(0.42, nuevaEscala));
+    escalaActualPreview = Math.min(2.4, Math.max(0.28, nuevaEscala));
     const plantilla = document.getElementById('plantilla-pdf');
-    const pdfContainer = plantilla ? plantilla.querySelector('.pdf-container') : null;
+    const stack = document.getElementById('uni-pdf-pages-stack');
     const txtZoom = document.getElementById('txtZoomPreview');
 
-    if (pdfContainer) {
-        pdfContainer.style.transformOrigin = 'top left';
-        pdfContainer.style.transform = `scale(${escalaActualPreview})`;
-        plantilla.style.width = `${Math.round(794 * escalaActualPreview)}px`;
-        plantilla.style.height = `${Math.round(1115 * escalaActualPreview)}px`;
+    if (plantilla && stack) {
+        stack.style.transformOrigin = 'top left';
+        stack.style.transform = `scale(${escalaActualPreview})`;
+        const altoReal = stack.offsetHeight || 1933;
+        plantilla.style.width = `${Math.round(1122 * escalaActualPreview)}px`;
+        plantilla.style.height = `${Math.round(altoReal * escalaActualPreview)}px`;
         plantilla.style.margin = '0 auto';
     }
     if (txtZoom) {
@@ -1972,8 +1973,8 @@ function iniciarGestosPinchPreview() {
         if (e.changedTouches.length === 1 && e.touches.length === 0) {
             const ahora = Date.now();
             if (ahora - ultimoTap < 280) {
-                const escalaFit = Math.min(1, (window.innerWidth - 24) / 794);
-                aplicarEscalaVistaPrevia(escalaActualPreview > escalaFit * 1.15 ? escalaFit : 1.15);
+                const escalaFit = Math.min(1, Math.max(0.28, (window.innerWidth - 24) / 1122));
+                aplicarEscalaVistaPrevia(escalaActualPreview > escalaFit * 1.15 ? escalaFit : Math.min(1.15, escalaFit * 2));
             }
             ultimoTap = ahora;
         }
@@ -1991,13 +1992,14 @@ function abrirVistaPrevia() {
     if (!modal || !wrapper || !plantilla) return;
 
     plantilla.style.display = 'block';
+    plantilla.style.transform = 'none';
     wrapper.innerHTML = '';
     wrapper.appendChild(plantilla);
 
     modal.classList.remove('oculto');
     document.body.style.overflow = 'hidden';
 
-    const escalaFit = Math.min(1, (window.innerWidth - 24) / 794);
+    const escalaFit = Math.min(1, Math.max(0.28, (window.innerWidth - 24) / 1122));
     aplicarEscalaVistaPrevia(escalaFit);
     iniciarGestosPinchPreview();
 }
@@ -2005,20 +2007,21 @@ function abrirVistaPrevia() {
 function cerrarVistaPrevia() {
     const modal = document.getElementById('modalVistaPrevia');
     const plantilla = document.getElementById('plantilla-pdf');
-    const pdfContainer = plantilla ? plantilla.querySelector('.pdf-container') : null;
+    const stack = document.getElementById('uni-pdf-pages-stack');
     const aside = document.querySelector('.preview-panel');
 
     modal.classList.add('oculto');
     document.body.style.overflow = '';
 
-    if (pdfContainer) {
-        pdfContainer.style.transform = '';
-        pdfContainer.style.transformOrigin = '';
+    if (stack) {
+        stack.style.transform = '';
+        stack.style.transformOrigin = '';
     }
     if (plantilla) {
         plantilla.style.width = '';
         plantilla.style.height = '';
         plantilla.style.margin = '';
+        plantilla.style.transform = '';
         if (aside) {
             plantilla.style.display = '';
             aside.appendChild(plantilla);
@@ -2065,14 +2068,18 @@ async function convertirSvgUnifilarAImagen() {
     const dataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 
     try {
+        const maxAreaPx = 12000000;
+        const areaBase = ancho * alto;
+        const escalaMaxSegura = areaBase > 0 ? Math.sqrt(maxAreaPx / areaBase) : 3;
+        const escala = Math.max(1.5, Math.min(3, escalaMaxSegura));
+
         const pngDataUrl = await new Promise((resolve, reject) => {
             const imgLoader = new Image();
             imgLoader.onload = () => {
                 try {
-                    const escala = 3;
                     const canvas = document.createElement('canvas');
-                    canvas.width = ancho * escala;
-                    canvas.height = alto * escala;
+                    canvas.width = Math.round(ancho * escala);
+                    canvas.height = Math.round(alto * escala);
                     const ctx = canvas.getContext('2d');
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -2090,7 +2097,7 @@ async function convertirSvgUnifilarAImagen() {
         const imgFinal = document.createElement('img');
         imgFinal.src = pngDataUrl;
         imgFinal.alt = 'Esquema Unifilar';
-        imgFinal.style.cssText = 'width: 100%; max-height: 430px; height: auto; object-fit: contain; display: block; margin: 0 auto;';
+        imgFinal.style.cssText = 'max-width: 1048px; max-height: 615px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto;';
         contenedor.innerHTML = '';
         contenedor.appendChild(imgFinal);
 
@@ -2110,64 +2117,159 @@ async function ejecutarDescargaPDF() {
     }
 
     const element = document.getElementById('plantilla-pdf');
-    const pdfContainer = element ? element.querySelector('.pdf-container') : null;
+    const stack = document.getElementById('uni-pdf-pages-stack');
+    const hoja1 = document.getElementById('uni-pdf-hoja-1');
+    const hoja2 = document.getElementById('uni-pdf-hoja-2');
     const modalAbierto = !document.getElementById('modalVistaPrevia').classList.contains('oculto');
 
-    if (!modalAbierto) {
-        element.style.display = 'block';
-        window.scrollTo(0, 0);
-    } else if (pdfContainer) {
-        pdfContainer.style.transform = 'none';
+    if (!element || !stack || !hoja1 || !hoja2) {
+        btn.innerHTML = "Descargar";
+        mostrarAlertaCorp("Error", "No se encontró la plantilla del plano para exportar.");
+        return;
     }
 
-    element.style.width = '794px';
-    element.style.height = '1115px';
-    element.style.overflow = 'hidden';
+    const parentOriginal = element.parentElement;
+    const nextSiblingOriginal = element.nextSibling;
+    const scrollPrevio = window.scrollY;
+    const marcasAgua = document.querySelectorAll('.uni-marca-agua');
 
-    const marcaAgua = document.getElementById('marcaAguaPDF');
-    if (marcaAgua) marcaAgua.style.display = 'none';
+    // Host visible temporal debajo de los modales (resuelve PDF en blanco desde móvil)
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position: absolute; top: 0; left: 0; width: 1122px; background: #ffffff; z-index: 9000; pointer-events: none;';
+    document.body.appendChild(stage);
+    stage.appendChild(element);
+    window.scrollTo(0, 0);
 
-    const restaurarSvg = await convertirSvgUnifilarAImagen();
-    const nombreFinal = document.getElementById('nombreArchivoPDF').value.trim() || 'Esquema_Unifilar';
+    element.classList.add('is-exporting-pdf');
+    element.style.display = 'block';
+    element.style.width = '1122px';
+    element.style.height = 'auto';
+    element.style.margin = '0';
+    element.style.transform = 'none';
+    stack.style.transform = 'none';
 
-    const opt = {
-        margin: 0,
-        filename: `${nombreFinal}.pdf`,
-        image: { type: 'png' },
-        html2canvas: { scale: 3, useCORS: true, letterRendering: true, scrollY: 0, width: 794, height: 1115 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true }
-    };
+    const marginHoja2Prev = hoja2.style.margin;
+    marcasAgua.forEach(el => { el.style.display = 'none'; });
 
+    let restaurarSvg = () => {};
     try {
-        await html2pdf()
-            .set(opt)
-            .from(element)
+        restaurarSvg = await convertirSvgUnifilarAImagen();
+        const nombreFinal = document.getElementById('nombreArchivoPDF').value.trim() || 'Esquema_Unifilar';
+
+        const optHoja1 = {
+            margin: 0,
+            image: { type: 'png' },
+            html2canvas: {
+                scale: 2.5,
+                useCORS: true,
+                letterRendering: true,
+                scrollX: 0,
+                scrollY: 0,
+                width: 1122,
+                height: 793,
+                windowWidth: 1122,
+                backgroundColor: '#ffffff'
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape', compress: true }
+        };
+
+        // 1. Generar Hoja 1: A4 Apaisada con el Plano Unifilar
+        const pdf = await html2pdf()
+            .set(optHoja1)
+            .from(hoja1)
             .toPdf()
-            .get('pdf')
-            .then((pdf) => {
-                const totalPages = pdf.internal.getNumberOfPages();
-                for (let i = totalPages; i > 1; i--) {
-                    pdf.deletePage(i);
-                }
-            })
-            .save();
+            .get('pdf');
+
+        while (pdf.internal.getNumberOfPages() > 1) {
+            pdf.deletePage(pdf.internal.getNumberOfPages());
+        }
+
+        // 2. Capturar Hoja 2: A4 Vertical con Planilla y Referencias (paginando si excede 1 hoja)
+        stage.style.width = '794px';
+        element.style.width = '794px';
+        hoja2.style.margin = '0';
+
+        const optHoja2 = {
+            margin: 0,
+            image: { type: 'png' },
+            html2canvas: {
+                scale: 2.5,
+                useCORS: true,
+                letterRendering: true,
+                scrollX: 0,
+                scrollY: 0,
+                width: 794,
+                windowWidth: 794,
+                backgroundColor: '#ffffff'
+            }
+        };
+
+        const canvas2 = await html2pdf()
+            .set(optHoja2)
+            .from(hoja2)
+            .toCanvas()
+            .get('canvas');
+
+        const pageHpx = Math.floor(canvas2.width * (297 / 210));
+        let offsetY = 0;
+
+        while (offsetY < canvas2.height) {
+            const altoRestante = canvas2.height - offsetY;
+            const altoSlice = Math.min(pageHpx, altoRestante);
+            if (offsetY > 0 && altoSlice < 24) break;
+
+            const sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = canvas2.width;
+            sliceCanvas.height = altoSlice;
+            const ctx = sliceCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            ctx.drawImage(canvas2, 0, offsetY, canvas2.width, altoSlice, 0, 0, canvas2.width, altoSlice);
+
+            const imgData = sliceCanvas.toDataURL('image/png');
+            const altoMm = (altoSlice / canvas2.width) * 210;
+
+            pdf.addPage('a4', 'portrait');
+            pdf.addImage(imgData, 'PNG', 0, 0, 210, altoMm, undefined, 'FAST');
+
+            offsetY += altoSlice;
+        }
+
+        pdf.save(`${nombreFinal}.pdf`);
 
         cerrarModalPDF();
-        mostrarToast("PDF Generado", "Plano Unifilar A4 descargado correctamente.");
+        mostrarToast("PDF Generado", "Dossier Unifilar A4 (Plano Apaisado + Planilla) descargado.");
     } catch (error) {
+        console.error('Error generando PDF unifilar:', error);
         mostrarAlertaCorp("Error", "Ocurrió un error al generar el PDF.");
     } finally {
         restaurarSvg();
-        btn.innerHTML = "Descargar";
+        element.classList.remove('is-exporting-pdf');
+        hoja2.style.margin = marginHoja2Prev;
+        marcasAgua.forEach(el => { el.style.display = 'flex'; });
+
         element.style.width = '';
         element.style.height = '';
-        element.style.overflow = '';
+        element.style.margin = '';
+        element.style.transform = '';
+        stack.style.transform = '';
 
-        if (marcaAgua) marcaAgua.style.display = 'flex';
+        if (parentOriginal) {
+            if (nextSiblingOriginal && nextSiblingOriginal.parentElement === parentOriginal) {
+                parentOriginal.insertBefore(element, nextSiblingOriginal);
+            } else {
+                parentOriginal.appendChild(element);
+            }
+        }
+        stage.remove();
+        window.scrollTo(0, scrollPrevio);
+
+        btn.innerHTML = "Descargar";
         if (modalAbierto) {
+            element.style.display = 'block';
             aplicarEscalaVistaPrevia(escalaActualPreview);
-        } else if (window.innerWidth < 992) {
-            element.style.display = 'none';
+        } else {
+            element.style.display = '';
         }
     }
 }
