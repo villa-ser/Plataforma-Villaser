@@ -4344,55 +4344,76 @@ function dibujarCapaEtiquetasCroquis(nodos, segmentos, vbW, vbH) {
 
 function dibujarSimboloCroquis(el, x, y) {
     const rot = el.rot || 0;
+    const stroke = '#0f172a';
     let g = `<g transform="translate(${x}, ${y})">`;
     g += `<g transform="rotate(${rot})">`;
 
     switch (el.tipo) {
         case 'BOCA_TECHO':
-            g += `<circle cx="0" cy="0" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>`;
-            g += `<line x1="-7" y1="-7" x2="7" y2="7" stroke="#0f172a" stroke-width="1.4"/>`;
-            g += `<line x1="7" y1="-7" x2="-7" y2="7" stroke="#0f172a" stroke-width="1.4"/>`;
+            g += `<circle cx="0" cy="0" r="10" fill="#ffffff" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="-7" y1="-7" x2="7" y2="7" stroke="${stroke}" stroke-width="1.4"/>`;
+            g += `<line x1="7" y1="-7" x2="-7" y2="7" stroke="${stroke}" stroke-width="1.4"/>`;
             break;
         case 'CODO_CANERIA':
             // Centrado exactamente en (0,0) para coincidir con el vértice del tramo
-            g += `<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
-            g += `<circle cx="0" cy="0" r="2" fill="#0f172a"/>`;
+            g += `<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<circle cx="0" cy="0" r="2" fill="${stroke}"/>`;
             break;
         case 'APLIQUE':
-            g += `<line x1="0" y1="0" x2="0" y2="8" stroke="#0f172a" stroke-width="1.8"/>`;
-            g += `<circle cx="0" cy="14" r="6.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
-            g += `<line x1="-4.5" y1="9.5" x2="4.5" y2="18.5" stroke="#0f172a" stroke-width="1.2"/>`;
-            g += `<line x1="4.5" y1="9.5" x2="-4.5" y2="18.5" stroke="#0f172a" stroke-width="1.2"/>`;
+            g += `<line x1="0" y1="0" x2="0" y2="8" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<circle cx="0" cy="14" r="6.5" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-4.5" y1="9.5" x2="4.5" y2="18.5" stroke="${stroke}" stroke-width="1.2"/>`;
+            g += `<line x1="4.5" y1="9.5" x2="-4.5" y2="18.5" stroke="${stroke}" stroke-width="1.2"/>`;
             break;
         case 'LLAVE_1P':
         case 'LLAVE_2P':
         case 'LLAVE_3P':
         case 'LLAVE_COMB': {
             const cant = el.tipo === 'LLAVE_3P' ? 3 : (el.tipo === 'LLAVE_2P' ? 2 : 1);
-            g += `<circle cx="0" cy="8" r="5" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
-            g += `<line x1="0" y1="3" x2="8" y2="-4" stroke="#0f172a" stroke-width="1.6"/>`;
+            g += `<circle cx="0" cy="8" r="5" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="0" y1="3" x2="8" y2="-4" stroke="${stroke}" stroke-width="1.6"/>`;
             if (el.tipo === 'LLAVE_COMB') {
-                g += `<line x1="0" y1="13" x2="-8" y2="20" stroke="#0f172a" stroke-width="1.6"/>`;
+                g += `<line x1="0" y1="13" x2="-8" y2="20" stroke="${stroke}" stroke-width="1.6"/>`;
             } else if (cant > 1) {
-                g += `<text x="10" y="11" fill="#0f172a" font-size="8" font-weight="bold">×${cant}</text>`;
+                g += `<text x="10" y="11" fill="${stroke}" font-size="8" font-weight="bold">×${cant}</text>`;
             }
             break;
         }
         case 'TOMA_10A':
         case 'TOMA_DOBLE':
         case 'TOMA_20A': {
-            g += `<line x1="0" y1="0" x2="0" y2="7" stroke="#0f172a" stroke-width="1.8"/>`;
-            g += `<path d="M -7 14 A 7 7 0 0 1 7 14" fill="none" stroke="#0f172a" stroke-width="1.8"/>`;
-            g += `<line x1="-8" y1="14" x2="8" y2="14" stroke="#0f172a" stroke-width="1.6"/>`;
+            g += `<line x1="0" y1="0" x2="0" y2="7" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<path d="M -7 14 A 7 7 0 0 1 7 14" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="-8" y1="14" x2="8" y2="14" stroke="${stroke}" stroke-width="1.6"/>`;
             if (el.tipo === 'TOMA_DOBLE') {
-                g += `<text x="10" y="16" fill="#0f172a" font-size="8" font-weight="bold">×2</text>`;
+                g += `<text x="10" y="16" fill="${stroke}" font-size="8" font-weight="bold">×2</text>`;
             } else if (el.tipo === 'TOMA_20A') {
                 g += `<text x="10" y="16" fill="#dc2626" font-size="7.5" font-weight="bold">20A</text>`;
             }
             break;
         }
+        case 'TOMA_LLAVE_BANO':
+            // Tronco común desde pared (y=0) hacia ambos módulos en la misma caja
+            g += `<line x1="0" y1="0" x2="0" y2="3" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="-6.5" y1="3" x2="6.5" y2="3" stroke="${stroke}" stroke-width="1.6"/>`;
+            // Módulo izquierdo: Tomacorriente 10A
+            g += `<line x1="-6.5" y1="3" x2="-6.5" y2="7" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<path d="M -11.5 12 A 5 5 0 0 1 -1.5 12" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-12" y1="12" x2="-1" y2="12" stroke="${stroke}" stroke-width="1.5"/>`;
+            // Módulo derecho: Interruptor 1 punto
+            g += `<line x1="6.5" y1="3" x2="6.5" y2="6.2" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<circle cx="6.5" cy="10.2" r="4" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="9.3" y1="7.4" x2="13.5" y2="3.2" stroke="${stroke}" stroke-width="1.6"/>`;
+            break;
+        case 'CAJA_PASO':
+            // Caja hueca con diagonales en cruz, separada hacia el interior del muro
+            g += `<line x1="0" y1="0" x2="0" y2="2" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<rect x="-6.5" y="2" width="13" height="13" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-6.5" y1="2" x2="6.5" y2="15" stroke="${stroke}" stroke-width="1.2"/>`;
+            g += `<line x1="6.5" y1="2" x2="-6.5" y2="15" stroke="${stroke}" stroke-width="1.2"/>`;
+            break;
         case 'TABLERO':
-            g += `<rect x="-12" y="2" width="24" height="10" fill="#0f172a" stroke="#0f172a" stroke-width="1.4"/>`;
+            g += `<rect x="-12" y="2" width="24" height="10" fill="${stroke}" stroke="${stroke}" stroke-width="1.4"/>`;
             g += `<line x1="-12" y1="2" x2="12" y2="12" stroke="#ffffff" stroke-width="1.2"/>`;
             break;
         case 'ALIM_AMBIENTE':
@@ -4401,15 +4422,13 @@ function dibujarSimboloCroquis(el, x, y) {
             g += `<polygon points="-4.5,13 4.5,13 0,20" fill="#dc2626"/>`;
             break;
         default:
-            g += `<rect x="-6" y="-6" width="12" height="12" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>`;
+            g += `<rect x="-6" y="-6" width="12" height="12" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
             break;
     }
 
     g += `</g></g>`;
     return g;
-                    }
-            
-
+}
 
 // ==========================================================================
 // RENDERIZADO GENERAL DE INTERFAZ, DOCK Y CAJÓN FULLSCREEN
