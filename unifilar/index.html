@@ -179,33 +179,92 @@
             z-index: 10020 !important;
         }
 
-        /* ============================================================== */
-        /* PLANTILLA LÁMINA A4 UNIFILAR (VISTA PREVIA Y PDF)              */
+                /* ============================================================== */
+        /* PLANTILLA DOSSIER A4 MIXTO (H1 APAISADA + H2 VERTICAL)         */
         /* ============================================================== */
         #plantilla-pdf {
             display: none;
         }
 
         @media (min-width: 992px) {
-            #plantilla-pdf {
-                display: block;
+            .preview-panel {
+                overflow-x: auto;
+            }
+            #plantilla-pdf.uni-pdf-doc {
+                display: block !important;
+                width: 1122px;
+                min-height: 0;
+                background: transparent;
+                box-shadow: none;
+                padding: 0;
+                margin: 0 auto -36% auto;
+                transform: scale(0.62);
+                transform-origin: top center;
             }
         }
 
-        #plantilla-pdf .pdf-container {
+        @media (min-width: 1440px) {
+            #plantilla-pdf.uni-pdf-doc {
+                transform: scale(0.76);
+                margin-bottom: -22%;
+            }
+        }
+
+        #plantilla-pdf.uni-pdf-doc {
+            width: 1122px;
+            min-height: 0;
+            background: transparent;
+            box-shadow: none;
+            padding: 0;
+            margin: 0 auto;
+        }
+
+        .uni-pdf-pages-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            width: 1122px;
+        }
+
+        #plantilla-pdf.uni-pdf-doc.is-exporting-pdf .uni-pdf-pages-stack {
+            gap: 0 !important;
+            align-items: flex-start !important;
+        }
+
+        .uni-pdf-page {
             position: relative;
             background: #ffffff;
             color: #0f172a;
-            width: 794px;
-            min-height: 1115px;
-            padding: 28px 34px;
             box-sizing: border-box;
             font-family: 'Segoe UI', Arial, sans-serif;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
             box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-            margin: 0 auto;
+            margin: 0;
+        }
+
+        #plantilla-pdf.uni-pdf-doc.is-exporting-pdf .uni-pdf-page {
+            box-shadow: none !important;
+            margin: 0 !important;
+        }
+
+        /* Hoja 1: A4 Apaisada (297 x 210 mm -> 1122 x 793 px) */
+        .uni-pdf-page.uni-pdf-landscape {
+            width: 1122px;
+            height: 793px;
+            min-height: 793px;
+            max-height: 793px;
+            padding: 20px 26px;
+            overflow: hidden;
+        }
+
+        /* Hoja 2+: A4 Vertical (210 x 297 mm -> 794 x 1122 px mínimo, sin recorte) */
+        .uni-pdf-page.uni-pdf-portrait {
+            width: 794px;
+            min-height: 1122px;
+            padding: 28px 34px;
+            justify-content: space-between;
         }
 
         .uni-pdf-header {
@@ -213,9 +272,10 @@
             justify-content: space-between;
             align-items: flex-start;
             border-bottom: 2px solid #0f172a;
-            padding-bottom: 10px;
+            padding-bottom: 8px;
             margin-bottom: 10px;
             gap: 14px;
+            flex-shrink: 0;
         }
 
         .uni-pdf-doc-title {
@@ -224,7 +284,7 @@
             color: #0f172a;
             letter-spacing: 0.4px;
             text-transform: uppercase;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
 
         .uni-pdf-meta-line {
@@ -236,19 +296,24 @@
         .uni-pdf-svg-box {
             border: 1.5px solid #cbd5e1;
             border-radius: 6px;
-            padding: 8px;
+            padding: 6px;
             background: #ffffff;
             display: flex;
             justify-content: center;
             align-items: center;
-            min-height: 330px;
-            margin-bottom: 10px;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            margin-bottom: 8px;
         }
 
-        .uni-pdf-svg-box svg {
-            max-width: 100%;
-            max-height: 430px;
+        .uni-pdf-svg-box svg,
+        .uni-pdf-svg-box img {
+            max-width: 1048px;
+            max-height: 615px;
+            width: auto;
             height: auto;
+            object-fit: contain;
             display: block;
             margin: 0 auto;
         }
@@ -260,14 +325,14 @@
             letter-spacing: 0.5px;
             color: #ffffff;
             background: #0f172a;
-            padding: 4px 8px;
+            padding: 5px 9px;
             border-radius: 4px 4px 0 0;
         }
 
         .uni-pdf-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
             font-size: 9.2px;
         }
 
@@ -281,7 +346,7 @@
         }
 
         .uni-pdf-table td {
-            padding: 4px 5px;
+            padding: 4.5px 5px;
             border: 1px solid #cbd5e1;
             color: #0f172a;
             text-align: center;
@@ -300,18 +365,29 @@
         .uni-pdf-refs-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 4px 14px;
+            gap: 5px 14px;
             border: 1px solid #cbd5e1;
             border-top: none;
-            padding: 7px 9px;
-            font-size: 8.8px;
+            padding: 8px 10px;
+            font-size: 9px;
             color: #334155;
             background: #f8fafc;
             border-radius: 0 0 4px 4px;
         }
 
-        /* Sello de Agua Discreto (Solo Vista Previa, sin tapar trazos finos) */
-        #marcaAguaPDF {
+        .uni-pdf-mini-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #cbd5e1;
+            padding-top: 5px;
+            font-size: 9px;
+            color: #475569;
+            flex-shrink: 0;
+        }
+
+        /* Sello de Agua Discreto (Solo Vista Previa en ambas hojas) */
+        .uni-marca-agua {
             position: absolute;
             inset: 0;
             display: flex;
@@ -321,19 +397,19 @@
             pointer-events: none;
             z-index: 50;
             opacity: 0.12;
-            transform: rotate(-28deg);
+            transform: rotate(-24deg);
             user-select: none;
         }
 
-        #marcaAguaPDF img {
-            width: 65%;
-            max-width: 440px;
+        .uni-marca-agua img {
+            width: 55%;
+            max-width: 380px;
             height: auto;
             margin-bottom: 10px;
         }
 
-        #marcaAguaPDF span {
-            font-size: 3.4rem;
+        .uni-marca-agua span {
+            font-size: 3.1rem;
             font-weight: 900;
             color: #0f172a;
             letter-spacing: 3px;
@@ -529,83 +605,113 @@
         </main>
 
         <!-- PANEL LATERAL EN VIVO SOLO PARA ESCRITORIO (>= 992px) -->
+        
         <aside class="preview-panel">
-            <div id="plantilla-pdf">
-                <div class="pdf-container">
-                    <!-- SELLO DE AGUA DISCRETO (SE OCULTA AL GENERAR PDF) -->
-                    <div id="marcaAguaPDF">
-                        <img src="../img/negro1024.png" alt="Marca de Agua">
-                        <span>PLATAFORMA<br>VILLASER</span>
-                    </div>
+            <div id="plantilla-pdf" class="uni-pdf-doc">
+                <div id="uni-pdf-pages-stack" class="uni-pdf-pages-stack">
 
-                    <!-- BLOQUE SUPERIOR: MEMBRETE + DIAGRAMA UNIFILAR -->
-                    <div>
+                    <!-- HOJA 1: A4 APAISADA (PLANO UNIFILAR VECTORIAL) -->
+                    <div id="uni-pdf-hoja-1" class="uni-pdf-page uni-pdf-landscape">
+                        <div id="marcaAguaPDF" class="uni-marca-agua">
+                            <img src="../img/negro1024.png" alt="Marca de Agua">
+                            <span>PLATAFORMA<br>VILLASER</span>
+                        </div>
+
                         <div class="uni-pdf-header">
                             <div style="flex: 1; min-width: 0;">
                                 <div class="uni-pdf-doc-title">ESQUEMA UNIFILAR DE INSTALACIÓN ELÉCTRICA</div>
                                 <div class="uni-pdf-meta-line">
                                     <strong>Cliente:</strong> <span id="pdf-cliente">-</span> &nbsp;|&nbsp;
-                                    <strong>Fecha:</strong> <span id="pdf-fecha">-</span>
+                                    <strong>Fecha:</strong> <span id="pdf-fecha">-</span> &nbsp;|&nbsp;
+                                    <strong>Suministro:</strong> <span id="pdf-suministro">Monofásico 220V</span>
                                 </div>
                                 <div class="uni-pdf-meta-line" id="pdf-row-dir-proy">
                                     <span id="pdf-direccion-wrap"><strong>Dirección:</strong> <span id="pdf-direccion">-</span> &nbsp;|&nbsp;</span>
                                     <span id="pdf-proyecto-wrap"><strong>Proyecto:</strong> <span id="pdf-proyecto">-</span></span>
                                 </div>
                                 <div class="uni-pdf-meta-line" style="margin-top: 2px; color: #0f172a; font-weight: 700;">
-                                    Suministro: <span id="pdf-suministro">Monofásico 220V</span> &nbsp;•&nbsp; Normativa: AEA 90364-7-770
+                                    Normativa: AEA 90364-7-770 &nbsp;•&nbsp; Simbología: IEC 60617 &nbsp;•&nbsp; Plano General (Hoja 1 — Planilla y referencias en Hoja 2)
                                 </div>
                             </div>
                             <div style="text-align: right; flex-shrink: 0;">
-                                <img id="pdf-logo-img" src="" alt="Logo" style="max-height: 44px; max-width: 130px; display: none; margin-left: auto; margin-bottom: 3px;">
+                                <img id="pdf-logo-img" src="" alt="Logo" style="max-height: 44px; max-width: 135px; display: none; margin-left: auto; margin-bottom: 3px;">
                                 <div id="pdf-empresa-nombre" style="font-size: 11px; font-weight: 800; color: #0f172a;">VILLASER GESTIÓN</div>
                                 <div id="pdf-empresa-matricula" style="font-size: 9px; color: #475569;"></div>
                                 <div id="pdf-empresa-tel" style="font-size: 9px; color: #475569;"></div>
                             </div>
                         </div>
 
-                        <!-- CONTENEDOR DEL DIAGRAMA VECTORIAL SVG -->
                         <div id="pdf-svg-container" class="uni-pdf-svg-box"></div>
-                    </div>
 
-                    <!-- BLOQUE MEDIO: PLANILLA RESUMEN DE CIRCUITOS -->
-                    <div>
-                        <div class="uni-pdf-sec-title">PLANILLA DE CIRCUITOS Y PROTECCIONES</div>
-                        <table class="uni-pdf-table">
-                            <thead>
-                                <tr>
-                                    <th>Tablero</th>
-                                    <th>Circ.</th>
-                                    <th>Tipo</th>
-                                    <th style="text-align:left;">Destino / Descripción</th>
-                                    <th>Fase</th>
-                                    <th>Bocas</th>
-                                    <th>DPMS (VA)</th>
-                                    <th>Ib (A)</th>
-                                    <th>Protección</th>
-                                    <th>Conductores (mm²)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="pdf-tbody"></tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colspan="5" style="text-align: right;">TOTAL INSTALACIÓN:</td>
-                                    <td id="pdf-total-bocas">0</td>
-                                    <td id="pdf-total-dpms">0 VA</td>
-                                    <td id="pdf-total-ib">0.0 A</td>
-                                    <td colspan="2" id="pdf-total-ts">1 Tablero Seccional</td>
-                                </tr>
-                            </tfoot>
-                        </table>
-
-                        <!-- BLOQUE INFERIOR: CUADRO DE REFERENCIAS Y PIE -->
-                        <div class="uni-pdf-sec-title">REFERENCIAS TÉCNICAS Y SIMBOLOGÍA IEC 60617 / AEA 90364</div>
-                        <div id="pdf-referencias" class="uni-pdf-refs-grid"></div>
-
-                        <div class="pdf-footer" style="margin-top: 8px; padding-top: 6px; font-size: 9px;">
+                        <div class="uni-pdf-mini-footer">
                             <div>Documento técnico generado con <strong>Plataforma Villaser</strong> • Conforme a AEA 90364</div>
-                            <div id="pdf-footer-contacto"></div>
+                            <div id="pdf-p1-footer-contacto"></div>
                         </div>
                     </div>
+
+                    <!-- HOJA 2+: A4 VERTICAL (PLANILLA DE CIRCUITOS Y REFERENCIAS) -->
+                    <div id="uni-pdf-hoja-2" class="uni-pdf-page uni-pdf-portrait">
+                        <div id="marcaAguaPDF2" class="uni-marca-agua">
+                            <img src="../img/negro1024.png" alt="Marca de Agua">
+                            <span>PLATAFORMA<br>VILLASER</span>
+                        </div>
+
+                        <div>
+                            <div class="uni-pdf-header">
+                                <div style="flex: 1; min-width: 0;">
+                                    <div class="uni-pdf-doc-title" style="font-size: 14px;">PLANILLA DE CIRCUITOS Y REFERENCIAS TÉCNICAS</div>
+                                    <div class="uni-pdf-meta-line">
+                                        <strong>Cliente:</strong> <span id="pdf-p2-cliente">-</span> &nbsp;|&nbsp;
+                                        <strong>Fecha:</strong> <span id="pdf-p2-fecha">-</span> &nbsp;|&nbsp;
+                                        <strong>Suministro:</strong> <span id="pdf-p2-suministro">Monofásico 220V</span>
+                                    </div>
+                                </div>
+                                <div style="text-align: right; flex-shrink: 0; font-size: 10px; font-weight: 800; color: #0f172a;">
+                                    HOJA 2
+                                    <div style="font-size: 8.5px; font-weight: 600; color: #64748b;">Anexo al Plano Unifilar</div>
+                                </div>
+                            </div>
+
+                            <div class="uni-pdf-sec-title">PLANILLA DE CIRCUITOS Y PROTECCIONES</div>
+                            <table class="uni-pdf-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tablero</th>
+                                        <th>Circ.</th>
+                                        <th>Tipo</th>
+                                        <th style="text-align:left;">Destino / Descripción</th>
+                                        <th>Fase</th>
+                                        <th>Bocas</th>
+                                        <th>DPMS (VA)</th>
+                                        <th>Ib (A)</th>
+                                        <th>Protección</th>
+                                        <th>Conductores (mm²)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pdf-tbody"></tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" style="text-align: right;">TOTAL INSTALACIÓN:</td>
+                                        <td id="pdf-total-bocas">0</td>
+                                        <td id="pdf-total-dpms">0 VA</td>
+                                        <td id="pdf-total-ib">0.0 A</td>
+                                        <td colspan="2" id="pdf-total-ts">1 Tablero Seccional</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <div>
+                            <div class="uni-pdf-sec-title">REFERENCIAS TÉCNICAS Y SIMBOLOGÍA IEC 60617 / AEA 90364</div>
+                            <div id="pdf-referencias" class="uni-pdf-refs-grid"></div>
+
+                            <div class="pdf-footer" style="margin-top: 10px; padding-top: 6px; font-size: 9px;">
+                                <div>Documento técnico generado con <strong>Plataforma Villaser</strong> • Conforme a AEA 90364</div>
+                                <div id="pdf-footer-contacto"></div>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </aside>
