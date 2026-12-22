@@ -109,34 +109,60 @@ function cerrarModalAgendaGlobal() {
 }
 
 function filtrarAgendaGlobal() {
-    const texto = document.getElementById('buscadorAgenda').value.toLowerCase();
-    const contenedor = document.getElementById('listaAgenda'); 
+    const inputBuscador = document.getElementById('buscadorAgenda');
+    const contenedor = document.getElementById('listaAgenda');
+    if (!contenedor) return;
+
+    const texto = (inputBuscador ? inputBuscador.value : '').toLowerCase().trim();
     contenedor.innerHTML = '';
-    
-    // Soporte simultáneo para múltiples formatos de base de datos
-    const filtrados = contactosAgendaGlobal.filter(c => 
-        (c.nombre || '').toLowerCase().includes(texto) || 
-        (c.dir || c.direccion || '').toLowerCase().includes(texto) || 
-        (c.telefono || c.tel || '').includes(texto)
+
+    const filtrados = (contactosAgendaGlobal || []).filter(c =>
+        (c.nombre || '').toLowerCase().includes(texto) ||
+        (c.dir || c.direccion || '').toLowerCase().includes(texto) ||
+        (c.telefono || c.tel || '').toLowerCase().includes(texto)
     );
-    
-    if (filtrados.length === 0) { 
-        contenedor.innerHTML = "<p style='color:var(--ngc-text-faded);'>Sin resultados.</p>"; 
-        return; 
+
+    if (filtrados.length === 0) {
+        contenedor.innerHTML = "<p style='color:var(--ngc-text-faded); text-align:center;'>Sin resultados.</p>";
+        return;
     }
-    
+
     filtrados.forEach(c => {
-        const nombreVal = c.nombre || '';
-        const telVal = c.telefono || c.tel || ''; 
-        const dirVal = c.dir || c.direccion || '';
-        const div = document.createElement('div'); 
-        div.className = "modal-list-item";
-        div.innerHTML = `<div><h4>${nombreVal || 'Sin nombre'}</h4><small>${dirVal || 'Sin dirección'}</small></div>
-            <button class="corp-btn-small" onclick="seleccionarContacto('${nombreVal.replace(/'/g, "\\'")}', '${dirVal.replace(/'/g, "\\'")}', '${telVal.replace(/'/g, "\\'")}')">Usar</button>`;
+        const nombreVal = String(c.nombre || '');
+        const telVal = String(c.telefono || c.tel || '');
+        const dirVal = String(c.dir || c.direccion || '');
+
+        const div = document.createElement('div');
+        div.className = 'modal-list-item';
+
+        const infoWrap = document.createElement('div');
+        const h4 = document.createElement('h4');
+        h4.textContent = nombreVal || 'Sin nombre';
+        const small = document.createElement('small');
+        small.textContent = dirVal || 'Sin dirección';
+        infoWrap.appendChild(h4);
+        infoWrap.appendChild(small);
+
+        const btnUsar = document.createElement('button');
+        btnUsar.type = 'button';
+        btnUsar.className = 'corp-btn-small';
+        btnUsar.textContent = 'Usar';
+        btnUsar.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (typeof window.seleccionarContacto === 'function') {
+                window.seleccionarContacto(nombreVal, dirVal, telVal);
+            }
+            if (typeof cerrarModalAgendaGlobal === 'function') {
+                cerrarModalAgendaGlobal();
+            }
+        });
+
+        div.appendChild(infoWrap);
+        div.appendChild(btnUsar);
         contenedor.appendChild(div);
     });
 }
-
 
 function cerrarModalBorradoresGlobal() {
     document.getElementById('modalBorradores').classList.add('oculto');
