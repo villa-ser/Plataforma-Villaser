@@ -5097,6 +5097,236 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
 }
 
 /* ========================================================================== */
+/* CUADRO DE REFERENCIAS DINÁMICO EN LÁMINA PDF (.croq-ref-*)                 */
+/* ========================================================================== */
+#pdf-cuadro-referencias.croq-ref-box {
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 7px;
+    background: #ffffff;
+    color: #1e293b;
+}
+
+#pdf-cuadro-referencias .croq-ref-header {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 3px 8px;
+    font-size: 8.3px;
+    font-weight: 800;
+    letter-spacing: 0.45px;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+#pdf-cuadro-referencias .croq-ref-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+#pdf-cuadro-referencias .croq-ref-resumen {
+    display: inline-block;
+    font-size: 7px;
+    font-weight: 700;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 99px;
+    padding: 1px 6px;
+    white-space: nowrap;
+}
+
+#pdf-cuadro-referencias .croq-ref-resumen.is-active {
+    color: #0f172a;
+    background: #dbeafe;
+    border-color: #60a5fa;
+}
+
+#pdf-cuadro-referencias .croq-ref-norma {
+    font-weight: 500;
+    color: #e2e8f0;
+    font-size: 7.4px;
+    white-space: nowrap;
+}
+
+#pdf-cuadro-referencias .croq-ref-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 7.4px;
+    color: #1e293b;
+    line-height: 1.16;
+}
+
+#pdf-cuadro-referencias .croq-ref-table td {
+    width: 25%;
+    padding: 2px;
+    border: 1px solid #e2e8f0;
+    vertical-align: middle;
+    background: #ffffff;
+}
+
+#pdf-cuadro-referencias .croq-ref-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px;
+    min-height: 26px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    border-left: 3px solid transparent;
+    background: #ffffff;
+    box-sizing: border-box;
+}
+
+#pdf-cuadro-referencias .croq-ref-svg {
+    display: block;
+    flex-shrink: 0;
+}
+
+#pdf-cuadro-referencias .croq-ref-text {
+    flex: 1;
+    min-width: 0;
+    color: #1e293b;
+}
+
+#pdf-cuadro-referencias .croq-ref-subtxt {
+    display: none;
+    font-size: 6.4px;
+    font-weight: 700;
+    color: #1d4ed8;
+    margin-top: 1px;
+    line-height: 1.1;
+}
+
+#pdf-cuadro-referencias .croq-ref-item.is-used .croq-ref-subtxt.has-detail {
+    display: block;
+}
+
+#pdf-cuadro-referencias .croq-ref-badge {
+    display: none;
+    flex-shrink: 0;
+    font-size: 6.6px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 3px;
+    background: #1d4ed8;
+    color: #ffffff;
+    white-space: nowrap;
+}
+
+/* Estado ACTIVO: resalte nítido en color y en impresión B&N */
+#pdf-cuadro-referencias .croq-ref-item.is-used {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    border-left-color: #1d4ed8;
+}
+
+#pdf-cuadro-referencias .croq-ref-item.is-used .croq-ref-text {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+#pdf-cuadro-referencias .croq-ref-item.is-used .croq-ref-badge {
+    display: inline-block;
+}
+
+/* Estado NO UTILIZADO: atenuado seguro para html2canvas */
+#pdf-cuadro-referencias .croq-ref-item.is-unused {
+    background: #f8fafc;
+    border-color: transparent;
+    border-left-color: transparent;
+    opacity: 0.42;
+}
+
+#pdf-cuadro-referencias .croq-ref-item.is-unused .croq-ref-text {
+    color: #64748b;
+}
+
+/* Celda compartida CD / AL: cada auxiliar se resalta por separado */
+#pdf-cuadro-referencias .croq-ref-item.croq-ref-duo {
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    padding: 1px;
+    border: 0;
+    background: transparent;
+}
+
+#pdf-cuadro-referencias .croq-ref-item.croq-ref-duo.is-unused {
+    opacity: 0.42;
+    background: #f8fafc;
+    border-radius: 4px;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 3px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    border-left: 2.5px solid transparent;
+    background: #ffffff;
+    box-sizing: border-box;
+    font-size: 6.7px;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.is-used {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    border-left-color: #1d4ed8;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.croq-ref-sub-alim.is-used {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    border-left-color: #dc2626;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.is-used .croq-ref-text {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.is-used .croq-ref-badge {
+    display: inline-block;
+    font-size: 6px;
+    padding: 1.5px 3px;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.croq-ref-sub-alim.is-used .croq-ref-badge {
+    background: #dc2626;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.is-unused {
+    opacity: 0.42;
+    background: #f8fafc;
+}
+
+#pdf-cuadro-referencias .croq-ref-sub.is-unused .croq-ref-text {
+    color: #64748b;
+}
+
+#pdf-cuadro-referencias .croq-ref-footnote {
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    padding: 2.5px 8px;
+    font-size: 7.1px;
+    color: #475569;
+    line-height: 1.25;
+}
+
+/* ========================================================================== */
 /* SELECTOR DE FORMA DE AMBIENTE (RECTANGULAR / EN L) EN MODAL MEDIDAS        */
 /* ========================================================================== */
 .croq-shape-toggle {
