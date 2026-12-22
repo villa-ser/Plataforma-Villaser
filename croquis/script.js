@@ -5776,6 +5776,15 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-notas-texto', obsTexto || notaDefaultP2);
 }
 
+async function esperarPintadoPDF() {
+    if (document.fonts && document.fonts.ready) {
+        try {
+            await document.fonts.ready;
+        } catch (_) {}
+    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
 async function ejecutarDescargaPDF() {
     const btn = document.getElementById('btnConfirmarDescargaPDF');
     if (btn) {
