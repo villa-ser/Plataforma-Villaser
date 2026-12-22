@@ -5884,6 +5884,12 @@ async function ejecutarDescargaPDF() {
         return;
     }
 
+    // Blindaje definitivo: nunca capturar #pdf-pagina-2 si quedó anidada dentro de #pdf-pagina-1
+    if (pag1.contains(pag2)) {
+        console.error('[Croquis] ERROR HTML: #pdf-pagina-2 estaba dentro de #pdf-pagina-1. Se reubica como hermana antes de exportar.');
+        plantilla.appendChild(pag2);
+    }
+
     const tbodyP2 = pag2.querySelector('#pdf-tbody-computo') || pag2.querySelector('tbody');
     if (!tbodyP2) {
         console.error('[Croquis] ADVERTENCIA: #pdf-pagina-2 no contiene #pdf-tbody-computo. Revisá el HTML en index.html.');
@@ -5929,10 +5935,11 @@ async function ejecutarDescargaPDF() {
         windowHeight: alto,
         scrollX: 0,
         scrollY: 0,
-        ignoreElements: (el) =>
-            el.tagName === 'IMG' &&
-            el.getAttribute('src') &&
-            !el.getAttribute('src').startsWith('data:image'),
+        ignoreElements: (el) => {
+            if (el.tagName !== 'IMG') return false;
+            const src = el.getAttribute('src') || '';
+            return !src || !src.startsWith('data:image');
+        },
         onclone: (clonedDoc) => {
             clonedDoc.documentElement.style.cssText = 'margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #ffffff !important;';
             clonedDoc.body.style.cssText = 'margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #ffffff !important; transform: none !important;';
@@ -5978,7 +5985,8 @@ async function ejecutarDescargaPDF() {
 
         await esperarPintadoPDF();
         void pag1.offsetHeight;
-        const altoP1 = Math.max(1122, Math.ceil(pag1.scrollHeight));
+        const rectP1 = pag1.getBoundingClientRect().height;
+        const altoP1 = Math.max(1122, Math.ceil(pag1.scrollHeight), Math.ceil(rectP1));
         const canvas1 = await html2canvas(pag1, crearOptsCanvas('pdf-pagina-1', altoP1));
 
         // 2. Preparar y capturar Hoja 2 (Materiales) esperando layout y pintado completo
@@ -5987,7 +5995,11 @@ async function ejecutarDescargaPDF() {
 
         await esperarPintadoPDF();
         void pag2.offsetHeight;
-        const altoP2 = Math.max(1122, Math.ceil(pag2.scrollHeight));
+        const rectP2 = pag2.getBoundingClientRect().height;
+        if (rectP2 <= 0) {
+            throw new Error('La Página 2 no tiene altura visible al momento de capturar.');
+        }
+        const altoP2 = Math.max(1122, Math.ceil(pag2.scrollHeight), Math.ceil(rectP2));
         const canvas2 = await html2canvas(pag2, crearOptsCanvas('pdf-pagina-2', altoP2));
 
         // 3. Instanciar jsPDF y construir el PDF sin recortar nunca la tabla de materiales
@@ -6023,8 +6035,12 @@ async function ejecutarDescargaPDF() {
 
         // Hoja 2 (y 3+ automáticamente si la lista de materiales supera 1 página A4)
         const slicePxMax = Math.round(canvas2.width * (297 / 210));
+        const toleranciaPx = 8;
         for (let offsetY = 0; offsetY < canvas2.height; offsetY += slicePxMax) {
-            const sliceH = Math.min(slicePxMax, canvas2.height - offsetY);
+            const restante = canvas2.height - offsetY;
+            if (offsetY > 0 && restante <= toleranciaPx) break;
+
+            const sliceH = Math.min(slicePxMax, restante);
             const sliceCanvas = document.createElement('canvas');
             sliceCanvas.width = canvas2.width;
             sliceCanvas.height = sliceH;
@@ -6077,7 +6093,6 @@ async function ejecutarDescargaPDF() {
         }
     }
 }
-
 function prepararEnvioWhatsApp() {
     const cli = document.getElementById('cliNombre').value.trim() || 'Cliente';
     const comp = calcularComputo25D();
