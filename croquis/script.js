@@ -5305,6 +5305,12 @@ function abrirVistaPreviaMobile() {
     const pag1Clon = clon.querySelector('#pdf-pagina-1');
     const pag2Clon = clon.querySelector('#pdf-pagina-2');
 
+    // Blindaje estructural: si #pdf-pagina-2 quedó anidada dentro de #pdf-pagina-1, separarla
+    if (pag1Clon && pag2Clon && pag1Clon.contains(pag2Clon)) {
+        console.error('[Croquis] ERROR HTML: #pdf-pagina-2 está anidado dentro de #pdf-pagina-1. Se separa en Vista Previa como resguardo.');
+        clon.appendChild(pag2Clon);
+    }
+
     if (pag1Clon) {
         pag1Clon.style.cssText = estiloHojaPreview;
     }
@@ -5322,10 +5328,28 @@ function abrirVistaPreviaMobile() {
         }
     }
 
-    // Evitar IDs duplicados en el DOM principal
+    // Evitar IDs duplicados preservando referencias url(#id) internas (ej. clipPath de SVG)
+    const mapaIds = new Map();
     clon.querySelectorAll('[id]').forEach(el => {
-        el.id = `prev-${el.id}`;
+        const oldId = el.id;
+        const newId = `prev-${oldId}`;
+        mapaIds.set(oldId, newId);
+        el.id = newId;
     });
+
+    if (mapaIds.size > 0) {
+        const attrsUrl = ['clip-path', 'mask', 'fill', 'stroke', 'filter', 'marker-start', 'marker-mid', 'marker-end'];
+        clon.querySelectorAll('*').forEach(el => {
+            attrsUrl.forEach(attr => {
+                const val = el.getAttribute(attr);
+                if (!val || !val.includes('url(#')) return;
+                const actualizado = val.replace(/url\(#([^)]+)\)/g, (m, refId) => (
+                    mapaIds.has(refId) ? `url(#${mapaIds.get(refId)})` : m
+                ));
+                if (actualizado !== val) el.setAttribute(attr, actualizado);
+            });
+        });
+    }
 
     clon.style.cssText = 'position: absolute; top: 0; left: 0; width: 794px; height: auto; max-height: none; overflow: visible; display: flex; flex-direction: column; gap: 16px; transform-origin: top left; transform: none; margin: 0; background: transparent;';
 
@@ -5345,7 +5369,6 @@ function abrirVistaPreviaMobile() {
     cont.scrollTop = 0;
     cont.scrollLeft = 0;
 
-    // Recalcular altura del sizer tras el pintado de tablas/fuentes
     requestAnimationFrame(() => aplicarZoomPreview());
 }
 
