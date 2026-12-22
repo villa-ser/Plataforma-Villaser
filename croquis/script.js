@@ -5521,7 +5521,7 @@ async function convertirSvgCroquisAImagen() {
         const imgFinal = document.createElement('img');
         imgFinal.src = pngDataUrl;
         imgFinal.alt = 'Croquis de Replanteo';
-        imgFinal.style.cssText = 'width: 592px; height: 580px; max-width: 100%; max-height: 100%; display: block; margin: 0 auto;';
+        imgFinal.style.cssText = 'width: auto; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; display: block; margin: 0 auto;';
         contenedor.innerHTML = '';
         contenedor.appendChild(imgFinal);
 
