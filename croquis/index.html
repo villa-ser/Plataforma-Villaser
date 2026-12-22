@@ -134,7 +134,53 @@
             display: block;
             flex-shrink: 0;
         }
-            
+
+        /* Blindaje de Vista Previa A4 y exportación sin recortes de Pág. 2 */
+#modalVistaPrevia {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+#contenedorVistaPreviaMobile {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 32px 12px;
+    box-sizing: border-box;
+    display: block !important;
+    transform: none !important;
+}
+
+.croq-preview-sizer {
+    position: relative;
+    margin: 0 auto 24px auto;
+    overflow: visible !important;
+}
+
+.croq-pdf-doc {
+    width: 794px;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+}
+
+.croq-pdf-page {
+    width: 794px;
+    min-height: 1122px;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-sizing: border-box;
+    background: #ffffff;
+    color: #0f172a;
+}
+
         </style>
 </head>
 <body>
