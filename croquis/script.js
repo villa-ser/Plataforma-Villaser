@@ -4350,83 +4350,119 @@ function dibujarSimboloCroquis(el, x, y) {
 
     switch (el.tipo) {
         case 'BOCA_TECHO':
-            g += `<circle cx="0" cy="0" r="10" fill="#ffffff" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<line x1="-7" y1="-7" x2="7" y2="7" stroke="${stroke}" stroke-width="1.4"/>`;
-            g += `<line x1="7" y1="-7" x2="-7" y2="7" stroke="${stroke}" stroke-width="1.4"/>`;
+            // Punto de luz / luminaria de techo (ref. IEC 60617 S00481; círculo blanco para oclusión limpia de cañerías)
+            g += `<circle cx="0" cy="0" r="9.5" fill="#ffffff" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="-6.7" y1="-6.7" x2="6.7" y2="6.7" stroke="${stroke}" stroke-width="1.5"/>`;
+            g += `<line x1="6.7" y1="-6.7" x2="-6.7" y2="6.7" stroke="${stroke}" stroke-width="1.5"/>`;
             break;
+
         case 'CODO_CANERIA':
-            // Centrado exactamente en (0,0) para coincidir con el vértice del tramo
+            // Símbolo auxiliar de replanteo 2.5D centrado exactamente en (0,0)
             g += `<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
             g += `<circle cx="0" cy="0" r="2" fill="${stroke}"/>`;
             break;
+
         case 'APLIQUE':
-            g += `<line x1="0" y1="0" x2="0" y2="8" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<circle cx="0" cy="14" r="6.5" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="-4.5" y1="9.5" x2="4.5" y2="18.5" stroke="${stroke}" stroke-width="1.2"/>`;
-            g += `<line x1="4.5" y1="9.5" x2="-4.5" y2="18.5" stroke="${stroke}" stroke-width="1.2"/>`;
+            // Luminaria / punto de espera en pared (ref. IEC 60617 S00482)
+            g += `<line x1="0" y1="0" x2="0" y2="8.5" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<circle cx="0" cy="14.5" r="6" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-4.2" y1="10.3" x2="4.2" y2="18.7" stroke="${stroke}" stroke-width="1.3"/>`;
+            g += `<line x1="4.2" y1="10.3" x2="-4.2" y2="18.7" stroke="${stroke}" stroke-width="1.3"/>`;
             break;
+
         case 'LLAVE_1P':
-        case 'LLAVE_2P':
-        case 'LLAVE_3P':
-        case 'LLAVE_COMB': {
-            const cant = el.tipo === 'LLAVE_3P' ? 3 : (el.tipo === 'LLAVE_2P' ? 2 : 1);
-            g += `<circle cx="0" cy="8" r="5" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="0" y1="3" x2="8" y2="-4" stroke="${stroke}" stroke-width="1.6"/>`;
-            if (el.tipo === 'LLAVE_COMB') {
-                g += `<line x1="0" y1="13" x2="-8" y2="20" stroke="${stroke}" stroke-width="1.6"/>`;
-            } else if (cant > 1) {
-                g += `<text x="10" y="11" fill="${stroke}" font-size="8" font-weight="bold">×${cant}</text>`;
-            }
+            // Interruptor unipolar 1 efecto (IEC 60617 Parte 11): 1 brazo con 1 gancho hacia el interior (+Y)
+            g += `<line x1="0" y1="0" x2="0" y2="4.8" stroke="${stroke}" stroke-width="1.5"/>`;
+            g += `<circle cx="0" cy="9" r="4.2" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="3.0" y1="12.0" x2="9.8" y2="18.8" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="9.8" y1="18.8" x2="12.8" y2="15.8" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
             break;
-        }
+
+        case 'LLAVE_2P':
+            // Interruptor doble / 2 efectos (serie, IEC 60617 Parte 11): 2 brazos con gancho (sin texto ×2 rotado)
+            g += `<line x1="0" y1="0" x2="0" y2="4.8" stroke="${stroke}" stroke-width="1.5"/>`;
+            g += `<circle cx="0" cy="9" r="4.2" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-3.0" y1="12.0" x2="-9.5" y2="18.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="-9.5" y1="18.5" x2="-12.5" y2="15.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="3.0" y1="12.0" x2="9.5" y2="18.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="9.5" y1="18.5" x2="12.5" y2="15.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            break;
+
+        case 'LLAVE_3P':
+            // Interruptor triple / 3 efectos (IEC 60617 Parte 11): 3 brazos con gancho (sin texto ×3 rotado)
+            g += `<line x1="0" y1="0" x2="0" y2="4.8" stroke="${stroke}" stroke-width="1.5"/>`;
+            g += `<circle cx="0" cy="9" r="4.2" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-3.0" y1="12.0" x2="-9.6" y2="18.6" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="-9.6" y1="18.6" x2="-12.6" y2="15.6" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="0" y1="13.2" x2="0" y2="21.2" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="0" y1="21.2" x2="3.6" y2="21.2" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="3.0" y1="12.0" x2="9.6" y2="18.6" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="9.6" y1="18.6" x2="12.6" y2="15.6" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            break;
+
+        case 'LLAVE_COMB':
+            // Conmutador / combinación de 2 direcciones (IEC 60617 Parte 11): 2 brazos opuestos en Z sin invadir el muro
+            g += `<line x1="0" y1="0" x2="0" y2="6.5" stroke="${stroke}" stroke-width="1.5"/>`;
+            g += `<circle cx="0" cy="10.5" r="4.0" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-3.6" y1="8.8" x2="-8.6" y2="6.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="-8.6" y1="6.5" x2="-10.0" y2="9.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="3.6" y1="12.2" x2="8.6" y2="14.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="8.6" y1="14.5" x2="10.0" y2="11.5" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            break;
+
         case 'TOMA_10A':
         case 'TOMA_DOBLE':
         case 'TOMA_20A': {
-            // Vástago vertical (supera el espesor del muro de 2.5px y solapa 0.3px al arco)
-            g += `<line x1="0" y1="0" x2="0" y2="6.8" stroke="${stroke}" stroke-width="1.8"/>`;
-            // Arco semicircular central abierto abajo
-            g += `<path d="M -6.5 13 A 6.5 6.5 0 0 1 6.5 13" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
-            // Alas horizontales laterales inferiores (base flush en y=13: 13 - 0.9 = 12.1)
-            g += `<line x1="-10" y1="12.1" x2="-6.3" y2="12.1" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<line x1="6.3" y1="12.1" x2="10" y2="12.1" stroke="${stroke}" stroke-width="1.8"/>`;
-            // Etiquetas contra-rotadas para que siempre se lean derechas en las 4 paredes
+            // Tomacorriente 2P+T estricto IEC 60617 Parte 11: vástago al muro + barra transversal PE + semicírculo abierto al cuarto (sin alas)
+            g += `<line x1="0" y1="0" x2="0" y2="9.0" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke="${stroke}" stroke-width="1.6" stroke-linecap="square"/>`;
+            g += `<path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="square"/>`;
+            // Calificadores contra-rotados alrededor de su propio centro óptico para lectura derecha en los 4 muros
             if (el.tipo === 'TOMA_DOBLE') {
-                g += `<text x="16.5" y="13.2" fill="${stroke}" font-size="8" font-weight="bold" text-anchor="middle" transform="rotate(${-rot} 16.5 10.4)">×2</text>`;
+                g += `<text x="14.5" y="14.8" fill="${stroke}" font-size="8" font-weight="bold" text-anchor="middle" transform="rotate(${-rot} 14.5 12)">×2</text>`;
             } else if (el.tipo === 'TOMA_20A') {
-                g += `<text x="18" y="13" fill="#dc2626" font-size="7.5" font-weight="bold" text-anchor="middle" transform="rotate(${-rot} 18 10.3)">20A</text>`;
+                g += `<text x="16.5" y="14.8" fill="#dc2626" font-size="7.5" font-weight="bold" text-anchor="middle" transform="rotate(${-rot} 16.5 12)">20A</text>`;
             }
             break;
         }
+
         case 'TOMA_LLAVE_BANO':
-            // Tronco común desde pared (y=0) hacia ambos módulos en la misma caja
-            g += `<line x1="0" y1="0" x2="0" y2="3" stroke="${stroke}" stroke-width="1.8"/>`;
-            g += `<line x1="-7.5" y1="3" x2="6.5" y2="3" stroke="${stroke}" stroke-width="1.6" stroke-linecap="square"/>`;
-            // Módulo izquierdo: nuevo tomacorriente 10A escalado y alineado
-            g += `<line x1="-7.5" y1="3" x2="-7.5" y2="7.8" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<path d="M -11.5 11.5 A 4 4 0 0 1 -3.5 11.5" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="-13.7" y1="10.7" x2="-11.3" y2="10.7" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="-3.7" y1="10.7" x2="-1.3" y2="10.7" stroke="${stroke}" stroke-width="1.6"/>`;
-            // Módulo derecho: Interruptor 1 punto
-            g += `<line x1="6.5" y1="3" x2="6.5" y2="6.2" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<circle cx="6.5" cy="10.2" r="4" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="9.3" y1="7.4" x2="13.5" y2="3.2" stroke="${stroke}" stroke-width="1.6"/>`;
+            // Boca de salida mixta (caja común: toma 2P+T IEC 60617 + interruptor 1P con gancho)
+            g += `<line x1="0" y1="0" x2="0" y2="3.6" stroke="${stroke}" stroke-width="1.8"/>`;
+            g += `<line x1="-8.0" y1="3.6" x2="8.0" y2="3.6" stroke="${stroke}" stroke-width="1.5" stroke-linecap="square"/>`;
+            // Módulo izquierdo: Tomacorriente 2P+T 10A (con barra PE, sin alas)
+            g += `<line x1="-8.0" y1="3.6" x2="-8.0" y2="10.2" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-12.2" y1="7.0" x2="-3.8" y2="7.0" stroke="${stroke}" stroke-width="1.5" stroke-linecap="square"/>`;
+            g += `<path d="M -12.6 14.8 A 4.6 4.6 0 0 1 -3.4 14.8" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="square"/>`;
+            // Módulo derecho: Interruptor 1P IEC 60617
+            g += `<line x1="8.0" y1="3.6" x2="8.0" y2="6.8" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<circle cx="8.0" cy="10.4" r="3.6" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="10.5" y1="12.9" x2="15.2" y2="17.6" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+            g += `<line x1="15.2" y1="17.6" x2="17.6" y2="15.2" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
             break;
+
         case 'CAJA_PASO':
-            // Caja hueca con diagonales en cruz, separada hacia el interior del muro
-            g += `<line x1="0" y1="0" x2="0" y2="2" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<rect x="-6.5" y="2" width="13" height="13" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
-            g += `<line x1="-6.5" y1="2" x2="6.5" y2="15" stroke="${stroke}" stroke-width="1.2"/>`;
-            g += `<line x1="6.5" y1="2" x2="-6.5" y2="15" stroke="${stroke}" stroke-width="1.2"/>`;
+            // Caja de paso / derivación (cuadrado blanco separado del muro con cruz en aspa)
+            g += `<line x1="0" y1="0" x2="0" y2="2.8" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<rect x="-6" y="2.8" width="12" height="12" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<line x1="-6" y1="2.8" x2="6" y2="14.8" stroke="${stroke}" stroke-width="1.2"/>`;
+            g += `<line x1="6" y1="2.8" x2="-6" y2="14.8" stroke="${stroke}" stroke-width="1.2"/>`;
             break;
+
         case 'TABLERO':
-            g += `<rect x="-12" y="2" width="24" height="10" fill="${stroke}" stroke="${stroke}" stroke-width="1.4"/>`;
-            g += `<line x1="-12" y1="2" x2="12" y2="12" stroke="#ffffff" stroke-width="1.2"/>`;
+            // Tablero de distribución (rectángulo con mitad diagonal sombreada; evita empastado en impresión láser)
+            g += `<line x1="0" y1="0" x2="0" y2="2.8" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<rect x="-12" y="2.8" width="24" height="11" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
+            g += `<polygon points="-12,2.8 12,2.8 -12,13.8" fill="${stroke}"/>`;
             break;
+
         case 'ALIM_AMBIENTE':
-            g += `<circle cx="0" cy="4" r="3.5" fill="#dc2626" stroke="#ffffff" stroke-width="1"/>`;
-            g += `<line x1="0" y1="4" x2="0" y2="16" stroke="#dc2626" stroke-width="2.2"/>`;
+            // Símbolo auxiliar: punto de ingreso / alimentación de circuito al ambiente
+            g += `<circle cx="0" cy="4.2" r="3.2" fill="#dc2626" stroke="#ffffff" stroke-width="1"/>`;
+            g += `<line x1="0" y1="4.2" x2="0" y2="15.8" stroke="#dc2626" stroke-width="2.2"/>`;
             g += `<polygon points="-4.5,13 4.5,13 0,20" fill="#dc2626"/>`;
             break;
+
         default:
             g += `<rect x="-6" y="-6" width="12" height="12" fill="#ffffff" stroke="${stroke}" stroke-width="1.6"/>`;
             break;
