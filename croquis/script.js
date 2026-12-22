@@ -4251,6 +4251,172 @@ function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
+function estimarAnchoTextoEtiquetaSVG(texto) {
+    const str = String(texto || '');
+    let ancho = 0;
+    for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '·' || ch === '.' || ch === 'I' || ch === 'l' || ch === 'i' || ch === '1') {
+            ancho += 3.6;
+        } else if (ch === 'M' || ch === 'W' || ch === 'm' || ch === 'w') {
+            ancho += 7.2;
+        } else {
+            ancho += 5.5;
+        }
+    }
+    return Math.max(22, Math.ceil(ancho + 8));
+}
+
+function obtenerBBoxSimboloCroquis(el, px, py) {
+    let b;
+    switch (el.tipo) {
+        case 'BOCA_TECHO':
+            b = { x1: -10.5, y1: -10.5, x2: 10.5, y2: 10.5 };
+            break;
+        case 'CODO_CANERIA':
+            b = { x1: -6.5, y1: -6.5, x2: 6.5, y2: 6.5 };
+            break;
+        case 'APLIQUE':
+            b = { x1: -7.0, y1: -1.0, x2: 7.0, y2: 21.5 };
+            break;
+        case 'LLAVE_1P':
+            b = { x1: -5.5, y1: -1.0, x2: 14.0, y2: 20.0 };
+            break;
+        case 'LLAVE_2P':
+            b = { x1: -13.8, y1: -1.0, x2: 13.8, y2: 19.8 };
+            break;
+        case 'LLAVE_3P':
+            b = { x1: -13.8, y1: -1.0, x2: 13.8, y2: 22.5 };
+            break;
+        case 'LLAVE_COMB':
+            b = { x1: -11.2, y1: -1.0, x2: 11.2, y2: 15.8 };
+            break;
+        case 'TOMA_10A':
+        case 'TOMA_DOBLE':
+        case 'TOMA_20A':
+            b = { x1: -7.5, y1: -1.0, x2: 7.5, y2: 16.5 };
+            break;
+        case 'TOMA_LLAVE_BANO':
+            b = { x1: -13.8, y1: -1.0, x2: 18.8, y2: 18.8 };
+            break;
+        case 'CAJA_PASO':
+            b = { x1: -7.0, y1: -1.0, x2: 7.0, y2: 16.0 };
+            break;
+        case 'TABLERO':
+            b = { x1: -13.0, y1: -1.0, x2: 13.0, y2: 15.0 };
+            break;
+        case 'ALIM_AMBIENTE':
+            b = { x1: -5.5, y1: 0.0, x2: 5.5, y2: 21.0 };
+            break;
+        default:
+            b = { x1: -7.0, y1: -7.0, x2: 7.0, y2: 7.0 };
+            break;
+    }
+
+    const rad = ((el.rot || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const rotarPt = (lx, ly) => ({
+        x: px + lx * cos - ly * sin,
+        y: py + lx * sin + ly * cos
+    });
+
+    const esquinas = [
+        rotarPt(b.x1, b.y1),
+        rotarPt(b.x2, b.y1),
+        rotarPt(b.x2, b.y2),
+        rotarPt(b.x1, b.y2)
+    ];
+
+    let x1 = Math.min(...esquinas.map(p => p.x));
+    let y1 = Math.min(...esquinas.map(p => p.y));
+    let x2 = Math.max(...esquinas.map(p => p.x));
+    let y2 = Math.max(...esquinas.map(p => p.y));
+
+    // Incluir calificadores contra-rotados (texto derecho en los 4 muros)
+    if (el.tipo === 'TOMA_DOBLE') {
+        const cTxt = rotarPt(14.5, 12.0);
+        x1 = Math.min(x1, cTxt.x - 5.5);
+        y1 = Math.min(y1, cTxt.y - 4.5);
+        x2 = Math.max(x2, cTxt.x + 5.5);
+        y2 = Math.max(y2, cTxt.y + 4.5);
+    } else if (el.tipo === 'TOMA_20A') {
+        const cTxt = rotarPt(16.5, 12.0);
+        x1 = Math.min(x1, cTxt.x - 8.5);
+        y1 = Math.min(y1, cTxt.y - 4.5);
+        x2 = Math.max(x2, cTxt.x + 8.5);
+        y2 = Math.max(y2, cTxt.y + 4.5);
+    }
+
+    return { x1, y1, x2, y2 };
+}
+
+function rectanguloSolapa(a, b, margen = 0) {
+    return a.x1 < b.x2 + margen && a.x2 > b.x1 - margen &&
+           a.y1 < b.y2 + margen && a.y2 > b.y1 - margen;
+}
+
+function segmentoIntersectaRectangulo(x1, y1, x2, y2, rect) {
+    let t0 = 0;
+    let t1 = 1;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const checks = [
+        [-dx, x1 - rect.x1],
+        [ dx, rect.x2 - x1],
+        [-dy, y1 - rect.y1],
+        [ dy, rect.y2 - y1]
+    ];
+
+    for (let i = 0; i < checks.length; i++) {
+        const p = checks[i][0];
+        const q = checks[i][1];
+        if (Math.abs(p) < 1e-9) {
+            if (q < 0) return false;
+        } else {
+            const r = q / p;
+            if (p < 0) {
+                if (r > t1) return false;
+                if (r > t0) t0 = r;
+            } else {
+                if (r < t0) return false;
+                if (r < t1) t1 = r;
+            }
+        }
+    }
+
+    return t1 >= t0;
+}
+
+function distanciaSegmentoARectangulo(x1, y1, x2, y2, rect) {
+    if (segmentoIntersectaRectangulo(x1, y1, x2, y2, rect)) return 0;
+
+    const puntos = [
+        [rect.x1, rect.y1],
+        [rect.x2, rect.y1],
+        [rect.x2, rect.y2],
+        [rect.x1, rect.y2],
+        [(rect.x1 + rect.x2) / 2, rect.y1],
+        [(rect.x1 + rect.x2) / 2, rect.y2]
+    ];
+    let minD = Infinity;
+    for (let i = 0; i < puntos.length; i++) {
+        const d = distanciaPuntoASegmento(puntos[i][0], puntos[i][1], x1, y1, x2, y2);
+        if (d < minD) minD = d;
+    }
+
+    const dP1 = Math.hypot(
+        Math.max(rect.x1 - x1, 0, x1 - rect.x2),
+        Math.max(rect.y1 - y1, 0, y1 - rect.y2)
+    );
+    const dP2 = Math.hypot(
+        Math.max(rect.x1 - x2, 0, x2 - rect.x2),
+        Math.max(rect.y1 - y2, 0, y2 - rect.y2)
+    );
+
+    return Math.min(minD, dP1, dP2);
+}
+
 function dibujarCapaEtiquetasCroquis(nodos, segmentos, vbW, vbH) {
     const cajasOcupadas = [];
     let capa = `<g id="capa-etiquetas-croquis">`;
