@@ -5659,6 +5659,12 @@ function actualizarVistaPreviaPDF() {
         if (el) el.textContent = val;
     };
 
+    const pag1 = q('pdf-pagina-1');
+    const pag2 = q('pdf-pagina-2');
+    if (pag1 && pag2 && pag1.contains(pag2)) {
+        console.error('[Croquis] ERROR HTML CRÍTICO: #pdf-pagina-2 está anidado dentro de #pdf-pagina-1. Falta cerrar un </div> en #pdf-pagina-1.');
+    }
+
     // 1. Datos profesionales desde Configuración (localStorage)
     const profNombre = localStorage.getItem('villaser_conf_nombre') || 'VILLASER GESTIÓN';
     const profTel = localStorage.getItem('villaser_conf_telefono') || '';
@@ -5743,12 +5749,12 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-proyecto', detalleAmbiente);
     setText('pdf-ambiente-p2', detalleAmbiente);
 
-    // 3. Generar el plano SVG dentro de Página 1
+    // 3. Generar el plano SVG limpio (sin halo de selección) dentro de Página 1
     const pdfSvgCont = q('pdf-svg-container');
     if (pdfSvgCont) {
         let svgMarkup = '';
         if (typeof generarSVGCroquis === 'function') {
-            const resSvg = generarSVGCroquis(true);
+            const resSvg = generarSVGCroquis(false);
             if (typeof resSvg === 'string' && resSvg.includes('<svg')) {
                 svgMarkup = resSvg;
             }
@@ -5766,11 +5772,7 @@ function actualizarVistaPreviaPDF() {
         }
         const svgInsertado = pdfSvgCont.querySelector('svg');
         if (svgInsertado) {
-            svgInsertado.style.width = '100%';
-            svgInsertado.style.height = '100%';
-            svgInsertado.style.maxHeight = '548px';
-            svgInsertado.style.display = 'block';
-            svgInsertado.style.margin = '0 auto';
+            svgInsertado.style.cssText = 'width: auto; height: 100%; max-width: 100%; max-height: 548px; display: block; margin: 0 auto;';
         }
     }
 
@@ -5806,11 +5808,10 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-kpi-cano', metrosCanoTexto);
     setText('pdf-kpi-desp', `+${despPct}%`);
 
-    const pag2 = q('pdf-pagina-2');
     const tbody = q('pdf-tbody-computo');
     if (tbody) {
         if (pag2 && !pag2.contains(tbody)) {
-            console.error('[Croquis] ERROR HTML CRÍTICO: #pdf-tbody-computo está FUERA de #pdf-pagina-2. Revisá si hay un </div> extra en index.html.');
+            console.error('[Croquis] ERROR HTML CRÍTICO: #pdf-tbody-computo está FUERA de #pdf-pagina-2.');
         }
 
         if (itemsComputo.length === 0) {
