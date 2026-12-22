@@ -319,13 +319,13 @@
         ];
     }
 
-    function obtenerVerticesPoligono() {
+        function obtenerVerticesPoligono() {
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
 
         if (typeof window.obtenerGeometriaPoligonoAmbiente === 'function') {
             try {
-                const poly = window.obtenerGeometriaPoligonoAmbiente();
+                const poly = window.obtenerGeometriaPoligonoAmbiente(estadoCroquis);
                 const verts = poly?.vertices || poly?.puntos || (Array.isArray(poly) ? poly : null);
                 if (Array.isArray(verts) && verts.length >= 4) {
                     return verts.map(v => ({ x: Number(v.x) || 0, y: Number(v.y) || 0 }));
@@ -845,9 +845,9 @@
     // 6. MOTOR SVG 1: CUBO 3D LIMPIO PARA CLIENTE (SIN CÓDIGOS NI CAÑOS)
     // ======================================================================
         function generarSVG3DCliente() {
-        const vbW = 600;
-        const vbH = 520;
-        const padL = 58, padR = 58, padT = 52, padB = 58;
+        const vbW = 680;
+        const vbH = 560;
+        const padL = 82, padR = 82, padT = 62, padB = 64;
 
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
@@ -880,6 +880,8 @@
         const pisoPts = verts.map(v => proj(v.x, v.y, 0));
         const techoPts = verts.map(v => proj(v.x, v.y, H));
 
+        const obstaculosSuaves = [];
+
         let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" style="width:100%; height:auto; display:block;">`;
         s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
@@ -887,7 +889,7 @@
         const polyPiso = pisoPts.map(p => `${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(' ');
         s += `<polygon points="${polyPiso}" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>`;
 
-        // Grilla sutil cada 0,50 m recortada al polígono real (RECT o en L)
+        // Grilla sutil cada 0,50 m recortada al polígono real
         const clipId = 'vcPisoClip';
         s += `<defs><clipPath id="${clipId}"><polygon points="${polyPiso}"/></clipPath></defs>`;
         s += `<g clip-path="url(#${clipId})">`;
@@ -935,7 +937,7 @@
             s += `<line x1="${techoPts[i].px.toFixed(1)}" y1="${techoPts[i].py.toFixed(1)}" x2="${pisoPts[i].px.toFixed(1)}" y2="${pisoPts[i].py.toFixed(1)}" stroke="#475569" stroke-width="1.4"/>`;
         }
 
-        // Aberturas desde la geometría real (incluye ab.z, L invertida y PUERTA_DOBLE)
+        // Aberturas
         (estadoCroquis.aberturas || []).forEach(ab => {
             const muroObj = murosMap.get(ab.pared);
             const seg = obtenerSegmentoAbertura(ab, muroObj, H);
@@ -958,82 +960,76 @@
 
             const mx = (p1.px + p2.px + p3.px + p4.px) / 4;
             const my = (p1.py + p2.py + p3.py + p4.py) / 4;
-            s += `<text x="${mx.toFixed(1)}" y="${(my + 3).toFixed(1)}" fill="${strokeAb}" font-size="7.2" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)}</text>`;
+            s += `<text x="${mx.toFixed(1)}" y="${(my + 3).toFixed(1)}" fill="${strokeAb}" font-size="7.6" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)}</text>`;
+
+            // Proteger el texto central de VENTANA / PUERTA como obstáculo suave
+            const halfWAb = Math.max(24, seg.etiqueta.length * 2.8);
+            obstaculosSuaves.push({ x1: mx - halfWAb, y1: my - 9, x2: mx + halfWAb, y2: my + 8 });
         });
 
-        // Etiquetas dinámicas de pared con longitud real (incluye QUIEBRE_H y QUIEBRE_V)
+        // Etiquetas dinámicas de pared con longitud real
         muros.forEach(m => {
             const midX = (m.x1 + m.x2) / 2;
             const midY = (m.y1 + m.y2) / 2;
             const pMid = proj(midX, midY, H);
             const esHoriz = Math.abs(m.y2 - m.y1) < 0.001;
-            const offPx = 15;
-            const tx = Math.max(24, Math.min(vbW - 24, pMid.px - m.nx * offPx));
-            const ty = Math.max(18, Math.min(vbH - 12, pMid.py - m.ny * offPx));
+            const offPx = 16;
+            const tx = Math.max(26, Math.min(vbW - 26, pMid.px - m.nx * offPx));
+            const ty = Math.max(20, Math.min(vbH - 14, pMid.py - m.ny * offPx));
             const label = `${nombreCortoMuro(m).toUpperCase()} (${formatearMetros(m.longitud)})`;
+
             if (esHoriz) {
-                s += `<text x="${tx.toFixed(1)}" y="${(ty + 3).toFixed(1)}" fill="#64748b" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(label)}</text>`;
+                s += `<text x="${tx.toFixed(1)}" y="${(ty + 3).toFixed(1)}" fill="#64748b" font-size="8.4" font-weight="bold" text-anchor="middle">${escapeXml(label)}</text>`;
+                const hwT = Math.max(40, label.length * 2.6);
+                obstaculosSuaves.push({ x1: tx - hwT, y1: ty - 8, x2: tx + hwT, y2: ty + 8 });
             } else {
                 const ang = m.nx < 0 ? 90 : -90;
-                s += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#64748b" font-size="8.2" font-weight="bold" text-anchor="middle" transform="rotate(${ang} ${tx.toFixed(1)} ${ty.toFixed(1)})">${escapeXml(label)}</text>`;
+                s += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#64748b" font-size="8.4" font-weight="bold" text-anchor="middle" transform="rotate(${ang} ${tx.toFixed(1)} ${ty.toFixed(1)})">${escapeXml(label)}</text>`;
+                const hhT = Math.max(40, label.length * 2.6);
+                obstaculosSuaves.push({ x1: tx - 9, y1: ty - hhT, x2: tx + 9, y2: ty + hhT });
             }
         });
 
-        // Nodos y etiquetas humanas orientadas hacia el interior real de cada muro
-        const nodos = (estadoCroquis.elementos || []).map(el => {
+        // Preparar nodos, dimensiones multilínea y obstáculos reales de todos los puntos
+        const elementos = estadoCroquis.elementos || [];
+        const obstaculosElementos = [];
+        const nodos = elementos.map((el, idx) => {
+            const id = el.id || `vc_el_${idx}`;
             const pt = proj(el.x, el.y, el.z ?? 0);
             const texto = obtenerDescripcionHumana(el, etiquetasCompactas);
-            const anchoBox = calcularAnchoPildora(texto, 8.2);
-            const altoBox = 18;
+            const dim = calcularDimensionesPildora(texto, 8.2, 20);
+            const caja = obtenerCajaObstaculoElemento(el, '3D');
             const muroEl = murosMap.get(el.muro);
 
-            let lx = pt.px;
-            let ly = pt.py - 22;
-            if (muroEl) {
-                lx = pt.px + muroEl.nx * (anchoBox / 2 + 14);
-                ly = pt.py + muroEl.ny * 22;
-            }
+            obstaculosElementos.push({ id, px: pt.px, py: pt.py, hw: caja.hw, hh: caja.hh });
 
             return {
+                id,
                 el,
                 px: pt.px,
                 py: pt.py,
-                lx,
-                ly,
-                w: anchoBox,
-                h: altoBox,
+                hw: caja.hw,
+                hh: caja.hh,
+                prefDx: muroEl ? muroEl.nx : 0,
+                prefDy: muroEl ? muroEl.ny : -1,
+                lx: pt.px,
+                ly: pt.py,
+                w: dim.w,
+                h: dim.h,
+                lineas: dim.lineas,
                 texto
             };
         });
 
-        // Relajación de colisiones y restricción estricta dentro del lienzo SVG
-        for (let iter = 0; iter < 18; iter++) {
-            for (let i = 0; i < nodos.length; i++) {
-                for (let j = i + 1; j < nodos.length; j++) {
-                    const a = nodos[i];
-                    const b = nodos[j];
-                    const overlapX = (a.w + b.w) / 2 + 6 - Math.abs(a.lx - b.lx);
-                    const overlapY = (a.h + b.h) / 2 + 5 - Math.abs(a.ly - b.ly);
-                    if (overlapX > 0 && overlapY > 0) {
-                        const push = overlapY / 2 + 2.5;
-                        if (a.ly <= b.ly) {
-                            a.ly -= push;
-                            b.ly += push;
-                        } else {
-                            a.ly += push;
-                            b.ly -= push;
-                        }
-                    }
-                }
-                const n = nodos[i];
-                const minX = n.w / 2 + 12;
-                const maxX = Math.max(minX, vbW - n.w / 2 - 12);
-                n.lx = Math.max(minX, Math.min(maxX, n.lx));
-                n.ly = Math.max(26, Math.min(vbH - 28, n.ly));
-            }
-        }
+        resolverLayoutEtiquetas(
+            nodos,
+            obstaculosElementos,
+            obstaculosSuaves,
+            { minX: 10, maxX: vbW - 10, minY: 12, maxY: vbH - 12 },
+            { gapIconoMin: 15, gapIconoHard: 11, gapPildora: 7, iteraciones: 36 }
+        );
 
-        // Dibujar guía vertical al piso, ícono amigable y línea guía a etiqueta
+        // Capa 1: Guías verticales al piso
         nodos.forEach(n => {
             const el = n.el;
             const esEnLosa = el.muro === 'TECHO' || el.muro === 'LOSA / RECTA';
@@ -1042,19 +1038,26 @@
                 s += `<line x1="${n.px.toFixed(1)}" y1="${n.py.toFixed(1)}" x2="${ptPiso.px.toFixed(1)}" y2="${ptPiso.py.toFixed(1)}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,2"/>`;
                 s += `<circle cx="${ptPiso.px.toFixed(1)}" cy="${ptPiso.py.toFixed(1)}" r="2" fill="#94a3b8"/>`;
             }
-
-            if (Math.hypot(n.lx - n.px, n.ly - n.py) > 16) {
-                s += `<line x1="${n.px.toFixed(1)}" y1="${n.py.toFixed(1)}" x2="${n.lx.toFixed(1)}" y2="${n.ly.toFixed(1)}" stroke="#64748b" stroke-width="1"/>`;
-            }
-
-            s += dibujarIconoCliente3D(el, n.px, n.py);
         });
 
-        // Dibujar píldoras de texto por encima de los íconos
+        // Capa 2: Líneas guía limpias borde-a-borde (detrás de íconos y píldoras)
         nodos.forEach(n => {
-            const colorBorde = colorPorTipoCliente(n.el.tipo);
-            s += `<rect x="${(n.lx - n.w / 2).toFixed(1)}" y="${(n.ly - n.h / 2).toFixed(1)}" width="${n.w.toFixed(1)}" height="${n.h}" rx="6" fill="#ffffff" stroke="${colorBorde}" stroke-width="1.3"/>`;
-            s += `<text x="${n.lx.toFixed(1)}" y="${(n.ly + 3.1).toFixed(1)}" fill="#0f172a" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(n.texto)}</text>`;
+            const color = colorPorTipoCliente(n.el.tipo);
+            const anc = calcularAnclajeLeaderLine(n.px, n.py, n.hw, n.hh, n.lx, n.ly, n.w, n.h, 2.5, true);
+            if (anc.visible) {
+                s += `<line x1="${anc.x1.toFixed(1)}" y1="${anc.y1.toFixed(1)}" x2="${anc.x2.toFixed(1)}" y2="${anc.y2.toFixed(1)}" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-opacity="0.9"/>`;
+                s += `<line x1="${anc.x1.toFixed(1)}" y1="${anc.y1.toFixed(1)}" x2="${anc.x2.toFixed(1)}" y2="${anc.y2.toFixed(1)}" stroke="${color}" stroke-width="1.2" stroke-linecap="round"/>`;
+            }
+        });
+
+        // Capa 3: Íconos de puntos (siempre 100 % visibles)
+        nodos.forEach(n => {
+            s += dibujarIconoCliente3D(n.el, n.px, n.py);
+        });
+
+        // Capa 4: Píldoras de etiqueta
+        nodos.forEach(n => {
+            s += renderizarPildoraSVG(n, colorPorTipoCliente(n.el.tipo), 8.2);
         });
 
         s += `</svg>`;
@@ -1134,12 +1137,12 @@
     }
 
         function generarSVGAlzadoPared(muroId, compacto = false) {
-        const vbW = compacto ? 480 : 600;
-        const vbH = compacto ? 340 : 420;
-        const padL = compacto ? 50 : 64;
-        const padR = compacto ? 30 : 44;
-        const padT = compacto ? 44 : 52;
-        const padB = compacto ? 46 : 56;
+        const vbW = compacto ? 520 : 660;
+        const vbH = compacto ? 370 : 460;
+        const padL = compacto ? 56 : 70;
+        const padR = compacto ? 38 : 54;
+        const padT = compacto ? 54 : 66;
+        const padB = compacto ? 58 : 70;
 
         const W = Number(estadoCroquis.ancho) || 3.50;
         const L = Number(estadoCroquis.largo) || 3.20;
@@ -1158,17 +1161,21 @@
         const wallH = H * scale;
         const ox = padL + (dispW - wallW) / 2;
         const oy = padT + (dispH - wallH) / 2;
+        const topPiso = oy + wallH - 1.75;
 
         const toPxX = d => ox + Math.max(0, Math.min(largoMuro, d)) * scale;
         const toPxY = z => oy + wallH - Math.max(0, Math.min(H, z)) * scale;
 
+        const obstaculosSuaves = [];
+
         let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" style="width:100%; height:auto; display:block;">`;
         s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
-        s += `<text x="${vbW / 2}" y="22" fill="#0f172a" font-size="${compacto ? 11 : 12.5}" font-weight="bold" text-anchor="middle">VISTA DE FRENTE: PARED ${escapeXml(tituloPared)} (${formatearMetros(largoMuro)} × ${formatearMetros(H)})</text>`;
+        s += `<text x="${vbW / 2}" y="21" fill="#0f172a" font-size="${compacto ? 11 : 12.5}" font-weight="bold" text-anchor="middle">VISTA DE FRENTE: PARED ${escapeXml(tituloPared)} (${formatearMetros(largoMuro)} × ${formatearMetros(H)})</text>`;
         s += `<text x="${ox}" y="${oy - 8}" fill="#64748b" font-size="8.5" font-weight="bold">← ${escapeXml(infoMuro.esqIzq)}</text>`;
         s += `<text x="${ox + wallW}" y="${oy - 8}" fill="#64748b" font-size="8.5" font-weight="bold" text-anchor="end">${escapeXml(infoMuro.esqDer)} →</text>`;
 
+        // Pared y grilla
         s += `<rect x="${ox}" y="${oy}" width="${wallW}" height="${wallH}" fill="#f8fafc" stroke="#1e293b" stroke-width="2.6"/>`;
 
         for (let gz = 0.5; gz < H; gz += 0.5) {
@@ -1179,9 +1186,9 @@
 
         s += `<text x="${ox - 6}" y="${oy + 4}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="end">${formatearMetros(H)}</text>`;
         s += `<text x="${ox - 6}" y="${oy + wallH}" fill="#0f172a" font-size="8.5" font-weight="bold" text-anchor="end">0,00m</text>`;
-
         s += `<line x1="${ox - 14}" y1="${oy + wallH}" x2="${ox + wallW + 14}" y2="${oy + wallH}" stroke="#0f172a" stroke-width="3.5"/>`;
 
+        // Aberturas
         const aberturasMuro = (estadoCroquis.aberturas || []).filter(ab => ab.pared === muroId);
         aberturasMuro.forEach(ab => {
             const seg = obtenerSegmentoAbertura(ab, muroObj, H);
@@ -1191,11 +1198,12 @@
             const aw = seg.anchoAb * scale;
             const ay = toPxY(seg.zTop);
             const ah = Math.max(2, (seg.zTop - seg.zBase) * scale);
+            const labelAb = `${seg.etiqueta} (${formatearMetros(seg.anchoAb)})`;
 
             if (seg.esVentana) {
                 s += `<rect x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>`;
                 s += `<line x1="${(ax + aw / 2).toFixed(1)}" y1="${ay.toFixed(1)}" x2="${(ax + aw / 2).toFixed(1)}" y2="${(ay + ah).toFixed(1)}" stroke="#0284c7" stroke-width="1.2"/>`;
-                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#0369a1" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)} (${formatearMetros(seg.anchoAb)})</text>`;
+                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#0369a1" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(labelAb)}</text>`;
             } else {
                 s += `<rect x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" fill="#ffffff" stroke="#334155" stroke-width="2"/>`;
                 if (seg.esPuertaDoble) {
@@ -1205,85 +1213,141 @@
                 } else {
                     s += `<circle cx="${(ax + aw - 8).toFixed(1)}" cy="${(ay + ah * 0.52).toFixed(1)}" r="2.5" fill="#475569"/>`;
                 }
-                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(seg.etiqueta)} (${formatearMetros(seg.anchoAb)})</text>`;
+                s += `<text x="${(ax + aw / 2).toFixed(1)}" y="${(ay + ah / 2 + 3).toFixed(1)}" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(labelAb)}</text>`;
             }
+
+            const halfWAb = Math.max(32, labelAb.length * 2.5);
+            obstaculosSuaves.push({ x1: ax + aw / 2 - halfWAb, y1: ay + ah / 2 - 10, x2: ax + aw / 2 + halfWAb, y2: ay + ah / 2 + 10 });
         });
 
+        // Línea de referencia mesada
         if (mostrarLineaMesada && H >= 1.10) {
             const yMesada = toPxY(0.90);
             s += `<line x1="${ox}" y1="${yMesada.toFixed(1)}" x2="${(ox + wallW).toFixed(1)}" y2="${yMesada.toFixed(1)}" stroke="#d97706" stroke-width="1.8" stroke-dasharray="6,4"/>`;
             s += `<rect x="${ox + 6}" y="${(yMesada - 13).toFixed(1)}" width="112" height="12" rx="3" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.8"/>`;
             s += `<text x="${ox + 62}" y="${(yMesada - 4.5).toFixed(1)}" fill="#b45309" font-size="7.5" font-weight="bold" text-anchor="middle">Ref. Mesada (0,90 m)</text>`;
+            obstaculosSuaves.push({ x1: ox + 4, y1: yMesada - 15, x2: ox + 120, y2: yMesada + 2 });
         }
 
-        const elemsPared = (estadoCroquis.elementos || []).filter(el => el.muro === muroId);
-        const etiquetasAlzado = [];
+        // Recolectar elementos de la pared ordenados de izquierda a derecha
+        const elemsPared = (estadoCroquis.elementos || [])
+            .filter(el => el.muro === muroId)
+            .map((el, idx) => {
+                const posH = calcularCoordenadaHorizontalEnMuro(muroId, el.x, el.y, W, L);
+                return {
+                    id: el.id || `alz_el_${idx}`,
+                    el,
+                    posH,
+                    px: toPxX(posH.distIzq),
+                    py: toPxY(el.z ?? 0),
+                    caja: obtenerCajaObstaculoElemento(el, 'ALZADO'),
+                    color: colorPorTipoCliente(el.tipo)
+                };
+            })
+            .sort((a, b) => a.px - b.px);
 
-        elemsPared.forEach(el => {
-            const posH = calcularCoordenadaHorizontalEnMuro(muroId, el.x, el.y, W, L);
-            const px = toPxX(posH.distIzq);
-            const py = toPxY(el.z ?? 0);
-            const color = colorPorTipoCliente(el.tipo);
+        const obstaculosElementos = [];
+        const nodos = [];
+        const fontSize = compacto ? 7.6 : 8.2;
+
+        // Capa 1: Cotas verticales Z y cotas horizontales en piso (sin pisar bastidores ni piso)
+        let ultimoXFila0 = -999;
+        elemsPared.forEach(item => {
+            const { id, el, posH, px, py, caja, color } = item;
+            const botBastidor = py + caja.hh;
+            const espacioLibre = topPiso - botBastidor;
 
             if ((el.z ?? 0) > 0.05) {
-                s += `<line x1="${px.toFixed(1)}" y1="${(py + 12).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(oy + wallH).toFixed(1)}" stroke="${color}" stroke-width="1.2" stroke-dasharray="3,2"/>`;
-                const midY = (py + 12 + oy + wallH) / 2;
-                s += `<rect x="${(px - 22).toFixed(1)}" y="${(midY - 6).toFixed(1)}" width="44" height="12" rx="3" fill="#ffffff" stroke="${color}" stroke-width="0.8"/>`;
-                s += `<text x="${px.toFixed(1)}" y="${(midY + 2.5).toFixed(1)}" fill="${color}" font-size="7.8" font-weight="bold" text-anchor="middle">${formatearMetros(el.z)}</text>`;
+                if (espacioLibre > 3) {
+                    s += `<line x1="${px.toFixed(1)}" y1="${(botBastidor + 1).toFixed(1)}" x2="${px.toFixed(1)}" y2="${topPiso.toFixed(1)}" stroke="${color}" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+                }
+
+                const zTxt = formatearMetros(el.z);
+                if (espacioLibre >= 20) {
+                    const midY = (botBastidor + topPiso) / 2;
+                    s += `<rect x="${(px - 21).toFixed(1)}" y="${(midY - 6).toFixed(1)}" width="42" height="12" rx="3" fill="#ffffff" stroke="${color}" stroke-width="0.9"/>`;
+                    s += `<text x="${px.toFixed(1)}" y="${(midY + 2.6).toFixed(1)}" fill="${color}" font-size="7.5" font-weight="bold" text-anchor="middle">${zTxt}</text>`;
+                    obstaculosSuaves.push({ x1: px - 23, y1: midY - 8, x2: px + 23, y2: midY + 8 });
+                } else {
+                    const lado = (px + caja.hw + 50 < ox + wallW) ? 1 : -1;
+                    const bx = px + lado * (caja.hw + 27);
+                    const by = Math.min(topPiso - 7, Math.max(oy + 10, py + caja.hh - 6));
+                    const edgeX = lado === 1 ? bx - 21 : bx + 21;
+                    s += `<line x1="${(px + lado * (caja.hw + 1)).toFixed(1)}" y1="${by.toFixed(1)}" x2="${edgeX.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${color}" stroke-width="0.9" stroke-dasharray="2,2"/>`;
+                    s += `<rect x="${(bx - 21).toFixed(1)}" y="${(by - 6).toFixed(1)}" width="42" height="12" rx="3" fill="#ffffff" stroke="${color}" stroke-width="0.9"/>`;
+                    s += `<text x="${bx.toFixed(1)}" y="${(by + 2.6).toFixed(1)}" fill="${color}" font-size="7.5" font-weight="bold" text-anchor="middle">${zTxt}</text>`;
+                    obstaculosSuaves.push({ x1: bx - 23, y1: by - 8, x2: bx + 23, y2: by + 8 });
+                }
             }
 
             if (posH.distIzq > 0.08) {
-                s += `<text x="${px.toFixed(1)}" y="${oy + wallH + 14}" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">${formatearMetros(posH.distIzq)}</text>`;
+                let fila = 0;
+                if (px - ultimoXFila0 < 46) {
+                    fila = 1;
+                } else {
+                    ultimoXFila0 = px;
+                }
+                const tickEnd = oy + wallH + (fila === 0 ? 6 : 18);
+                const textY = oy + wallH + (fila === 0 ? 15 : 27);
+                s += `<line x1="${px.toFixed(1)}" y1="${(oy + wallH + 1.5).toFixed(1)}" x2="${px.toFixed(1)}" y2="${tickEnd.toFixed(1)}" stroke="#64748b" stroke-width="1"/>`;
+                s += `<text x="${px.toFixed(1)}" y="${textY.toFixed(1)}" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">${formatearMetros(posH.distIzq)}</text>`;
             }
 
-            s += dibujarBastidorFrontal(el, px, py);
+            obstaculosElementos.push({ id, px, py, hw: caja.hw, hh: caja.hh });
 
             const desc = obtenerDescripcionHumana(el, true);
-            const wPill = calcularAnchoPildora(desc, 8.0);
-            etiquetasAlzado.push({
+            const dim = calcularDimensionesPildora(desc, fontSize, 18);
+            nodos.push({
+                id,
+                el,
                 px,
                 py,
+                hw: caja.hw,
+                hh: caja.hh,
+                prefDx: 0,
+                prefDy: -1,
                 lx: px,
-                ly: Math.max(oy + 16, py - 24),
-                w: wPill,
-                h: 17,
+                ly: py,
+                w: dim.w,
+                h: dim.h,
+                lineas: dim.lineas,
                 texto: desc,
                 color
             });
         });
 
-        for (let iter = 0; iter < 14; iter++) {
-            for (let i = 0; i < etiquetasAlzado.length; i++) {
-                for (let j = i + 1; j < etiquetasAlzado.length; j++) {
-                    const a = etiquetasAlzado[i];
-                    const b = etiquetasAlzado[j];
-                    const oxP = (a.w + b.w) / 2 + 4 - Math.abs(a.lx - b.lx);
-                    const oyP = (a.h + b.h) / 2 + 4 - Math.abs(a.ly - b.ly);
-                    if (oxP > 0 && oyP > 0) {
-                        const push = oyP / 2 + 2;
-                        if (a.ly <= b.ly) { a.ly -= push; b.ly += push; }
-                        else { a.ly += push; b.ly -= push; }
-                    }
-                }
-                const item = etiquetasAlzado[i];
-                const minX = item.w / 2 + 10;
-                const maxX = Math.max(minX, vbW - item.w / 2 - 10);
-                item.lx = Math.max(minX, Math.min(maxX, item.lx));
-                item.ly = Math.max(oy + 12, Math.min(oy + wallH - 14, item.ly));
-            }
-        }
+        resolverLayoutEtiquetas(
+            nodos,
+            obstaculosElementos,
+            obstaculosSuaves,
+            { minX: 10, maxX: vbW - 10, minY: 36, maxY: topPiso - 4 },
+            { gapIconoMin: 15, gapIconoHard: 11, gapPildora: 7, iteraciones: 36 }
+        );
 
-        etiquetasAlzado.forEach(et => {
-            s += `<line x1="${et.px.toFixed(1)}" y1="${(et.py - 10).toFixed(1)}" x2="${et.lx.toFixed(1)}" y2="${(et.ly + 8).toFixed(1)}" stroke="${et.color}" stroke-width="1"/>`;
-            s += `<rect x="${(et.lx - et.w / 2).toFixed(1)}" y="${(et.ly - et.h / 2).toFixed(1)}" width="${et.w.toFixed(1)}" height="${et.h}" rx="5" fill="#ffffff" stroke="${et.color}" stroke-width="1.3"/>`;
-            s += `<text x="${et.lx.toFixed(1)}" y="${(et.ly + 3).toFixed(1)}" fill="#0f172a" font-size="8" font-weight="bold" text-anchor="middle">${escapeXml(et.texto)}</text>`;
+        // Capa 2: Líneas guía borde-a-borde (detrás de bastidores y píldoras)
+        nodos.forEach(n => {
+            const anc = calcularAnclajeLeaderLine(n.px, n.py, n.hw, n.hh, n.lx, n.ly, n.w, n.h, 2.5, false);
+            if (anc.visible) {
+                s += `<line x1="${anc.x1.toFixed(1)}" y1="${anc.y1.toFixed(1)}" x2="${anc.x2.toFixed(1)}" y2="${anc.y2.toFixed(1)}" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-opacity="0.9"/>`;
+                s += `<line x1="${anc.x1.toFixed(1)}" y1="${anc.y1.toFixed(1)}" x2="${anc.x2.toFixed(1)}" y2="${anc.y2.toFixed(1)}" stroke="${n.color}" stroke-width="1.2" stroke-linecap="round"/>`;
+            }
+        });
+
+        // Capa 3: Bastidores frontales (siempre limpios y sin rayas encima)
+        elemsPared.forEach(item => {
+            s += dibujarBastidorFrontal(item.el, item.px, item.py);
+        });
+
+        // Capa 4: Píldoras de etiqueta
+        nodos.forEach(n => {
+            s += renderizarPildoraSVG(n, n.color, fontSize);
         });
 
         if (elemsPared.length === 0 && aberturasMuro.length === 0) {
             s += `<text x="${ox + wallW / 2}" y="${oy + wallH / 2}" fill="#94a3b8" font-size="10" font-weight="bold" text-anchor="middle">Pared libre sin cajas ni aberturas</text>`;
         }
 
-        s += `<text x="${ox + wallW / 2}" y="${vbH - 10}" fill="#475569" font-size="8.5" font-weight="bold" text-anchor="middle">Distancia medida desde esquina izquierda (${escapeXml(infoMuro.esqIzq)}) • Ancho total ${formatearMetros(largoMuro)}</text>`;
+        s += `<text x="${ox + wallW / 2}" y="${vbH - 10}" fill="#475569" font-size="8.4" font-weight="bold" text-anchor="middle">Distancia medida desde esquina izquierda (${escapeXml(infoMuro.esqIzq)}) • Ancho total ${formatearMetros(largoMuro)}</text>`;
 
         s += `</svg>`;
         return s;
@@ -1392,7 +1456,7 @@
     // ======================================================================
     // 9. EXPORTACIÓN PNG LIMPIA EN 1 TOQUE PARA WHATSAPP O DESCARGA
     // ======================================================================
-    window.exportarVistaClientePNG = async function (compartirWhatsApp = true) {
+        window.exportarVistaClientePNG = async function (compartirWhatsApp = true) {
         const btnWsp = document.getElementById('btnVcCompartirWsp');
         const btnPng = document.getElementById('btnVcDescargarPng');
         if (btnWsp) btnWsp.disabled = true;
@@ -1403,22 +1467,22 @@
             const muros = obtenerMurosAmbiente();
 
             let svgExport = '';
-            let outW = 1200;
-            let outH = 1040;
+            let outW = 1360;
+            let outH = 1120;
 
             if (tabVistaCliente === '3D') {
                 svgExport = generarSVG3DCliente();
-                outW = 1200;
-                outH = 1040;
+                outW = 1360;
+                outH = 1120;
             } else if (!esAlzadoTodas) {
                 svgExport = generarSVGAlzadoPared(muroAlzadoActivo, false);
-                outW = 1240;
-                outH = 880;
+                outW = 1320;
+                outH = 920;
             } else {
                 const cols = 2;
                 const rows = Math.ceil(muros.length / cols);
-                const cellW = 600;
-                const cellH = 420;
+                const cellW = 660;
+                const cellH = 460;
                 outW = cols * cellW;
                 outH = rows * cellH;
                 let inner = `<svg viewBox="0 0 ${outW} ${outH}" width="${outW}" height="${outH}" xmlns="http://www.w3.org/2000/svg">`;
@@ -1450,9 +1514,12 @@
             const empresa = (localStorage.getItem('villaser_conf_nombre') || 'PROYECTO ELÉCTRICO').toUpperCase();
             const cliente = (document.getElementById('cliNombre')?.value || '').trim();
             const ambiente = estadoCroquis.nombre || 'Ambiente';
+            const muroObjSub = muros.find(m => m.id === muroAlzadoActivo);
             const subVista = tabVistaCliente === '3D'
                 ? 'Vista 3D de Ubicación de Bocas, Llaves y Tomas'
-                : (muroAlzadoActivo === 'TODAS' ? 'Alzado Frontal de Todas las Paredes' : `Alzado Frontal — Pared ${muroAlzadoActivo}`);
+                : (muroAlzadoActivo === 'TODAS'
+                    ? 'Alzado Frontal de Todas las Paredes'
+                    : `Alzado Frontal — Pared ${muroObjSub ? nombreCortoMuro(muroObjSub) : muroAlzadoActivo}`);
 
             ctx.fillStyle = '#38bdf8';
             ctx.font = 'bold 20px Arial, Helvetica, sans-serif';
