@@ -389,17 +389,32 @@ let materialesEditadosDesdeCatalogo = null;
 // ==========================================================================
 function arrancarModuloCroquis() {
     try {
-        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {
-            db = firebase.firestore();
-            if (typeof firebase.auth === 'function') {
-                firebase.auth().onAuthStateChanged(user => {
-                    if (user) {
-                        uidSeguro = user.uid;
+        if (typeof firebase !== 'undefined') {
+            if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+                firebase.initializeApp(firebaseConfig);
+            }
+            if (firebase.apps && firebase.apps.length > 0) {
+                db = firebase.firestore();
+                if (typeof firebase.auth === 'function') {
+                    const userActual = firebase.auth().currentUser;
+                    if (userActual) {
+                        uidSeguro = userActual.uid;
                         actualizarBadgeNube();
                         verificarBorradorPendienteDesdeAgenda();
-                        cargarPerfilProfesionalCroquis(user);
+                        cargarPerfilProfesionalCroquis(userActual);
                     }
-                });
+                    firebase.auth().onAuthStateChanged(user => {
+                        if (user) {
+                            uidSeguro = user.uid;
+                            actualizarBadgeNube();
+                            verificarBorradorPendienteDesdeAgenda();
+                            cargarPerfilProfesionalCroquis(user);
+                        } else {
+                            uidSeguro = null;
+                            actualizarBadgeNube();
+                        }
+                    });
+                }
             }
         }
     } catch (e) {
@@ -561,22 +576,31 @@ function normalizarEstadoCroquis(raw) {
 function cargarEstadoInicial() {
     let tieneEstadoGuardado = false;
 
+    if (verificarRetornoDesdeMateriales()) {
+        return;
+    }
+
     try {
         const savedRaw = localStorage.getItem(STORAGE_KEY_CROQUIS);
         if (savedRaw) {
             const parsed = JSON.parse(savedRaw);
             if (parsed && parsed.estadoCroquis) {
                 estadoCroquis = normalizarEstadoCroquis(parsed.estadoCroquis);
-                if (parsed.cliNombre) document.getElementById('cliNombre').value = parsed.cliNombre;
-                if (parsed.cliDireccion) document.getElementById('cliDireccion').value = parsed.cliDireccion;
-                if (parsed.cliProyecto) document.getElementById('cliProyecto').value = parsed.cliProyecto;
-                if (parsed.obsGenerales && document.getElementById('obsGenerales')) {
-                    document.getElementById('obsGenerales').value = parsed.obsGenerales;
-                }
+                const inpNombre = document.getElementById('cliNombre');
+                const inpDir = document.getElementById('cliDireccion');
+                const inpProy = document.getElementById('cliProyecto');
+                const inpObs = document.getElementById('obsGenerales');
+
+                if (inpNombre && parsed.cliNombre) inpNombre.value = parsed.cliNombre;
+                if (inpDir && parsed.cliDireccion) inpDir.value = parsed.cliDireccion;
+                if (inpProy && parsed.cliProyecto) inpProy.value = parsed.cliProyecto;
+                if (inpObs && parsed.obsGenerales) inpObs.value = parsed.obsGenerales;
+
                 clienteDesdeAgenda = Boolean(parsed.clienteDesdeAgenda);
                 permiteGuardarNube = parsed.permiteGuardarNube !== false;
                 nombreBorradorActual = parsed.nombreBorradorActual || null;
                 telefonoClienteActual = parsed.telefonoClienteActual || '';
+
                 if (Array.isArray(parsed.materialesEditadosDesdeCatalogo) && parsed.materialesEditadosDesdeCatalogo.length > 0) {
                     materialesEditadosDesdeCatalogo = parsed.materialesEditadosDesdeCatalogo;
                 }
@@ -587,11 +611,30 @@ function cargarEstadoInicial() {
         console.warn('Error cargando estado local de croquis:', e);
     }
 
-    if (verificarRetornoDesdeMateriales()) {
-        return;
+    if (!tieneEstadoGuardado) {
+        try {
+            const rawGlobal = localStorage.getItem(STORAGE_KEY_CLIENTE_GLOBAL);
+            if (rawGlobal) {
+                const cli = JSON.parse(rawGlobal);
+                const inpNombre = document.getElementById('cliNombre');
+                if (cli && cli.nombre && inpNombre && !inpNombre.value.trim()) {
+                    inpNombre.value = cli.nombre || '';
+                    const inpDir = document.getElementById('cliDireccion');
+                    const inpProy = document.getElementById('cliProyecto');
+                    if (inpDir) inpDir.value = cli.direccion || cli.dir || '';
+                    if (inpProy) inpProy.value = cli.proyecto || '';
+                    telefonoClienteActual = cli.telefono || cli.tel || '';
+                    clienteDesdeAgenda = true;
+                    permiteGuardarNube = true;
+                }
+            }
+        } catch (e) {
+            console.warn('Error leyendo cliente global en croquis:', e);
+        }
     }
 
-    if (tieneEstadoGuardado && document.getElementById('cliNombre').value.trim()) {
+    const nombreActual = document.getElementById('cliNombre')?.value.trim() || '';
+    if (tieneEstadoGuardado && nombreActual) {
         avanzarPasoTrabajo(true);
         return;
     }
