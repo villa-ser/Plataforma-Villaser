@@ -430,18 +430,71 @@ function arrancarModuloCroquis() {
     window.addEventListener('resize', sincronizarLayoutDispositivo);
     cargarEstadoInicial();
     actualizarPDFHeaders();
+    inicializarBlindajeModalesCroquis();
 }
 
-function inicializarBlindajeModalAgendaCroquis() {
-    const modal = document.getElementById('modalAgenda');
-    if (!modal || modal.dataset.croqBound === '1') return;
-    modal.dataset.croqBound = '1';
+function inicializarBlindajeModalesCroquis() {
+    // Orden ascendente para que el orden en document.body acompañe la jerarquía z-index
+    const idsModales = [
+        'modalListaCroquis',
+        'modalAgenda',
+        'modalVistaPrevia',
+        'modalDescargarPDF',
+        'modalAlertaCorp'
+    ];
 
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal && typeof cerrarModalAgendaGlobal === 'function') {
-            cerrarModalAgendaGlobal();
+    idsModales.forEach(id => {
+        const encontrados = document.querySelectorAll(`#${id}`);
+        if (encontrados.length > 1) {
+            console.error(`[Croquis] ID duplicado crítico: existen ${encontrados.length} elementos con id="${id}" en croquis/index.html.`);
         }
+
+        const modal = encontrados[0];
+        if (!modal || modal.dataset.croqModalBlindado === '1') return;
+        modal.dataset.croqModalBlindado = '1';
+
+        // Patrón Portal: saca el modal de cualquier contenedor con transform/.gpu-accel/overflow:hidden
+        if (modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+
+        const sincronizarEstado = () => {
+            if (!modal.classList.contains('oculto')) {
+                if (modal.style.pointerEvents === 'none') {
+                    modal.style.pointerEvents = '';
+                }
+                const activo = document.activeElement;
+                if (activo && !modal.contains(activo) && typeof activo.blur === 'function') {
+                    activo.blur();
+                }
+            }
+        };
+
+        const observer = new MutationObserver(sincronizarEstado);
+        observer.observe(modal, { attributes: true, attributeFilter: ['class', 'style'] });
+        sincronizarEstado();
     });
+
+    const modalAgenda = document.getElementById('modalAgenda');
+    if (modalAgenda && modalAgenda.dataset.croqBackdropBound !== '1') {
+        modalAgenda.dataset.croqBackdropBound = '1';
+        modalAgenda.addEventListener('click', (e) => {
+            if (e.target === modalAgenda && typeof cerrarModalAgendaGlobal === 'function') {
+                cerrarModalAgendaGlobal();
+            }
+        });
+    }
+
+    const modalPdf = document.getElementById('modalDescargarPDF');
+    if (modalPdf && modalPdf.dataset.croqBackdropBound !== '1') {
+        modalPdf.dataset.croqBackdropBound = '1';
+        modalPdf.addEventListener('click', (e) => {
+            const btnDesc = document.getElementById('btnConfirmarDescargaPDF');
+            if (e.target === modalPdf && (!btnDesc || !btnDesc.disabled) && typeof cerrarModalPDF === 'function') {
+                cerrarModalPDF();
+            }
+        });
+    }
 }
 
 function cargarPerfilProfesionalCroquis(user) {
