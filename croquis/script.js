@@ -432,6 +432,18 @@ function arrancarModuloCroquis() {
     actualizarPDFHeaders();
 }
 
+function inicializarBlindajeModalAgendaCroquis() {
+    const modal = document.getElementById('modalAgenda');
+    if (!modal || modal.dataset.croqBound === '1') return;
+    modal.dataset.croqBound = '1';
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal && typeof cerrarModalAgendaGlobal === 'function') {
+            cerrarModalAgendaGlobal();
+        }
+    });
+}
+
 function cargarPerfilProfesionalCroquis(user) {
     if (!user || !db) return;
     if (user.email && !localStorage.getItem('villaser_conf_email')) {
