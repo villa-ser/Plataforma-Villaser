@@ -5263,6 +5263,115 @@ async function convertirSvgCroquisAImagen() {
 // ==========================================================================
 // SINCRONIZACIÓN DE LÁMINA A4 (2 PÁGINAS) Y EXPORTACIÓN PDF
 // ==========================================================================
+function actualizarCuadroReferenciasPDF(elementos = []) {
+    const cuadro = document.getElementById('pdf-cuadro-referencias');
+    if (!cuadro) return;
+
+    const lista = Array.isArray(elementos) ? elementos : [];
+    const conteoPorTipo = {};
+    lista.forEach(el => {
+        if (!el || !el.tipo) return;
+        conteoPorTipo[el.tipo] = (conteoPorTipo[el.tipo] || 0) + 1;
+    });
+
+    const totalPuntos = lista.length;
+    const hayElementos = totalPuntos > 0;
+    let refsUsadas = 0;
+
+    // 1. Limpiar estado previo para evitar arrastre entre vistas previas
+    cuadro.querySelectorAll('.croq-ref-item').forEach(item => {
+        item.classList.remove('is-used', 'is-unused', 'has-sub-used');
+        const badge = item.querySelector(':scope > .croq-ref-badge');
+        if (badge) badge.textContent = '';
+        const subtxt = item.querySelector('.croq-ref-subtxt');
+        if (subtxt) {
+            subtxt.textContent = '';
+            subtxt.classList.remove('has-detail');
+        }
+    });
+
+    cuadro.querySelectorAll('.croq-ref-sub').forEach(sub => {
+        sub.classList.remove('is-used', 'is-unused');
+        const badge = sub.querySelector('.croq-ref-badge');
+        if (badge) badge.textContent = '';
+    });
+
+    // 2. Aplicar estado activo / inactivo según los puntos presentes en el lienzo
+    cuadro.querySelectorAll('.croq-ref-item[data-ref-tipos]').forEach(item => {
+        if (item.classList.contains('croq-ref-duo')) {
+            const subs = item.querySelectorAll('.croq-ref-sub[data-ref-sub]');
+            let algunoSubActivo = false;
+
+            subs.forEach(sub => {
+                const tipoSub = sub.getAttribute('data-ref-sub') || '';
+                const cantSub = conteoPorTipo[tipoSub] || 0;
+                const badgeSub = sub.querySelector('.croq-ref-badge');
+
+                if (cantSub > 0) {
+                    sub.classList.add('is-used');
+                    if (badgeSub) badgeSub.textContent = `×${cantSub}`;
+                    algunoSubActivo = true;
+                    refsUsadas++;
+                } else if (hayElementos) {
+                    sub.classList.add('is-unused');
+                }
+            });
+
+            if (algunoSubActivo) {
+                item.classList.add('has-sub-used');
+            } else if (hayElementos) {
+                subs.forEach(sub => sub.classList.remove('is-unused'));
+                item.classList.add('is-unused');
+            }
+            return;
+        }
+
+        const tiposAttr = (item.getAttribute('data-ref-tipos') || '')
+            .split(',')
+            .map(t => t.trim())
+            .filter(Boolean);
+
+        const cantidad = tiposAttr.reduce((acc, t) => acc + (conteoPorTipo[t] || 0), 0);
+        const badge = item.querySelector(':scope > .croq-ref-badge');
+
+        if (cantidad > 0) {
+            item.classList.add('is-used');
+            if (badge) badge.textContent = `×${cantidad}`;
+            refsUsadas++;
+
+            // Desglose automático cuando la celda agrupa Toma simple (10A) y Toma doble (2×10A)
+            if (tiposAttr.includes('TOMA_10A') && tiposAttr.includes('TOMA_DOBLE')) {
+                const subtxt = item.querySelector('.croq-ref-subtxt');
+                if (subtxt) {
+                    const simples = conteoPorTipo.TOMA_10A || 0;
+                    const dobles = conteoPorTipo.TOMA_DOBLE || 0;
+                    const partes = [];
+                    if (simples > 0) partes.push(`${simples} ${simples === 1 ? 'simple' : 'simples'}`);
+                    if (dobles > 0) partes.push(`${dobles} ${dobles === 1 ? 'doble' : 'dobles'}`);
+                    if (partes.length > 0) {
+                        subtxt.textContent = partes.join(' · ');
+                        subtxt.classList.add('has-detail');
+                    }
+                }
+            }
+        } else if (hayElementos) {
+            item.classList.add('is-unused');
+        }
+    });
+
+    // 3. Actualizar contador compacto en el encabezado del cuadro
+    const resumenEl = document.getElementById('pdf-ref-resumen');
+    if (resumenEl) {
+        if (hayElementos) {
+            resumenEl.textContent = `En croquis: ${refsUsadas} ref. · ${totalPuntos} ${totalPuntos === 1 ? 'pto.' : 'ptos.'}`;
+            resumenEl.classList.add('is-active');
+        } else {
+            resumenEl.textContent = 'Sin puntos en el plano';
+            resumenEl.classList.remove('is-active');
+        }
+    }
+}
+
 function actualizarVistaPreviaPDF() {
     const esc = (str) => String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -5358,7 +5467,7 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-proyecto', detalleAmbiente);
     setText('pdf-ambiente-p2', detalleAmbiente);
 
-    // 3. Generar el plano SVG limpio dentro de Página 1 (#pdf-svg-container ajustado para Cuadro de Referencias)
+    // 3. Generar el plano SVG dentro de Página 1 (#pdf-svg-container ajustado para Cuadro de Referencias)
     const pdfSvgCont = document.getElementById('pdf-svg-container');
     if (pdfSvgCont) {
         let svgMarkup = '';
@@ -5389,10 +5498,14 @@ function actualizarVistaPreviaPDF() {
         }
     }
 
-    // 4. KPIs y Tabla de Cómputo de Materiales en Página 2
+    // 4. Resaltar en el Cuadro de Referencias los puntos efectivamente usados en el lienzo
     const cajas = Array.isArray(estadoCroquis.elementos) ? estadoCroquis.elementos : [];
+    const cajasComputables = cajas.filter(e => e.tipo !== 'CODO_CANERIA' && e.tipo !== 'ALIM_AMBIENTE');
     const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
 
+    actualizarCuadroReferenciasPDF(cajas);
+
+    // 5. KPIs y Tabla de Cómputo de Materiales en Página 2
     let itemsComputo = [];
     let metrosCanoTexto = document.getElementById('kpiCanoTotal')?.textContent?.trim() || '0 m';
 
@@ -5419,7 +5532,7 @@ function actualizarVistaPreviaPDF() {
     const rawDesp = Number(estadoCroquis.desperdicio ?? document.getElementById('ambDesperdicio')?.value ?? 10);
     const despPct = rawDesp > 0 && rawDesp < 1 ? Math.round(rawDesp * 100) : Math.round(rawDesp || 10);
 
-    setText('pdf-kpi-cajas', String(cajas.length));
+    setText('pdf-kpi-cajas', String(cajasComputables.length));
     setText('pdf-kpi-tramos', String(tramos.length));
     setText('pdf-kpi-cano', metrosCanoTexto);
     setText('pdf-kpi-desp', `+${despPct}%`);
@@ -5451,7 +5564,7 @@ function actualizarVistaPreviaPDF() {
         }
     }
 
-    // 5. Notas Técnicas corregidas conforme AEA 90364-7-770 / 771 e IEC 60617
+    // 6. Notas Técnicas conforme AEA 90364-7-770 / 771 e IEC 60617
     const obsEl = document.getElementById('obsGenerales');
     const obsTexto = (obsEl ? obsEl.value : '').trim();
     const notaDefaultP1 = 'Cotas en metros desde ejes interiores. Alturas de referencia NPT (verificar según local y normativa): interruptores centro 0,90–1,30 m (rec. 1,10 m; ≤0,15 m del marco, AEA 90364-7-771, 771.8.6.1); tomacorrientes arista inf. 0,20–0,30 m (AEA 770, 770.7.2) o ≥0,15 m (AEA 771, 771.8.6.2); apliques s/proyecto. Cuartos de baño según AEA 90364-7-701. Cómputo en Pág. 2.';
@@ -6142,7 +6255,7 @@ function escapeHtml(str) {
 }
 
 function escapeXml(str) {
-    return String(str || '').replace(/[<>&'"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&amp;': '&amp;', "'": '&apos;', '"': '&quot;' }[m]));
+    return String(str || '').replace(/[<>&'"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[m]));
 }
 
 function escapeJs(str) {
