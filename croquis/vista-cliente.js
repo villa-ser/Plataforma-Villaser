@@ -376,6 +376,411 @@
         return Math.max(78, Math.ceil(texto.length * (fontSize * 0.68) + 20));
     }
 
+        function dividirTextoEnLineasEtiqueta(texto, maxChars = 20) {
+        const limpio = String(texto || '').trim().replace(/\s+/g, ' ');
+        if (!limpio) return ['Punto'];
+        if (limpio.length <= maxChars) return [limpio];
+
+        // 1. Si tiene separador " • ", dividir allí para mantener jerarquía visual
+        if (limpio.includes(' • ')) {
+            const partes = limpio.split(' • ').map(p => p.trim()).filter(Boolean);
+            if (partes.length === 2) {
+                const l1 = partes[0];
+                const l2 = partes[1];
+                if (l2.length <= maxChars + 8) {
+                    return [l1, l2];
+                }
+                const subL2 = partirEnDosLineasPorPalabras(l2, maxChars + 2);
+                return [l1, ...subL2].slice(0, 3);
+            }
+            return [partes[0], partes.slice(1).join(' • ')];
+        }
+
+        // 2. Si termina con altura entre paréntesis "(0,30 m)", evitar cortar el número o unidad
+        const matchCota = limpio.match(/^(.*?)(\s*\([^)]+\))$/);
+        if (matchCota) {
+            const base = matchCota[1].trim();
+            const cota = matchCota[2].trim();
+            if (base && base.length <= maxChars + 6) {
+                return [base, cota];
+            }
+            if (base) {
+                const subBase = partirEnDosLineasPorPalabras(base, maxChars);
+                if (subBase.length === 1) return [subBase[0], cota];
+                return [subBase[0], `${subBase[1]} ${cota}`];
+            }
+        }
+
+        return partirEnDosLineasPorPalabras(limpio, maxChars);
+    }
+
+    function partirEnDosLineasPorPalabras(texto, maxChars = 20) {
+        const palabras = String(texto || '').trim().split(/\s+/).filter(Boolean);
+        if (palabras.length <= 1) return [texto];
+
+        const ideal = Math.max(Math.ceil(texto.length / 2), Math.min(maxChars, texto.length - 4));
+        let mejorIdx = 1;
+        let mejorDiff = Infinity;
+        let acc = '';
+
+        for (let i = 0; i < palabras.length - 1; i++) {
+            acc = acc ? `${acc} ${palabras[i]}` : palabras[i];
+            const resto = palabras.slice(i + 1).join(' ');
+            const diff = Math.abs(acc.length - resto.length) + (acc.length > maxChars + 4 ? 10 : 0);
+            if (diff < mejorDiff && Math.abs(acc.length - ideal) < texto.length) {
+                mejorDiff = diff;
+                mejorIdx = i + 1;
+            }
+        }
+
+        const l1 = palabras.slice(0, mejorIdx).join(' ');
+        const l2 = palabras.slice(mejorIdx).join(' ');
+        return l2 ? [l1, l2] : [l1];
+    }
+
+    function calcularDimensionesPildora(texto, fontSize = 8.2, maxChars = 20) {
+        const lineas = dividirTextoEnLineasEtiqueta(texto, maxChars);
+        let maxAnchoTxt = 0;
+
+        lineas.forEach((lin, idx) => {
+            const fs = idx === 0 ? fontSize : Math.max(6.8, fontSize - 0.8);
+            const factor = idx === 0 ? 0.68 : 0.62;
+            const anchoEst = lin.length * fs * factor;
+            if (anchoEst > maxAnchoTxt) maxAnchoTxt = anchoEst;
+        });
+
+        const w = Math.max(64, Math.ceil(maxAnchoTxt + 18));
+        const h = lineas.length === 1 ? 20 : (lineas.length === 2 ? 30 : 40);
+        return { lineas, w, h };
+    }
+
+    function obtenerCajaObstaculoElemento(el, modo = '3D') {
+        if (modo === '3D') {
+            return { hw: 12.5, hh: 12.5 };
+        }
+        if (el.tipo === 'TABLERO') return { hw: 16.5, hh: 19.5 };
+        if (el.tipo === 'APLIQUE' || el.tipo === 'ALIM_AMBIENTE') return { hw: 11.5, hh: 11.5 };
+        if (el.tipo === 'TOMA_LLAVE_BANO') return { hw: 11.5, hh: 13.5 };
+        return { hw: 9.5, hh: 13.5 };
+    }
+
+    function areaSolapamientoRects(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) {
+        const ox = Math.min(ax2, bx2) - Math.max(ax1, bx1);
+        const oy = Math.min(ay2, by2) - Math.max(ay1, by1);
+        if (ox <= 0 || oy <= 0) return 0;
+        return ox * oy;
+    }
+
+    function segmentoCruzaRect(x1, y1, x2, y2, rx1, ry1, rx2, ry2) {
+        const pasos = [0.2, 0.35, 0.5, 0.65, 0.8];
+        for (let i = 0; i < pasos.length; i++) {
+            const t = pasos[i];
+            const px = x1 + (x2 - x1) * t;
+            const py = y1 + (y2 - y1) * t;
+            if (px >= rx1 && px <= rx2 && py >= ry1 && py <= ry2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function calcularAnclajeLeaderLine(ix, iy, hw, hh, lx, ly, lw, lh, gapIcono = 2.5, circular = false) {
+        const dx = lx - ix;
+        const dy = ly - iy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1) return { visible: false, x1: ix, y1: iy, x2: lx, y2: ly };
+
+        const ux = dx / dist;
+        const uy = dy / dist;
+
+        let tIcon = 0;
+        if (circular) {
+            tIcon = Math.max(hw, hh) + gapIcono;
+        } else {
+            const tx = Math.abs(ux) > 1e-6 ? (hw + gapIcono) / Math.abs(ux) : Infinity;
+            const ty = Math.abs(uy) > 1e-6 ? (hh + gapIcono) / Math.abs(uy) : Infinity;
+            tIcon = Math.min(tx, ty);
+        }
+
+        const pxW = lw / 2;
+        const pxH = lh / 2;
+        const txP = Math.abs(ux) > 1e-6 ? pxW / Math.abs(ux) : Infinity;
+        const tyP = Math.abs(uy) > 1e-6 ? pxH / Math.abs(uy) : Infinity;
+        const tPill = Math.min(txP, tyP);
+
+        if (dist <= tIcon + tPill + 1.5) {
+            return { visible: false, x1: ix, y1: iy, x2: lx, y2: ly };
+        }
+
+        return {
+            visible: true,
+            x1: ix + ux * tIcon,
+            y1: iy + uy * tIcon,
+            x2: lx - ux * tPill,
+            y2: ly - uy * tPill
+        };
+    }
+
+    function resolverLayoutEtiquetas(nodos, obstaculosElementos, obstaculosSuaves, bounds, opciones = {}) {
+        const gapIconoMin = opciones.gapIconoMin ?? 14;
+        const gapIconoHard = opciones.gapIconoHard ?? 10;
+        const gapPildora = opciones.gapPildora ?? 6;
+        const iteraciones = opciones.iteraciones ?? 34;
+
+        if (!Array.isArray(nodos) || nodos.length === 0) return nodos;
+
+        const obsMap = new Map(obstaculosElementos.map(o => [o.id, o]));
+        const dirsBase = [
+            [0, -1], [0, 1], [1, 0], [-1, 0],
+            [1, -1], [-1, -1], [1, 1], [-1, 1],
+            [0.5, -1], [-0.5, -1], [0.5, 1], [-0.5, 1],
+            [1, -0.5], [-1, -0.5], [1, 0.5], [-1, 0.5]
+        ];
+
+        const clampearNodo = (n, x, y) => {
+            const minX = bounds.minX + n.w / 2;
+            const maxX = Math.max(minX, bounds.maxX - n.w / 2);
+            const minY = bounds.minY + n.h / 2;
+            const maxY = Math.max(minY, bounds.maxY - n.h / 2);
+            return {
+                lx: Math.max(minX, Math.min(maxX, x)),
+                ly: Math.max(minY, Math.min(maxY, y))
+            };
+        };
+
+        // Ubicar primero las etiquetas más grandes (más difíciles de encajar)
+        const orden = nodos.map((_, idx) => idx).sort((a, b) => (nodos[b].w * nodos[b].h) - (nodos[a].w * nodos[a].h));
+        const colocados = [];
+
+        const evaluarCandidato = (n, cx, cy, idPropio) => {
+            const x1 = cx - n.w / 2;
+            const y1 = cy - n.h / 2;
+            const x2 = cx + n.w / 2;
+            const y2 = cy + n.h / 2;
+            let costo = 0;
+
+            for (let k = 0; k < obstaculosElementos.length; k++) {
+                const ob = obstaculosElementos[k];
+                const padOb = ob.id === idPropio ? gapIconoMin - 2 : gapIconoHard;
+                const area = areaSolapamientoRects(
+                    x1, y1, x2, y2,
+                    ob.px - ob.hw - padOb, ob.py - ob.hh - padOb,
+                    ob.px + ob.hw + padOb, ob.py + ob.hh + padOb
+                );
+                if (area > 0) costo += area * 800;
+
+                if (ob.id !== idPropio && segmentoCruzaRect(n.px, n.py, cx, cy, ob.px - ob.hw - 2, ob.py - ob.hh - 2, ob.px + ob.hw + 2, ob.py + ob.hh + 2)) {
+                    costo += 180;
+                }
+            }
+
+            const halfGap = gapPildora / 2;
+            for (let k = 0; k < colocados.length; k++) {
+                const other = colocados[k];
+                const area = areaSolapamientoRects(
+                    x1 - halfGap, y1 - halfGap, x2 + halfGap, y2 + halfGap,
+                    other.lx - other.w / 2 - halfGap, other.ly - other.h / 2 - halfGap,
+                    other.lx + other.w / 2 + halfGap, other.ly + other.h / 2 + halfGap
+                );
+                if (area > 0) costo += area * 160;
+
+                if (segmentoCruzaRect(n.px, n.py, cx, cy, other.lx - other.w / 2, other.ly - other.h / 2, other.lx + other.w / 2, other.ly + other.h / 2)) {
+                    costo += 55;
+                }
+            }
+
+            for (let k = 0; k < obstaculosSuaves.length; k++) {
+                const os = obstaculosSuaves[k];
+                const area = areaSolapamientoRects(x1, y1, x2, y2, os.x1, os.y1, os.x2, os.y2);
+                if (area > 0) costo += area * 22;
+            }
+
+            const dx = cx - n.px;
+            const dy = cy - n.py;
+            const dist = Math.hypot(dx, dy);
+            costo += dist * 0.24;
+
+            const prefX = n.prefDx || 0;
+            const prefY = n.prefDy || 0;
+            const prefLen = Math.hypot(prefX, prefY);
+            if (dist > 0.1 && prefLen > 0.1) {
+                const cos = (dx * prefX + dy * prefY) / (dist * prefLen);
+                costo += (1 - cos) * 18;
+            }
+
+            return costo;
+        };
+
+        // Fase 1: Selección greedy por anillos radiales
+        const anillos = [gapIconoMin, gapIconoMin + 20, gapIconoMin + 44, gapIconoMin + 70];
+        orden.forEach(idx => {
+            const n = nodos[idx];
+            const obPropio = obsMap.get(n.id) || { px: n.px, py: n.py, hw: 12, hh: 12 };
+            let mejorCosto = Infinity;
+            let mejorPos = clampearNodo(n, n.px, n.py - (obPropio.hh + n.h / 2 + gapIconoMin));
+
+            for (let rIdx = 0; rIdx < anillos.length; rIdx++) {
+                const extra = anillos[rIdx];
+                const stepX = obPropio.hw + n.w / 2 + extra;
+                const stepY = obPropio.hh + n.h / 2 + extra;
+
+                for (let dIdx = 0; dIdx < dirsBase.length; dIdx++) {
+                    const rawDx = dirsBase[dIdx][0];
+                    const rawDy = dirsBase[dIdx][1];
+                    const maxAbs = Math.max(Math.abs(rawDx), Math.abs(rawDy)) || 1;
+                    const cand = clampearNodo(
+                        n,
+                        n.px + (rawDx / maxAbs) * stepX,
+                        n.py + (rawDy / maxAbs) * stepY
+                    );
+                    const c = evaluarCandidato(n, cand.lx, cand.ly, n.id);
+                    if (c < mejorCosto) {
+                        mejorCosto = c;
+                        mejorPos = cand;
+                    }
+                }
+            }
+
+            n.lx = mejorPos.lx;
+            n.ly = mejorPos.ly;
+            colocados.push(n);
+        });
+
+        // Fase 2: Relajación física 2D (píldora↔píldora y expulsión dura píldora↔ícono)
+        for (let iter = 0; iter < iteraciones; iter++) {
+            for (let i = 0; i < nodos.length; i++) {
+                for (let j = i + 1; j < nodos.length; j++) {
+                    const a = nodos[i];
+                    const b = nodos[j];
+                    const minDistX = (a.w + b.w) / 2 + gapPildora;
+                    const minDistY = (a.h + b.h) / 2 + gapPildora;
+                    const diffX = b.lx - a.lx;
+                    const diffY = b.ly - a.ly;
+                    const ovX = minDistX - Math.abs(diffX);
+                    const ovY = minDistY - Math.abs(diffY);
+
+                    if (ovX > 0 && ovY > 0) {
+                        if (ovX < ovY) {
+                            const dirX = Math.abs(diffX) < 0.01 ? (i % 2 === 0 ? 1 : -1) : Math.sign(diffX);
+                            const push = ovX / 2 + 0.5;
+                            a.lx -= dirX * push;
+                            b.lx += dirX * push;
+                        } else {
+                            const dirY = Math.abs(diffY) < 0.01 ? (i % 2 === 0 ? 1 : -1) : Math.sign(diffY);
+                            const push = ovY / 2 + 0.5;
+                            a.ly -= dirY * push;
+                            b.ly += dirY * push;
+                        }
+                    }
+                }
+            }
+
+            for (let i = 0; i < nodos.length; i++) {
+                const n = nodos[i];
+                for (let k = 0; k < obstaculosElementos.length; k++) {
+                    const ob = obstaculosElementos[k];
+                    const minDistX = n.w / 2 + ob.hw + gapIconoHard;
+                    const minDistY = n.h / 2 + ob.hh + gapIconoHard;
+                    const diffX = n.lx - ob.px;
+                    const diffY = n.ly - ob.py;
+                    const ovX = minDistX - Math.abs(diffX);
+                    const ovY = minDistY - Math.abs(diffY);
+
+                    if (ovX > 0 && ovY > 0) {
+                        if (ovX < ovY) {
+                            const dirX = Math.abs(diffX) < 0.01 ? (n.prefDx ? Math.sign(n.prefDx) : 1) : Math.sign(diffX);
+                            n.lx += dirX * (ovX + 1);
+                        } else {
+                            const dirY = Math.abs(diffY) < 0.01 ? (n.prefDy ? Math.sign(n.prefDy) : -1) : Math.sign(diffY);
+                            n.ly += dirY * (ovY + 1);
+                        }
+                    }
+                }
+                const cl = clampearNodo(n, n.lx, n.ly);
+                n.lx = cl.lx;
+                n.ly = cl.ly;
+            }
+        }
+
+        // Fase 3: Rescate final si algún ambiente muy denso dejó una píldora rozando un ícono
+        nodos.forEach(n => {
+            const sigueTocando = obstaculosElementos.some(ob =>
+                areaSolapamientoRects(
+                    n.lx - n.w / 2, n.ly - n.h / 2, n.lx + n.w / 2, n.ly + n.h / 2,
+                    ob.px - ob.hw - 4, ob.py - ob.hh - 4, ob.px + ob.hw + 4, ob.py + ob.hh + 4
+                ) > 0
+            );
+            if (!sigueTocando) return;
+
+            const obPropio = obsMap.get(n.id) || { px: n.px, py: n.py, hw: 12, hh: 12 };
+            let mejorCosto = Infinity;
+            let mejorPos = { lx: n.lx, ly: n.ly };
+
+            [gapIconoMin + 12, gapIconoMin + 34, gapIconoMin + 58, gapIconoMin + 84].forEach(extra => {
+                const stepX = obPropio.hw + n.w / 2 + extra;
+                const stepY = obPropio.hh + n.h / 2 + extra;
+                dirsBase.forEach(([rawDx, rawDy]) => {
+                    const maxAbs = Math.max(Math.abs(rawDx), Math.abs(rawDy)) || 1;
+                    const cand = clampearNodo(n, n.px + (rawDx / maxAbs) * stepX, n.py + (rawDy / maxAbs) * stepY);
+                    let c = 0;
+                    obstaculosElementos.forEach(ob => {
+                        c += areaSolapamientoRects(
+                            cand.lx - n.w / 2, cand.ly - n.h / 2, cand.lx + n.w / 2, cand.ly + n.h / 2,
+                            ob.px - ob.hw - 6, ob.py - ob.hh - 6, ob.px + ob.hw + 6, ob.py + ob.hh + 6
+                        ) * 1000;
+                    });
+                    nodos.forEach(other => {
+                        if (other === n) return;
+                        c += areaSolapamientoRects(
+                            cand.lx - n.w / 2 - 2, cand.ly - n.h / 2 - 2, cand.lx + n.w / 2 + 2, cand.ly + n.h / 2 + 2,
+                            other.lx - other.w / 2 - 2, other.ly - other.h / 2 - 2, other.lx + other.w / 2 + 2, other.ly + other.h / 2 + 2
+                        ) * 200;
+                    });
+                    c += Math.hypot(cand.lx - n.px, cand.ly - n.py) * 0.2;
+                    if (c < mejorCosto) {
+                        mejorCosto = c;
+                        mejorPos = cand;
+                    }
+                });
+            });
+
+            n.lx = mejorPos.lx;
+            n.ly = mejorPos.ly;
+        });
+
+        return nodos;
+    }
+
+    function renderizarPildoraSVG(nodo, colorBorde, fontSize = 8.2) {
+        const x = nodo.lx - nodo.w / 2;
+        const y = nodo.ly - nodo.h / 2;
+        const lineas = Array.isArray(nodo.lineas) && nodo.lineas.length > 0 ? nodo.lineas : [nodo.texto];
+        const fsSub = Math.max(6.8, fontSize - 0.8);
+
+        let g = `<g>`;
+        // Sombra vectorial pura (compatible con SVG -> Canvas PNG en iOS y Android)
+        g += `<rect x="${(x + 1.2).toFixed(1)}" y="${(y + 1.6).toFixed(1)}" width="${nodo.w.toFixed(1)}" height="${nodo.h.toFixed(1)}" rx="6" fill="#0f172a" fill-opacity="0.09"/>`;
+        g += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${nodo.w.toFixed(1)}" height="${nodo.h.toFixed(1)}" rx="6" fill="#ffffff" fill-opacity="0.98" stroke="${colorBorde}" stroke-width="1.35"/>`;
+
+        if (lineas.length === 1) {
+            g += `<text x="${nodo.lx.toFixed(1)}" y="${(nodo.ly + fontSize * 0.35).toFixed(1)}" fill="#0f172a" font-size="${fontSize}" font-weight="bold" text-anchor="middle">${escapeXml(lineas[0])}</text>`;
+        } else if (lineas.length === 2) {
+            g += `<text x="${nodo.lx.toFixed(1)}" text-anchor="middle">`;
+            g += `<tspan x="${nodo.lx.toFixed(1)}" y="${(nodo.ly - 2.3).toFixed(1)}" fill="#0f172a" font-size="${fontSize}" font-weight="bold">${escapeXml(lineas[0])}</tspan>`;
+            g += `<tspan x="${nodo.lx.toFixed(1)}" y="${(nodo.ly + 8.2).toFixed(1)}" fill="#334155" font-size="${fsSub.toFixed(1)}" font-weight="600">${escapeXml(lineas[1])}</tspan>`;
+            g += `</text>`;
+        } else {
+            g += `<text x="${nodo.lx.toFixed(1)}" text-anchor="middle">`;
+            g += `<tspan x="${nodo.lx.toFixed(1)}" y="${(nodo.ly - 7.0).toFixed(1)}" fill="#0f172a" font-size="${fontSize}" font-weight="bold">${escapeXml(lineas[0])}</tspan>`;
+            g += `<tspan x="${nodo.lx.toFixed(1)}" y="${(nodo.ly + 3.0).toFixed(1)}" fill="#334155" font-size="${fsSub.toFixed(1)}" font-weight="600">${escapeXml(lineas[1])}</tspan>`;
+            g += `<tspan x="${nodo.lx.toFixed(1)}" y="${(nodo.ly + 13.0).toFixed(1)}" fill="#475569" font-size="${fsSub.toFixed(1)}" font-weight="600">${escapeXml(lineas[2])}</tspan>`;
+            g += `</text>`;
+        }
+
+        g += `</g>`;
+        return g;
+    }
+
     // ======================================================================
     // 5. RENDERIZADO DE CONTROLES, SVG Y RESUMEN POR PARED
     // ======================================================================
