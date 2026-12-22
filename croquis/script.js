@@ -785,23 +785,40 @@ function proyectarPunto3D(x, y, z, geom) {
 // FLUJO PASO 1 -> PASO 2 Y AGENDA
 // ==========================================================================
 function seleccionarContacto(nombre, dir, tel = '') {
-    document.getElementById('cliNombre').value = nombre || '';
-    document.getElementById('cliDireccion').value = dir || '';
+    const inputNombre = document.getElementById('cliNombre');
+    const inputDir = document.getElementById('cliDireccion');
+    const inputProy = document.getElementById('cliProyecto');
+
+    if (inputNombre) inputNombre.value = nombre || '';
+    if (inputDir) inputDir.value = dir || '';
+
     telefonoClienteActual = tel || '';
     clienteDesdeAgenda = true;
     permiteGuardarNube = true;
 
-    localStorage.setItem(STORAGE_KEY_CLIENTE_GLOBAL, JSON.stringify({
-        nombre: nombre || '',
-        direccion: dir || '',
-        proyecto: document.getElementById('cliProyecto').value.trim(),
-        telefono: telefonoClienteActual
-    }));
+    try {
+        localStorage.setItem(STORAGE_KEY_CLIENTE_GLOBAL, JSON.stringify({
+            nombre: nombre || '',
+            direccion: dir || '',
+            proyecto: inputProy ? inputProy.value.trim() : '',
+            telefono: telefonoClienteActual
+        }));
+    } catch (e) {
+        console.warn('No se pudo guardar cliente global:', e);
+    }
 
-    if (typeof cerrarModalAgendaGlobal === 'function') cerrarModalAgendaGlobal();
-    actualizarBadgeNube();
-    guardarEstadoLocal(false);
-    mostrarToast('Cliente Seleccionado', 'Vinculado con Agenda para respaldo en nube.');
+    if (typeof cerrarModalAgendaGlobal === 'function') {
+        cerrarModalAgendaGlobal();
+    } else {
+        const modalAg = document.getElementById('modalAgenda');
+        if (modalAg) modalAg.classList.add('oculto');
+    }
+
+    if (typeof actualizarBadgeNube === 'function') actualizarBadgeNube();
+    if (typeof guardarEstadoLocal === 'function') guardarEstadoLocal(false);
+    if (typeof mostrarToast === 'function') {
+        mostrarToast('Cliente Seleccionado', 'Vinculado con Agenda para respaldo en nube.');
+    }
 }
 
 function marcarClienteManual() {
