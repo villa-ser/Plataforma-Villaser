@@ -5285,29 +5285,68 @@ function abrirVistaPreviaMobile() {
         activo.blur();
     }
 
-    // Limpiar cualquier transform residual en el contenedor de scroll
     cont.style.transform = '';
+    cont.style.overflow = 'auto';
+    cont.style.display = 'block';
+    cont.style.webkitOverflowScrolling = 'touch';
     cont.innerHTML = '';
+
+    const sizer = document.createElement('div');
+    sizer.id = 'previewScaleSizer';
+    sizer.className = 'croq-preview-sizer';
+    sizer.style.cssText = 'position: relative; margin: 0 auto 24px auto; overflow: visible; flex-shrink: 0;';
 
     const clon = plantilla.cloneNode(true);
     clon.id = 'plantilla-pdf-preview-clon';
-    clon.classList.remove('oculto');
-    clon.classList.remove('is-exporting-pdf');
-    clon.style.transformOrigin = 'top center';
-    clon.style.margin = '0 auto';
-    cont.appendChild(clon);
+    clon.classList.remove('oculto', 'is-exporting-pdf');
 
-    const anchoDisp = Math.max(320, window.innerWidth - 32);
+    const estiloHojaPreview = 'display: flex; flex-direction: column; justify-content: space-between; width: 794px; min-height: 1122px; height: auto; max-height: none; overflow: visible; box-sizing: border-box; background: #ffffff; color: #0f172a; padding: 10mm 12mm; margin: 0; flex-shrink: 0; opacity: 1; visibility: visible; transform: none; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);';
+
+    const pag1Clon = clon.querySelector('#pdf-pagina-1');
+    const pag2Clon = clon.querySelector('#pdf-pagina-2');
+
+    if (pag1Clon) {
+        pag1Clon.style.cssText = estiloHojaPreview;
+    }
+    if (pag2Clon) {
+        pag2Clon.style.cssText = estiloHojaPreview;
+        const tbodyClon = pag2Clon.querySelector('#pdf-tbody-computo') || pag2Clon.querySelector('tbody');
+        if (tbodyClon) {
+            let anc = tbodyClon.parentElement;
+            while (anc && anc !== pag2Clon) {
+                anc.style.overflow = 'visible';
+                anc.style.maxHeight = 'none';
+                anc.style.height = 'auto';
+                anc = anc.parentElement;
+            }
+        }
+    }
+
+    // Evitar IDs duplicados en el DOM principal
+    clon.querySelectorAll('[id]').forEach(el => {
+        el.id = `prev-${el.id}`;
+    });
+
+    clon.style.cssText = 'position: absolute; top: 0; left: 0; width: 794px; height: auto; max-height: none; overflow: visible; display: flex; flex-direction: column; gap: 16px; transform-origin: top left; transform: none; margin: 0; background: transparent;';
+
+    sizer.appendChild(clon);
+    cont.appendChild(sizer);
+
+    const anchoDisp = Math.max(300, window.innerWidth - 24);
     escalaPreviewActual = Math.min(1, +(anchoDisp / 794).toFixed(2));
-    aplicarZoomPreview();
 
     if (modal.style.pointerEvents === 'none') {
         modal.style.pointerEvents = '';
     }
     modal.classList.remove('oculto');
+    document.body.style.overflow = 'hidden';
+
+    aplicarZoomPreview();
     cont.scrollTop = 0;
     cont.scrollLeft = 0;
-    document.body.style.overflow = 'hidden';
+
+    // Recalcular altura del sizer tras el pintado de tablas/fuentes
+    requestAnimationFrame(() => aplicarZoomPreview());
 }
 
 window.abrirVistaPrevia = abrirVistaPreviaMobile;
@@ -5319,17 +5358,26 @@ function cambiarZoomPreview(delta) {
 
 function aplicarZoomPreview() {
     const clon = document.getElementById('plantilla-pdf-preview-clon');
+    const sizer = document.getElementById('previewScaleSizer');
     const cont = document.getElementById('contenedorVistaPreviaMobile');
     const txt = document.getElementById('txtZoomPreview');
 
     if (cont) {
         cont.style.transform = '';
     }
+
     if (clon) {
-        clon.style.transformOrigin = 'top center';
+        clon.style.transformOrigin = 'top left';
+        clon.style.transform = 'none';
+        const alturaNatural = Math.max(clon.scrollHeight || 0, clon.offsetHeight || 0, 1122);
         clon.style.transform = `scale(${escalaPreviewActual})`;
-        clon.style.margin = '0 auto';
+
+        if (sizer) {
+            sizer.style.width = `${Math.ceil(794 * escalaPreviewActual)}px`;
+            sizer.style.height = `${Math.ceil(alturaNatural * escalaPreviewActual)}px`;
+        }
     }
+
     if (txt) {
         txt.innerText = `${Math.round(escalaPreviewActual * 100)}%`;
     }
@@ -5339,7 +5387,6 @@ function cerrarVistaPrevia() {
     const modal = document.getElementById('modalVistaPrevia');
     if (modal) modal.classList.add('oculto');
 
-    // Vacía el clon para no dejar IDs internos duplicados en el DOM
     const cont = document.getElementById('contenedorVistaPreviaMobile');
     if (cont) {
         cont.innerHTML = '';
@@ -5575,13 +5622,17 @@ function actualizarCuadroReferenciasPDF(elementos = [], raiz = document) {
 }
 
 function actualizarVistaPreviaPDF() {
+    const plantilla = document.getElementById('plantilla-pdf');
+    if (!plantilla) return;
+
     const esc = (str) => String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
+    const q = (id) => plantilla.querySelector(`#${id}`);
     const setText = (id, val) => {
-        const el = document.getElementById(id);
+        const el = q(id);
         if (el) el.textContent = val;
     };
 
@@ -5612,7 +5663,7 @@ function actualizarVistaPreviaPDF() {
 
     // Aplicar membrete y pie en Página 1 y Página 2
     ['', '-p2'].forEach(suf => {
-        const imgLogo = document.getElementById(`pdf-img-logo${suf}`);
+        const imgLogo = q(`pdf-img-logo${suf}`);
         if (imgLogo) {
             if (profLogo && profLogo.startsWith('data:image')) {
                 imgLogo.src = profLogo;
@@ -5625,7 +5676,7 @@ function actualizarVistaPreviaPDF() {
         setText(`pdf-text-logo${suf}`, profNombre.toUpperCase());
         setText(`pdf-header-slogan${suf}`, profSlogan);
 
-        const elContacto = document.getElementById(`pdf-header-contacto${suf}`);
+        const elContacto = q(`pdf-header-contacto${suf}`);
         if (elContacto) elContacto.innerHTML = htmlContacto;
 
         setText(`pdf-slogan${suf}`, profSlogan);
@@ -5669,8 +5720,8 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-proyecto', detalleAmbiente);
     setText('pdf-ambiente-p2', detalleAmbiente);
 
-    // 3. Generar el plano SVG dentro de Página 1 (#pdf-svg-container ajustado para Cuadro de Referencias)
-    const pdfSvgCont = document.getElementById('pdf-svg-container');
+    // 3. Generar el plano SVG dentro de Página 1
+    const pdfSvgCont = q('pdf-svg-container');
     if (pdfSvgCont) {
         let svgMarkup = '';
         if (typeof generarSVGCroquis === 'function') {
@@ -5705,9 +5756,9 @@ function actualizarVistaPreviaPDF() {
     const cajasComputables = cajas.filter(e => e.tipo !== 'CODO_CANERIA' && e.tipo !== 'ALIM_AMBIENTE');
     const tramos = Array.isArray(estadoCroquis.tramos) ? estadoCroquis.tramos : [];
 
-    actualizarCuadroReferenciasPDF(cajas);
+    actualizarCuadroReferenciasPDF(cajas, plantilla);
 
-    // 5. KPIs y Tabla de Cómputo de Materiales en Página 2
+    // 5. KPIs y Tabla de Cómputo de Materiales en Página 2 (fuente única: calcularComputo25D)
     let itemsComputo = [];
     let metrosCanoTexto = document.getElementById('kpiCanoTotal')?.textContent?.trim() || '0 m';
 
@@ -5722,29 +5773,27 @@ function actualizarVistaPreviaPDF() {
         }
     }
 
-    if (typeof materialesEditadosDesdeCatalogo !== 'undefined' && Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0) {
-        itemsComputo = materialesEditadosDesdeCatalogo.map(it => ({
-            rubro: (it.nota || 'Catálogo').split('•')[0].trim() || 'Catálogo',
-            desc: it.material || '',
-            cant: Number(it.cantidad || 1),
-            unid: it.unidad || 'UNID'
-        }));
-    }
-
     const rawDesp = Number(estadoCroquis.desperdicio ?? document.getElementById('ambDesperdicio')?.value ?? 10);
-    const despPct = rawDesp > 0 && rawDesp < 1 ? Math.round(rawDesp * 100) : Math.round(rawDesp || 10);
+    const despPct = Number.isFinite(rawDesp)
+        ? (rawDesp > 0 && rawDesp < 1 ? Math.round(rawDesp * 100) : Math.round(Math.max(0, rawDesp)))
+        : 10;
 
     setText('pdf-kpi-cajas', String(cajasComputables.length));
     setText('pdf-kpi-tramos', String(tramos.length));
     setText('pdf-kpi-cano', metrosCanoTexto);
     setText('pdf-kpi-desp', `+${despPct}%`);
 
-    const tbody = document.getElementById('pdf-tbody-computo');
+    const pag2 = q('pdf-pagina-2');
+    const tbody = q('pdf-tbody-computo');
     if (tbody) {
+        if (pag2 && !pag2.contains(tbody)) {
+            console.error('[Croquis] ERROR HTML CRÍTICO: #pdf-tbody-computo está FUERA de #pdf-pagina-2. Revisá si hay un </div> extra en index.html.');
+        }
+
         if (itemsComputo.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="4" style="padding: 10px; border: 1px solid #cbd5e1; text-align: center; color: #64748b;">
+                    <td colspan="4" style="padding: 10px; border: 1px solid #cbd5e1; text-align: center; color: #64748b; background: #ffffff;">
                         Sin materiales calculados. Agregá cajas y tramos de cañería en el plano.
                     </td>
                 </tr>`;
@@ -5753,17 +5802,19 @@ function actualizarVistaPreviaPDF() {
                 const bg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
                 const rubro = esc(it.rubro || it.categoria || 'Material');
                 const desc = esc(it.desc || it.descripcion || it.material || '-');
-                const cant = esc(it.cant ?? it.cantidad ?? it.neto ?? '-');
+                const cant = esc(it.cant ?? it.cantidad ?? it.neto ?? 0);
                 const unid = esc(it.unid || it.unidad || it.unidadMateriales || 'UNID');
                 return `
                     <tr style="background: ${bg};">
-                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-weight: 700; color: #334155;">${rubro}</td>
-                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; color: #0f172a;">${desc}</td>
-                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800; color: #0f172a;">${cant}</td>
-                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; color: #475569;">${unid}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-weight: 700; color: #334155; font-size: 10px; line-height: 1.3;">${rubro}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; color: #0f172a; font-size: 10px; line-height: 1.3;">${desc}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800; color: #0f172a; font-size: 10px; line-height: 1.3;">${cant}</td>
+                        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; color: #475569; font-size: 10px; line-height: 1.3;">${unid}</td>
                     </tr>`;
             }).join('');
         }
+    } else {
+        console.error('[Croquis] No se encontró #pdf-tbody-computo dentro de #plantilla-pdf.');
     }
 
     // 6. Notas Técnicas conforme AEA 90364-7-770 / 771 e IEC 60617
@@ -5795,75 +5846,132 @@ async function ejecutarDescargaPDF() {
     actualizarVistaPreviaPDF();
 
     const plantilla = document.getElementById('plantilla-pdf');
-    const pag1 = document.getElementById('pdf-pagina-1');
-    const pag2 = document.getElementById('pdf-pagina-2');
+    const pag1 = plantilla?.querySelector('#pdf-pagina-1');
+    const pag2 = plantilla?.querySelector('#pdf-pagina-2');
 
     if (!plantilla || !pag1 || !pag2) {
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = 'Descargar';
         }
+        if (typeof mostrarAlertaCorp === 'function') {
+            mostrarAlertaCorp('Plantilla Incompleta', 'No se encontraron #pdf-pagina-1 y #pdf-pagina-2 dentro de #plantilla-pdf.');
+        }
         return;
+    }
+
+    const tbodyP2 = pag2.querySelector('#pdf-tbody-computo') || pag2.querySelector('tbody');
+    if (!tbodyP2) {
+        console.error('[Croquis] ADVERTENCIA: #pdf-pagina-2 no contiene #pdf-tbody-computo. Revisá el HTML en index.html.');
     }
 
     const padreOriginal = plantilla.parentNode;
     const siguienteOriginal = plantilla.nextSibling;
-    const prevTransform = plantilla.style.transform;
-    const prevWidth = plantilla.style.width;
-
-    const hostCaptura = document.createElement('div');
-    hostCaptura.style.cssText = 'position: fixed; left: 0; top: 0; width: 794px; height: 1122px; overflow: hidden; background: #ffffff; z-index: -1; pointer-events: none;';
-    document.body.appendChild(hostCaptura);
-
-    plantilla.style.transform = 'none';
-    plantilla.style.width = '794px';
-    hostCaptura.appendChild(plantilla);
-
-    const estiloHojaA4 = 'width: 794px; height: 1122px; min-height: 1122px; max-height: 1122px; box-sizing: border-box; background: #ffffff; color: #0f172a; padding: 10mm 12mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif;';
+    const prevPlantillaStyle = plantilla.getAttribute('style') || '';
     const prevStyleP1 = pag1.getAttribute('style') || '';
     const prevStyleP2 = pag2.getAttribute('style') || '';
 
+    const estilosAncestrosTabla = [];
+    if (tbodyP2) {
+        let anc = tbodyP2.parentElement;
+        while (anc && anc !== pag2) {
+            estilosAncestrosTabla.push({ el: anc, style: anc.getAttribute('style') || '' });
+            anc.style.overflow = 'visible';
+            anc.style.maxHeight = 'none';
+            anc.style.height = 'auto';
+            anc = anc.parentElement;
+        }
+    }
+
+    const hostCaptura = document.createElement('div');
+    hostCaptura.id = 'croq-pdf-capture-host';
+    hostCaptura.style.cssText = 'position: fixed; left: -12000px; top: 0; width: 794px; height: auto; min-height: 1122px; overflow: visible; background: #ffffff; pointer-events: none;';
+    document.body.appendChild(hostCaptura);
+
+    plantilla.style.cssText = 'position: static; transform: none; width: 794px; height: auto; max-height: none; overflow: visible; display: block; margin: 0;';
+    hostCaptura.appendChild(plantilla);
+
+    const estiloHojaA4Captura = 'width: 794px; min-height: 1122px; height: auto; max-height: none; box-sizing: border-box; background: #ffffff; color: #0f172a; padding: 10mm 12mm; display: flex; flex-direction: column; justify-content: space-between; overflow: visible; font-family: "Segoe UI", Arial, sans-serif; opacity: 1; visibility: visible; transform: none; margin: 0;';
+
+    const crearOptsCanvas = (targetId, alto) => ({
+        scale: 2,
+        useCORS: false,
+        allowTaint: false,
+        logging: false,
+        backgroundColor: '#ffffff',
+        width: 794,
+        height: alto,
+        windowWidth: 794,
+        windowHeight: alto,
+        scrollX: 0,
+        scrollY: 0,
+        ignoreElements: (el) =>
+            el.tagName === 'IMG' &&
+            el.getAttribute('src') &&
+            !el.getAttribute('src').startsWith('data:image'),
+        onclone: (clonedDoc) => {
+            clonedDoc.documentElement.style.cssText = 'margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #ffffff !important;';
+            clonedDoc.body.style.cssText = 'margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #ffffff !important; transform: none !important;';
+
+            Array.from(clonedDoc.body.children).forEach(child => {
+                if (child.id !== 'croq-pdf-capture-host') {
+                    child.style.setProperty('display', 'none', 'important');
+                }
+            });
+
+            const hostClon = clonedDoc.getElementById('croq-pdf-capture-host');
+            if (hostClon) {
+                hostClon.style.cssText = 'position: static !important; left: 0 !important; top: 0 !important; width: 794px !important; height: auto !important; overflow: visible !important; background: #ffffff !important; transform: none !important; opacity: 1 !important; visibility: visible !important;';
+            }
+
+            const plantClon = clonedDoc.getElementById('plantilla-pdf');
+            if (plantClon) {
+                plantClon.style.cssText = 'position: static !important; width: 794px !important; height: auto !important; max-height: none !important; overflow: visible !important; display: block !important; transform: none !important; margin: 0 !important;';
+            }
+
+            const targetClon = clonedDoc.getElementById(targetId);
+            if (targetClon) {
+                targetClon.style.setProperty('display', 'flex', 'important');
+                targetClon.style.setProperty('opacity', '1', 'important');
+                targetClon.style.setProperty('visibility', 'visible', 'important');
+                targetClon.style.setProperty('height', 'auto', 'important');
+                targetClon.style.setProperty('max-height', 'none', 'important');
+                targetClon.style.setProperty('overflow', 'visible', 'important');
+                targetClon.style.setProperty('transform', 'none', 'important');
+            }
+        }
+    });
+
     let restaurarSvg = () => {};
     try {
-        pag1.style.cssText = estiloHojaA4;
-        pag2.style.cssText = 'display: none;';
+        // 1. Preparar y capturar Hoja 1 (Croquis + Referencias)
+        pag1.style.cssText = estiloHojaA4Captura;
+        pag2.style.cssText = 'display: none !important;';
 
         if (typeof convertirSvgCroquisAImagen === 'function') {
             restaurarSvg = await convertirSvgCroquisAImagen();
         }
 
+        await esperarPintadoPDF();
+        void pag1.offsetHeight;
+        const altoP1 = Math.max(1122, Math.ceil(pag1.scrollHeight));
+        const canvas1 = await html2canvas(pag1, crearOptsCanvas('pdf-pagina-1', altoP1));
+
+        // 2. Preparar y capturar Hoja 2 (Materiales) esperando layout y pintado completo
+        pag1.style.cssText = 'display: none !important;';
+        pag2.style.cssText = estiloHojaA4Captura;
+
+        await esperarPintadoPDF();
+        void pag2.offsetHeight;
+        const altoP2 = Math.max(1122, Math.ceil(pag2.scrollHeight));
+        const canvas2 = await html2canvas(pag2, crearOptsCanvas('pdf-pagina-2', altoP2));
+
+        // 3. Instanciar jsPDF y construir el PDF sin recortar nunca la tabla de materiales
         const nombreInput = document.getElementById('nombreArchivoPDF')?.value.trim() || '';
         const nombreFinal = (nombreInput || `Croquis_${estadoCroquis.nombre || 'Ambiente'}`)
             .replace(/\.pdf$/i, '')
             .replace(/[^a-zA-Z0-9_\-\s]/g, '_');
 
-        const optsCanvas = {
-            scale: 2,
-            useCORS: false,
-            allowTaint: false,
-            logging: false,
-            backgroundColor: '#ffffff',
-            width: 794,
-            height: 1122,
-            windowWidth: 794,
-            windowHeight: 1122,
-            scrollX: 0,
-            scrollY: 0,
-            ignoreElements: (el) =>
-                el.tagName === 'IMG' &&
-                el.getAttribute('src') &&
-                !el.getAttribute('src').startsWith('data:image')
-        };
-
-        // 1. Capturar Hoja 1 (Croquis + Membrete + Cliente + Cotas) en (0,0)
-        const canvas1 = await html2canvas(pag1, optsCanvas);
-
-        // 2. Ocultar Hoja 1 y mostrar Hoja 2 en (0,0) para capturar Materiales
-        pag1.style.cssText = 'display: none;';
-        pag2.style.cssText = estiloHojaA4;
-        const canvas2 = await html2canvas(pag2, optsCanvas);
-
-        // 3. Instanciar jsPDF (desde global o desde el worker de html2pdf) y armar ambas hojas
         const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
         let pdf = null;
         if (JsPDFCtor) {
@@ -5880,14 +5988,38 @@ async function ejecutarDescargaPDF() {
             throw new Error('No se pudo inicializar el motor PDF.');
         }
 
-        pdf.addImage(canvas1.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
-        pdf.addPage('a4', 'portrait');
-        pdf.addImage(canvas2.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+        // Hoja 1 ajustada a A4 manteniendo proporción
+        const hMm1 = (canvas1.height / canvas1.width) * 210;
+        if (hMm1 <= 297.5) {
+            pdf.addImage(canvas1.toDataURL('image/png'), 'PNG', 0, 0, 210, Math.min(297, hMm1));
+        } else {
+            const wFit = (297 / hMm1) * 210;
+            pdf.addImage(canvas1.toDataURL('image/png'), 'PNG', (210 - wFit) / 2, 0, wFit, 297);
+        }
+
+        // Hoja 2 (y 3+ automáticamente si la lista de materiales supera 1 página A4)
+        const slicePxMax = Math.round(canvas2.width * (297 / 210));
+        for (let offsetY = 0; offsetY < canvas2.height; offsetY += slicePxMax) {
+            const sliceH = Math.min(slicePxMax, canvas2.height - offsetY);
+            const sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = canvas2.width;
+            sliceCanvas.height = sliceH;
+            const sCtx = sliceCanvas.getContext('2d');
+            sCtx.fillStyle = '#ffffff';
+            sCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            sCtx.drawImage(canvas2, 0, offsetY, canvas2.width, sliceH, 0, 0, canvas2.width, sliceH);
+
+            const sliceMmH = (sliceH / canvas2.width) * 210;
+            pdf.addPage('a4', 'portrait');
+            pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', 0, 0, 210, sliceMmH);
+        }
+
+        const totalPags = pdf.getNumberOfPages();
         pdf.save(`${nombreFinal}.pdf`);
 
         if (typeof cerrarModalPDF === 'function') cerrarModalPDF();
         if (typeof mostrarToast === 'function') {
-            mostrarToast('PDF Descargado', 'Lámina técnica exportada en 2 hojas A4.');
+            mostrarToast('PDF Descargado', `Lámina técnica exportada en ${totalPags} ${totalPags === 1 ? 'hoja' : 'hojas'} A4.`);
         }
         if (typeof permiteGuardarNube !== 'undefined' && permiteGuardarNube && typeof guardarBorradorFirebase === 'function') {
             guardarBorradorFirebase(false, true);
@@ -5899,10 +6031,12 @@ async function ejecutarDescargaPDF() {
         }
     } finally {
         restaurarSvg();
+        estilosAncestrosTabla.forEach(({ el, style }) => {
+            el.setAttribute('style', style);
+        });
         pag1.setAttribute('style', prevStyleP1);
         pag2.setAttribute('style', prevStyleP2);
-        plantilla.style.transform = prevTransform;
-        plantilla.style.width = prevWidth;
+        plantilla.setAttribute('style', prevPlantillaStyle);
 
         if (padreOriginal) {
             if (siguienteOriginal && siguienteOriginal.parentNode === padreOriginal) {
