@@ -5465,8 +5465,9 @@ async function convertirSvgCroquisAImagen() {
 // ==========================================================================
 // SINCRONIZACIÓN DE LÁMINA A4 (2 PÁGINAS) Y EXPORTACIÓN PDF
 // ==========================================================================
-function actualizarCuadroReferenciasPDF(elementos = []) {
-    const cuadro = document.getElementById('pdf-cuadro-referencias');
+function actualizarCuadroReferenciasPDF(elementos = [], raiz = document) {
+    const scope = raiz && typeof raiz.querySelector === 'function' ? raiz : document;
+    const cuadro = scope.querySelector('#pdf-cuadro-referencias');
     if (!cuadro) return;
 
     const lista = Array.isArray(elementos) ? elementos : [];
@@ -5541,7 +5542,6 @@ function actualizarCuadroReferenciasPDF(elementos = []) {
             if (badge) badge.textContent = `×${cantidad}`;
             refsUsadas++;
 
-            // Desglose automático cuando la celda agrupa Toma simple (10A) y Toma doble (2×10A)
             if (tiposAttr.includes('TOMA_10A') && tiposAttr.includes('TOMA_DOBLE')) {
                 const subtxt = item.querySelector('.croq-ref-subtxt');
                 if (subtxt) {
@@ -5562,7 +5562,7 @@ function actualizarCuadroReferenciasPDF(elementos = []) {
     });
 
     // 3. Actualizar contador compacto en el encabezado del cuadro
-    const resumenEl = document.getElementById('pdf-ref-resumen');
+    const resumenEl = scope.querySelector('#pdf-ref-resumen');
     if (resumenEl) {
         if (hayElementos) {
             resumenEl.textContent = `En croquis: ${refsUsadas} ref. · ${totalPuntos} ${totalPuntos === 1 ? 'pto.' : 'ptos.'}`;
