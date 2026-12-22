@@ -3751,6 +3751,29 @@ html.modo-modal-embebido main.container {
     z-index: 10010 !important;
 }
 
+/* BLINDAJE DE INTERACCIÓN Y CAPA PARA MODAL AGENDA */
+#modalAgenda.modal-overlay:not(.oculto) {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10045 !important;
+    pointer-events: auto !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+}
+
+#modalAgenda .corp-modal-card {
+    position: relative;
+    z-index: 10046;
+    pointer-events: auto !important;
+}
+
+#modalAgenda .modal-list-item button,
+#modalAgenda .corp-btn-icon {
+    pointer-events: auto !important;
+    touch-action: manipulation;
+}
+
 #modalDescargarPDF {
     z-index: 10025 !important;
 }
