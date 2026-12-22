@@ -5267,23 +5267,46 @@ function actualizarPDFHeaders() {
 
 function abrirVistaPreviaMobile() {
     actualizarVistaPreviaPDF();
+
     const modal = document.getElementById('modalVistaPrevia');
     const cont = document.getElementById('contenedorVistaPreviaMobile');
     const plantilla = document.getElementById('plantilla-pdf');
-    if (!modal || !cont || !plantilla) return;
+    if (!modal || !cont || !plantilla) {
+        console.error('[Croquis] Faltan nodos para abrir Vista Previa (#modalVistaPrevia, #contenedorVistaPreviaMobile o #plantilla-pdf).');
+        return;
+    }
 
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+
+    const activo = document.activeElement;
+    if (activo && !modal.contains(activo) && typeof activo.blur === 'function') {
+        activo.blur();
+    }
+
+    // Limpiar cualquier transform residual en el contenedor de scroll
+    cont.style.transform = '';
     cont.innerHTML = '';
+
     const clon = plantilla.cloneNode(true);
     clon.id = 'plantilla-pdf-preview-clon';
     clon.classList.remove('oculto');
     clon.classList.remove('is-exporting-pdf');
+    clon.style.transformOrigin = 'top center';
+    clon.style.margin = '0 auto';
     cont.appendChild(clon);
 
     const anchoDisp = Math.max(320, window.innerWidth - 32);
     escalaPreviewActual = Math.min(1, +(anchoDisp / 794).toFixed(2));
     aplicarZoomPreview();
 
+    if (modal.style.pointerEvents === 'none') {
+        modal.style.pointerEvents = '';
+    }
     modal.classList.remove('oculto');
+    cont.scrollTop = 0;
+    cont.scrollLeft = 0;
     document.body.style.overflow = 'hidden';
 }
 
@@ -5295,36 +5318,90 @@ function cambiarZoomPreview(delta) {
 }
 
 function aplicarZoomPreview() {
+    const clon = document.getElementById('plantilla-pdf-preview-clon');
     const cont = document.getElementById('contenedorVistaPreviaMobile');
     const txt = document.getElementById('txtZoomPreview');
-    if (cont) cont.style.transform = `scale(${escalaPreviewActual})`;
-    if (txt) txt.innerText = `${Math.round(escalaPreviewActual * 100)}%`;
+
+    if (cont) {
+        cont.style.transform = '';
+    }
+    if (clon) {
+        clon.style.transformOrigin = 'top center';
+        clon.style.transform = `scale(${escalaPreviewActual})`;
+        clon.style.margin = '0 auto';
+    }
+    if (txt) {
+        txt.innerText = `${Math.round(escalaPreviewActual * 100)}%`;
+    }
 }
 
 function cerrarVistaPrevia() {
     const modal = document.getElementById('modalVistaPrevia');
     if (modal) modal.classList.add('oculto');
-    const cajon = document.getElementById('modalListaCroquis');
-    if (!cajon || cajon.classList.contains('oculto')) {
+
+    // Vacía el clon para no dejar IDs internos duplicados en el DOM
+    const cont = document.getElementById('contenedorVistaPreviaMobile');
+    if (cont) {
+        cont.innerHTML = '';
+        cont.style.transform = '';
+    }
+
+    const cajonAbierto = !document.getElementById('modalListaCroquis')?.classList.contains('oculto');
+    const pdfAbierto = !document.getElementById('modalDescargarPDF')?.classList.contains('oculto');
+    if (!cajonAbierto && !pdfAbierto) {
         document.body.style.overflow = '';
     }
 }
 
 function generarPDF() {
     actualizarVistaPreviaPDF();
-    const cli = document.getElementById('cliNombre').value.trim().replace(/\s+/g, '_') || 'Cliente';
-    const amb = (estadoCroquis.nombre || 'Ambiente').replace(/\s+/g, '_');
+
+    const modal = document.getElementById('modalDescargarPDF');
+    const inpCli = document.getElementById('cliNombre');
+    const inpArchivo = document.getElementById('nombreArchivoPDF');
+    if (!modal) {
+        console.error('[Croquis] No se encontró #modalDescargarPDF en el DOM.');
+        return;
+    }
+
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+
+    const cli = (inpCli?.value || '').trim().replace(/\s+/g, '_') || 'Cliente';
+    const amb = (estadoCroquis.nombre || 'Ambiente').trim().replace(/\s+/g, '_');
     const sufijo = Math.floor(Math.random() * 9000) + 1000;
-    document.getElementById('nombreArchivoPDF').value = `Croquis_${amb}_${cli}_${sufijo}`;
-    document.getElementById('modalDescargarPDF').classList.remove('oculto');
+    if (inpArchivo) {
+        inpArchivo.value = `Croquis_${amb}_${cli}_${sufijo}`;
+    }
+
+    const activo = document.activeElement;
+    if (activo && !modal.contains(activo) && typeof activo.blur === 'function') {
+        activo.blur();
+    }
+
+    if (modal.style.pointerEvents === 'none') {
+        modal.style.pointerEvents = '';
+    }
+
+    modal.classList.remove('oculto');
+    document.body.style.overflow = 'hidden';
 }
 
 function cerrarModalPDF() {
-    document.getElementById('modalDescargarPDF').classList.add('oculto');
+    const modal = document.getElementById('modalDescargarPDF');
+    if (modal) modal.classList.add('oculto');
+
     const btn = document.getElementById('btnConfirmarDescargaPDF');
     if (btn) {
         btn.disabled = false;
         btn.innerHTML = 'Descargar';
+    }
+
+    const cajonAbierto = !document.getElementById('modalListaCroquis')?.classList.contains('oculto');
+    const previewAbierto = !document.getElementById('modalVistaPrevia')?.classList.contains('oculto');
+    if (!cajonAbierto && !previewAbierto) {
+        document.body.style.overflow = '';
     }
 }
 
