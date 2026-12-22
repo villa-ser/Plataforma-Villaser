@@ -3746,41 +3746,12 @@ html.modo-modal-embebido main.container {
 #modalWhatsApp,
 #modalConfirmarNuevo,
 #modalItemManual,
-#modalEditarItem,
-#modalVistaPrevia {
+#modalEditarItem
+                 {
     z-index: 10010 !important;
 }
 
-/* BLINDAJE DE INTERACCIÓN Y CAPA PARA MODAL AGENDA */
-#modalAgenda.modal-overlay:not(.oculto) {
-    position: fixed !important;
-    inset: 0 !important;
-    z-index: 10045 !important;
-    pointer-events: auto !important;
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-}
 
-#modalAgenda .corp-modal-card {
-    position: relative;
-    z-index: 10046;
-    pointer-events: auto !important;
-}
-
-#modalAgenda .modal-list-item button,
-#modalAgenda .corp-btn-icon {
-    pointer-events: auto !important;
-    touch-action: manipulation;
-}
-
-#modalDescargarPDF {
-    z-index: 10025 !important;
-}
-
-#modalAlertaCorp {
-    z-index: 10030 !important;
-}
 
 /* Alinear a la izquierda Material y Detalle/Nota en el PDF */
 #plantilla-pdf .pdf-table th:nth-child(1),
@@ -6517,3 +6488,122 @@ body.croq-focus-mode .vs-drawer-trigger {
     color: #ffffff;
 }
 
+/* ========================================================================== */
+/* JERARQUÍA UNIFICADA Y BLINDAJE DE CAPAS / INTERACCIÓN DE MODALES (PWA)     */
+/* Orden: Drawer (10040/10050) < Agenda (10060) < Vista Previa (10065) <      */
+/*        Descargar PDF (10075) < Alerta (10080) < Logout (10090) <           */
+/*        Select flotante (100050)                                            */
+/* ========================================================================== */
+
+#modalAgenda.modal-overlay.oculto,
+#modalVistaPrevia.oculto,
+#modalDescargarPDF.modal-overlay.oculto,
+#modalAlertaCorp.modal-overlay.oculto {
+    display: none !important;
+    pointer-events: none !important;
+}
+
+#modalAgenda.modal-overlay:not(.oculto) {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10060 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto !important;
+    isolation: isolate;
+    touch-action: manipulation;
+}
+
+#modalAgenda .corp-modal-card {
+    position: relative !important;
+    z-index: 10061 !important;
+    pointer-events: auto !important;
+    touch-action: manipulation;
+}
+
+#modalAgenda #buscadorAgenda,
+#modalAgenda #listaAgenda,
+#modalAgenda .modal-list-item,
+#modalAgenda .modal-list-item button,
+#modalAgenda .corp-btn-icon,
+#modalAgenda button {
+    pointer-events: auto !important;
+    touch-action: manipulation;
+}
+
+#modalVistaPrevia:not(.oculto) {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 10065 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    pointer-events: auto !important;
+    isolation: isolate;
+}
+
+#modalVistaPrevia > div:first-child {
+    position: relative !important;
+    z-index: 2 !important;
+    pointer-events: auto !important;
+}
+
+#modalVistaPrevia button,
+#modalVistaPrevia .corp-btn,
+#modalVistaPrevia .corp-btn-small {
+    pointer-events: auto !important;
+    touch-action: manipulation;
+}
+
+#contenedorVistaPreviaMobile {
+    position: relative !important;
+    z-index: 1 !important;
+    pointer-events: auto !important;
+    overflow: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+#modalDescargarPDF.modal-overlay:not(.oculto) {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10075 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto !important;
+    isolation: isolate;
+    touch-action: manipulation;
+}
+
+#modalDescargarPDF .corp-modal-card {
+    position: relative !important;
+    z-index: 10076 !important;
+    pointer-events: auto !important;
+    touch-action: manipulation;
+}
+
+#modalDescargarPDF input,
+#modalDescargarPDF button,
+#modalDescargarPDF #nombreArchivoPDF,
+#modalDescargarPDF #btnConfirmarDescargaPDF {
+    pointer-events: auto !important;
+    touch-action: manipulation;
+}
+
+#modalAlertaCorp.modal-overlay:not(.oculto) {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10080 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto !important;
+    isolation: isolate;
+    touch-action: manipulation;
+}
+
+.vs-logout-modal:not(.oculto) {
+    z-index: 10090 !important;
+}
