@@ -3797,6 +3797,24 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     const H = estadoCroquis.alto || 2.60;
     const esL = pol.forma === 'L';
 
+    const segmentosMurosSolidos = [];
+    const segmentosEstructuraTenue = [];
+    const segmentosTramosPx = [];
+    const segmentosCotasPx = [];
+    const cajasCotas = [];
+    const cajasAberturas = [];
+
+    // Registrar muros exteriores del perímetro principal como obstáculos sólidos
+    pol.vertices.forEach((v1, idx) => {
+        const v2 = pol.vertices[(idx + 1) % pol.vertices.length];
+        segmentosMurosSolidos.push({
+            x1: ox + v1.x * scale,
+            y1: oy + v1.y * scale,
+            x2: ox + v2.x * scale,
+            y2: oy + v2.y * scale
+        });
+    });
+
     const ptsTecho = pol.vertices.map(v => `${(ox + v.x * scale).toFixed(1)},${(oy + v.y * scale).toFixed(1)}`).join(' ');
 
     let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" onclick="alHacerClickLienzo(event)">`;
@@ -3828,11 +3846,17 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
         s += `<polygon points="${ptsPiso}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linejoin="round"/>`;
 
+        verticesPiso.forEach((p1, idx) => {
+            const p2 = verticesPiso[(idx + 1) % verticesPiso.length];
+            segmentosEstructuraTenue.push({ x1: p1.px, y1: p1.py, x2: p2.px, y2: p2.py });
+        });
+
         pol.vertices.forEach((v, idx) => {
             const topX = ox + v.x * scale;
             const topY = oy + v.y * scale;
             const bot = verticesPiso[idx];
             s += `<line x1="${topX.toFixed(1)}" y1="${topY.toFixed(1)}" x2="${bot.px.toFixed(1)}" y2="${bot.py.toFixed(1)}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3"/>`;
+            segmentosEstructuraTenue.push({ x1: topX, y1: topY, x2: bot.px, y2: bot.py });
         });
     } else {
         s += `<defs><clipPath id="clipPlanta2DCroquis"><polygon points="${ptsTecho}"/></clipPath></defs>`;
@@ -3857,11 +3881,15 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `<line x1="${ox + roomW}" y1="${oy - 27}" x2="${ox + roomW}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<rect x="${ox + roomW / 2 - 28}" y="${oy - 30}" width="56" height="15" fill="#ffffff"/>`;
         s += `<text x="${ox + roomW / 2}" y="${oy - 19}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle">${W.toFixed(2)} m</text>`;
+        cajasCotas.push({ x1: ox + roomW / 2 - 30, y1: oy - 31, x2: ox + roomW / 2 + 30, y2: oy - 14 });
+        segmentosEstructuraTenue.push({ x1: ox, y1: oy - 22, x2: ox + roomW, y2: oy - 22 });
 
         s += `<line x1="${ox - 22}" y1="${oy}" x2="${ox - 22}" y2="${oy + roomH}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${ox - 27}" y1="${oy}" x2="${ox - 17}" y2="${oy}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
+        cajasCotas.push({ x1: ox - 36, y1: oy + roomH / 2 - 28, x2: ox - 16, y2: oy + roomH / 2 + 28 });
+        segmentosEstructuraTenue.push({ x1: ox - 22, y1: oy, x2: ox - 22, y2: oy + roomH });
     } else {
         const topX1 = pol.invY ? ox : (pol.invX ? ox + (W - pol.w2) * scale : ox);
         const topX2 = pol.invY ? ox + roomW : (pol.invX ? ox + roomW : ox + pol.w2 * scale);
@@ -3883,23 +3911,30 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 25}" x2="${topX1.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${topX2.toFixed(1)}" y1="${oy - 25}" x2="${topX2.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${((topX1 + topX2) / 2).toFixed(1)}" y="${oy - 24}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${topVal.toFixed(2)} m</text>`;
+        cajasCotas.push({ x1: (topX1 + topX2) / 2 - 26, y1: oy - 34, x2: (topX1 + topX2) / 2 + 26, y2: oy - 18 });
+        segmentosEstructuraTenue.push({ x1: topX1, y1: oy - 20, x2: topX2, y2: oy - 20 });
 
         const yCotaBot = oy + roomH + 14;
         s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot}" x2="${botX2.toFixed(1)}" y2="${yCotaBot}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX1.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${botX2.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX2.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${((botX1 + botX2) / 2).toFixed(1)}" y="${yCotaBot + 11}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${botVal.toFixed(2)} m</text>`;
+        cajasCotas.push({ x1: (botX1 + botX2) / 2 - 26, y1: yCotaBot - 2, x2: (botX1 + botX2) / 2 + 26, y2: yCotaBot + 15 });
 
         s += `<line x1="${ox - 20}" y1="${leftY1.toFixed(1)}" x2="${ox - 20}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${ox - 25}" y1="${leftY1.toFixed(1)}" x2="${ox - 15}" y2="${leftY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${ox - 25}" y1="${leftY2.toFixed(1)}" x2="${ox - 15}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${ox - 26}" y="${((leftY1 + leftY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 26} ${((leftY1 + leftY2) / 2).toFixed(1)})">${leftVal.toFixed(2)} m</text>`;
+        cajasCotas.push({ x1: ox - 34, y1: (leftY1 + leftY2) / 2 - 26, x2: ox - 15, y2: (leftY1 + leftY2) / 2 + 26 });
+        segmentosEstructuraTenue.push({ x1: ox - 20, y1: leftY1, x2: ox - 20, y2: leftY2 });
 
         const xCotaDer = ox + roomW + 20;
         s += `<line x1="${xCotaDer}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
         s += `<line x1="${xCotaDer - 5}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<line x1="${xCotaDer - 5}" y1="${rightY2.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
         s += `<text x="${xCotaDer + 11}" y="${((rightY1 + rightY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(90 ${xCotaDer + 11} ${((rightY1 + rightY2) / 2).toFixed(1)})">${rightVal.toFixed(2)} m</text>`;
+        cajasCotas.push({ x1: xCotaDer - 3, y1: (rightY1 + rightY2) / 2 - 26, x2: xCotaDer + 20, y2: (rightY1 + rightY2) / 2 + 26 });
+        segmentosEstructuraTenue.push({ x1: xCotaDer, y1: rightY1, x2: xCotaDer, y2: rightY2 });
     }
 
     // Aberturas vectoriales (con resaltado de selección y altura dinámica en ventanas)
@@ -3949,6 +3984,13 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 s += `<polygon points="${v1.px},${v1.py} ${v2.px},${v2.py} ${v3.px},${v3.py} ${v4.px},${v4.py}" fill="#e0f2fe" stroke="${esAbSel ? '#1d4ed8' : '#0284c7'}" stroke-width="${esAbSel ? '2' : '1.3'}"/>`;
                 s += `<line x1="${m1.px}" y1="${m1.py}" x2="${m2.px}" y2="${m2.py}" stroke="#0284c7" stroke-width="1.2"/>`;
                 s += `<polygon points="${v1.px},${v1.py} ${v2.px},${v2.py} ${v3.px},${v3.py} ${v4.px},${v4.py}" fill="transparent" stroke="transparent" stroke-width="14"/>`;
+
+                cajasAberturas.push({
+                    x1: Math.min(v1.px, v2.px, v3.px, v4.px),
+                    y1: Math.min(v1.py, v2.py, v3.py, v4.py),
+                    x2: Math.max(v1.px, v2.px, v3.px, v4.px),
+                    y2: Math.max(v1.py, v2.py, v3.py, v4.py)
+                });
             } else {
                 const zPuerta = Math.min(2.05, H - 0.10);
                 const d1 = proyectarPunto3D(x1, y1, 0, geom);
@@ -3966,6 +4008,13 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 s += `<line x1="${d1.px}" y1="${d1.py}" x2="${hEnd.px}" y2="${hEnd.py}" stroke="#0f172a" stroke-width="1.4"/>`;
                 s += `<path d="M ${hEnd.px} ${hEnd.py} A ${rArc} ${rArc} 0 0 0 ${d2.px} ${d2.py}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
                 s += `<polygon points="${d1.px},${d1.py} ${d2.px},${d2.py} ${d3.px},${d3.py} ${d4.px},${d4.py}" fill="transparent" stroke="transparent" stroke-width="14"/>`;
+
+                cajasAberturas.push({
+                    x1: Math.min(d1.px, d2.px, d3.px, d4.px, hEnd.px),
+                    y1: Math.min(d1.py, d2.py, d3.py, d4.py, hEnd.py),
+                    x2: Math.max(d1.px, d2.px, d3.px, d4.px, hEnd.px),
+                    y2: Math.max(d1.py, d2.py, d3.py, d4.py, hEnd.py)
+                });
             }
         } else {
             const px1 = ox + x1 * scale;
@@ -3983,11 +4032,23 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
             if (ab.tipo.startsWith('VENTAN')) {
                 s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="${esAbSel ? '#1d4ed8' : '#0284c7'}" stroke-width="${esAbSel ? '3' : '2.2'}"/>`;
+                cajasAberturas.push({
+                    x1: Math.min(px1, px2) - 4,
+                    y1: Math.min(py1, py2) - 4,
+                    x2: Math.max(px1, px2) + 4,
+                    y2: Math.max(py1, py2) + 4
+                });
             } else {
                 const hx = px1 + nx * abW;
                 const hy = py1 + ny * abW;
                 s += `<line x1="${px1}" y1="${py1}" x2="${hx}" y2="${hy}" stroke="${esAbSel ? '#1d4ed8' : '#0f172a'}" stroke-width="${esAbSel ? '2' : '1.5'}"/>`;
                 s += `<path d="M ${hx} ${hy} A ${abW} ${abW} 0 0 0 ${px2} ${py2}" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>`;
+                cajasAberturas.push({
+                    x1: Math.min(px1, px2, hx),
+                    y1: Math.min(py1, py2, hy),
+                    x2: Math.max(px1, px2, hx),
+                    y2: Math.max(py1, py2, hy)
+                });
             }
             s += `<line x1="${px1}" y1="${py1}" x2="${px2}" y2="${py2}" stroke="transparent" stroke-width="16"/>`;
         }
@@ -3998,12 +4059,13 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             const c1 = proyectarPunto3D(x1, y1, 0, geom);
             s += `<line x1="${c0.px}" y1="${c0.py}" x2="${c1.px}" y2="${c1.py}" stroke="#2374E1" stroke-width="1.5" stroke-dasharray="2,2"/>`;
             s += `<text x="${((c0.px + c1.px) / 2 + nx * 10).toFixed(1)}" y="${((c0.py + c1.py) / 2 + ny * 10).toFixed(1)}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${offM.toFixed(2)}m</text>`;
+            segmentosCotasPx.push({ x1: c0.px, y1: c0.py, x2: c1.px, y2: c1.py });
         }
 
         s += `</g>`;
     });
 
-    // Tramos de cañería proyectados en 3D o 2D
+    // Tramos de cañería proyectados en 3D o 2D (registrando TODA la geometría real como obstáculo)
     (estadoCroquis.tramos || []).forEach(tr => {
         const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
         const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
@@ -4036,6 +4098,10 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             const ptsPx = pts3D.map(p => proyectarPunto3D(p.x, p.y, p.z, geom));
             const dPared = ptsPx.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.px} ${pt.py}`).join(' ');
 
+            for (let i = 1; i < ptsPx.length; i++) {
+                segmentosTramosPx.push({ x1: ptsPx[i - 1].px, y1: ptsPx[i - 1].py, x2: ptsPx[i].px, y2: ptsPx[i].py });
+            }
+
             if (esTramoSel) {
                 s += `<path d="${dPared}" fill="none" stroke="rgba(245, 158, 11, 0.35)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
             }
@@ -4055,9 +4121,11 @@ function generarSVGCroquis(mostrarSeleccion = true) {
 
             if (modoVista3D && Math.abs(zA - zPlano) > 0.02) {
                 s += `<line x1="${ptA.px}" y1="${ptA.py}" x2="${pPlanoA.px}" y2="${pPlanoA.py}" stroke="${strokeColor}" stroke-width="${esTramoSel ? '2.4' : '1.6'}" ${dash}/>`;
+                segmentosTramosPx.push({ x1: ptA.px, y1: ptA.py, x2: pPlanoA.px, y2: pPlanoA.py });
             }
             if (modoVista3D && Math.abs(zB - zPlano) > 0.02) {
                 s += `<line x1="${pPlanoB.px}" y1="${pPlanoB.py}" x2="${ptB.px}" y2="${ptB.py}" stroke="${strokeColor}" stroke-width="${esTramoSel ? '2.4' : '1.6'}" ${dash}/>`;
+                segmentosTramosPx.push({ x1: pPlanoB.px, y1: pPlanoB.py, x2: ptB.px, y2: ptB.py });
             }
 
             const esRecto = via === 'CABLE_CANAL' || a.tipo === 'CODO_CANERIA' || b.tipo === 'CODO_CANERIA';
@@ -4073,6 +4141,23 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             const dTramo = esRecto
                 ? `M ${pPlanoA.px} ${pPlanoA.py} L ${pPlanoB.px} ${pPlanoB.py}`
                 : `M ${pPlanoA.px} ${pPlanoA.py} Q ${cx} ${cy} ${pPlanoB.px} ${pPlanoB.py}`;
+
+            if (esRecto) {
+                segmentosTramosPx.push({ x1: pPlanoA.px, y1: pPlanoA.py, x2: pPlanoB.px, y2: pPlanoB.py });
+            } else {
+                const pasos = 12;
+                let prevPt = pPlanoA;
+                for (let step = 1; step <= pasos; step++) {
+                    const t = step / pasos;
+                    const mt = 1 - t;
+                    const curPt = {
+                        px: mt * mt * pPlanoA.px + 2 * mt * t * cx + t * t * pPlanoB.px,
+                        py: mt * mt * pPlanoA.py + 2 * mt * t * cy + t * t * pPlanoB.py
+                    };
+                    segmentosTramosPx.push({ x1: prevPt.px, y1: prevPt.py, x2: curPt.px, y2: curPt.py });
+                    prevPt = curPt;
+                }
+            }
 
             if (esTramoSel) {
                 s += `<path d="${dTramo}" fill="none" stroke="rgba(245, 158, 11, 0.35)" stroke-width="8" stroke-linecap="round"/>`;
@@ -4137,10 +4222,12 @@ function generarSVGCroquis(mostrarSeleccion = true) {
             if (distIzq > 0.05) {
                 s += `<line x1="${ptRefIzq.px}" y1="${ptRefIzq.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
                 s += `<text x="${(ptRefIzq.px + ptSel.px) / 2}" y="${(ptRefIzq.py + ptSel.py) / 2 - 4}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${distIzq.toFixed(2)}m</text>`;
+                segmentosCotasPx.push({ x1: ptRefIzq.px, y1: ptRefIzq.py, x2: ptSel.px, y2: ptSel.py });
             }
             if (distDer > 0.05) {
                 s += `<line x1="${ptSel.px}" y1="${ptSel.py}" x2="${ptRefDer.px}" y2="${ptRefDer.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
                 s += `<text x="${(ptSel.px + ptRefDer.px) / 2}" y="${(ptSel.py + ptRefDer.py) / 2 - 4}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="middle">${distDer.toFixed(2)}m</text>`;
+                segmentosCotasPx.push({ x1: ptSel.px, y1: ptSel.py, x2: ptRefDer.px, y2: ptRefDer.py });
             }
             if (distArr > 0.05) {
                 const alinearIzqArr = distDer <= 0.05;
@@ -4148,6 +4235,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 const anchorArr = alinearIzqArr ? 'end' : 'start';
                 s += `<line x1="${ptRefArr.px}" y1="${ptRefArr.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
                 s += `<text x="${(ptRefArr.px + ptSel.px) / 2 + offsetArrX}" y="${(ptRefArr.py + ptSel.py) / 2}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="${anchorArr}">${distArr.toFixed(2)}m</text>`;
+                segmentosCotasPx.push({ x1: ptRefArr.px, y1: ptRefArr.py, x2: ptSel.px, y2: ptSel.py });
             }
             if (distAbj > 0.05) {
                 const alinearDerAbj = distIzq <= 0.05;
@@ -4155,55 +4243,19 @@ function generarSVGCroquis(mostrarSeleccion = true) {
                 const anchorAbj = alinearDerAbj ? 'start' : 'end';
                 s += `<line x1="${ptSel.px}" y1="${ptSel.py}" x2="${ptRefAbj.px}" y2="${ptRefAbj.py}" stroke="#2374E1" stroke-width="1" stroke-dasharray="2,2"/>`;
                 s += `<text x="${(ptSel.px + ptRefAbj.px) / 2 + offsetAbjX}" y="${(ptSel.py + ptRefAbj.py) / 2}" fill="#1d4ed8" font-size="8.5" font-weight="bold" text-anchor="${anchorAbj}">${distAbj.toFixed(2)}m</text>`;
+                segmentosCotasPx.push({ x1: ptSel.px, y1: ptSel.py, x2: ptRefAbj.px, y2: ptRefAbj.py });
             }
             if (modoVista3D && zSel > 0.05) {
                 const ptPiso = proyectarPunto3D(sel.x, sel.y, 0, geom);
                 s += `<line x1="${ptPiso.px}" y1="${ptPiso.py}" x2="${ptSel.px}" y2="${ptSel.py}" stroke="#0ea5e9" stroke-width="1.2" stroke-dasharray="2,2"/>`;
                 s += `<circle cx="${ptPiso.px}" cy="${ptPiso.py}" r="2.5" fill="#0ea5e9"/>`;
                 s += `<text x="${(ptPiso.px + ptSel.px) / 2 + 6}" y="${(ptPiso.py + ptSel.py) / 2 + 3}" fill="#0369a1" font-size="8" font-weight="bold">Z:${zSel.toFixed(2)}m</text>`;
+                segmentosCotasPx.push({ x1: ptPiso.px, y1: ptPiso.py, x2: ptSel.px, y2: ptSel.py });
             }
         }
     }
 
-    // 1. Recolectar segmentos proyectados para evitar superposición de etiquetas
-    const segmentosTramosPx = [];
-    (estadoCroquis.tramos || []).forEach(tr => {
-        const a = estadoCroquis.elementos.find(e => e.id === tr.desde);
-        const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
-        if (!a || !b) return;
-        const via = tr.via || inferirViaTramo(a, b);
-        if (via === 'PARED') {
-            const pts3D = obtenerPuntosRecorridoPared(a, b);
-            const ptsPx = pts3D.map(p => proyectarPunto3D(p.x, p.y, p.z, geom));
-            for (let i = 1; i < ptsPx.length; i++) {
-                segmentosTramosPx.push({ x1: ptsPx[i - 1].px, y1: ptsPx[i - 1].py, x2: ptsPx[i].px, y2: ptsPx[i].py });
-            }
-        } else {
-            const zA = a.z ?? 0;
-            const zB = b.z ?? 0;
-            const zPlano = via === 'CONTRAPISO' ? 0 : (via === 'CABLE_CANAL' ? (zA + zB) / 2 : H);
-            const pA = proyectarPunto3D(a.x, a.y, zPlano, geom);
-            const pB = proyectarPunto3D(b.x, b.y, zPlano, geom);
-            const esRectoSeg = via === 'CABLE_CANAL' || a.tipo === 'CODO_CANERIA' || b.tipo === 'CODO_CANERIA';
-            const curvaSeg = esRectoSeg ? 0 : (typeof tr.curva === 'number' && !Number.isNaN(tr.curva) ? tr.curva : 0.12);
-            const ctrlX = (pA.px + pB.px) / 2 - (pB.py - pA.py) * curvaSeg;
-            const ctrlY = (pA.py + pB.py) / 2 + (pB.px - pA.px) * curvaSeg;
-
-            let prevPt = pA;
-            for (let step = 1; step <= 4; step++) {
-                const t = step / 4;
-                const mt = 1 - t;
-                const curPt = {
-                    px: mt * mt * pA.px + 2 * mt * t * ctrlX + t * t * pB.px,
-                    py: mt * mt * pA.py + 2 * mt * t * ctrlY + t * t * pB.py
-                };
-                segmentosTramosPx.push({ x1: prevPt.px, y1: prevPt.py, x2: curPt.px, y2: curPt.py });
-                prevPt = curPt;
-            }
-        }
-    });
-
-    // 2. Dibujo de símbolos normalizados proyectados
+    // Dibujo de símbolos normalizados proyectados
     const nodosProyectados = [];
     (estadoCroquis.elementos || []).forEach(el => {
         const pt = proyectarPunto3D(el.x, el.y, el.z ?? 0, geom);
@@ -4221,8 +4273,24 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `</g>`;
     });
 
-    // 3. Capa superior independiente de etiquetas
-    s += dibujarCapaEtiquetasCroquis(nodosProyectados, segmentosTramosPx, vbW, vbH);
+    // Proteger la zona de leyenda inferior (y cota inferior en forma L)
+    cajasCotas.push({ x1: 6, y1: oy + roomH + (esL ? 11 : 12), x2: vbW - 6, y2: vbH });
+
+    // Capa superior independiente de etiquetas sin superposición
+    s += dibujarCapaEtiquetasCroquis(
+        nodosProyectados,
+        {
+            tramos: segmentosTramosPx,
+            muros: segmentosMurosSolidos,
+            tenues: segmentosEstructuraTenue,
+            cotas: segmentosCotasPx,
+            cajasCotas,
+            cajasAberturas
+        },
+        vbW,
+        vbH,
+        mostrarSeleccion
+    );
 
     // Leyenda inferior
     const centroPlanoX = ox + (roomW / 2);
@@ -4241,7 +4309,7 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     s += `</svg>`;
     return s;
 }
-                                                              
+                
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
@@ -4417,95 +4485,234 @@ function distanciaSegmentoARectangulo(x1, y1, x2, y2, rect) {
     return Math.min(minD, dP1, dP2);
 }
 
-function dibujarCapaEtiquetasCroquis(nodos, segmentos, vbW, vbH) {
+function dibujarCapaEtiquetasCroquis(nodos, obstaculos, vbW, vbH, mostrarSeleccion = true) {
+    const obs = Array.isArray(obstaculos)
+        ? { tramos: obstaculos, muros: [], tenues: [], cotas: [], cajasCotas: [], cajasAberturas: [] }
+        : (obstaculos || {});
+
+    const segTramos = obs.tramos || [];
+    const segMuros = obs.muros || [];
+    const segTenues = obs.tenues || [];
+    const segCotas = obs.cotas || [];
+    const cajasCotas = obs.cajasCotas || [];
+    const cajasAberturas = obs.cajasAberturas || [];
+
+    // Precalcular bbox real rotado de cada símbolo y priorizar zonas congestionadas
+    const preparados = nodos.map(n => {
+        const esAlim = n.el.tipo === 'ALIM_AMBIENTE';
+        const textoTag = esAlim ? `${n.el.tag}·${n.el.circ || 'C1'}` : String(n.el.tag || '');
+        const pillW = estimarAnchoTextoEtiquetaSVG(textoTag);
+        const pillH = 12.5;
+        const bbox = obtenerBBoxSimboloCroquis(n.el, n.px, n.py);
+        return { ...n, esAlim, textoTag, pillW, pillH, bbox, vecinos: 0 };
+    });
+
+    preparados.forEach(item => {
+        let count = 0;
+        preparados.forEach(otro => {
+            if (otro.el.id === item.el.id) return;
+            if (Math.hypot(otro.px - item.px, otro.py - item.py) < 70) count++;
+        });
+        item.vecinos = count;
+    });
+
+    preparados.sort((a, b) =>
+        (b.vecinos - a.vecinos) ||
+        (b.pillW - a.pillW) ||
+        a.textoTag.localeCompare(b.textoTag)
+    );
+
     const cajasOcupadas = [];
-    let capa = `<g id="capa-etiquetas-croquis">`;
+    let lineasDirectrices = '';
+    let pillasSvg = '';
 
-    nodos.forEach(({ el, px, py }) => {
-        const esAlim = el.tipo === 'ALIM_AMBIENTE';
-        const textoTag = esAlim ? `${el.tag}·${el.circ || 'C1'}` : el.tag;
-        const pillW = Math.max(26, textoTag.length * 5.6 + 8);
-        const pillH = 12;
-        const rot = el.rot || 0;
+    const anillosGap = [
+        { gap: 6,  penal: 0  },
+        { gap: 14, penal: 28 },
+        { gap: 24, penal: 68 }
+    ];
 
-        // 8 posiciones candidatas alrededor del símbolo
-        const dx = pillW / 2 + 12;
-        const dy = 18;
-        const candidatas = [
-            { ox: 0,    oy: -dy, pref: rot === 180 }, // Arriba
-            { ox: 0,    oy: dy,  pref: rot === 0   }, // Abajo
-            { ox: dx,   oy: 0,   pref: rot === 270 }, // Derecha
-            { ox: -dx,  oy: 0,   pref: rot === 90  }, // Izquierda
-            { ox: dx,   oy: -dy, pref: false },       // Arriba-Der
-            { ox: -dx,  oy: -dy, pref: false },       // Arriba-Izq
-            { ox: dx,   oy: dy,  pref: false },       // Abajo-Der
-            { ox: -dx,  oy: dy,  pref: false }        // Abajo-Izq
-        ];
+    preparados.forEach(({ el, esAlim, textoTag, pillW, pillH, bbox }) => {
+        const hw = pillW / 2;
+        const hh = pillH / 2;
+        const bcx = (bbox.x1 + bbox.x2) / 2;
+        const bcy = (bbox.y1 + bbox.y2) / 2;
+
+        // En símbolos de muro, el lado "limpio" apunta en dirección opuesta al dibujo (+Y local)
+        const esPared = Boolean(
+            el.muro &&
+            el.muro !== 'TECHO' &&
+            el.muro !== 'LOSA / RECTA' &&
+            el.tipo !== 'CODO_CANERIA' &&
+            el.tipo !== 'BOCA_TECHO'
+        );
+        const rad = ((el.rot || 0) * Math.PI) / 180;
+        const outX = Math.sin(rad);
+        const outY = -Math.cos(rad);
 
         let mejor = null;
         let mejorCosto = Infinity;
 
-        candidatas.forEach(c => {
-            const cx = px + c.ox;
-            const cy = py + c.oy;
-            const rect = {
-                x1: cx - pillW / 2,
-                y1: cy - pillH + 3,
-                x2: cx + pillW / 2,
-                y2: cy + 3
-            };
+        anillosGap.forEach(({ gap, penal }) => {
+            const shiftX = hw * 0.8 + 4;
+            const shiftY = hh + 5;
 
-            let costo = c.pref ? 0 : 12;
+            const candidatas = [
+                // 4 cardinales estrictamente fuera del bbox real
+                { cx: bcx,              cy: bbox.y1 - gap - hh, dx: 0,  dy: -1 },
+                { cx: bcx,              cy: bbox.y2 + gap + hh, dx: 0,  dy: 1  },
+                { cx: bbox.x1 - gap - hw, cy: bcy,              dx: -1, dy: 0  },
+                { cx: bbox.x2 + gap + hw, cy: bcy,              dx: 1,  dy: 0  },
+                // 8 desplazamientos laterales (ideales para esquivar cables centrales)
+                { cx: bcx - shiftX,       cy: bbox.y1 - gap - hh, dx: -0.6, dy: -0.8 },
+                { cx: bcx + shiftX,       cy: bbox.y1 - gap - hh, dx: 0.6,  dy: -0.8 },
+                { cx: bcx - shiftX,       cy: bbox.y2 + gap + hh, dx: -0.6, dy: 0.8  },
+                { cx: bcx + shiftX,       cy: bbox.y2 + gap + hh, dx: 0.6,  dy: 0.8  },
+                { cx: bbox.x1 - gap - hw, cy: bcy - shiftY,       dx: -0.8, dy: -0.6 },
+                { cx: bbox.x1 - gap - hw, cy: bcy + shiftY,       dx: -0.8, dy: 0.6  },
+                { cx: bbox.x2 + gap + hw, cy: bcy - shiftY,       dx: 0.8,  dy: -0.6 },
+                { cx: bbox.x2 + gap + hw, cy: bcy + shiftY,       dx: 0.8,  dy: 0.6  },
+                // 4 diagonales puras
+                { cx: bbox.x1 - gap - hw, cy: bbox.y1 - gap - hh, dx: -0.7, dy: -0.7 },
+                { cx: bbox.x2 + gap + hw, cy: bbox.y1 - gap - hh, dx: 0.7,  dy: -0.7 },
+                { cx: bbox.x1 - gap - hw, cy: bbox.y2 + gap + hh, dx: -0.7, dy: 0.7  },
+                { cx: bbox.x2 + gap + hw, cy: bbox.y2 + gap + hh, dx: 0.7,  dy: 0.7  }
+            ];
 
-            // Penalizar si se sale del área visible
-            if (rect.x1 < 6 || rect.x2 > vbW - 6 || rect.y1 < 6 || rect.y2 > vbH - 42) {
-                costo += 500;
-            }
+            candidatas.forEach(c => {
+                const rect = {
+                    x1: c.cx - hw,
+                    y1: c.cy - hh,
+                    x2: c.cx + hw,
+                    y2: c.cy + hh
+                };
 
-            // Penalizar cercanía o cruce con cualquier tramo de cañería
-            segmentos.forEach(seg => {
-                const dCentro = distanciaPuntoASegmento(cx, cy - 3, seg.x1, seg.y1, seg.x2, seg.y2);
-                const dIzq = distanciaPuntoASegmento(rect.x1 + 3, cy - 3, seg.x1, seg.y1, seg.x2, seg.y2);
-                const dDer = distanciaPuntoASegmento(rect.x2 - 3, cy - 3, seg.x1, seg.y1, seg.x2, seg.y2);
-                const dMin = Math.min(dCentro, dIzq, dDer);
-                if (dMin < 11) costo += (11 - dMin) * 28;
-            });
+                let costo = penal;
 
-            // Penalizar superposición con otros símbolos
-            nodos.forEach(otro => {
-                if (otro.el.id === el.id) return;
-                if (Math.abs(cx - otro.px) < (pillW / 2 + 12) && Math.abs((cy - 3) - otro.py) < 16) {
-                    costo += 350;
+                // Orientación preferida: hacia afuera del muro (detrás de la base) o arriba en techo
+                if (esPared) {
+                    const dot = c.dx * outX + c.dy * outY;
+                    if (dot > 0.5) costo += 0;
+                    else if (dot > -0.2) costo += 8;
+                    else costo += 20;
+                } else {
+                    if (c.dy < -0.5) costo += 0;
+                    else if (c.dx > 0.5) costo += 3;
+                    else costo += 6;
+                }
+
+                // 1. Mantener siempre dentro del lienzo visible
+                if (rect.x1 < 6 || rect.x2 > vbW - 6 || rect.y1 < 6 || rect.y2 > vbH - 4) {
+                    costo += 4000;
+                }
+
+                // 2. Prohibir colisión con TODOS los símbolos (incluido el propio)
+                for (let i = 0; i < preparados.length; i++) {
+                    const margen = preparados[i].el.id === el.id ? 2.5 : 3.5;
+                    if (rectanguloSolapa(rect, preparados[i].bbox, margen)) {
+                        costo += 5000;
+                    }
+                }
+
+                // 3. Prohibir colisión con etiquetas ya colocadas
+                for (let i = 0; i < cajasOcupadas.length; i++) {
+                    if (rectanguloSolapa(rect, cajasOcupadas[i], 2.5)) {
+                        costo += 4500;
+                    }
+                }
+
+                // 4. Evitar cotas exteriores y leyenda inferior
+                for (let i = 0; i < cajasCotas.length; i++) {
+                    if (rectanguloSolapa(rect, cajasCotas[i], 2)) {
+                        costo += 3000;
+                    }
+                }
+
+                // 5. Evitar cruzar cañerías reales (incluyendo bajadas verticales 3D)
+                for (let i = 0; i < segTramos.length; i++) {
+                    const seg = segTramos[i];
+                    const d = distanciaSegmentoARectangulo(seg.x1, seg.y1, seg.x2, seg.y2, rect);
+                    if (d === 0) costo += 900;
+                    else if (d < 4) costo += (4 - d) * 65;
+                }
+
+                // 6. Evitar muros exteriores gruesos
+                for (let i = 0; i < segMuros.length; i++) {
+                    const seg = segMuros[i];
+                    const d = distanciaSegmentoARectangulo(seg.x1, seg.y1, seg.x2, seg.y2, rect);
+                    if (d === 0) costo += 550;
+                    else if (d < 3.5) costo += (3.5 - d) * 40;
+                }
+
+                // 7. Evitar cotas dinámicas de selección
+                for (let i = 0; i < segCotas.length; i++) {
+                    const seg = segCotas[i];
+                    if (segmentoIntersectaRectangulo(seg.x1, seg.y1, seg.x2, seg.y2, rect)) {
+                        costo += 320;
+                    }
+                }
+
+                // 8. Evitar puertas y ventanas
+                for (let i = 0; i < cajasAberturas.length; i++) {
+                    if (rectanguloSolapa(rect, cajasAberturas[i], 1.5)) {
+                        costo += 260;
+                    }
+                }
+
+                // 9. Penalización leve por aristas 3D / líneas auxiliares finas
+                for (let i = 0; i < segTenues.length; i++) {
+                    const seg = segTenues[i];
+                    if (segmentoIntersectaRectangulo(seg.x1, seg.y1, seg.x2, seg.y2, rect)) {
+                        costo += 160;
+                    }
+                }
+
+                if (costo < mejorCosto) {
+                    mejorCosto = costo;
+                    mejor = { cx: c.cx, cy: c.cy, rect };
                 }
             });
-
-            // Penalizar superposición con etiquetas ya ubicadas
-            cajasOcupadas.forEach(b => {
-                const solapaX = rect.x1 < b.x2 + 2 && rect.x2 > b.x1 - 2;
-                const solapaY = rect.y1 < b.y2 + 2 && rect.y2 > b.y1 - 2;
-                if (solapaX && solapaY) costo += 600;
-            });
-
-            if (costo < mejorCosto) {
-                mejorCosto = costo;
-                mejor = { cx, cy, rect };
-            }
         });
 
         cajasOcupadas.push(mejor.rect);
 
-        const bgFill = esAlim ? '#fef2f2' : '#ffffff';
-        const borderStroke = esAlim ? '#fca5a5' : '#cbd5e1';
-        const textFill = esAlim ? '#b91c1c' : '#0f172a';
+        // Si tuvo que alejarse por congestión, dibujar directriz técnica fina
+        const rx = Math.max(mejor.rect.x1, Math.min(mejor.rect.x2, bcx));
+        const ry = Math.max(mejor.rect.y1, Math.min(mejor.rect.y2, bcy));
+        const sx = Math.max(bbox.x1, Math.min(bbox.x2, rx));
+        const sy = Math.max(bbox.y1, Math.min(bbox.y2, ry));
+        if (Math.hypot(rx - sx, ry - sy) > 10.5) {
+            lineasDirectrices += `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${rx.toFixed(1)}" y2="${ry.toFixed(1)}" stroke="#94a3b8" stroke-width="0.75" pointer-events="none"/>`;
+        }
 
-        capa += `<g style="cursor:pointer;" onpointerdown="alTocarElementoSVG(event, '${escapeJs(el.id)}')" onclick="event.stopPropagation()">`;
-        capa += `<rect x="${mejor.rect.x1.toFixed(1)}" y="${mejor.rect.y1.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="2.5" fill="${bgFill}" stroke="${borderStroke}" stroke-width="0.8"/>`;
-        capa += `<text x="${mejor.cx.toFixed(1)}" y="${mejor.cy.toFixed(1)}" fill="${textFill}" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(textoTag)}</text>`;
-        capa += `</g>`;
+        const esOrigen = mostrarSeleccion && el.id === origenConexionId;
+        const esSelPill = mostrarSeleccion && el.id === elementoSeleccionadoId;
+
+        let bgFill = '#ffffff';
+        let borderStroke = '#94a3b8';
+        let textFill = '#0f172a';
+
+        if (esAlim) {
+            bgFill = esSelPill ? '#fee2e2' : '#fef2f2';
+            borderStroke = esSelPill ? '#dc2626' : '#fca5a5';
+            textFill = '#b91c1c';
+        } else if (esOrigen) {
+            bgFill = '#fffbeb';
+            borderStroke = '#d97706';
+            textFill = '#b45309';
+        } else if (esSelPill) {
+            bgFill = '#eff6ff';
+            borderStroke = '#2563eb';
+            textFill = '#1d4ed8';
+        }
+
+        pillasSvg += `<g style="cursor:pointer;" onpointerdown="alTocarElementoSVG(event, '${escapeJs(el.id)}')" onclick="event.stopPropagation()">`;
+        pillasSvg += `<rect x="${mejor.rect.x1.toFixed(1)}" y="${mejor.rect.y1.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="3" fill="${bgFill}" fill-opacity="0.96" stroke="${borderStroke}" stroke-width="0.8"/>`;
+        pillasSvg += `<text x="${mejor.cx.toFixed(1)}" y="${(mejor.cy + 2.9).toFixed(1)}" fill="${textFill}" font-size="8.2" font-weight="bold" text-anchor="middle">${escapeXml(textoTag)}</text>`;
+        pillasSvg += `</g>`;
     });
 
-    capa += `</g>`;
-    return capa;
+    return `<g id="capa-etiquetas-croquis">${lineasDirectrices}${pillasSvg}</g>`;
 }
 
 function dibujarSimboloCroquis(el, x, y) {
