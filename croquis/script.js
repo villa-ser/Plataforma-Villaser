@@ -4964,12 +4964,12 @@ function actualizarVistaPreviaPDF() {
     const fechaHoy = new Date().toLocaleDateString('es-AR');
 
     const resumenMedidas = estadoCroquis.forma === 'L'
-    ? `${ambNombre} en L (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`
-    : `${ambNombre} (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`;
+        ? `${ambNombre} en L (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`
+        : `${ambNombre} (${ancho.toFixed(2)} × ${largo.toFixed(2)} m)`;
 
     const detalleAmbiente = estadoCroquis.forma === 'L'
-    ? `${ambNombre} [En L] — Total: ${ancho.toFixed(2)} × ${largo.toFixed(2)} m | Brazo: ${(estadoCroquis.anchoAla || 0).toFixed(2)} × ${(estadoCroquis.largoAla || 0).toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`
-    : `${ambNombre} — ${ancho.toFixed(2)} m × ${largo.toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`;
+        ? `${ambNombre} [En L] — Total: ${ancho.toFixed(2)} × ${largo.toFixed(2)} m | Brazo: ${(estadoCroquis.anchoAla || 0).toFixed(2)} × ${(estadoCroquis.largoAla || 0).toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`
+        : `${ambNombre} — ${ancho.toFixed(2)} m × ${largo.toFixed(2)} m (${sup} m²) • Altura Z: ${alto.toFixed(2)} m`;
 
     setText('pdf-sub-ambiente', resumenMedidas);
     setText('pdf-sub-ambiente-p2', resumenMedidas);
@@ -4985,7 +4985,7 @@ function actualizarVistaPreviaPDF() {
     setText('pdf-proyecto', detalleAmbiente);
     setText('pdf-ambiente-p2', detalleAmbiente);
 
-    // 3. Generar el plano SVG limpio dentro de Página 1 (#pdf-svg-container)
+    // 3. Generar el plano SVG limpio dentro de Página 1 (#pdf-svg-container ajustado para Cuadro de Referencias)
     const pdfSvgCont = document.getElementById('pdf-svg-container');
     if (pdfSvgCont) {
         let svgMarkup = '';
@@ -5010,7 +5010,7 @@ function actualizarVistaPreviaPDF() {
         if (svgInsertado) {
             svgInsertado.style.width = '100%';
             svgInsertado.style.height = '100%';
-            svgInsertado.style.maxHeight = '580px';
+            svgInsertado.style.maxHeight = '548px';
             svgInsertado.style.display = 'block';
             svgInsertado.style.margin = '0 auto';
         }
@@ -5078,11 +5078,11 @@ function actualizarVistaPreviaPDF() {
         }
     }
 
-    // 5. Notas Técnicas en ambas hojas
+    // 5. Notas Técnicas corregidas conforme AEA 90364-7-770 / 771 e IEC 60617
     const obsEl = document.getElementById('obsGenerales');
     const obsTexto = (obsEl ? obsEl.value : '').trim();
-    const notaDefaultP1 = 'Cotas en metros desde ejes interiores. Alturas estándar AEA 90364: llaves 1,10 m, tomas 0,30 m, apliques 2,10 m NPT. Ver cómputo detallado de materiales en Página 2.';
-    const notaDefaultP2 = 'Cotas expresadas en metros desde ejes interiores. Conductores IRAM NM 247-3 y canalizaciones según Reglamentación AEA 90364-7-770.';
+    const notaDefaultP1 = 'Cotas en metros desde ejes interiores. Alturas de referencia NPT (verificar según local y normativa): interruptores centro 0,90–1,30 m (rec. 1,10 m; ≤0,15 m del marco, AEA 90364-7-771, 771.8.6.1); tomacorrientes arista inf. 0,20–0,30 m (AEA 770, 770.7.2) o ≥0,15 m (AEA 771, 771.8.6.2); apliques s/proyecto. Cuartos de baño según AEA 90364-7-701. Cómputo en Pág. 2.';
+    const notaDefaultP2 = 'Cotas en metros desde ejes interiores. Conductores IRAM NM 247-3, tomacorrientes 2P+T IRAM 2071 (con pantalla de protección hasta 0,90 m NPT en viviendas BA2) y canalizaciones según AEA 90364-7-770 / 771. Verificar llegada del conductor PE a bocas y cajas (AEA 90364-5-54). Simbología IEC 60617 y auxiliares detallados en Pág. 1.';
 
     setText('pdf-notas-p1', obsTexto || notaDefaultP1);
     setText('pdf-notas-texto', obsTexto || notaDefaultP2);
