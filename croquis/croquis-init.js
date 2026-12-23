@@ -1,9 +1,15 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 9/9: croquis-init.js
-   Orquestador principal: arranque, menú 13 módulos, ribbon, columnas fijables,
-   modo foco, layout PC/móvil, cajón de cómputo, Potencia y migraciones.
+   Responsabilidad: Orquestador principal — arranque, menú 13 módulos, ribbon,
+                    columnas fijables, modo foco, layout PC/móvil, cajón de
+                    cómputo, importación Potencia, retorno Materiales y legacy.
+   Depende de:      Todos los módulos 1/9..8/9 cargados previamente en index.html.
+   Alimenta a:      Ciclo de vida completo (arrancarModuloCroquis + renderizarTodoCroquis).
+   DOM clave:       #corpFooterMenu, #croqRibbonBar, #croqPinnedContainer,
+                    #modalListaCroquis, #modalImportarPotencia, #dockCroquisFlotante.
    ========================================================================== */
+
 
 // =========================================================================
 // CONSTANTES Y ESTADO PRIVADO DEL ORQUESTADOR (SIN COLISIONES let/const)
