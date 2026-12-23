@@ -1,12 +1,14 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 4/9: croquis-ambiente.js
-   Modales y lógica de ambiente (forma Rect/L) y aberturas.
+   Responsabilidad: Edición de dimensiones, forma Rect/L y CRUD de aberturas
+                    (puertas, ventanas, ventanucos).
+   Depende de:      1/9 (config/historial), 2/9 (polígono/clamp) y 3/9 (render).
+   Alimenta a:      6/9 (ajustarAlturaAberturaSeleccionada, eliminarAberturaSeleccionada)
+                    y 9/9 (panel Ambiente).
+   Estado:          Cabecera provisional — pendiente lectura directa del archivo.
    ========================================================================== */
 
-// =========================================================================
-// AMBIENTE: PASOS, AJUSTE CONTINUO, MODAL RECT/L Y NOMBRE RÁPIDO
-// =========================================================================
 
 function cambiarPasoMedidaAmbiente(paso) {
     if (Math.abs(paso - 0.50) < 0.001) pasoMedidaAmbiente = 0.50;
