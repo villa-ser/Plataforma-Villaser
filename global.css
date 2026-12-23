@@ -4416,8 +4416,10 @@ html.modo-modal-embebido main.container {
     flex-shrink: 0;
 }
 
-.croq-pin-btn.is-pinned {
+.croq-pin-btn.is-pinned,
+.croq-pin-btn.active {
     background: var(--ngc-neon);
+    border-color: var(--ngc-neon);
     color: #ffffff;
 }
 
@@ -4677,18 +4679,24 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         flex-direction: column !important;
     }
 
-        /* Atajos fijados (Ambiente / Puntos) como franja horizontal deslizable arriba en Modo Foco */
+            /* Una sola barra fijada (Ambiente o Puntos) como franja horizontal deslizable arriba en Modo Foco */
+    body.croq-mobile-focus-mode.croq-has-pinned-top .croq-canvas-toolbar {
+        margin-bottom: 0 !important;
+        flex-shrink: 0 !important;
+    }
+
     body.croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer:not(.oculto) {
         display: flex !important;
         flex-direction: column !important;
-        gap: 4px !important;
+        gap: 0 !important;
         position: fixed !important;
         left: 8px !important;
         right: 8px !important;
-        top: calc(44px + env(safe-area-inset-top)) !important;
+        top: calc(var(--croq-focus-bar-h, calc(44px + env(safe-area-inset-top))) + 6px) !important;
         width: auto !important;
         max-height: none !important;
         z-index: 9999 !important;
+        pointer-events: auto !important;
     }
 
     body.croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-col:not(.oculto) {
@@ -4701,8 +4709,15 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         max-height: none !important;
         padding: 4px 6px !important;
         overflow: hidden !important;
+        background: var(--ngc-glass) !important;
         border: 1px solid var(--ngc-privacy-border) !important;
+        border-radius: 10px !important;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    [data-theme="light"] body.croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-col:not(.oculto),
+    body[data-theme="light"].croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-col:not(.oculto) {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14) !important;
     }
 
     body.croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-items {
@@ -4715,6 +4730,7 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         gap: 6px !important;
         overflow-x: auto !important;
         overflow-y: hidden !important;
+        touch-action: pan-x !important;
         -webkit-overflow-scrolling: touch !important;
         scrollbar-width: none !important;
         padding-right: 4px !important;
@@ -4728,6 +4744,7 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         flex: 0 0 auto !important;
         width: 36px !important;
         height: 36px !important;
+        padding: 0 !important;
     }
 
     body.croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-unpin {
@@ -4735,10 +4752,23 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         width: 36px !important;
         height: 36px !important;
         margin-top: 0 !important;
-        margin-left: auto !important;
+        margin-left: 2px !important;
+        padding: 0 !important;
+        position: relative !important;
     }
 
-    /* Lienzo al 100 % del ancho de pantalla y con aire superior para la franja */
+    body.croq-mobile-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-unpin::before {
+        content: "";
+        position: absolute;
+        left: -5px;
+        top: 6px;
+        bottom: 6px;
+        width: 1px;
+        background: var(--ngc-privacy-border);
+        pointer-events: none;
+    }
+
+    /* Lienzo al 100 % del ancho y arrancando exactamente debajo de la única barra fijada */
     body.croq-mobile-focus-mode.croq-has-pinned-top #croquis-canvas-wrap,
     body.croq-mobile-focus-mode.croq-has-pinned-top #croq-editor-contextual-slot,
     body.croq-mobile-focus-mode.croq-has-pinned-top #ui-hint-plano {
@@ -4747,12 +4777,16 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     }
 
     body.croq-mobile-focus-mode.croq-has-pinned-top #croquis-canvas-wrap {
-        padding-top: 52px !important;
+        margin-top: calc(var(--croq-pinned-top-h, 46px) + 12px) !important;
+        padding-top: 0 !important;
     }
-    
+
     body.croq-mobile-focus-mode #croquis-canvas-wrap {
         flex: 1 1 auto !important;
         min-height: 0 !important;
+        min-width: 0 !important;
+        position: relative !important;
+        overflow: hidden !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -4761,13 +4795,17 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     body.croq-mobile-focus-mode #ui-svg-croquis {
         width: 100% !important;
         height: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        container-type: size;
     }
 
     body.croq-mobile-focus-mode #ui-svg-croquis svg {
-        max-height: 100% !important;
-        height: 100% !important;
-        width: auto !important;
-        max-width: 100% !important;
+        width: min(100cqw, calc(100cqh * 500 / 490)) !important;
+        height: min(100cqh, calc(100cqw * 490 / 500)) !important;
+        max-width: none !important;
+        max-height: none !important;
     }
 }
 
@@ -4844,13 +4882,23 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         font-size: 0.75rem;
     }
 
-    /* En Modo Foco PC se ocultan Ribbon e Inspector, pero se conservan los paneles fijados a la izquierda */
+        /* En Modo Foco PC se oculta toda la navegación/paneles y se aprovecha el 100% del alto real */
+    body.croq-desktop-workstation.croq-focus-mode {
+        padding: 8px 10px !important;
+    }
+
+    body.croq-desktop-workstation.croq-focus-mode .corp-top-nav,
     body.croq-desktop-workstation.croq-focus-mode #croqRibbonBar,
     body.croq-desktop-workstation.croq-focus-mode .croq-inspector-col {
         display: none !important;
     }
 
-        /* Franja superior horizontal para paneles fijados en Modo Foco PC */
+    body.croq-desktop-workstation.croq-focus-mode #step-trabajo:not(.oculto) {
+        height: calc(100dvh - 16px) !important;
+        gap: 0 !important;
+    }
+
+    /* Franja superior horizontal para paneles fijados en Modo Foco PC */
     body.croq-desktop-workstation.croq-focus-mode.croq-has-pinned-top .croq-workspace-stage {
         flex-direction: column !important;
         align-items: stretch !important;
@@ -4867,7 +4915,6 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
     }
 
     body.croq-desktop-workstation.croq-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-col:not(.oculto) {
-        flex: 1 1 auto !important;
         min-width: 0 !important;
         width: auto !important;
         display: flex !important;
@@ -4877,6 +4924,16 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         gap: 8px !important;
         padding: 6px 10px !important;
         overflow: hidden !important;
+    }
+
+    body.croq-desktop-workstation.croq-focus-mode.croq-has-pinned-top #pinnedColAmbiente:not(.oculto) {
+        flex: 0 1 auto !important;
+        max-width: 100% !important;
+    }
+
+    body.croq-desktop-workstation.croq-focus-mode.croq-has-pinned-top #pinnedColPuntos:not(.oculto) {
+        flex: 1 1 520px !important;
+        max-width: 100% !important;
     }
 
     body.croq-desktop-workstation.croq-focus-mode.croq-has-pinned-top #croqPinnedContainer .croq-pinned-title {
@@ -4921,8 +4978,7 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         flex: 1 1 auto !important;
         min-height: 0 !important;
     }
-    
-    
+
     .croq-layout .croq-canvas-col {
         flex: 1 1 auto;
         display: flex;
@@ -5657,8 +5713,11 @@ body.croq-mobile-focus-mode .croq-canvas-col {
 
 body.croq-focus-mode #croquis-canvas-wrap,
 body.croq-mobile-focus-mode #croquis-canvas-wrap {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -5667,9 +5726,9 @@ body.croq-mobile-focus-mode #croquis-canvas-wrap {
 body.croq-focus-mode #croq-editor-contextual-slot,
 body.croq-mobile-focus-mode #croq-editor-contextual-slot {
     display: block !important;
-    position: sticky;
-    bottom: 0;
+    position: relative;
     z-index: 30;
+    flex: 0 0 110px !important;
     height: 110px !important;
     min-height: 110px !important;
     max-height: 110px !important;
