@@ -1,12 +1,14 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 5/9: croquis-puntos-tramos.js
-   CRUD de puntos/cajas, tramos 2.5D, hilos libres y caños/cables existentes.
+   Responsabilidad: CRUD de puntos/cajas, tramos 2.5D, panel de hilos libres
+                    (F/N/R/PE) y flags de caño/cables existentes.
+   Depende de:      1/9 (presets/roles/historial), 2/9 (geometría/longitud) y
+                    8/9 (guardarEstadoLocal en runtime).
+   Alimenta a:      6/9 (interacción/edición), 9/9 (listas y render integral).
+   DOM clave:       #modalElemento, #modalTramo, #modalEditarTramo.
    ========================================================================== */
 
-// =========================================================================
-// PUNTOS / CAJAS: ALTA, COLOCACIÓN, DUPLICADO, BORRADO Y EDICIÓN
-// =========================================================================
 
 function agregarElementoRapido(tipo) {
     const preset = PRESETS_ELEMENTOS[tipo] || PRESETS_ELEMENTOS.TOMA_10A;
