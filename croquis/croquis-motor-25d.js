@@ -1,8 +1,14 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 2/9: croquis-motor-25d.js
-   Geometría Rect/L, proyección 3D y cómputo 2.5D (cero DOM).
+   Responsabilidad: Geometría Rect/L, snap a muros, proyección 3D, recorrido
+                    en pared y cómputo 2.5D de materiales (cero DOM).
+   Depende de:      croquis-config.js (estadoCroquis, modoVista3D, SVG_VIEWBOX_*,
+                    TIPOS_CANO_LABEL, obtenerConductoresDeTramo, redondearCm).
+   Alimenta a:      3/9..9/9 y vista-cliente.js (vía funciones globales).
+   Contrato clave:  calcularComputo25D() -> { canoNeto, canoTotal, items[] }.
    ========================================================================== */
+
 
 function obtenerGeometriaPoligonoAmbiente() {
     const W = Math.max(1.0, parseFloat(estadoCroquis.ancho) || 3.50);
