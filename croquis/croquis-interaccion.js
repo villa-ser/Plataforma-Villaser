@@ -35,6 +35,36 @@ function _rotacionPorMuro(muroId, x, y) {
     return 0;
 }
 
+function _clienteAPuntoSVG(svg, clientX, clientY) {
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+
+    let drawW = rect.width;
+    let drawH = rect.height;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    // Descuenta el margen interno de preserveAspectRatio="xMidYMid meet" (inmune a transform y quirks de iOS)
+    const par = (svg.getAttribute('preserveAspectRatio') || '').trim().toLowerCase();
+    if (par !== 'none') {
+        const vbRatio = SVG_VIEWBOX_W / SVG_VIEWBOX_H;
+        const rectRatio = rect.width / rect.height;
+        if (rectRatio > vbRatio) {
+            drawW = rect.height * vbRatio;
+            offsetX = (rect.width - drawW) / 2;
+        } else if (rectRatio < vbRatio) {
+            drawH = rect.width / vbRatio;
+            offsetY = (rect.height - drawH) / 2;
+        }
+    }
+
+    return {
+        x: ((clientX - rect.left - offsetX) / drawW) * SVG_VIEWBOX_W,
+        y: ((clientY - rect.top - offsetY) / drawH) * SVG_VIEWBOX_H
+    };
+}
+
 function _activarBloqueoClickLienzo() {
     clearTimeout(_timerIgnorarClick);
     _timerIgnorarClick = null;
@@ -229,11 +259,10 @@ function inicializarZoomTactilPlano() {
             const el = (estadoCroquis.elementos || []).find(item => item.id === arrastrandoId);
             if (!el || el.fijado) return;
 
-            const rect = svg.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-
-            const px = ((e.clientX - rect.left) / rect.width) * SVG_VIEWBOX_W;
-            const py = ((e.clientY - rect.top) / rect.height) * SVG_VIEWBOX_H;
+            const ptSvg = _clienteAPuntoSVG(svg, e.clientX, e.clientY);
+            if (!ptSvg) return;
+            const px = ptSvg.x;
+            const py = ptSvg.y;
 
             const geom = calcularGeometriaPlano(SVG_VIEWBOX_W, SVG_VIEWBOX_H);
             const fDrag = modoVista3D ? factorEscalaPerspectiva3D(el.z ?? 0, estadoCroquis.alto || 2.60) : 1;
@@ -298,11 +327,10 @@ function inicializarZoomTactilPlano() {
             const ab = (estadoCroquis.aberturas || [])[arrastrandoAberturaIndex];
             if (!svg || !ab || ab.fijado) return;
 
-            const rect = svg.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-
-            const px = ((e.clientX - rect.left) / rect.width) * SVG_VIEWBOX_W;
-            const py = ((e.clientY - rect.top) / rect.height) * SVG_VIEWBOX_H;
+            const ptSvg = _clienteAPuntoSVG(svg, e.clientX, e.clientY);
+            if (!ptSvg) return;
+            const px = ptSvg.x;
+            const py = ptSvg.y;
 
             const geom = calcularGeometriaPlano(SVG_VIEWBOX_W, SVG_VIEWBOX_H);
             const zRef = String(ab.tipo || '').startsWith('VENTAN')
@@ -562,11 +590,10 @@ function actualizarCurvaTramoPorPuntero(clientX, clientY, tramoId) {
     const b = estadoCroquis.elementos.find(e => e.id === tr.hasta);
     if (!a || !b) return false;
 
-    const rect = svg.getBoundingClientRect();
-    if (!rect.width || !rect.height) return false;
-
-    const px = ((clientX - rect.left) / rect.width) * SVG_VIEWBOX_W;
-    const py = ((clientY - rect.top) / rect.height) * SVG_VIEWBOX_H;
+    const ptSvg = _clienteAPuntoSVG(svg, clientX, clientY);
+    if (!ptSvg) return false;
+    const px = ptSvg.x;
+    const py = ptSvg.y;
 
     const geom = calcularGeometriaPlano(SVG_VIEWBOX_W, SVG_VIEWBOX_H);
     const H = estadoCroquis.alto || 2.60;
