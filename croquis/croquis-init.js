@@ -183,6 +183,66 @@ function _setPanelesFijadosInit(arr) {
     return unicos;
 }
 
+let _initFocusResizeObserver = null;
+
+function _estaEnTrabajoDOM() {
+    const pasoTrabajo = document.getElementById('step-trabajo');
+    return Boolean(pasoTrabajo && !pasoTrabajo.classList.contains('oculto'));
+}
+
+function _getModoFocoInit() {
+    try {
+        if (typeof modoFoco !== 'undefined') return Boolean(modoFoco);
+    } catch (_) {}
+    return document.body.classList.contains('croq-focus-mode');
+}
+
+function _setModoFocoInit(valor) {
+    const activo = Boolean(valor);
+    try {
+        if (typeof modoFoco !== 'undefined') modoFoco = activo;
+    } catch (_) {}
+    return activo;
+}
+
+function _actualizarAlturasFocusCroquis() {
+    const root = document.documentElement;
+    if (!root) return;
+
+    const enFoco = document.body.classList.contains('croq-focus-mode');
+    if (!enFoco) {
+        root.style.removeProperty('--croq-focus-bar-h');
+        root.style.removeProperty('--croq-pinned-top-h');
+        return;
+    }
+
+    const toolbar = document.querySelector('.croq-canvas-tools');
+    const pinned = document.getElementById('croqPinnedContainer');
+
+    // Usa getComputedStyle porque offsetParent es null en elementos position: fixed
+    const toolbarH = (toolbar && getComputedStyle(toolbar).display !== 'none')
+        ? Math.ceil(toolbar.getBoundingClientRect().height)
+        : 0;
+    const pinnedH = (pinned && !pinned.classList.contains('oculto') && getComputedStyle(pinned).display !== 'none')
+        ? Math.ceil(pinned.getBoundingClientRect().height)
+        : 0;
+
+    root.style.setProperty('--croq-focus-bar-h', `${toolbarH}px`);
+    root.style.setProperty('--croq-pinned-top-h', `${pinnedH}px`);
+}
+
+function _instalarObserverFocusCroquis() {
+    if (_initFocusResizeObserver || typeof ResizeObserver === 'undefined') return;
+    _initFocusResizeObserver = new ResizeObserver(() => {
+        if (!document.body.classList.contains('croq-focus-mode')) return;
+        requestAnimationFrame(_actualizarAlturasFocusCroquis);
+    });
+    const toolbar = document.querySelector('.croq-canvas-tools');
+    const pinned = document.getElementById('croqPinnedContainer');
+    if (toolbar) _initFocusResizeObserver.observe(toolbar);
+    if (pinned) _initFocusResizeObserver.observe(pinned);
+}
+
 function _esperarConTimeoutInit(promesa, ms = TIMEOUT_POTENCIA_MS) {
     let timer = null;
     const limite = new Promise((_, reject) => {
@@ -425,17 +485,20 @@ function accionDesdeRibbon(fn) {
 function fijarPanelLateral(panel) {
     if (panel !== 'ambiente' && panel !== 'puntos') return;
     const actuales = [..._getPanelesFijadosInit()];
+    const esDesk = _esDesktopCroquis();
+    const visibles = esDesk ? actuales : (actuales.length ? [actuales[actuales.length - 1]] : []);
 
-    if (actuales.includes(panel)) {
+    if (visibles.includes(panel)) {
         quitarPanelLateral(panel);
         return;
     }
 
-    const siguientes = _esDesktopCroquis() ? [...actuales, panel] : [panel];
+    const siguientes = esDesk ? [...actuales, panel] : [panel];
     _setPanelesFijadosInit(siguientes);
     cerrarAcordeonRibbon();
     sincronizarPanelesFijados();
     requestAnimationFrame(() => {
+        _actualizarAlturasFocusCroquis();
         if (typeof aplicarTransformZoomPlano === 'function') aplicarTransformZoomPlano();
     });
 }
@@ -451,8 +514,12 @@ function quitarPanelLateral(panel) {
 }
 
 function sincronizarPanelesFijados() {
+    const esDesk = _esDesktopCroquis();
+    const enTrabajo = _estaEnTrabajoDOM();
+    const enFocoActivo = Boolean(_getModoFocoInit() && enTrabajo);
+
     const raw = _getPanelesFijadosInit();
-    const visibles = _esDesktopCroquis() ? raw : (raw.length ? [raw[raw.length - 1]] : []);
+    const visibles = esDesk ? raw : (raw.length ? [raw[raw.length - 1]] : []);
 
     const colAmb = document.getElementById('pinnedColAmbiente');
     const colPts = document.getElementById('pinnedColPuntos');
@@ -462,10 +529,17 @@ function sincronizarPanelesFijados() {
 
     const ambActivo = visibles.includes('ambiente');
     const ptsActivo = visibles.includes('puntos');
+    const hayVisibles = ambActivo || ptsActivo;
 
     if (colAmb) colAmb.classList.toggle('oculto', !ambActivo);
     if (colPts) colPts.classList.toggle('oculto', !ptsActivo);
-    if (cont) cont.classList.toggle('oculto', !ambActivo && !ptsActivo);
+    if (cont) {
+        cont.classList.toggle('oculto', !hayVisibles);
+        cont.classList.toggle('croq-pinned-top-bar', enTrabajo && hayVisibles && enFocoActivo);
+    }
+
+    document.body.classList.toggle('croq-has-pinned', enTrabajo && hayVisibles && !enFocoActivo);
+    document.body.classList.toggle('croq-has-pinned-top', enTrabajo && hayVisibles && enFocoActivo);
 
     const actualizarBtnPin = (btn, activo) => {
         if (!btn) return;
@@ -475,8 +549,10 @@ function sincronizarPanelesFijados() {
             ? '<i class="fa-solid fa-thumbtack"></i> Fijado'
             : '<i class="fa-solid fa-thumbtack"></i> Fijar';
     };
-    actualizarBtnPin(btnAmb, raw.includes('ambiente'));
-    actualizarBtnPin(btnPts, raw.includes('puntos'));
+    actualizarBtnPin(btnAmb, ambActivo);
+    actualizarBtnPin(btnPts, ptsActivo);
+
+    requestAnimationFrame(_actualizarAlturasFocusCroquis);
 }
 
 function inicializarRibbonCroquis() {
@@ -487,6 +563,8 @@ function inicializarRibbonCroquis() {
             if (Array.isArray(arr)) _setPanelesFijadosInit(arr);
         }
     } catch (_) {}
+
+    _instalarObserverFocusCroquis();
 
     if (_initRibbonListo) {
         sincronizarPanelesFijados();
@@ -511,32 +589,18 @@ function inicializarRibbonCroquis() {
 // =========================================================================
 
 function toggleModoFocoCroquis() {
-    let activo = false;
-    try {
-        if (typeof modoFoco !== 'undefined') {
-            modoFoco = !modoFoco;
-            activo = modoFoco;
-        } else {
-            activo = !document.body.classList.contains('croq-focus-mode');
-        }
-    } catch (_) {
-        activo = !document.body.classList.contains('croq-focus-mode');
+    if (!_estaEnTrabajoDOM()) return;
+
+    const activo = _setModoFocoInit(!_getModoFocoInit());
+    if (activo) {
+        cerrarAcordeonRibbon();
+        cerrarCajonCroquis();
     }
 
-    document.body.classList.toggle('croq-focus-mode', activo);
-    document.body.classList.toggle('croq-mobile-focus-mode', activo && !_esDesktopCroquis());
+    sincronizarLayoutDispositivo();
 
-    const btn = document.getElementById('btnToggleFocusMode');
-    if (btn) {
-        btn.classList.toggle('primary-action', activo);
-        btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
-        btn.innerHTML = activo
-            ? '<i class="fa-solid fa-compress"></i><span class="croq-tool-label"> Salir</span>'
-            : '<i class="fa-solid fa-expand"></i><span class="croq-tool-label"> Foco</span>';
-    }
-
-    cerrarAcordeonRibbon();
     requestAnimationFrame(() => {
+        _actualizarAlturasFocusCroquis();
         if (typeof aplicarTransformZoomPlano === 'function') aplicarTransformZoomPlano();
         if (typeof renderizarSVGPlano === 'function') renderizarSVGPlano();
     });
@@ -544,8 +608,27 @@ function toggleModoFocoCroquis() {
 
 function actualizarControlesPanelesResponsive() {
     const esDesk = _esDesktopCroquis();
-    const focoActivo = document.body.classList.contains('croq-focus-mode');
+    const enTrabajo = _estaEnTrabajoDOM();
+    const focoActivo = Boolean(_getModoFocoInit() && enTrabajo);
+
+    document.body.classList.toggle('croq-desktop-workstation', esDesk && enTrabajo);
+    document.body.classList.toggle('croq-focus-mode', focoActivo);
     document.body.classList.toggle('croq-mobile-focus-mode', focoActivo && !esDesk);
+
+    const btn = document.getElementById('btnToggleFocusMode');
+    if (btn) {
+        btn.classList.toggle('primary-action', focoActivo);
+        btn.setAttribute('aria-pressed', focoActivo ? 'true' : 'false');
+        const labelTxt = focoActivo
+            ? 'Salir de pantalla completa / Foco (Atajo: tecla F)'
+            : 'Pantalla completa / Foco (Atajo: tecla F)';
+        btn.setAttribute('title', labelTxt);
+        btn.setAttribute('aria-label', labelTxt);
+        btn.innerHTML = focoActivo
+            ? '<i class="fa-solid fa-compress"></i><span class="croq-tool-label"> Salir</span>'
+            : '<i class="fa-solid fa-expand"></i><span class="croq-tool-label"> Foco</span>';
+    }
+
     sincronizarPanelesFijados();
 }
 
@@ -1320,6 +1403,14 @@ function _inicializarCierreMenusYPersistencia() {
 
         sincronizarLayoutDispositivo();
         if (typeof aplicarTransformZoomPlano === 'function') aplicarTransformZoomPlano();
+    });
+
+    window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+            sincronizarLayoutDispositivo();
+            _actualizarAlturasFocusCroquis();
+            if (typeof aplicarTransformZoomPlano === 'function') aplicarTransformZoomPlano();
+        }, 120);
     });
 
     ['cliNombre', 'cliDireccion', 'cliProyecto', 'obsGenerales'].forEach(id => {
