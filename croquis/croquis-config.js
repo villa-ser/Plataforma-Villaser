@@ -12,7 +12,7 @@
 let db = null;
 let uidSeguro = null;
 let clienteDesdeAgenda = false;
-let permiteGuardarNube = true;
+let permiteGuardarNube = false;
 let nombreBorradorActual = null;
 let borradorPendienteEliminar = null;
 let telefonoClienteActual = '';
@@ -291,19 +291,41 @@ function normalizarEstadoCroquis(raw) {
     const desperdicio = Number.isFinite(despRaw) ? Math.max(0, Math.min(50, despRaw)) : 10;
 
     const elementos = Array.isArray(raw.elementos)
-        ? raw.elementos.map(el => ({
-            ...el,
-            x: parseFloat(el?.x) || 0,
-            y: parseFloat(el?.y) || 0,
-            z: parseFloat(el?.z) || 0,
-            fijado: Boolean(el?.fijado),
-            nota: String(el?.nota || '')
-        }))
+        ? raw.elementos
+            .filter(el => el && typeof el === 'object' && el.id && el.tipo)
+            .map(el => ({
+                ...el,
+                id: String(el.id),
+                tipo: String(el.tipo),
+                x: Number.isFinite(parseFloat(el.x)) ? parseFloat(el.x) : 0,
+                y: Number.isFinite(parseFloat(el.y)) ? parseFloat(el.y) : 0,
+                z: Number.isFinite(parseFloat(el.z)) ? Math.max(0, Math.min(alto, parseFloat(el.z))) : 0,
+                fijado: Boolean(el.fijado),
+                nota: String(el.nota || '')
+            }))
         : base.elementos;
 
+    const idsValidos = new Set(elementos.map(e => e.id));
+
     const tramos = Array.isArray(raw.tramos)
-        ? raw.tramos.map(tr => normalizarTramo(tr, elementos))
+        ? raw.tramos
+            .filter(tr => tr && typeof tr === 'object' && idsValidos.has(String(tr.desde)) && idsValidos.has(String(tr.hasta)) && String(tr.desde) !== String(tr.hasta))
+            .map(tr => normalizarTramo(tr, elementos))
         : base.tramos;
+
+    const aberturas = Array.isArray(raw.aberturas)
+        ? raw.aberturas
+            .filter(ab => ab && typeof ab === 'object')
+            .map(ab => ({
+                ...ab,
+                tipo: String(ab.tipo || 'PUERTA'),
+                muro: String(ab.muro || ab.pared || 'SUR'),
+                offset: Math.max(0, parseFloat(ab.offset) || 0),
+                ancho: Math.max(0.30, parseFloat(ab.ancho) || 0.80),
+                alto: Math.max(0.30, parseFloat(ab.alto) || 2.05),
+                z: Math.max(0, Math.min(alto, parseFloat(ab.z) || 0))
+            }))
+        : base.aberturas;
 
     return {
         nombre: String(raw.nombre || base.nombre),
@@ -316,7 +338,7 @@ function normalizarEstadoCroquis(raw) {
         invX: Boolean(raw.invX),
         invY: Boolean(raw.invY),
         desperdicio,
-        aberturas: Array.isArray(raw.aberturas) ? raw.aberturas : base.aberturas,
+        aberturas,
         elementos,
         tramos,
         itemsPersonalizados: Array.isArray(raw.itemsPersonalizados) ? raw.itemsPersonalizados : []
@@ -384,6 +406,7 @@ function deshacerCroquis() {
 function aplicarPlantillaCroquis(tipo) {
     registrarHistorialCroquis();
     materialesEditadosDesdeCatalogo = null;
+    if (typeof window !== 'undefined') window.materialesEditadosDesdeCatalogo = null;
     const tipoNorm = String(tipo || '').trim().toUpperCase();
 
     if (tipoNorm === 'VACIO') {
@@ -422,11 +445,11 @@ function aplicarPlantillaCroquis(tipo) {
             elementos: [
                 { id: 'el_b1', tipo: 'BOCA_TECHO', tag: 'B1', x: 1.10, y: 0.90, z: 2.60, muro: 'TECHO', circ: 'C1', nota: 'Luz general', fijado: false },
                 { id: 'el_a1', tipo: 'APLIQUE', tag: 'AP1', x: 0.00, y: 0.90, z: 2.00, muro: 'OESTE', circ: 'C1', nota: 'Espejo vanitory', fijado: false },
-                { id: 'el_ll1', tipo: 'TOMA_LLAVE_BANO', tag: 'TB1', x: 1.25, y: 1.80, z: 1.10, muro: 'SUR', circ: 'C1', nota: 'Llave + toma baño', fijado: false }
+                { id: 'el_ll1', tipo: 'TOMA_LLAVE_BANO', tag: 'TB1', x: 1.25, y: 1.80, z: 1.10, muro: 'SUR', circ: 'C1', nota: 'Llave + toma baño (verificar zona AEA 701)', fijado: false }
             ],
             tramos: [
-                { id: 'tr_1', desde: 'el_b1', hasta: 'el_ll1', via: 'TECHO', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'BAJADA_1P', circuito: 'C1', seccion: '1.5', curva: 0.14, fijado: false, nota: '' },
-                { id: 'tr_2', desde: 'el_b1', hasta: 'el_a1', via: 'TECHO', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'BAJADA_1P', circuito: 'C1', seccion: '1.5', curva: -0.14, fijado: false, nota: '' }
+                { id: 'tr_1', desde: 'el_b1', hasta: 'el_ll1', via: 'TECHO', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'ALIM_RET_1', circuito: 'C1', seccion: '2.5', curva: 0.14, fijado: false, nota: 'F+N+R+PE para toma + llave baño' },
+                { id: 'tr_2', desde: 'el_b1', hasta: 'el_a1', via: 'TECHO', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'DERIV_LUM_1R_PE', circuito: 'C1', seccion: '1.5', curva: -0.14, fijado: false, nota: '' }
             ],
             itemsPersonalizados: []
         };
@@ -451,12 +474,12 @@ function aplicarPlantillaCroquis(tipo) {
                 { id: 'el_ll1', tipo: 'LLAVE_1P', tag: 'LL1', x: 1.55, y: 3.40, z: 1.10, muro: 'SUR', circ: 'C1', nota: 'Ingreso', fijado: false },
                 { id: 'el_t1', tipo: 'TOMA_DOBLE', tag: 'T1', x: 0.90, y: 0.00, z: 1.10, muro: 'NORTE', circ: 'C2', nota: 'Mesada izq.', fijado: false },
                 { id: 'el_t2', tipo: 'TOMA_DOBLE', tag: 'T2', x: 3.60, y: 0.00, z: 1.10, muro: 'NORTE', circ: 'C2', nota: 'Mesada der.', fijado: false },
-                { id: 'el_te1', tipo: 'TOMA_20A', tag: 'TE1', x: 4.50, y: 1.40, z: 0.60, muro: 'ESTE', circ: 'C3', nota: 'Horno / Microondas', fijado: false }
+                { id: 'el_te1', tipo: 'TOMA_20A', tag: 'TE1', x: 4.50, y: 1.40, z: 0.60, muro: 'ESTE', circ: 'C3', nota: 'Horno / Microondas (circ. indep. TUE)', fijado: false }
             ],
             tramos: [
                 { id: 'tr_1', desde: 'el_b1', hasta: 'el_ll1', via: 'TECHO', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'BAJADA_1P', circuito: 'C1', seccion: '1.5', curva: 0.14, fijado: false, nota: '' },
                 { id: 'tr_2', desde: 'el_t1', hasta: 'el_t2', via: 'PARED', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'ALIM_TUG', circuito: 'C2', seccion: '2.5', curva: 0, fijado: false, nota: '' },
-                { id: 'tr_3', desde: 'el_t2', hasta: 'el_te1', via: 'PARED', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'ALIM_TUE', circuito: 'C3', seccion: '4', curva: 0, fijado: false, nota: '' }
+                { id: 'tr_3', desde: 'el_t2', hasta: 'el_te1', via: 'PARED', tipoCano: 'CORRUGADO', canoExistente: false, cablesExistentes: false, rol: 'ALIM_TUE', circuito: 'C3', seccion: '4', curva: 0, fijado: false, nota: 'Solo paso / independizar caño desde TS según AEA 770' }
             ],
             itemsPersonalizados: []
         };
