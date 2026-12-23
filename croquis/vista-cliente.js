@@ -1,7 +1,13 @@
 // ==========================================================================
-// MÓDULO VISTA CLIENTE 3D Y ALZADOS DE PARED - VILLASER (OPCIÓN A)
-// Se acopla sobre croquis/script.js sin modificar la lógica técnica base.
+// MÓDULO VISTA CLIENTE 3D Y ALZADOS DE PARED — VILLASER GESTIÓN
+// Archivo acoplado (10): vista-cliente.js (IIFE independiente)
+// Responsabilidad: Modal 3D limpio, alzados frontales de pared, guía legible
+//                  por muro y exportación PNG 1-toque para WhatsApp/descarga.
+// Depende de:      1/9 (estadoCroquis, PRESETS_ELEMENTOS), 2/9 (geometría vía
+//                  window.*), global.js (abrirModalWspGlobal) y #btnToggleVista3D.
+// Cargar después de: croquis-init.js (9/9).
 // ==========================================================================
+
 (function () {
     'use strict';
 
