@@ -914,11 +914,27 @@ function eliminarBorradorNube(docId, btnElement) {
 // MEMORIA LOCAL Y GESTIÓN DE ÍTEMS
 // ==========================================
 function guardarClienteGlobal() {
-    localStorage.setItem('villaser_cliente_global', JSON.stringify({
+    let prev = {};
+    try {
+        prev = JSON.parse(localStorage.getItem('villaser_cliente_global') || '{}') || {};
+    } catch (_) {
+        prev = {};
+    }
+
+    const payload = {
+        ...prev,
         nombre: document.getElementById('cliNombre').value.trim(),
         direccion: document.getElementById('cliDireccion').value.trim(),
-        proyecto: document.getElementById('cliProyecto').value.trim()
-    }));
+        proyecto: document.getElementById('cliProyecto').value.trim(),
+        telefono: croquisMetaOrigen?.telefonoClienteActual || prev.telefono || '',
+        desdeAgenda: Boolean(clienteDesdeAgenda)
+    };
+
+    try {
+        localStorage.setItem('villaser_cliente_global', JSON.stringify(payload));
+    } catch (err) {
+        console.warn('No se pudo guardar cliente global:', err);
+    }
     guardarEstadoLocal();
 }
 
@@ -1634,7 +1650,11 @@ function cerrarModalPDF() {
 
 async function ejecutarDescargaPDF() {
     const btn = document.getElementById('btnConfirmarDescargaPDF');
-    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generando...';
+    if (btn) {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generando...';
+    }
 
     if (permiteGuardarNube && clienteDesdeAgenda) guardarBorradorFirebase(false);
 
@@ -1656,13 +1676,19 @@ async function ejecutarDescargaPDF() {
     };
 
     try {
+        if (document.fonts && document.fonts.ready) {
+            try { await document.fonts.ready; } catch (_) {}
+        }
         await html2pdf().set(opt).from(element).save();
         cerrarModalPDF();
     } catch (e) {
         console.error(e);
         mostrarAlertaCorp("Error", "No se pudo generar el PDF.");
-        btn.innerHTML = "Descargar";
     } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = "Descargar";
+        }
         if (window.innerWidth < 992) {
             element.style.display = 'none';
         } else {
