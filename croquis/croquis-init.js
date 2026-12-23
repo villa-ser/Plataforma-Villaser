@@ -216,18 +216,24 @@ function _actualizarAlturasFocusCroquis() {
         return;
     }
 
-    const toolbar = document.querySelector('.croq-canvas-tools');
+    const canvasCol = document.querySelector('.croq-canvas-col');
+    const toolbar = document.querySelector('.croq-canvas-toolbar');
     const pinned = document.getElementById('croqPinnedContainer');
 
-    // Usa getComputedStyle porque offsetParent es null en elementos position: fixed
-    const toolbarH = (toolbar && getComputedStyle(toolbar).display !== 'none')
-        ? Math.ceil(toolbar.getBoundingClientRect().height)
-        : 0;
+    // Mide la distancia real desde el tope de .croq-canvas-col hasta el borde inferior de .croq-canvas-toolbar
+    // (incluye env(safe-area-inset-top), padding y si los botones hicieron salto de línea)
+    let barOffset = 0;
+    if (toolbar && getComputedStyle(toolbar).display !== 'none') {
+        const tbRect = toolbar.getBoundingClientRect();
+        const colTop = canvasCol ? canvasCol.getBoundingClientRect().top : 0;
+        barOffset = Math.max(0, Math.ceil(tbRect.bottom - colTop));
+    }
+
     const pinnedH = (pinned && !pinned.classList.contains('oculto') && getComputedStyle(pinned).display !== 'none')
         ? Math.ceil(pinned.getBoundingClientRect().height)
         : 0;
 
-    root.style.setProperty('--croq-focus-bar-h', `${toolbarH}px`);
+    root.style.setProperty('--croq-focus-bar-h', `${barOffset}px`);
     root.style.setProperty('--croq-pinned-top-h', `${pinnedH}px`);
 }
 
@@ -237,8 +243,10 @@ function _instalarObserverFocusCroquis() {
         if (!document.body.classList.contains('croq-focus-mode')) return;
         requestAnimationFrame(_actualizarAlturasFocusCroquis);
     });
-    const toolbar = document.querySelector('.croq-canvas-tools');
+    const canvasCol = document.querySelector('.croq-canvas-col');
+    const toolbar = document.querySelector('.croq-canvas-toolbar');
     const pinned = document.getElementById('croqPinnedContainer');
+    if (canvasCol) _initFocusResizeObserver.observe(canvasCol);
     if (toolbar) _initFocusResizeObserver.observe(toolbar);
     if (pinned) _initFocusResizeObserver.observe(pinned);
 }
@@ -518,6 +526,8 @@ function sincronizarPanelesFijados() {
     const enTrabajo = _estaEnTrabajoDOM();
     const enFocoActivo = Boolean(_getModoFocoInit() && enTrabajo);
 
+    // En móvil siempre se muestra una sola barra fijada (la última elegida),
+    // pero se conserva el array completo para no perder la selección de PC al redimensionar.
     const raw = _getPanelesFijadosInit();
     const visibles = esDesk ? raw : (raw.length ? [raw[raw.length - 1]] : []);
 
@@ -544,6 +554,7 @@ function sincronizarPanelesFijados() {
     const actualizarBtnPin = (btn, activo) => {
         if (!btn) return;
         btn.classList.toggle('active', activo);
+        btn.classList.toggle('is-pinned', activo);
         btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
         btn.innerHTML = activo
             ? '<i class="fa-solid fa-thumbtack"></i> Fijado'
