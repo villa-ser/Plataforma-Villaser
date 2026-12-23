@@ -1,8 +1,14 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 6/9: croquis-interaccion.js
-   Puntero/touch, zoom, pan, joystick, teclado y barras contextuales.
+   Responsabilidad: Puntero/touch, pinch-zoom, pan, drag con rAF, joystick,
+                    atajos de teclado y barras contextuales de selección.
+   Depende de:      1/9 (estado/flags), 2/9 (geometría), 3/9 (render SVG),
+                    4/9 (aberturas en runtime) y 5/9 (puntos/tramos en runtime).
+   Alimenta a:      3/9 (handlers inline SVG) y 9/9 (inicialización y render).
+   DOM clave:       #croquis-canvas-wrap, #ui-barra-{standby,seleccion,tramo,abertura}.
    ========================================================================== */
+
 
 // Estado interno de gestos multitáctiles y throttling por fotograma
 const _punterosLienzo = new Map();
