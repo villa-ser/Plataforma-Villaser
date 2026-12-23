@@ -210,11 +210,19 @@ function _estaEnTrabajoPersistido() {
 function _guardarClienteGlobalInit() {
     const nombre = (document.getElementById('cliNombre')?.value || '').trim();
     if (!nombre) return;
+    const desdeAgenda = (() => {
+        try {
+            return typeof clienteDesdeAgenda !== 'undefined' && Boolean(clienteDesdeAgenda);
+        } catch (_) {
+            return false;
+        }
+    })();
     const payload = {
         nombre,
         direccion: (document.getElementById('cliDireccion')?.value || '').trim(),
         proyecto: (document.getElementById('cliProyecto')?.value || '').trim(),
-        telefono: _getTelClienteInit()
+        telefono: _getTelClienteInit(),
+        desdeAgenda
     };
     try {
         localStorage.setItem(_getClaveClienteGlobal(), JSON.stringify(payload));
@@ -269,15 +277,16 @@ function _obtenerComputoNormalizado() {
     });
 
     let totalCano = 0;
-    if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.totalCanoConDesp))) {
+    if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.canoTotal))) {
+        totalCano = Number(raw.canoTotal);
+    } else if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.totalCanoConDesp))) {
         totalCano = Number(raw.totalCanoConDesp);
     } else if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.totalCano))) {
         totalCano = Number(raw.totalCano);
     } else {
         items.forEach(it => {
-            const esCano = (typeof esItemCanalizacion === 'function')
-                ? Boolean(esItemCanalizacion(it.original))
-                : /cañ|cano|cable\s*canal/i.test(`${it.rubro} ${it.descripcion}`);
+            const esCano = (typeof esItemCanalizacion === 'function' && esItemCanalizacion(it.original))
+                || /ca[ñn](er[ií]a|o|os)|canalizaci[oó]n|cable\s*canal/i.test(`${it.rubro} ${it.descripcion}`);
             if (esCano && /^m(ts|etros)?\.?$/i.test(it.unidad.trim())) {
                 totalCano += it.cantidad;
             }
@@ -973,7 +982,6 @@ function cerrarModalImportarPotencia() {
 }
 
 async function importarAmbientePotencia(docId, ambIndex) {
-    _setMaterialesEditadosInit(null);
     const uid = _obtenerUidInit();
     const dbInst = _obtenerDbInit();
     if (!uid || !dbInst) return;
@@ -1109,6 +1117,7 @@ async function importarAmbientePotencia(docId, ambIndex) {
         };
 
         if (typeof registrarHistorialCroquis === 'function') registrarHistorialCroquis();
+        _setMaterialesEditadosInit(null);
         _aplicarNuevoEstadoEnMemoria(nuevo);
         cerrarModalImportarPotencia();
         cerrarAcordeonRibbon();
@@ -1175,14 +1184,15 @@ function verificarRetornoDesdeMateriales() {
             if (datos.desperdicio !== undefined && datos.desperdicio !== null && datos.desperdicio !== '') {
                 const d = Number(datos.desperdicio);
                 if (Number.isFinite(d) && d >= 0) {
-                    estadoCroquis.desperdicio = d;
-                    setInput('ambDesperdicio', String(d));
+                    estadoCroquis.desperdicio = Math.max(0, Math.min(50, d));
+                    setInput('ambDesperdicio', String(estadoCroquis.desperdicio));
                 }
             }
         }
 
         localStorage.removeItem(CLAVE_STORAGE_RETORNO_MAT);
         avanzarPasoTrabajo(true);
+        if (typeof guardarEstadoLocal === 'function') guardarEstadoLocal(true);
         _toastInit('Cómputo Actualizado', 'Se aplicaron los materiales editados desde el catálogo.');
         return true;
     } catch (err) {
@@ -1345,22 +1355,26 @@ function arrancarModuloCroquis() {
     inicializarBlindajeModalesCroquis();
     _inicializarCierreMenusYPersistencia();
 
-    const volvioDeMateriales = verificarRetornoDesdeMateriales();
-    if (!volvioDeMateriales) {
-        let cargadoV2 = false;
-        if (typeof cargarEstadoLocal === 'function') {
-            cargadoV2 = Boolean(cargarEstadoLocal());
-        }
+    // 1. Restaurar siempre el plano guardado ANTES de superponer el retorno de Materiales
+    let cargadoV2 = false;
+    if (typeof cargarEstadoLocal === 'function') {
+        cargadoV2 = Boolean(cargarEstadoLocal());
+    }
 
-        let entrarATrabajo = false;
-        if (!cargadoV2) {
-            const mig = _migrarEstadoLocalLegacySiAplica();
-            entrarATrabajo = mig.enTrabajo;
-            if (!mig.migrado) _cargarClienteGlobalSiVacio();
-        } else {
-            const nomCargado = (document.getElementById('cliNombre')?.value || '').trim();
-            entrarATrabajo = Boolean(nomCargado && _estaEnTrabajoPersistido());
-        }
+    let mig = { migrado: false, enTrabajo: false };
+    if (!cargadoV2) {
+        mig = _migrarEstadoLocalLegacySiAplica();
+        if (!mig.migrado) _cargarClienteGlobalSiVacio();
+    }
+
+    // 2. Aplicar materiales editados sin perder la geometría restaurada
+    const volvioDeMateriales = verificarRetornoDesdeMateriales();
+
+    if (!volvioDeMateriales) {
+        const nomCargado = (document.getElementById('cliNombre')?.value || '').trim();
+        const entrarATrabajo = cargadoV2
+            ? Boolean(nomCargado && _estaEnTrabajoPersistido())
+            : mig.enTrabajo;
 
         if (entrarATrabajo) {
             document.getElementById('step-cliente')?.classList.add('oculto');
@@ -1369,19 +1383,13 @@ function arrancarModuloCroquis() {
         } else {
             document.getElementById('dockCroquisFlotante')?.classList.add('oculto');
         }
-    }
 
-    sincronizarLayoutDispositivo();
-    if (typeof actualizarPDFHeaders === 'function') actualizarPDFHeaders();
-    try {
-        renderizarTodoCroquis();
-    } catch (err) {
-        console.error('[Croquis] Error en render inicial:', err);
+        sincronizarLayoutDispositivo();
+        if (typeof actualizarPDFHeaders === 'function') actualizarPDFHeaders();
+        try {
+            renderizarTodoCroquis();
+        } catch (err) {
+            console.error('[Croquis] Error en render inicial:', err);
+        }
     }
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', arrancarModuloCroquis);
-} else {
-    arrancarModuloCroquis();
 }
