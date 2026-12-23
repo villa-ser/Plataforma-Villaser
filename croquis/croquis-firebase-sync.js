@@ -1,9 +1,15 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 8/9: croquis-firebase-sync.js
-   Persistencia local, Firebase Auth/Firestore (perfiles/{uid}/borradores_croquis),
-   puente con Agenda Global (global.js) y modales estandarizados del HTML.
+   Responsabilidad: Persistencia localStorage v2, Firebase Auth/Firestore
+                    (perfiles/{uid}/borradores_croquis) y puente Agenda Global.
+   Depende de:      1/9 (STORAGE_KEY_*, normalizadores), Firebase SDK y global.js.
+   Alimenta a:      global.js (obtenerUid, seleccionarContacto), 5/9..7/9 y 9/9.
+   DOM clave:       #ui-cloud-badge, #listaBorradores, #modalGuardarBorrador,
+                    #modalAgendarCliente, #modalConfirmarSinAgenda.
+   Nota auditoría:  Revisar cierre de archivo (copia adjunta truncada).
    ========================================================================== */
+
 
 // =========================================================================
 // CONFIGURACIÓN DE PERSISTENCIA Y NUBE
