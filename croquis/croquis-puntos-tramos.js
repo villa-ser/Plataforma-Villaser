@@ -37,11 +37,20 @@ function colocarElementoEnCoordenada(clientX, clientY) {
     const svg = document.querySelector('#ui-svg-croquis svg');
     if (!svg) return;
 
-    const rect = svg.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    const ptSvg = typeof _clienteAPuntoSVG === 'function'
+        ? _clienteAPuntoSVG(svg, clientX, clientY)
+        : (() => {
+            const rect = svg.getBoundingClientRect();
+            if (!rect.width || !rect.height) return null;
+            return {
+                x: ((clientX - rect.left) / rect.width) * SVG_VIEWBOX_W,
+                y: ((clientY - rect.top) / rect.height) * SVG_VIEWBOX_H
+            };
+        })();
+    if (!ptSvg) return;
 
-    const px = ((clientX - rect.left) / rect.width) * SVG_VIEWBOX_W;
-    const py = ((clientY - rect.top) / rect.height) * SVG_VIEWBOX_H;
+    const px = ptSvg.x;
+    const py = ptSvg.y;
 
     const preset = PRESETS_ELEMENTOS[tipo] || PRESETS_ELEMENTOS.TOMA_10A;
     const geom = calcularGeometriaPlano(SVG_VIEWBOX_W, SVG_VIEWBOX_H);
@@ -58,32 +67,22 @@ function colocarElementoEnCoordenada(clientX, clientY) {
     const rx = (planoX - geom.ox) / geom.escala;
     const ry = (planoY - geom.oy) / geom.escala;
 
-    let x = 0, y = 0, muro = 'TECHO';
-    if (preset.pared) {
-        const snap = ajustarAParedCercana(rx, ry);
-        x = snap.x;
-        y = snap.y;
-        muro = snap.muro;
-    } else {
-        const pt = clampPuntoEnAmbiente(rx, ry, 0.15);
-        x = pt.x;
-        y = pt.y;
-        muro = (tipo === 'CODO_CANERIA' || tipo === 'ALIM_AMBIENTE') ? 'LOSA / RECTA' : 'TECHO';
-    }
+    const pos = resolverUbicacionElemento(tipo, rx, ry, { snapPared: true, redondear05: false });
 
     registrarHistorialCroquis();
     const nuevo = {
         id: 'el_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         tipo,
         tag: generarSiguienteTag(tipo),
-        x,
-        y,
+        x: pos.x,
+        y: pos.y,
         z: redondearCm(Math.min(zBase, estadoCroquis.alto || 2.60)),
-        muro,
+        muro: pos.muro,
         circ: preset.circ || 'C1',
         nota: '',
         fijado: false
     };
+    if (tipo === 'CODO_CANERIA') nuevo.rot = 0;
 
     estadoCroquis.elementos.push(nuevo);
     elementoSeleccionadoId = nuevo.id;
@@ -94,7 +93,7 @@ function colocarElementoEnCoordenada(clientX, clientY) {
     actualizarBotonesColocacionPendiente();
     guardarEstadoLocal(true);
     renderizarTodoCroquis();
-    mostrarToast('Punto Ubicado', `${nuevo.tag} (${preset.label}) en ${muro}.`);
+    mostrarToast('Punto Ubicado', `${nuevo.tag} (${preset.label}) en ${nuevo.muro}.`);
 }
 
 function duplicarElementoSeleccionado() {
@@ -104,31 +103,21 @@ function duplicarElementoSeleccionado() {
 
     registrarHistorialCroquis();
     const preset = PRESETS_ELEMENTOS[orig.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
-    let x = orig.x;
-    let y = orig.y;
-    let muro = orig.muro || 'TECHO';
-
-    if (preset.pared) {
-        const snap = ajustarAParedCercana(orig.x + 0.35, orig.y + 0.35);
-        x = snap.x;
-        y = snap.y;
-        muro = snap.muro;
-    } else {
-        const pt = clampPuntoEnAmbiente(orig.x + 0.35, orig.y + 0.35, 0.15);
-        x = pt.x;
-        y = pt.y;
-        muro = (orig.tipo === 'CODO_CANERIA' || orig.tipo === 'ALIM_AMBIENTE') ? 'LOSA / RECTA' : 'TECHO';
-    }
+    const pos = resolverUbicacionElemento(orig.tipo, orig.x + 0.35, orig.y + 0.35, {
+        snapPared: false,
+        redondear05: false
+    });
 
     const copia = {
         ...orig,
         id: 'el_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         tag: generarSiguienteTag(orig.tipo),
-        x,
-        y,
-        muro,
+        x: pos.x,
+        y: pos.y,
+        muro: pos.muro,
         fijado: false
     };
+    if (!preset.pared) copia.rot = 0;
 
     estadoCroquis.elementos.push(copia);
     elementoSeleccionadoId = copia.id;
@@ -223,22 +212,17 @@ function guardarEdicionElemento() {
     el.tipo = nuevoTipo;
     el.circ = nuevoCirc;
     el.z = redondearCm(nuevoZ);
-    el.x = nuevoX;
-    el.y = nuevoY;
     el.nota = nuevaNota;
 
     const preset = PRESETS_ELEMENTOS[nuevoTipo] || PRESETS_ELEMENTOS.TOMA_10A;
-    if (preset.pared) {
-        const snap = ajustarAParedCercana(el.x, el.y);
-        el.x = snap.x;
-        el.y = snap.y;
-        el.muro = snap.muro;
-    } else {
-        const pt = clampPuntoEnAmbiente(el.x, el.y, 0.15);
-        el.x = pt.x;
-        el.y = pt.y;
-        el.muro = (nuevoTipo === 'CODO_CANERIA' || nuevoTipo === 'ALIM_AMBIENTE') ? 'LOSA / RECTA' : 'TECHO';
-    }
+    const pos = resolverUbicacionElemento(nuevoTipo, nuevoX, nuevoY, {
+        snapPared: false,
+        redondear05: false
+    });
+    el.x = pos.x;
+    el.y = pos.y;
+    el.muro = pos.muro;
+    if (!preset.pared) el.rot = 0;
 
     cerrarModalElemento();
     guardarEstadoLocal(true);
