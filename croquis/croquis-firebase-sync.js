@@ -308,11 +308,12 @@ function guardarEstadoLocal(marcarCambios = false) {
     if (typeof estadoCroquis === 'undefined' || !estadoCroquis) return;
 
     const cli = _leerDatosClienteForm();
+    const desdeAgenda = (typeof clienteDesdeAgenda !== 'undefined') ? Boolean(clienteDesdeAgenda) : false;
     const paquete = {
         version: 2,
         updatedAtMs: Date.now(),
         nombreBorradorActual: (typeof nombreBorradorActual !== 'undefined') ? nombreBorradorActual : null,
-        clienteDesdeAgenda: (typeof clienteDesdeAgenda !== 'undefined') ? Boolean(clienteDesdeAgenda) : false,
+        clienteDesdeAgenda: desdeAgenda,
         permiteGuardarNube: _getPermiteNubeSync(),
         cliente: cli,
         estado: _normalizarEstadoSeguro(estadoCroquis),
@@ -328,7 +329,8 @@ function guardarEstadoLocal(marcarCambios = false) {
                 nombre: cli.nombre,
                 direccion: cli.direccion,
                 proyecto: cli.proyecto,
-                telefono: cli.telefono
+                telefono: cli.telefono,
+                desdeAgenda
             }));
         }
     } catch (err) {
@@ -565,7 +567,13 @@ async function _persistirBorradorEnFirestore(nombreFinal, esRespaldoAuto = false
 
     const cli = _leerDatosClienteForm();
     const ambActual = _normalizarEstadoSeguro(estadoCroquis);
-    const docId = String(nombreFinal).replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase().slice(0, 80) || (`crq_${Date.now()}`);
+    const docId = String(nombreFinal)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .toLowerCase()
+        .slice(0, 80) || (`crq_${Date.now()}`);
 
     const payload = _sanitizarParaFirestore({
         nombreBorrador: nombreFinal,
@@ -598,7 +606,7 @@ async function _persistirBorradorEnFirestore(nombreFinal, esRespaldoAuto = false
 
     try {
         await _esperarPromesaSync(
-            _coleccionBorradores(dbInst, uid).doc(docId).set(payload, { merge: true }),
+            _coleccionBorradores(dbInst, uid).doc(docId).set(payload),
             TIMEOUT_FIREBASE_MS
         );
         if (typeof nombreBorradorActual !== 'undefined') nombreBorradorActual = nombreFinal;
@@ -810,9 +818,16 @@ function ejecutarNuevoCroquis() {
         estadoCroquis = crearPlantillaDormitorio();
     }
     if (typeof materialesEditadosDesdeCatalogo !== 'undefined') materialesEditadosDesdeCatalogo = null;
+    if (typeof window !== 'undefined') window.materialesEditadosDesdeCatalogo = null;
+    if (typeof historialCroquis !== 'undefined' && Array.isArray(historialCroquis)) {
+        historialCroquis.length = 0;
+        if (typeof actualizarBotonDeshacer === 'function') actualizarBotonDeshacer();
+    }
     if (typeof elementoSeleccionadoId !== 'undefined') elementoSeleccionadoId = null;
     if (typeof tramoSeleccionadoId !== 'undefined') tramoSeleccionadoId = null;
     if (typeof aberturaSeleccionadaIndex !== 'undefined') aberturaSeleccionadaIndex = null;
+    if (typeof origenConexionId !== 'undefined') origenConexionId = null;
+    if (typeof elementoPendienteColocar !== 'undefined') elementoPendienteColocar = null;
     if (typeof nombreBorradorActual !== 'undefined') nombreBorradorActual = null;
     if (typeof clienteDesdeAgenda !== 'undefined') clienteDesdeAgenda = false;
     _syncHayCambiosLocales = false;
@@ -828,6 +843,7 @@ function ejecutarNuevoCroquis() {
 
     try {
         localStorage.removeItem(CLAVE_STORAGE_CROQUIS_V2);
+        localStorage.removeItem('croquis_estado_actual');
         localStorage.setItem('villaser_croquis_en_trabajo', '0');
     } catch (_) {}
 
