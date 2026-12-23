@@ -1,8 +1,14 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 7/9: croquis-reportes-pdf.js
-   Vista previa A4, cuadro de referencias, PDF blindado, WhatsApp y Materiales.
+   Responsabilidad: Membretes, cuadro IEC 60617, vista previa A4 (clon prev-),
+                    PDF blindado con SVG->PNG 3x, WhatsApp y puente Materiales.
+   Depende de:      1/9, 2/9 (cómputo), 3/9 (SVG limpio) y 8/9 (respaldo auto).
+   Alimenta a:      9/9 (actualizarPDFHeaders / actualizarVistaPreviaPDF) y
+                    ../materiales/index.html (villaser_computo_croquis).
+   DOM clave:       #plantilla-pdf, #modalVistaPrevia, #modalDescargarPDF, #modalWhatsApp.
    ========================================================================== */
+
 
 let _escalaPreviewCroq = 1;
 let _resizePreviewReady = false;
