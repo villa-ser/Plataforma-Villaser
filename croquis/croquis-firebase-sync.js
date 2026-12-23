@@ -51,7 +51,15 @@ function _getDbSync() {
     try {
         if (typeof db !== 'undefined' && db) return db;
     } catch (_) {}
-    return (typeof window !== 'undefined' && window._croqDbSync) ? window._croqDbSync : null;
+    if (typeof window !== 'undefined' && window._croqDbSync) return window._croqDbSync;
+    try {
+        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.firestore === 'function') {
+            const inst = firebase.firestore();
+            _setDbSync(inst);
+            return inst;
+        }
+    } catch (_) {}
+    return null;
 }
 
 function _setDbSync(inst) {
@@ -67,8 +75,16 @@ function _getUidSync() {
     } catch (_) {}
     if (typeof window !== 'undefined' && window.currentUserUid) return window.currentUserUid;
     try {
-        if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
-            return firebase.auth().currentUser.uid;
+        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === 'function') {
+            const user = firebase.auth().currentUser;
+            if (user) {
+                const esPassword = Array.isArray(user.providerData) &&
+                    user.providerData.some(p => p && p.providerId === 'password');
+                if (!esPassword || user.emailVerified) {
+                    _setUidSync(user.uid);
+                    return user.uid;
+                }
+            }
         }
     } catch (_) {}
     return null;
@@ -257,6 +273,27 @@ function inicializarFirebaseCroquis() {
     window.addEventListener('online', () => actualizarBadgeNube());
     window.addEventListener('offline', () => actualizarBadgeNube('offline'));
 
+    const procesarUsuario = user => {
+        const esPassword = Boolean(
+            user &&
+            Array.isArray(user.providerData) &&
+            user.providerData.some(p => p && p.providerId === 'password')
+        );
+        const valido = Boolean(user && (!esPassword || user.emailVerified));
+
+        if (valido) {
+            _setUidSync(user.uid);
+            if (!localStorage.getItem('villaser_conf_email') && user.email) {
+                localStorage.setItem('villaser_conf_email', user.email);
+            }
+            if (typeof actualizarPDFHeaders === 'function') actualizarPDFHeaders();
+            actualizarBadgeNube();
+        } else {
+            _setUidSync(null);
+            actualizarBadgeNube('offline', 'Sin sesión');
+        }
+    };
+
     try {
         if (typeof firebase !== 'undefined') {
             if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
@@ -267,26 +304,9 @@ function inicializarFirebaseCroquis() {
                     _setDbSync(firebase.firestore());
                 }
                 if (typeof firebase.auth === 'function') {
-                    firebase.auth().onAuthStateChanged(user => {
-                        const esPassword = Boolean(
-                            user &&
-                            Array.isArray(user.providerData) &&
-                            user.providerData.some(p => p && p.providerId === 'password')
-                        );
-                        const valido = Boolean(user && (!esPassword || user.emailVerified));
-
-                        if (valido) {
-                            _setUidSync(user.uid);
-                            if (!localStorage.getItem('villaser_conf_email') && user.email) {
-                                localStorage.setItem('villaser_conf_email', user.email);
-                            }
-                            if (typeof actualizarPDFHeaders === 'function') actualizarPDFHeaders();
-                            actualizarBadgeNube();
-                        } else {
-                            _setUidSync(null);
-                            actualizarBadgeNube('offline', 'Sin sesión');
-                        }
-                    });
+                    const userActual = firebase.auth().currentUser;
+                    if (userActual) procesarUsuario(userActual);
+                    firebase.auth().onAuthStateChanged(procesarUsuario);
                 }
             } else {
                 actualizarBadgeNube('local', 'Modo Local');
@@ -442,7 +462,9 @@ function volverAEditarCliente() {
 // Botones de #modalAgendarCliente y #modalConfirmarSinAgenda
 function accionAgendarCliente() {
     document.getElementById('modalAgendarCliente')?.classList.add('oculto');
-    window.location.href = '../nuevo_cliente/index.html';
+    const nombre = encodeURIComponent((document.getElementById('cliNombre')?.value || '').trim());
+    const dir = encodeURIComponent((document.getElementById('cliDireccion')?.value || '').trim());
+    window.location.href = `../agenda/index.html?nombre=${nombre}&dir=${dir}`;
 }
 
 function opcionBuscarAgenda() {
@@ -470,11 +492,21 @@ function ejecutarContinuarSinAgenda() {
 
 // Receptor estandarizado llamado por global.js (filtrarAgendaGlobal)
 function seleccionarContacto(nombre, dir, tel = '') {
+    const nombreAnterior = (document.getElementById('cliNombre')?.value || '').trim();
+    const nuevoNombre = String(nombre || '').trim();
+    const cambioDeCliente = nombreAnterior.toLowerCase() !== nuevoNombre.toLowerCase();
+
     _escribirDatosClienteForm({
-        nombre: nombre || '',
+        nombre: nuevoNombre,
         direccion: dir || '',
         telefono: tel || ''
     });
+
+    if (cambioDeCliente) {
+        if (typeof nombreBorradorActual !== 'undefined') nombreBorradorActual = null;
+        if (nombreAnterior) _syncHayCambiosLocales = true;
+    }
+
     if (typeof clienteDesdeAgenda !== 'undefined') clienteDesdeAgenda = true;
     _setPermiteNubeSync(true);
 
