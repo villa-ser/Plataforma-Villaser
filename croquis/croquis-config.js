@@ -1,8 +1,13 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 1/9: croquis-config.js
-   Constantes, estado global, undo, plantillas y utilidades puras.
+   Responsabilidad: Estado global, constantes, catálogos, normalizadores
+                    (estado/tramo/conductores), historial Undo y helpers base.
+   Depende de:      (ningún módulo interno; cargar antes de 2/9..9/9).
+   Alimenta a:      Todos los módulos 2/9..9/9 y vista-cliente.js.
+   Estado:          Cabecera provisional — pendiente lectura directa del archivo.
    ========================================================================== */
+
 
 let db = null;
 let uidSeguro = null;
