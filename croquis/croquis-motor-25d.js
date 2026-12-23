@@ -160,6 +160,78 @@ function ajustarAParedCercana(x, y) {
     return mejor || { muro: 'NORTE', x: redondearCm(px), y: 0 };
 }
 
+function resolverUbicacionElemento(tipo, rx, ry, opciones = {}) {
+    const preset = (typeof PRESETS_ELEMENTOS !== 'undefined' && PRESETS_ELEMENTOS[tipo])
+        ? PRESETS_ELEMENTOS[tipo]
+        : { pared: true };
+    const usarSnapPared = Boolean(opciones.snapPared);
+    const redondearPaso = Boolean(opciones.redondear05);
+    const rawX = Number.isFinite(parseFloat(rx)) ? parseFloat(rx) : 0;
+    const rawY = Number.isFinite(parseFloat(ry)) ? parseFloat(ry) : 0;
+
+    // 1. Elementos adosados a muro (tomas, llaves, apliques, cajas de paso, tableros)
+    if (preset.pared) {
+        const base = ajustarAParedCercana(rawX, rawY);
+        if (redondearPaso) {
+            return ajustarAParedCercana(redondear05(base.x), redondear05(base.y));
+        }
+        return base;
+    }
+
+    // 2. Codo / Curva de cañería: libre en todo el ambiente (margen 0),
+    //    con snap opcional a esquinas y filo exacto del muro (0.00 m)
+    if (tipo === 'CODO_CANERIA') {
+        const poly = obtenerGeometriaPoligonoAmbiente();
+        const ptBase = clampPuntoEnAmbiente(rawX, rawY, 0);
+
+        if (usarSnapPared) {
+            // Prioridad 1: esquinas exactas (incluye esquina interior en forma de L)
+            let mejorVert = null;
+            for (const v of poly.vertices) {
+                const dv = Math.hypot(ptBase.x - v.x, ptBase.y - v.y);
+                if (dv <= 0.12 && (!mejorVert || dv < mejorVert.d)) {
+                    mejorVert = { d: dv, x: redondearCm(v.x), y: redondearCm(v.y) };
+                }
+            }
+            if (mejorVert) {
+                const snapV = ajustarAParedCercana(mejorVert.x, mejorVert.y);
+                return { x: mejorVert.x, y: mejorVert.y, muro: snapV.muro, rot: 0 };
+            }
+
+            // Prioridad 2: filo exacto de cualquier muro
+            const snapM = ajustarAParedCercana(ptBase.x, ptBase.y);
+            if (snapM.d <= 0.08) {
+                const snapGrid = redondearPaso
+                    ? ajustarAParedCercana(redondear05(snapM.x), redondear05(snapM.y))
+                    : snapM;
+                return { x: snapGrid.x, y: snapGrid.y, muro: snapGrid.muro, rot: 0 };
+            }
+        }
+
+        const ptFinal = redondearPaso
+            ? clampPuntoEnAmbiente(redondear05(ptBase.x), redondear05(ptBase.y), 0)
+            : ptBase;
+        const snapFinal = ajustarAParedCercana(ptFinal.x, ptFinal.y);
+        return {
+            x: ptFinal.x,
+            y: ptFinal.y,
+            muro: snapFinal.d <= 0.005 ? snapFinal.muro : 'LOSA / RECTA',
+            rot: 0
+        };
+    }
+
+    // 3. Resto de puntos libres (BOCA_TECHO y ALIM_AMBIENTE): mantienen margen de 0.15 m
+    const candX = redondearPaso ? redondear05(rawX) : rawX;
+    const candY = redondearPaso ? redondear05(rawY) : rawY;
+    const pt = clampPuntoEnAmbiente(candX, candY, 0.15);
+    return {
+        x: pt.x,
+        y: pt.y,
+        muro: tipo === 'ALIM_AMBIENTE' ? 'LOSA / RECTA' : 'TECHO',
+        rot: 0
+    };
+}
+
 function factorEscalaPerspectiva3D(z, H) {
     if (!modoVista3D) return 1.0;
     const hSafe = Math.max(2.0, H || 2.60);
@@ -251,20 +323,28 @@ function obtenerPuntosRecorridoPared(a, b) {
             const distNorte = a.y + W + b.y;
             const distSur = (L - a.y) + W + (L - b.y);
             const yEsquina = distNorte <= distSur ? 0 : L;
-            pts.push({ x: a.x, y: yEsquina, z: zA });
+            if (Math.abs(a.y - yEsquina) > 0.005) pts.push({ x: a.x, y: yEsquina, z: zA });
             pts.push({ x: b.x, y: yEsquina, z: zA });
-            if (Math.abs(zB - zA) > 0.01) pts.push({ x: b.x, y: b.y, z: zA });
-            pts.push({ x: b.x, y: b.y, z: zB });
+            if (Math.abs(b.y - yEsquina) > 0.005 && Math.abs(zB - zA) > 0.01) {
+                pts.push({ x: b.x, y: b.y, z: zA });
+            }
+            if (Math.abs(b.y - yEsquina) > 0.005 || Math.abs(zB - zA) > 0.01) {
+                pts.push({ x: b.x, y: b.y, z: zB });
+            }
             return pts;
         }
         if ((mA === 'NORTE' && mB === 'SUR') || (mA === 'SUR' && mB === 'NORTE')) {
             const distOeste = a.x + L + b.x;
             const distEste = (W - a.x) + L + (W - b.x);
             const xEsquina = distOeste <= distEste ? 0 : W;
-            pts.push({ x: xEsquina, y: a.y, z: zA });
+            if (Math.abs(a.x - xEsquina) > 0.005) pts.push({ x: xEsquina, y: a.y, z: zA });
             pts.push({ x: xEsquina, y: b.y, z: zA });
-            if (Math.abs(zB - zA) > 0.01) pts.push({ x: b.x, y: b.y, z: zA });
-            pts.push({ x: b.x, y: b.y, z: zB });
+            if (Math.abs(b.x - xEsquina) > 0.005 && Math.abs(zB - zA) > 0.01) {
+                pts.push({ x: b.x, y: b.y, z: zA });
+            }
+            if (Math.abs(b.x - xEsquina) > 0.005 || Math.abs(zB - zA) > 0.01) {
+                pts.push({ x: b.x, y: b.y, z: zB });
+            }
             return pts;
         }
     }
@@ -274,11 +354,14 @@ function obtenerPuntosRecorridoPared(a, b) {
         const p2 = { x: b.x, y: a.y };
         const esValido1 = !segmentoCruzaHuecoL(a, p1) && !segmentoCruzaHuecoL(p1, b);
         const esValido2 = !segmentoCruzaHuecoL(a, p2) && !segmentoCruzaHuecoL(p2, b);
+        const aEsHoriz = mA === 'NORTE' || mA === 'SUR' || mA === 'HORIZ_INT';
+        const pref = aEsHoriz
+            ? [{ pt: p2, ok: esValido2 }, { pt: p1, ok: esValido1 }]
+            : [{ pt: p1, ok: esValido1 }, { pt: p2, ok: esValido2 }];
+        const elegido = pref.find(c => c.ok);
 
-        if (esValido1) {
-            pts.push({ x: p1.x, y: p1.y, z: zA });
-        } else if (esValido2) {
-            pts.push({ x: p2.x, y: p2.y, z: zA });
+        if (elegido) {
+            pts.push({ x: elegido.pt.x, y: elegido.pt.y, z: zA });
         } else if (poly.cut) {
             const ic = {
                 x: poly.cut.x1 < 0.001 ? poly.cut.x2 : poly.cut.x1,
@@ -286,7 +369,7 @@ function obtenerPuntosRecorridoPared(a, b) {
             };
             pts.push({ x: ic.x, y: ic.y, z: zA });
         } else {
-            pts.push({ x: p1.x, y: p1.y, z: zA });
+            pts.push({ x: pref[0].pt.x, y: pref[0].pt.y, z: zA });
         }
     }
 
