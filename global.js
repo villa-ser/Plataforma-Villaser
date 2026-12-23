@@ -80,28 +80,84 @@ function procesarEnvioWspGlobal(numero) {
 let contactosAgendaGlobal = [];
 
 function abrirModalAgendaGlobal() {
-    // Busca el ID del usuario usando las funciones locales existentes
-    const uid = typeof obtenerUid === 'function' ? obtenerUid() : (typeof obtenerUidSeguro === 'function' ? obtenerUidSeguro() : null);
-    
-    if (!uid || !db) {
-        if (typeof mostrarAlertaCorp === 'function') mostrarAlertaCorp("Error", "Sin sesión detectada.");
-        else alert("⚠️ Sin sesión detectada.");
+    // 1. Resolver UID desde función local o respaldo directo en Firebase Auth
+    let uid = null;
+    if (typeof obtenerUid === 'function') {
+        uid = obtenerUid();
+    } else if (typeof obtenerUidSeguro === 'function') {
+        uid = obtenerUidSeguro();
+    }
+
+    if (!uid && typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === 'function') {
+        const userActual = firebase.auth().currentUser;
+        if (userActual) {
+            const esPassword = Array.isArray(userActual.providerData) &&
+                userActual.providerData.some(p => p && p.providerId === 'password');
+            if (!esPassword || userActual.emailVerified) {
+                uid = userActual.uid;
+            }
+        }
+    }
+
+    // 2. Resolver Firestore desde variable local o instancia compartida de Firebase
+    let dbInst = null;
+    try {
+        if (typeof db !== 'undefined' && db) dbInst = db;
+    } catch (_) {}
+
+    if (!dbInst && typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.firestore === 'function') {
+        dbInst = firebase.firestore();
+        try {
+            if (typeof db !== 'undefined' && !db) db = dbInst;
+        } catch (_) {}
+    }
+
+    if (!uid || !dbInst) {
+        if (typeof mostrarAlertaCorp === 'function') {
+            mostrarAlertaCorp("Error", "Sin sesión detectada.");
+        } else {
+            alert("⚠️ Sin sesión detectada.");
+        }
         return;
     }
-    
-    document.getElementById('modalAgenda').classList.remove('oculto');
-    document.getElementById('buscadorAgenda').value = "";
-    
-    db.collection("perfiles").doc(uid).collection("contactos")
-      .orderBy("nombre").get()
-      .then((snapshot) => {
-          contactosAgendaGlobal = [];
-          snapshot.forEach((doc) => { contactosAgendaGlobal.push(doc.data()); });
-          filtrarAgendaGlobal();
-      })
-      .catch(() => {
-          document.getElementById('listaAgenda').innerHTML = "<p style='color:var(--error-red); text-align:center;'>Error al cargar contactos.</p>";
-      });
+
+    const modal = document.getElementById('modalAgenda');
+    const buscador = document.getElementById('buscadorAgenda');
+    const lista = document.getElementById('listaAgenda');
+    if (!modal || !lista) return;
+
+    modal.classList.remove('oculto');
+    if (buscador) buscador.value = "";
+
+    if (!navigator.onLine) {
+        lista.innerHTML = "<p style='color:var(--ngc-warning, #f59e0b); text-align:center; padding:12px;'>Sin conexión a internet para consultar la Agenda.</p>";
+        return;
+    }
+
+    lista.innerHTML = "<div style='text-align:center; padding:16px; color:var(--ngc-neon);'><i class='fa-solid fa-circle-notch fa-spin'></i> Cargando contactos...</div>";
+
+    let timer = null;
+    const consulta = dbInst.collection("perfiles").doc(uid).collection("contactos")
+        .orderBy("nombre").get();
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Tiempo de espera agotado")), 10000);
+    });
+
+    Promise.race([consulta, timeout])
+        .then((snapshot) => {
+            contactosAgendaGlobal = [];
+            snapshot.forEach((doc) => {
+                contactosAgendaGlobal.push({ id: doc.id, ...doc.data() });
+            });
+            filtrarAgendaGlobal();
+        })
+        .catch((err) => {
+            console.error("[Agenda Global] Error al cargar contactos:", err);
+            lista.innerHTML = "<p style='color:var(--error-red); text-align:center; padding:12px;'>Error al cargar contactos. Intentá nuevamente.</p>";
+        })
+        .finally(() => {
+            if (timer) clearTimeout(timer);
+        });
 }
 
 function cerrarModalAgendaGlobal() {
