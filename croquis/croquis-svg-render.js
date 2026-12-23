@@ -1,8 +1,13 @@
 /* ==========================================================================
    MÓDULO CROQUIS ELÉCTRICO 3D / 2.5D — VILLASER GESTIÓN
    Archivo 3/9: croquis-svg-render.js
-   Render SVG 3D/2D, símbolos IEC 60617 y etiquetas anticolisión.
+   Responsabilidad: Render SVG 3D/2D, símbolos IEC 60617 con rotación y
+                    calificadores, y capa de etiquetas anticolisión.
+   Depende de:      1/9 (config/helpers) y 2/9 (geometría y proyección 3D).
+   Alimenta a:      6/9 (canvas vivo), 7/9 (exportación PDF), 9/9 (orquestador).
+   DOM clave:       #ui-svg-croquis, #btnToggleVista3D.
    ========================================================================== */
+
 
 function obtenerRotacionElemento(el) {
     if (typeof el?.rot === 'number' && !Number.isNaN(el.rot)) {
