@@ -275,29 +275,16 @@ function inicializarZoomTactilPlano() {
             const ry = (planoY - geom.oy) / geom.escala;
 
             const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
-            let nx = el.x;
-            let ny = el.y;
-            let nMuro = el.muro;
-            let nRot = el.rot || 0;
-
-            if (preset.pared) {
-                const snap = ajustarAParedCercana(rx, ry);
-                nx = redondear05(snap.x);
-                ny = redondear05(snap.y);
-                const snapFinal = ajustarAParedCercana(nx, ny);
-                nx = snapFinal.x;
-                ny = snapFinal.y;
-                nMuro = snapFinal.muro;
-                nRot = typeof snapFinal.rot === 'number'
-                    ? snapFinal.rot
-                    : _rotacionPorMuro(nMuro, nx, ny);
-            } else {
-                const pt = clampPuntoEnAmbiente(redondear05(rx), redondear05(ry), 0.15);
-                nx = pt.x;
-                ny = pt.y;
-                nMuro = (el.tipo === 'CODO_CANERIA' || el.tipo === 'ALIM_AMBIENTE') ? 'LOSA / RECTA' : 'TECHO';
-                nRot = 0;
-            }
+            const pos = resolverUbicacionElemento(el.tipo, rx, ry, {
+                snapPared: true,
+                redondear05: true
+            });
+            const nx = pos.x;
+            const ny = pos.y;
+            const nMuro = pos.muro;
+            const nRot = preset.pared
+                ? (typeof pos.rot === 'number' ? pos.rot : _rotacionPorMuro(nMuro, nx, ny))
+                : 0;
 
             if (nx !== el.x || ny !== el.y || nMuro !== el.muro || nRot !== (el.rot || 0)) {
                 el.x = nx;
@@ -722,26 +709,16 @@ function moverSeleccionadoConTeclado(dx, dy) {
     if (!el || el.fijado) return;
 
     const preset = PRESETS_ELEMENTOS[el.tipo] || PRESETS_ELEMENTOS.TOMA_10A;
-    let nx = el.x + dx;
-    let ny = el.y + dy;
-    let nMuro = el.muro;
-    let nRot = el.rot || 0;
-
-    if (preset.pared) {
-        const snap = ajustarAParedCercana(nx, ny);
-        nx = snap.x;
-        ny = snap.y;
-        nMuro = snap.muro;
-        nRot = typeof snap.rot === 'number'
-            ? snap.rot
-            : _rotacionPorMuro(nMuro, nx, ny);
-    } else {
-        const clamped = clampPuntoEnAmbiente(nx, ny, 0.15);
-        nx = clamped.x;
-        ny = clamped.y;
-        nMuro = (el.tipo === 'CODO_CANERIA' || el.tipo === 'ALIM_AMBIENTE') ? 'LOSA / RECTA' : 'TECHO';
-        nRot = 0;
-    }
+    const pos = resolverUbicacionElemento(el.tipo, el.x + dx, el.y + dy, {
+        snapPared: false,
+        redondear05: false
+    });
+    const nx = pos.x;
+    const ny = pos.y;
+    const nMuro = pos.muro;
+    const nRot = preset.pared
+        ? (typeof pos.rot === 'number' ? pos.rot : _rotacionPorMuro(nMuro, nx, ny))
+        : 0;
 
     if (nx === el.x && ny === el.y && nMuro === el.muro && nRot === (el.rot || 0)) return;
 
