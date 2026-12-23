@@ -1393,3 +1393,10 @@ function arrancarModuloCroquis() {
         }
     }
 }
+
+// Arranque automático e idempotente (protegido por _initEjecutado)
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', arrancarModuloCroquis);
+} else {
+    arrancarModuloCroquis();
+}
