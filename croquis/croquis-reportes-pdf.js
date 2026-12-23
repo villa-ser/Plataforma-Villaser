@@ -165,6 +165,36 @@ function _contarTramosPorViaPdf(tramos) {
 }
 
 function _obtenerItemsYResumenComputoPdf() {
+    const editados = (typeof materialesEditadosDesdeCatalogo !== 'undefined' && Array.isArray(materialesEditadosDesdeCatalogo) && materialesEditadosDesdeCatalogo.length > 0)
+        ? materialesEditadosDesdeCatalogo
+        : ((typeof window !== 'undefined' && Array.isArray(window.materialesEditadosDesdeCatalogo) && window.materialesEditadosDesdeCatalogo.length > 0)
+            ? window.materialesEditadosDesdeCatalogo
+            : null);
+
+    if (editados) {
+        let metrosEditados = 0;
+        editados.forEach(it => {
+            const rubro = String(it?.rubro || '');
+            const desc = String(it?.material || it?.desc || it?.descripcion || '');
+            const unid = String(it?.unidad || it?.unid || '').trim();
+            const cant = Number(it?.cantidad ?? it?.cant ?? 0);
+            const esCano = (typeof esItemCanalizacion === 'function' && esItemCanalizacion(it))
+                || /ca[ñn](er[ií]a|o|os)|canalizaci[oó]n|cable\s*canal/i.test(`${rubro} ${desc}`);
+            if (esCano && /^m(ts|etros)?\.?$/i.test(unid) && Number.isFinite(cant)) {
+                metrosEditados += cant;
+            }
+        });
+        const kpiTxt = document.getElementById('kpiCanoTotal')?.textContent?.trim();
+        return {
+            items: editados,
+            metrosCanoTexto: metrosEditados > 0
+                ? `${Number.isInteger(metrosEditados) ? metrosEditados : metrosEditados.toFixed(1).replace('.', ',')} m`
+                : (kpiTxt || '0 m'),
+            metrosCanoNum: metrosEditados > 0 ? metrosEditados : null,
+            desdeCatalogo: true
+        };
+    }
+
     let items = [];
     let metrosCanoTexto = document.getElementById('kpiCanoTotal')?.textContent?.trim() || '0 m';
     let metrosCanoNum = null;
@@ -183,7 +213,7 @@ function _obtenerItemsYResumenComputoPdf() {
         }
     }
 
-    return { items, metrosCanoTexto, metrosCanoNum };
+    return { items, metrosCanoTexto, metrosCanoNum, desdeCatalogo: false };
 }
 
 function _obtenerViewBoxSvgPdf(svgEl) {
@@ -1335,18 +1365,27 @@ function _construirTextoResumenWhatsAppPdf() {
 
 function prepararEnvioWhatsApp() {
     const texto = _construirTextoResumenWhatsAppPdf();
-    const modal = document.getElementById('modalWhatsApp');
+    const telGuardado = (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual)
+        ? String(telefonoClienteActual).trim()
+        : '';
 
+    window._ultimoMensajeWspCroquis = texto;
+
+    if (typeof abrirModalWspGlobal === 'function') {
+        abrirModalWspGlobal(telGuardado || null, texto);
+        const modal = document.getElementById('modalWhatsApp');
+        if (modal && modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+        return;
+    }
+
+    const modal = document.getElementById('modalWhatsApp');
     if (modal) {
         if (modal.parentElement !== document.body) {
             document.body.appendChild(modal);
         }
-
-        // Compatibilidad con el modal global de croquis/index.html (#btnWspGuardado + #inputWspManual)
         const btnGuardado = document.getElementById('btnWspGuardado');
-        const telGuardado = (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual)
-            ? String(telefonoClienteActual).trim()
-            : '';
         if (btnGuardado) {
             btnGuardado.style.display = telGuardado ? 'flex' : 'none';
         }
@@ -1354,18 +1393,12 @@ function prepararEnvioWhatsApp() {
         if (inpManual && !inpManual.value && telGuardado) {
             inpManual.value = telGuardado.replace(/\D/g, '');
         }
-
-        // Guardar mensaje para que enviarWspGuardadoGlobal / enviarWspManualGlobal lo reutilicen
-        window._ultimoMensajeWspCroquis = texto;
-
         modal.classList.remove('oculto');
         document.body.style.overflow = 'hidden';
         return;
     }
 
-    const tel = (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual)
-        ? String(telefonoClienteActual).replace(/\D/g, '')
-        : '';
+    const tel = telGuardado.replace(/\D/g, '');
     const url = tel
         ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`
         : `https://wa.me/?text=${encodeURIComponent(texto)}`;
@@ -1406,19 +1439,52 @@ function exportarComputoAMateriales() {
         return;
     }
 
+    const cliNombre = (document.getElementById('cliNombre')?.value || '').trim();
+    const cliDireccion = (document.getElementById('cliDireccion')?.value || '').trim();
+    const cliProyecto = (document.getElementById('cliProyecto')?.value || '').trim();
+    const ambienteNombre = (estadoCroquis.nombre || document.getElementById('ambNombre')?.value || 'Ambiente').trim();
+    const desperdicio = _normalizarPorcentajeDespPdf();
+    const telefono = (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual)
+        ? String(telefonoClienteActual).trim()
+        : '';
+    const desdeAgenda = (() => {
+        try {
+            return typeof clienteDesdeAgenda !== 'undefined' && Boolean(clienteDesdeAgenda);
+        } catch (_) {
+            return false;
+        }
+    })();
+    const permiteNube = (() => {
+        try {
+            return typeof permiteGuardarNube !== 'undefined' && Boolean(permiteGuardarNube);
+        } catch (_) {
+            return false;
+        }
+    })();
+
+    if (typeof guardarEstadoLocal === 'function') {
+        guardarEstadoLocal(false);
+    }
+
     const paquete = {
         origen: 'croquis',
-        fecha: Date.now(),
-        cliente: (document.getElementById('cliNombre')?.value || '').trim(),
-        direccion: (document.getElementById('cliDireccion')?.value || '').trim(),
-        proyecto: (document.getElementById('cliProyecto')?.value || '').trim(),
-        telefono: (typeof telefonoClienteActual !== 'undefined' && telefonoClienteActual) ? telefonoClienteActual : '',
-        ambiente: (estadoCroquis.nombre || 'Ambiente').trim(),
-        items: items.map(it => ({
-            rubro: it.rubro || it.categoria || 'Material',
-            desc: it.desc || it.descripcion || it.material || '',
-            cant: Number(it.cant ?? it.cantidad ?? it.neto ?? 0),
-            unid: it.unid || it.unidad || it.unidadMateriales || 'UNID'
+        retornoUrl: '../croquis/index.html?from=materiales',
+        timestamp: Date.now(),
+        cliNombre,
+        cliDireccion,
+        cliProyecto: cliProyecto || `Instalación ${ambienteNombre}`,
+        telefonoClienteActual: telefono,
+        clienteDesdeAgenda: desdeAgenda,
+        permiteGuardarNube: permiteNube,
+        ambienteNombre,
+        desperdicio,
+        items: items.map((it, idx) => ({
+            id: it.id || (Date.now() + idx),
+            rubro: String(it.rubro || it.categoria || 'Croquis').trim(),
+            material: String(it.material || it.desc || it.descripcion || '').trim(),
+            cantidad: Number(it.cantidad ?? it.cant ?? it.neto ?? 1),
+            unidad: String(it.unidad || it.unid || it.unidadMateriales || 'UNID').trim(),
+            nota: String(it.nota || `${it.rubro || 'Croquis'} • ${ambienteNombre}`).trim()
         }))
     };
 
