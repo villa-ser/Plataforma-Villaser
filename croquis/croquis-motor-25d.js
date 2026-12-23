@@ -197,11 +197,12 @@ function calcularGeometriaPlano(vbW = SVG_VIEWBOX_W, vbH = SVG_VIEWBOX_H) {
 
 function inferirViaTramo(a, b) {
     if (!a || !b) return 'TECHO';
-    if (a.muro === 'TECHO' || b.muro === 'TECHO') return 'TECHO';
+    const esLosa = m => m === 'TECHO' || m === 'LOSA / RECTA';
+    if (esLosa(a.muro) || esLosa(b.muro)) return 'TECHO';
     const zA = a.z ?? 0;
     const zB = b.z ?? 0;
     if (zA <= 0.65 && zB <= 0.65) return 'CONTRAPISO';
-    if (a.muro === b.muro && a.muro !== 'TECHO') return 'PARED';
+    if (a.muro === b.muro) return 'PARED';
     return 'TECHO';
 }
 
@@ -214,18 +215,19 @@ function obtenerPuntosRecorridoPared(a, b) {
     const zB = b.z ?? 0;
     const mA = a.muro || 'TECHO';
     const mB = b.muro || 'TECHO';
+    const esLosa = m => m === 'TECHO' || m === 'LOSA / RECTA';
 
-    if (mA === 'TECHO' && mB === 'TECHO') {
+    if (esLosa(mA) && esLosa(mB)) {
         return [{ x: a.x, y: a.y, z: zA }, { x: b.x, y: b.y, z: zB }];
     }
-    if (mA === 'TECHO') {
+    if (esLosa(mA)) {
         return [
             { x: a.x, y: a.y, z: zA },
             { x: b.x, y: b.y, z: H },
             { x: b.x, y: b.y, z: zB }
         ];
     }
-    if (mB === 'TECHO') {
+    if (esLosa(mB)) {
         return [
             { x: a.x, y: a.y, z: zA },
             { x: a.x, y: a.y, z: H },
@@ -235,7 +237,6 @@ function obtenerPuntosRecorridoPared(a, b) {
 
     const pts = [{ x: a.x, y: a.y, z: zA }];
 
-    // Misma pared (recta horizontal a cota zA y vertical si difiere)
     if (
         mA === mB &&
         (mA === 'NORTE' || mA === 'SUR' || mA === 'ESTE' || mA === 'OESTE' || mA === 'HORIZ_INT' || mA === 'VERT_INT')
@@ -245,7 +246,6 @@ function obtenerPuntosRecorridoPared(a, b) {
         return pts;
     }
 
-    // Paredes opuestas en ambiente rectangular
     if (poly.forma !== 'L') {
         if ((mA === 'OESTE' && mB === 'ESTE') || (mA === 'ESTE' && mB === 'OESTE')) {
             const distNorte = a.y + W + b.y;
@@ -269,14 +269,27 @@ function obtenerPuntosRecorridoPared(a, b) {
         }
     }
 
-    // Esquina o ambiente en L: paso intermedio ortogonal evitando el recorte exterior
     if (Math.abs(a.x - b.x) > 0.01 && Math.abs(a.y - b.y) > 0.01) {
         const p1 = { x: a.x, y: b.y };
         const p2 = { x: b.x, y: a.y };
         const esValido1 = !segmentoCruzaHuecoL(a, p1) && !segmentoCruzaHuecoL(p1, b);
-        const corner = esValido1 ? p1 : p2;
-        pts.push({ x: corner.x, y: corner.y, z: zA });
+        const esValido2 = !segmentoCruzaHuecoL(a, p2) && !segmentoCruzaHuecoL(p2, b);
+
+        if (esValido1) {
+            pts.push({ x: p1.x, y: p1.y, z: zA });
+        } else if (esValido2) {
+            pts.push({ x: p2.x, y: p2.y, z: zA });
+        } else if (poly.cut) {
+            const ic = {
+                x: poly.cut.x1 < 0.001 ? poly.cut.x2 : poly.cut.x1,
+                y: poly.cut.y1 < 0.001 ? poly.cut.y2 : poly.cut.y1
+            };
+            pts.push({ x: ic.x, y: ic.y, z: zA });
+        } else {
+            pts.push({ x: p1.x, y: p1.y, z: zA });
+        }
     }
+
     if (Math.abs(zB - zA) > 0.01) pts.push({ x: b.x, y: b.y, z: zA });
     pts.push({ x: b.x, y: b.y, z: zB });
     return pts;
