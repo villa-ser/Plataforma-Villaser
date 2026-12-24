@@ -1283,3 +1283,424 @@
     }
 
 // === FIN PARTE 2 DE 3 — Pegar PARTE 3/3 inmediatamente debajo ===
+
+    // ======================================================================
+    // CONTEXTO DE TRAZO (MODO COLOR / SELECCIÓN / MONOCROMO B/N)
+    // ======================================================================
+    function _construirContextoTrazoAEA(opciones = {}) {
+        const monocromo = opciones.monocromo === true;
+        const seleccionado = opciones.seleccionado === true;
+        const strokeDefault = monocromo ? '#0f172a' : (seleccionado ? '#f59e0b' : '#0f172a');
+        const stroke = (typeof opciones.stroke === 'string' && opciones.stroke.trim())
+            ? opciones.stroke.trim()
+            : strokeDefault;
+        const fill = (typeof opciones.fill === 'string' && opciones.fill.trim())
+            ? opciones.fill.trim()
+            : '#ffffff';
+
+        const color20ADefault = (monocromo || seleccionado) ? stroke : '#dc2626';
+        const color20A = (typeof opciones.color20A === 'string' && opciones.color20A.trim())
+            ? opciones.color20A.trim()
+            : color20ADefault;
+
+        const colorAlimDefault = (monocromo || seleccionado) ? stroke : '#dc2626';
+        const colorAlim = (typeof opciones.colorAlim === 'string' && opciones.colorAlim.trim())
+            ? opciones.colorAlim.trim()
+            : colorAlimDefault;
+
+        const sw = (Number.isFinite(opciones.strokeWidth) && opciones.strokeWidth > 0)
+            ? opciones.strokeWidth
+            : 1.8;
+
+        const fontFamily = (typeof opciones.fontFamily === 'string' && opciones.fontFamily.trim())
+            ? opciones.fontFamily.trim()
+            : 'Arial, Helvetica, sans-serif';
+
+        return {
+            stroke,
+            fill,
+            color20A,
+            colorAlim,
+            monocromo,
+            seleccionado,
+            sw,
+            swFino: sw * 0.72,
+            swMed: sw * 0.88,
+            swReforzado: sw * 1.48,
+            fontFamily
+        };
+    }
+
+    // ======================================================================
+    // TRAZOS SVG — GRUPOS D (TABLEROS/PAT), E (CANALIZACIONES) Y F (MBTF/ELV)
+    // Mismo sistema local en unidades Croquis (escala = 1):
+    //   - Pared: apoyo en y = 0, proyección hacia +Y (interior).
+    //   - Piso/libre: centrado en (0, 0).
+    // Devuelve { svg, calificadores } o null si la clave no pertenece a D–F.
+    // ======================================================================
+    function _trazarGrupoDEFAEA(clave, ctx) {
+        const s = escapeXmlAEA(ctx.stroke);
+        const f = escapeXmlAEA(ctx.fill);
+        const cAlim = escapeXmlAEA(ctx.colorAlim);
+        const sw = _fmtNumAEA(ctx.sw);
+        const swF = _fmtNumAEA(ctx.swFino);
+        const swM = _fmtNumAEA(ctx.swMed);
+        const swR = _fmtNumAEA(ctx.swReforzado);
+
+        let svg = '';
+        const calificadores = [];
+
+        switch (clave) {
+            // --------------------------------------------------------------
+            // D. ALIMENTACIÓN, TABLEROS Y PUESTA A TIERRA — 6 símbolos
+            // --------------------------------------------------------------
+            case 'MEDIDOR':
+                // Medidor de energía (M) en pilar / gabinete (AEA 771.6 / 95150)
+                svg += `<line x1="0" y1="0" x2="0" y2="3" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<rect x="-9.2" y="3" width="18.4" height="15.4" rx="1.4" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<circle cx="0" cy="10.7" r="5.6" fill="none" stroke="${s}" stroke-width="${swF}"/>`;
+                calificadores.push({
+                    lx: 0, ly: 10.7, texto: 'M', color: ctx.stroke,
+                    size: 7.2, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            case 'TABLERO_PRINCIPAL':
+                // Tablero principal (TP): trazo reforzado + rayado diagonal fino (sin empaste negro)
+                svg += `<line x1="0" y1="0" x2="0" y2="2.8" stroke="${s}" stroke-width="${swR}"/>`;
+                svg += `<rect x="-13" y="2.8" width="26" height="12.6" fill="${f}" stroke="${s}" stroke-width="${swR}"/>`;
+                svg += `<line x1="-13" y1="7" x2="-4.33" y2="2.8" stroke="${s}" stroke-width="${swF}"/>`;
+                svg += `<line x1="-13" y1="11.2" x2="4.33" y2="2.8" stroke="${s}" stroke-width="${swF}"/>`;
+                svg += `<line x1="-13" y1="15.4" x2="13" y2="2.8" stroke="${s}" stroke-width="${swM}"/>`;
+                calificadores.push({
+                    lx: 20, ly: 9.1, texto: 'TP', color: ctx.stroke,
+                    size: 6.8, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            case 'TABLERO':
+                // Tablero seccional (TS / TSG): mitad diagonal sombreada (diferenciado de TP)
+                svg += `<line x1="0" y1="0" x2="0" y2="2.8" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<rect x="-12" y="2.8" width="24" height="11" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<polygon points="-12,2.8 12,2.8 -12,13.8" fill="${s}"/>`;
+                calificadores.push({
+                    lx: 19, ly: 8.3, texto: 'TS', color: ctx.stroke,
+                    size: 6.4, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            case 'PAT_JABALINA':
+                // Jabalina PAT en cámara de inspección (IEC 60417 Nº 5019 / IRAM 2309)
+                svg += `<circle cx="0" cy="0" r="10.2" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-dasharray="3.2 1.8"/>`;
+                svg += `<line x1="0" y1="-6.5" x2="0" y2="0.2" stroke="${s}" stroke-width="${sw}" stroke-linecap="round"/>`;
+                svg += `<line x1="-6.2" y1="0.2" x2="6.2" y2="0.2" stroke="${s}" stroke-width="${sw}" stroke-linecap="round"/>`;
+                svg += `<line x1="-4" y1="3" x2="4" y2="3" stroke="${s}" stroke-width="${sw}" stroke-linecap="round"/>`;
+                svg += `<line x1="-1.9" y1="5.8" x2="1.9" y2="5.8" stroke="${s}" stroke-width="${sw}" stroke-linecap="round"/>`;
+                return { svg, calificadores };
+
+            case 'BARRA_BEP':
+                // Barra equipotencial principal / local (BEP) con 4 bornes
+                svg += `<line x1="0" y1="0" x2="0" y2="3.2" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<rect x="-10.5" y="3.2" width="21" height="9.4" rx="1.2" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<line x1="-8.2" y1="7.9" x2="8.2" y2="7.9" stroke="${s}" stroke-width="${swR}" stroke-linecap="square"/>`;
+                svg += `<circle cx="-5.8" cy="7.9" r="1.15" fill="${f}" stroke="${s}" stroke-width="${swF}"/>`;
+                svg += `<circle cx="-1.9" cy="7.9" r="1.15" fill="${f}" stroke="${s}" stroke-width="${swF}"/>`;
+                svg += `<circle cx="1.9" cy="7.9" r="1.15" fill="${f}" stroke="${s}" stroke-width="${swF}"/>`;
+                svg += `<circle cx="5.8" cy="7.9" r="1.15" fill="${f}" stroke="${s}" stroke-width="${swF}"/>`;
+                calificadores.push({
+                    lx: 19, ly: 7.9, texto: 'BEP', color: ctx.stroke,
+                    size: 6.2, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            case 'ALIM_AMBIENTE':
+                // Flecha de acometida / pase entre niveles o ambientes
+                svg += `<circle cx="0" cy="4.2" r="3.2" fill="${cAlim}" stroke="${f}" stroke-width="${_fmtNumAEA(ctx.sw * 0.56)}"/>`;
+                svg += `<line x1="0" y1="4.2" x2="0" y2="15.8" stroke="${cAlim}" stroke-width="${_fmtNumAEA(ctx.sw * 1.22)}"/>`;
+                svg += `<polygon points="-4.5,13 4.5,13 0,20" fill="${cAlim}"/>`;
+                return { svg, calificadores };
+
+            // --------------------------------------------------------------
+            // E. CANALIZACIONES Y NODOS AUXILIARES — 2 símbolos
+            // --------------------------------------------------------------
+            case 'CAJA_PASO':
+                // Caja de paso o derivación (cuadrado blanco con cruz ×)
+                svg += `<line x1="0" y1="0" x2="0" y2="2.8" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<rect x="-6" y="2.8" width="12" height="12" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<line x1="-6" y1="2.8" x2="6" y2="14.8" stroke="${s}" stroke-width="${swF}"/>`;
+                svg += `<line x1="6" y1="2.8" x2="-6" y2="14.8" stroke="${s}" stroke-width="${swF}"/>`;
+                return { svg, calificadores };
+
+            case 'CODO_CANERIA':
+                // Nodo auxiliar de replanteo 2.5D centrado en (0, 0)
+                svg += `<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<circle cx="0" cy="0" r="2" fill="${s}"/>`;
+                return { svg, calificadores };
+
+            // --------------------------------------------------------------
+            // F. MUY BAJA TENSIÓN Y SEÑALES (MBTF / ELV) — 4 símbolos
+            // --------------------------------------------------------------
+            case 'TIMBRE_CHICHARRA':
+                // Campanilla / zumbador de timbre (cúpula a muro + percutor)
+                svg += `<line x1="0" y1="0" x2="0" y2="4.2" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<path d="M -6.8 11 A 6.8 6.8 0 0 1 6.8 11 Z" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+                svg += `<circle cx="0" cy="12.7" r="1.4" fill="${s}"/>`;
+                return { svg, calificadores };
+
+            case 'PORTERO':
+                // Intercomunicador / portero eléctrico (altavoz + pulsador)
+                svg += `<line x1="0" y1="0" x2="0" y2="3.2" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<rect x="-7.4" y="3.2" width="14.8" height="13.4" rx="1.8" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<line x1="-4.2" y1="6.4" x2="4.2" y2="6.4" stroke="${s}" stroke-width="${swF}" stroke-linecap="round"/>`;
+                svg += `<line x1="-4.2" y1="8.8" x2="4.2" y2="8.8" stroke="${s}" stroke-width="${swF}" stroke-linecap="round"/>`;
+                svg += `<circle cx="0" cy="13" r="1.8" fill="${f}" stroke="${s}" stroke-width="${swF}"/>`;
+                calificadores.push({
+                    lx: 13.8, ly: 9.9, texto: 'PR', color: ctx.stroke,
+                    size: 6.4, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            case 'TOMA_DATOS':
+                // Boca de datos / RJ45: triángulo base a pared + ranura interna
+                svg += `<line x1="0" y1="0" x2="0" y2="3.2" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<polygon points="-6.2,3.2 6.2,3.2 0,14.8" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+                svg += `<rect x="-2" y="5.2" width="4" height="2.8" fill="none" stroke="${s}" stroke-width="${swF}"/>`;
+                calificadores.push({
+                    lx: 13, ly: 9.4, texto: 'RJ', color: ctx.stroke,
+                    size: 6.4, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            case 'TOMA_TV':
+                // Boca TV / coaxil: triángulo invertido + núcleo coaxil (distinto de RJ45)
+                svg += `<line x1="0" y1="0" x2="0" y2="3.2" stroke="${s}" stroke-width="${sw}"/>`;
+                svg += `<polygon points="0,3.2 -6.2,14.6 6.2,14.6" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+                svg += `<circle cx="0" cy="10.6" r="1.5" fill="${s}"/>`;
+                calificadores.push({
+                    lx: 13.5, ly: 10.2, texto: 'TV', color: ctx.stroke,
+                    size: 6.4, weight: 'bold', anchor: 'middle'
+                });
+                return { svg, calificadores };
+
+            default:
+                return null;
+        }
+    }
+
+    function _trazarSimboloAEA(clave, ctx) {
+        const res = _trazarGrupoABCAEA(clave, ctx) || _trazarGrupoDEFAEA(clave, ctx);
+        if (res) return res;
+
+        // Respaldo defensivo para claves desconocidas o borradores corruptos
+        const s = escapeXmlAEA(ctx.stroke);
+        const f = escapeXmlAEA(ctx.fill);
+        const sw = _fmtNumAEA(ctx.sw);
+        return {
+            svg: `<rect x="-6" y="-6" width="12" height="12" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`,
+            calificadores: []
+        };
+    }
+
+    // ======================================================================
+    // CALIFICADORES CONTRA-ROTADOS (SIEMPRE DERECHOS EN 0°–360°)
+    // Se ubican fuera del <g transform="rotate(...)"> usando rotarPuntoLocalAEA.
+    // Se usa dy="0.35em" para centrado vertical consistente en Android/PDF.
+    // ======================================================================
+    function _renderizarCalificadoresAEA(calificadores, rot, escala, ctx) {
+        if (!Array.isArray(calificadores) || calificadores.length === 0) return '';
+        let out = '';
+
+        for (let i = 0; i < calificadores.length; i++) {
+            const c = calificadores[i];
+            if (!c || c.texto === undefined || c.texto === null || c.texto === '') continue;
+
+            const pos = rotarPuntoLocalAEA(c.lx, c.ly, rot);
+            const tx = _fmtNumAEA(pos.x * escala);
+            const ty = _fmtNumAEA(pos.y * escala);
+            const fsBase = (Number.isFinite(c.size) && c.size > 0) ? c.size : 6.5;
+            const fs = _fmtNumAEA(fsBase * escala);
+            const color = escapeXmlAEA(c.color || ctx.stroke);
+            const weight = escapeXmlAEA(c.weight || 'bold');
+            const anchor = escapeXmlAEA(c.anchor || 'middle');
+            const ff = escapeXmlAEA(c.fontFamily || ctx.fontFamily);
+            const texto = escapeXmlAEA(c.texto);
+
+            out += `<text x="${tx}" y="${ty}" dy="0.35em" fill="${color}" font-family="${ff}" font-size="${fs}" font-weight="${weight}" text-anchor="${anchor}">${texto}</text>`;
+        }
+
+        return out;
+    }
+
+    function _serializarAttrsSvgAEA(attrs) {
+        if (!attrs) return '';
+        if (typeof attrs === 'string') {
+            const trimmed = attrs.trim();
+            return trimmed ? ` ${trimmed}` : '';
+        }
+        if (typeof attrs !== 'object') return '';
+
+        let out = '';
+        const keys = Object.keys(attrs);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (!/^[a-zA-Z_:][a-zA-Z0-9_.:-]*$/.test(k)) continue;
+            const v = attrs[k];
+            if (v === null || v === undefined || v === false) continue;
+            out += ` ${k}="${escapeXmlAEA(v)}"`;
+        }
+        return out;
+    }
+
+    // ======================================================================
+    // RENDERIZADOR PRINCIPAL (CROQUIS Y PLANO)
+    // ======================================================================
+    function renderizarSimboloAEA(tipoOEl, opciones = {}) {
+        const esObj = tipoOEl && typeof tipoOEl === 'object';
+        const rawTipo = esObj ? tipoOEl.tipo : tipoOEl;
+        const clave = normalizarClaveSimboloAEA(rawTipo, null);
+
+        const px = Number.isFinite(opciones.px) ? opciones.px : 0;
+        const py = Number.isFinite(opciones.py) ? opciones.py : 0;
+        const escala = (Number.isFinite(opciones.escala) && opciones.escala > 0) ? opciones.escala : 1;
+        const rot = Number.isFinite(opciones.rot)
+            ? ((opciones.rot % 360) + 360) % 360
+            : obtenerRotacionSimboloAEA(esObj ? tipoOEl : 0);
+
+        const ctx = _construirContextoTrazoAEA(opciones);
+        const trazo = _trazarSimboloAEA(clave, ctx);
+
+        const haloSvg = opciones.incluirHalo === true
+            ? dibujarHaloSimboloAEA(clave || rawTipo, {
+                px: 0,
+                py: 0,
+                rot,
+                escala,
+                zoom: opciones.zoom,
+                stroke: opciones.haloStroke,
+                fill: opciones.haloFill,
+                pad: opciones.haloPad,
+                strokeWidth: opciones.haloStrokeWidth,
+                incluirTransform: true
+            })
+            : '';
+
+        const geomTransforms = [];
+        if (rot !== 0) geomTransforms.push(`rotate(${_fmtNumAEA(rot)})`);
+        if (escala !== 1) geomTransforms.push(`scale(${_fmtNumAEA(escala)})`);
+
+        const geomSvg = geomTransforms.length > 0
+            ? `<g transform="${geomTransforms.join(' ')}">${trazo.svg}</g>`
+            : trazo.svg;
+
+        const qualSvg = opciones.mostrarCalificadores === false
+            ? ''
+            : _renderizarCalificadoresAEA(trazo.calificadores, rot, escala, ctx);
+
+        if (opciones.incluirTransform === false) {
+            return `${haloSvg}${geomSvg}${qualSvg}`;
+        }
+
+        const tOuter = (px !== 0 || py !== 0)
+            ? ` transform="translate(${_fmtNumAEA(px)}, ${_fmtNumAEA(py)})"`
+            : '';
+        const attrsStr = _serializarAttrsSvgAEA(opciones.attrs);
+
+        return `<g${tOuter}${attrsStr}>${haloSvg}${geomSvg}${qualSvg}</g>`;
+    }
+
+    // ======================================================================
+    // GENERADOR DE MINIATURAS SVG CUADRADAS (PALETAS Y LEYENDA PDF)
+    // ======================================================================
+    function renderizarMiniSvgAEA(tipo, opciones = {}) {
+        const clave = normalizarClaveSimboloAEA(tipo, null);
+        const meta = clave ? CATALOGO_SIMBOLOS_AEA[clave] : null;
+        const b = (clave && BBOX_LOCAL_SIMBOLOS_AEA[clave]) || {
+            x1: -7.0, y1: -7.0, x2: 7.0, y2: 7.0
+        };
+
+        const size = (Number.isFinite(opciones.size) && opciones.size > 0) ? opciones.size : 24;
+        const width = (Number.isFinite(opciones.width) && opciones.width > 0) ? opciones.width : size;
+        const height = (Number.isFinite(opciones.height) && opciones.height > 0) ? opciones.height : size;
+        const pad = Number.isFinite(opciones.pad) ? opciones.pad : 2.6;
+        const mostrarMuro = (opciones.mostrarMuro !== false) && Boolean(meta && meta.pared);
+
+        const ctx = _construirContextoTrazoAEA(opciones);
+
+        // Línea de muro de referencia acotada al cuerpo (sin extenderse sobre siglas derechas)
+        const muroX1 = mostrarMuro ? Math.min(-10, b.x1) : b.x1;
+        const muroX2 = mostrarMuro ? Math.max(10, Math.min(b.x2, Math.abs(b.x1) + 2)) : b.x2;
+
+        const minX = Math.min(b.x1, muroX1) - pad;
+        const maxX = Math.max(b.x2, muroX2) + pad;
+        const minY = (mostrarMuro ? Math.min(b.y1, -1.6) : b.y1) - pad;
+        const maxY = b.y2 + pad;
+
+        const lado = Math.max(maxX - minX, maxY - minY);
+        const vbX = (minX + maxX - lado) / 2;
+        const vbY = (minY + maxY - lado) / 2;
+
+        const muroSvg = mostrarMuro
+            ? `<line x1="${_fmtNumAEA(muroX1)}" y1="0" x2="${_fmtNumAEA(muroX2)}" y2="0" stroke="${escapeXmlAEA(ctx.stroke)}" stroke-width="${_fmtNumAEA(Math.max(ctx.sw * 0.95, 1.8))}" stroke-linecap="round"/>`
+            : '';
+
+        const cuerpoSvg = renderizarSimboloAEA(clave || tipo, {
+            px: 0,
+            py: 0,
+            rot: 0,
+            escala: 1,
+            stroke: ctx.stroke,
+            fill: ctx.fill,
+            color20A: ctx.color20A,
+            colorAlim: ctx.colorAlim,
+            strokeWidth: ctx.sw,
+            monocromo: ctx.monocromo,
+            seleccionado: ctx.seleccionado,
+            fontFamily: ctx.fontFamily,
+            mostrarCalificadores: opciones.mostrarCalificadores !== false,
+            incluirTransform: false
+        });
+
+        const claseAttr = (typeof opciones.clase === 'string' && opciones.clase.trim())
+            ? ` class="${escapeXmlAEA(opciones.clase.trim())}"`
+            : '';
+        const tieneTitulo = typeof opciones.title === 'string' && opciones.title.trim().length > 0;
+        const ariaAttrs = tieneTitulo ? ' role="img"' : ' aria-hidden="true"';
+        const titleTag = tieneTitulo ? `<title>${escapeXmlAEA(opciones.title.trim())}</title>` : '';
+
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${_fmtNumAEA(vbX)} ${_fmtNumAEA(vbY)} ${_fmtNumAEA(lado)} ${_fmtNumAEA(lado)}" width="${_fmtNumAEA(width)}" height="${_fmtNumAEA(height)}"${claseAttr}${ariaAttrs}>${titleTag}${muroSvg}${cuerpoSvg}</svg>`;
+    }
+
+    // ======================================================================
+    // EXPORTACIÓN PÚBLICA (window.SimbolosAEA)
+    // ======================================================================
+    const SimbolosAEA = Object.freeze({
+        version: VERSION_SIMBOLOS_AEA,
+        grupos: GRUPOS_SIMBOLOS_AEA,
+        catalogo: CATALOGO_SIMBOLOS_AEA,
+        aliases: ALIASES_SIMBOLOS_AEA,
+        bboxLocal: BBOX_LOCAL_SIMBOLOS_AEA,
+        haloLocal: HALO_LOCAL_SIMBOLOS_AEA,
+
+        escapeXmlAEA,
+        normalizarClaveSimboloAEA,
+        obtenerMetaSimboloAEA,
+        obtenerRotacionSimboloAEA,
+        rotarPuntoLocalAEA,
+        listarSimbolosAEA,
+        listarGruposSimbolosAEA,
+        obtenerPresetsParaCroquisAEA,
+        obtenerBBoxSimboloAEA,
+        dibujarHaloSimboloAEA,
+        renderizarSimboloAEA,
+        renderizarMiniSvgAEA
+    });
+
+    global.SimbolosAEA = SimbolosAEA;
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = SimbolosAEA;
+    }
+
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+// === FIN ./shared/simbolos-aea.js v1.0.0 ===
