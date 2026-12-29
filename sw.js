@@ -1,4 +1,4 @@
-const CACHE_NAME = 'villaser-cache-v66';
+const CACHE_NAME = 'villaser-cache-v67';
 
 const urlsToCache = [
     './',
@@ -51,6 +51,7 @@ const urlsToCache = [
     './catalogos/script.js',
     './proveedores/index.html',
     './proveedores/script.js',
+    './shared/simbolos-aea.js',
     './global.js',
     './global.css',
     './img/blanco1024.png',
