@@ -13,3 +13,27 @@ const firebaseConfig = {
 if (typeof firebase !== 'undefined' && !firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
+
+// Habilitar persistencia offline nativa de Firestore (IndexedDB) en toda la plataforma
+if (typeof firebase !== 'undefined' &&
+    firebase.apps &&
+    firebase.apps.length > 0 &&
+    typeof firebase.firestore === 'function' &&
+    !window._villaserFirestorePersistenceInit) {
+    window._villaserFirestorePersistenceInit = true;
+    try {
+        firebase.firestore()
+            .enablePersistence({ synchronizeTabs: true })
+            .catch(err => {
+                if (err.code === 'failed-precondition') {
+                    console.warn('[Firebase] Persistencia offline limitada: hay múltiples pestañas incompatibles abiertas.');
+                } else if (err.code === 'unimplemented') {
+                    console.warn('[Firebase] Este navegador no soporta persistencia offline de Firestore (IndexedDB).');
+                } else {
+                    console.warn('[Firebase] No se pudo habilitar persistencia offline:', err);
+                }
+            });
+    } catch (errSync) {
+        console.warn('[Firebase] Error síncrono al activar persistencia (¿ya se ejecutó una consulta antes?):', errSync);
+    }
+}
