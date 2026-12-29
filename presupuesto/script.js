@@ -29,6 +29,16 @@ let clienteDesdeAgenda = false;
 let permiteGuardarNube = true;
 let uidSeguro = null;
 
+const TIMEOUT_PRECIOS_MS = 8000;
+let moduloPresupuestoIniciado = false;
+let interfazPresupuestoInicializada = false;
+let listenersPresupuestoConfigurados = false;
+let actualizandoPreciosEnCurso = false;
+let cambiosSinSubirNube = false;
+let fechaUltimaCachePrecios = null;
+let usandoCacheOffline = false;
+
+
 const selTema = document.getElementById('selTema');
 const selConcepto = document.getElementById('selConcepto');
 const btnSelectTema = document.getElementById('btnSelectTema');
@@ -76,29 +86,110 @@ function calcularFechaVencimientoStr(diasRaw) {
 // ==========================================
 // INICIALIZACIÓN
 // ==========================================
-function arrancarModulo() {
+
+function guardarStorageSeguro(clave, valor) {
     try {
-        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {
-            db = firebase.firestore();
-            if (typeof firebase.auth === 'function') {
-                firebase.auth().onAuthStateChanged(user => { if (user) uidSeguro = user.uid; });
+        const serializado = typeof valor === 'string' ? valor : JSON.stringify(valor);
+        localStorage.setItem(clave, serializado);
+        return { ok: true, esCuota: false, error: null };
+    } catch (err) {
+        const esCuota = Boolean(
+            err && (
+                err.name === 'QuotaExceededError' ||
+                err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+                err.code === 22 ||
+                err.code === 1014
+            )
+        );
+        console.error(`[Presupuestos] Error guardando en localStorage ("${clave}"):`, err);
+        return { ok: false, esCuota, error: err };
+    }
+}
+
+function leerStorageSeguro(clave) {
+    try {
+        return localStorage.getItem(clave);
+    } catch (err) {
+        console.warn(`[Presupuestos] No se pudo leer localStorage ("${clave}"):`, err);
+        return null;
+    }
+}
+
+function asegurarFirebasePresupuesto() {
+    try {
+        if (typeof firebase !== 'undefined') {
+            if ((!firebase.apps || firebase.apps.length === 0) && typeof firebaseConfig !== 'undefined') {
+                firebase.initializeApp(firebaseConfig);
+            }
+            if (firebase.apps && firebase.apps.length > 0 && !db && typeof firebase.firestore === 'function') {
+                db = firebase.firestore();
             }
         }
-    } catch (e) { console.warn("Firebase no inició, modo local.", e); }
+    } catch (e) {
+        console.warn('[Presupuestos] Firebase no inició, modo local:', e);
+    }
+}
 
-    try { inicializarClienteMemoria(); } 
-    catch (e) { localStorage.removeItem('presupuesto_estado_actual'); }
+function manejarCambioRedPresupuesto() {
+    actualizarIndicadorEstadoNube();
+    if (navigator.onLine) {
+        if (permiteGuardarNube && nombreBorradorActual && cambiosSinSubirNube) {
+            programarAutoguardadoNube();
+        }
+        if (usandoCacheOffline || dbPrecios.length === 0) {
+            sincronizarPreciosRemotos(true);
+        }
+    }
+}
+
+function arrancarModulo() {
+    asegurarFirebasePresupuesto();
+    if (moduloPresupuestoIniciado) return;
+    moduloPresupuestoIniciado = true;
+
+    try {
+        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === 'function') {
+            firebase.auth().onAuthStateChanged(user => {
+                const esPassword = Boolean(
+                    user &&
+                    Array.isArray(user.providerData) &&
+                    user.providerData.some(p => p && p.providerId === 'password')
+                );
+                const valido = Boolean(user && (!esPassword || user.emailVerified));
+                uidSeguro = valido ? user.uid : null;
+                if (valido && navigator.onLine && permiteGuardarNube && nombreBorradorActual && cambiosSinSubirNube) {
+                    programarAutoguardadoNube();
+                }
+            });
+        }
+    } catch (e) {
+        console.warn('[Presupuestos] Auth no inició, modo local:', e);
+    }
+
+    window.addEventListener('online', manejarCambioRedPresupuesto);
+    window.addEventListener('offline', manejarCambioRedPresupuesto);
+
+    try {
+        inicializarClienteMemoria();
+    } catch (e) {
+        console.warn('[Presupuestos] Error restaurando memoria local:', e);
+    }
 
     fetchData();
-    generarMenuInferior(); 
+    generarMenuInferior();
 }
 
 if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', arrancarModulo); } 
 else { arrancarModulo(); }
 
 function obtenerUid() {
+    if (!db) asegurarFirebasePresupuesto();
     if (uidSeguro) return uidSeguro;
-    if (typeof firebase !== 'undefined' && firebase.auth && typeof firebase.auth === 'function' && firebase.auth().currentUser) { return firebase.auth().currentUser.uid; }
+    if (typeof firebase !== 'undefined' && firebase.auth && typeof firebase.auth === 'function' && firebase.auth().currentUser) {
+        uidSeguro = firebase.auth().currentUser.uid;
+        return uidSeguro;
+    }
+    if (typeof window !== 'undefined' && window.currentUserUid) return window.currentUserUid;
     if (typeof currentUserUid !== 'undefined' && currentUserUid) return currentUserUid;
     return null;
 }
@@ -106,63 +197,178 @@ function obtenerUid() {
 // ==========================================
 // DESCARGA GOOGLE SHEETS CON RESPALDO OFFLINE
 // ==========================================
-async function fetchData() {
-    try {
-        const resPre = await fetch(URL_PRECIOS);
-        const txtPre = await resPre.text();
-        const jPre = JSON.parse(txtPre.substring(txtPre.indexOf("{"), txtPre.lastIndexOf("}") + 1));
-        
-        dbPrecios = jPre.table.rows.filter(r => r.c[1] && r.c[1].v !== "Concepto").map(r => {
+function parsearPreciosSheet(txtPre) {
+    const inicio = txtPre.indexOf('{');
+    const fin = txtPre.lastIndexOf('}');
+    if (inicio === -1 || fin === -1 || fin <= inicio) {
+        throw new Error('La respuesta de Google Sheets no contiene JSON válido.');
+    }
+
+    const jPre = JSON.parse(txtPre.substring(inicio, fin + 1));
+    if (!jPre || !jPre.table || !Array.isArray(jPre.table.rows)) {
+        throw new Error('Estructura de hoja inesperada (falta table.rows).');
+    }
+
+    return jPre.table.rows
+        .filter(r => r && Array.isArray(r.c) && r.c[1] && r.c[1].v !== undefined && r.c[1].v !== null && r.c[1].v !== 'Concepto')
+        .map(r => {
             const valMinutos = r.c[4]?.v;
             const minutosParsed = (valMinutos !== undefined && valMinutos !== null && String(valMinutos).trim() !== '' && !isNaN(Number(valMinutos)))
                 ? Number(valMinutos)
                 : 30;
-            return { 
-                tema: r.c[0]?.v || 'Gral', 
-                concepto: r.c[1]?.v || '', 
-                precio: typeof r.c[2]?.v === 'number' ? r.c[2].v : 0, 
-                notas: r.c[3]?.v || '',
+            const rawPrecio = r.c[2]?.v;
+            return {
+                tema: r.c[0]?.v ? String(r.c[0].v) : 'Gral',
+                concepto: String(r.c[1].v),
+                precio: (typeof rawPrecio === 'number' && Number.isFinite(rawPrecio)) ? rawPrecio : 0,
+                notas: r.c[3]?.v ? String(r.c[3].v) : '',
                 minutos: minutosParsed
             };
         });
+}
 
-        try {
-            localStorage.setItem(CACHE_PRECIOS_KEY, JSON.stringify({
-                fecha: Date.now(),
-                datos: dbPrecios
-            }));
-        } catch (errCache) { console.warn("No se pudo cachear precios:", errCache); }
-        
-        finalizarCargaInicial();
-    } catch (e) { 
-        console.warn("Error de red al obtener Google Sheets, intentando caché local...", e);
-        const cacheStr = localStorage.getItem(CACHE_PRECIOS_KEY);
-        if (cacheStr) {
-            try {
-                const cache = JSON.parse(cacheStr);
-                if (Array.isArray(cache.datos) && cache.datos.length > 0) {
-                    dbPrecios = cache.datos;
-                    finalizarCargaInicial();
-                    const fechaCache = cache.fecha ? new Date(cache.fecha).toLocaleDateString('es-AR') : 'guardada';
-                    mostrarToast("Modo Sin Conexión", `Usando lista de precios local (${fechaCache}).`);
-                    return;
-                }
-            } catch (errParse) { /* continúa al mensaje de error */ }
+function leerCachePreciosLocal() {
+    const cacheStr = leerStorageSeguro(CACHE_PRECIOS_KEY);
+    if (!cacheStr) return null;
+    try {
+        const cache = JSON.parse(cacheStr);
+        if (cache && Array.isArray(cache.datos) && cache.datos.length > 0) {
+            return cache;
+        }
+    } catch (errParse) {
+        console.warn('[Presupuestos] Caché de precios corrupta:', errParse);
+    }
+    return null;
+}
+
+function mostrarEstadoSinPrecios(mensaje) {
+    const loadingEl = document.getElementById('loading');
+    if (!loadingEl) return;
+    loadingEl.classList.remove('oculto');
+    loadingEl.innerHTML = `${escaparHTML(mensaje)}<br><br>` +
+        `<div style="display:flex; flex-direction:column; gap:10px; max-width:300px; margin:0 auto;">` +
+        `<button class="corp-btn" onclick="fetchData()">Reintentar</button>` +
+        `<button class="corp-btn" style="background:transparent; border:1px solid var(--ngc-privacy-border); color:var(--ngc-text-main);" onclick="continuarSinListaPrecios()">Continuar con Ítem Manual</button>` +
+        `</div>`;
+}
+
+function continuarSinListaPrecios() {
+    dbPrecios = Array.isArray(dbPrecios) ? dbPrecios : [];
+    usandoCacheOffline = true;
+    finalizarCargaInicial();
+    mostrarToast("Sin lista de precios", "Podés cargar ítems manuales o trabajar sobre borradores locales.");
+}
+
+async function sincronizarPreciosRemotos(enSegundoPlano = false) {
+    if (actualizandoPreciosEnCurso) return false;
+    actualizandoPreciosEnCurso = true;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_PRECIOS_MS);
+
+    try {
+        const resPre = await fetch(URL_PRECIOS, { signal: controller.signal, cache: 'no-store' });
+        if (!resPre.ok) {
+            throw new Error(`HTTP ${resPre.status}`);
+        }
+        const txtPre = await resPre.text();
+        const nuevosPrecios = parsearPreciosSheet(txtPre);
+
+        if (!Array.isArray(nuevosPrecios) || nuevosPrecios.length === 0) {
+            throw new Error('La planilla no devolvió ítems válidos.');
         }
 
-        document.getElementById('loading').innerHTML = `⚠️ Error de conexión a la base de datos y sin caché offline disponible.<br><br><button class="corp-btn" onclick="location.reload()">Reintentar</button>`;
+        dbPrecios = nuevosPrecios;
+        fechaUltimaCachePrecios = Date.now();
+        usandoCacheOffline = false;
+
+        const resCache = guardarStorageSeguro(CACHE_PRECIOS_KEY, {
+            fecha: fechaUltimaCachePrecios,
+            datos: dbPrecios
+        });
+
+        if (!resCache.ok && resCache.esCuota) {
+            mostrarToast("Atención: Memoria Llena", "Precios descargados, pero no pudieron guardarse para uso offline.");
+        }
+
+        if (enSegundoPlano) {
+            poblarTemas(true);
+            actualizarSubtotalItemActual();
+        } else {
+            finalizarCargaInicial();
+        }
+        return true;
+    } catch (e) {
+        console.warn('[Presupuestos] No se pudo actualizar Google Sheets:', e);
+        return false;
+    } finally {
+        clearTimeout(timeoutId);
+        actualizandoPreciosEnCurso = false;
+    }
+}
+
+async function fetchData() {
+    const cache = leerCachePreciosLocal();
+
+    // 1) OFFLINE-FIRST: Si hay caché válida, abrir inmediatamente en 0 ms
+    if (cache) {
+        dbPrecios = cache.datos;
+        fechaUltimaCachePrecios = cache.fecha || null;
+        usandoCacheOffline = true;
+        finalizarCargaInicial();
+
+        if (!navigator.onLine) {
+            const fechaTxt = fechaUltimaCachePrecios
+                ? new Date(fechaUltimaCachePrecios).toLocaleDateString('es-AR')
+                : 'guardada';
+            mostrarToast("Modo Sin Conexión", `Usando lista de precios local (${fechaTxt}).`);
+            return;
+        }
+
+        sincronizarPreciosRemotos(true);
+        return;
+    }
+
+    // 2) Sin caché local y sin conexión: no bloquear si ya hay un borrador en curso
+    if (!navigator.onLine) {
+        if (listaItems.length > 0) {
+            continuarSinListaPrecios();
+        } else {
+            mostrarEstadoSinPrecios('⚠️ Sin conexión a internet y todavía no hay lista de precios guardada en este dispositivo.');
+        }
+        return;
+    }
+
+    const loadingEl = document.getElementById('loading');
+    if (loadingEl) {
+        loadingEl.classList.remove('oculto');
+        loadingEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Descargando lista de precios...`;
+    }
+
+    const ok = await sincronizarPreciosRemotos(false);
+    if (!ok) {
+        if (listaItems.length > 0) {
+            continuarSinListaPrecios();
+        } else {
+            mostrarEstadoSinPrecios('⚠️ Error de conexión a la base de datos y sin caché offline disponible.');
+        }
     }
 }
 
 function finalizarCargaInicial() {
-    poblarTemas();
+    poblarTemas(interfazPresupuestoInicializada);
     setupEventListeners();
     actualizarSubtotalItemActual();
-    
-    document.getElementById('loading').classList.add('oculto'); 
-    document.getElementById('app').classList.remove('oculto');
 
-    if (listaItems.length > 0) avanzarPasoTrabajo();
+    const loadingEl = document.getElementById('loading');
+    const appEl = document.getElementById('app');
+    if (loadingEl) loadingEl.classList.add('oculto');
+    if (appEl) appEl.classList.remove('oculto');
+
+    if (!interfazPresupuestoInicializada) {
+        interfazPresupuestoInicializada = true;
+        if (listaItems.length > 0) avanzarPasoTrabajo();
+    }
 }
 
 // ==========================================
@@ -209,9 +415,26 @@ function actualizarIndicadorEstadoNube(estadoTexto = null, sincronizando = false
         return;
     }
 
+    if (estadoTexto) {
+        const textoLow = estadoTexto.toLowerCase();
+        const esAlerta = !navigator.onLine || textoLow.includes('offline') || textoLow.includes('error') || textoLow.includes('pendiente') || textoLow.includes('local');
+        badge.className = esAlerta ? 'pres-cloud-pill local' : 'pres-cloud-pill synced';
+        const icono = esAlerta ? 'fa-triangle-exclamation' : 'fa-cloud-check';
+        badge.innerHTML = `<i class="fa-solid ${icono}"></i> ${escaparHTML(estadoTexto)}`;
+        return;
+    }
+
+    if (!navigator.onLine) {
+        badge.className = 'pres-cloud-pill local';
+        badge.innerHTML = `<i class="fa-solid fa-hard-drive"></i> ${cambiosSinSubirNube ? 'Offline (pendiente)' : 'Offline'}`;
+        return;
+    }
+
     if (nombreBorradorActual) {
-        badge.className = 'pres-cloud-pill synced';
-        badge.innerHTML = `<i class="fa-solid fa-cloud-check"></i> ${estadoTexto || 'Nube activa'}`;
+        badge.className = cambiosSinSubirNube ? 'pres-cloud-pill local' : 'pres-cloud-pill synced';
+        badge.innerHTML = cambiosSinSubirNube
+            ? `<i class="fa-solid fa-cloud-arrow-up"></i> Sin subir`
+            : `<i class="fa-solid fa-cloud-check"></i> Nube activa`;
     } else {
         badge.className = 'pres-cloud-pill ready';
         badge.innerHTML = `<i class="fa-solid fa-cloud"></i> Listo nube`;
@@ -220,55 +443,87 @@ function actualizarIndicadorEstadoNube(estadoTexto = null, sincronizando = false
 
 function programarAutoguardadoNube() {
     if (!permiteGuardarNube || !nombreBorradorActual) return;
-    actualizarIndicadorEstadoNube(null, true);
+    cambiosSinSubirNube = true;
     clearTimeout(timerAutoSyncNube);
+
+    if (!navigator.onLine) {
+        actualizarIndicadorEstadoNube('Offline (pendiente)', false);
+        return;
+    }
+
+    actualizarIndicadorEstadoNube(null, true);
     timerAutoSyncNube = setTimeout(() => {
         guardarBorradorFirebase(false, true);
     }, 2200);
 }
 
 function guardarEstadoLocal(dispararSyncNube = true) {
-    localStorage.setItem('presupuesto_estado_actual', JSON.stringify({ 
-        cliNombre: inputCliNombre.value, 
-        cliDireccion: document.getElementById('cliDireccion').value, 
-        cliProyecto: document.getElementById('cliProyecto').value, 
-        obsGenerales: document.getElementById('obsGenerales').value, 
-        diasValidez: document.getElementById('diasValidez').value,
+    if (dispararSyncNube && permiteGuardarNube && nombreBorradorActual) {
+        cambiosSinSubirNube = true;
+    }
+
+    const payload = {
+        cliNombre: inputCliNombre ? inputCliNombre.value : '',
+        cliDireccion: document.getElementById('cliDireccion')?.value || '',
+        cliProyecto: document.getElementById('cliProyecto')?.value || '',
+        obsGenerales: document.getElementById('obsGenerales')?.value || '',
+        diasValidez: document.getElementById('diasValidez')?.value || '15',
         formaPago: formaPago,
-        items: listaItems, nro: nroPresupuestoGlobal, clienteDesdeAgenda: clienteDesdeAgenda, 
-        permiteGuardarNube: permiteGuardarNube, nombreBorradorActual: nombreBorradorActual,
-        telefonoClienteActual: telefonoClienteActual
-    }));
+        items: listaItems,
+        nro: nroPresupuestoGlobal,
+        clienteDesdeAgenda: clienteDesdeAgenda,
+        permiteGuardarNube: permiteGuardarNube,
+        nombreBorradorActual: nombreBorradorActual,
+        telefonoClienteActual: telefonoClienteActual,
+        cambiosSinSubirNube: cambiosSinSubirNube
+    };
+
+    const res = guardarStorageSeguro('presupuesto_estado_actual', payload);
+    if (!res.ok && res.esCuota) {
+        mostrarToast("Memoria local llena", "Liberá espacio o eliminá datos viejos para no perder cambios offline.");
+    }
+
     actualizarIndicadorEstadoNube();
     if (dispararSyncNube) programarAutoguardadoNube();
 }
 
 function cargarEstadoGuardado() {
-    const str = localStorage.getItem('presupuesto_estado_actual');
+    const str = leerStorageSeguro('presupuesto_estado_actual');
     if (str) {
-        const est = JSON.parse(str);
-        if (est.cliNombre) inputCliNombre.value = est.cliNombre;
-        if (est.cliDireccion) document.getElementById('cliDireccion').value = est.cliDireccion;
-        if (est.cliProyecto) document.getElementById('cliProyecto').value = est.cliProyecto;
-        if (est.obsGenerales) document.getElementById('obsGenerales').value = est.obsGenerales;
-        if (est.diasValidez) document.getElementById('diasValidez').value = est.diasValidez;
-        if (est.formaPago) {
-            formaPago = {
-                efectivo: !!est.formaPago.efectivo,
-                credito: !!est.formaPago.credito,
-                cuotas: est.formaPago.cuotas || '',
-                transferencia: !!est.formaPago.transferencia,
-                aliasCbu: est.formaPago.aliasCbu || '',
-                aclaracion: est.formaPago.aclaracion || ''
-            };
+        let est = null;
+        try {
+            est = JSON.parse(str);
+        } catch (errParse) {
+            console.warn('[Presupuestos] Estado local corrupto, se limpia:', errParse);
+            try { localStorage.removeItem('presupuesto_estado_actual'); } catch (_) {}
+            est = null;
         }
-        actualizarLabelResumenPago();
-        listaItems = est.items || [];
-        if (est.nro) nroPresupuestoGlobal = est.nro;
-        if (est.clienteDesdeAgenda !== undefined) clienteDesdeAgenda = est.clienteDesdeAgenda;
-        if (est.permiteGuardarNube !== undefined) permiteGuardarNube = est.permiteGuardarNube;
-        if (est.nombreBorradorActual !== undefined) nombreBorradorActual = est.nombreBorradorActual;
-        if (est.telefonoClienteActual !== undefined) telefonoClienteActual = est.telefonoClienteActual;
+
+        if (est && typeof est === 'object') {
+            if (est.cliNombre && inputCliNombre) inputCliNombre.value = est.cliNombre;
+            if (est.cliDireccion && document.getElementById('cliDireccion')) document.getElementById('cliDireccion').value = est.cliDireccion;
+            if (est.cliProyecto && document.getElementById('cliProyecto')) document.getElementById('cliProyecto').value = est.cliProyecto;
+            if (est.obsGenerales && document.getElementById('obsGenerales')) document.getElementById('obsGenerales').value = est.obsGenerales;
+            if (est.diasValidez && document.getElementById('diasValidez')) document.getElementById('diasValidez').value = est.diasValidez;
+            if (est.formaPago) {
+                formaPago = {
+                    efectivo: !!est.formaPago.efectivo,
+                    credito: !!est.formaPago.credito,
+                    cuotas: est.formaPago.cuotas || '',
+                    transferencia: !!est.formaPago.transferencia,
+                    aliasCbu: est.formaPago.aliasCbu || '',
+                    aclaracion: est.formaPago.aclaracion || ''
+                };
+            }
+            actualizarLabelResumenPago();
+            listaItems = Array.isArray(est.items) ? est.items : [];
+            if (est.nro) nroPresupuestoGlobal = est.nro;
+            if (est.clienteDesdeAgenda !== undefined) clienteDesdeAgenda = est.clienteDesdeAgenda;
+            if (est.permiteGuardarNube !== undefined) permiteGuardarNube = est.permiteGuardarNube;
+            if (est.nombreBorradorActual !== undefined) nombreBorradorActual = est.nombreBorradorActual;
+            if (est.telefonoClienteActual !== undefined) telefonoClienteActual = est.telefonoClienteActual;
+            if (est.cambiosSinSubirNube !== undefined) cambiosSinSubirNube = !!est.cambiosSinSubirNube;
+        }
     }
     actualizarIndicadorEstadoNube();
 }
