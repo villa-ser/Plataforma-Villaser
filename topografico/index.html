@@ -10,6 +10,52 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="../global.css">
+        <style>
+        /* Blindaje Vista Previa A4 y Panel PC (solo módulo Topográfico) */
+        @media (min-width: 992px) {
+            aside.preview-panel {
+                display: block !important;
+                overflow: auto !important;
+                text-align: left !important;
+                box-sizing: border-box !important;
+            }
+        }
+
+        #plantilla-pdf,
+        #plantilla-pdf .pdf-container {
+            box-sizing: border-box !important;
+            max-width: none !important;
+            zoom: 1 !important;
+        }
+
+        #plantilla-pdf {
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        #modalVistaPrevia {
+            height: 100dvh;
+            max-height: 100dvh;
+            overflow: hidden;
+        }
+
+        #areaScrollVistaPrevia {
+            display: block !important;
+            overflow: auto !important;
+            -webkit-overflow-scrolling: touch;
+            box-sizing: border-box;
+            padding: 12px 10px 28px 10px !important;
+            touch-action: pan-x pan-y;
+        }
+
+        #contenedorVistaPreviaMobile {
+            position: relative;
+            margin: 0 auto;
+            flex-shrink: 0;
+            transform: none !important;
+            overflow: visible !important;
+        }
+    </style>
 
     <script>
     (function() {
@@ -35,6 +81,7 @@
             if (!user || !user.emailVerified) window.location.replace('../index.html');
         });
     </script>
+
 </head>
 <body>
 
@@ -226,119 +273,121 @@
 
         <!-- PANEL DERECHO / PLANTILLA A4 PARA PDF -->
         <aside class="preview-panel">
-            <div id="plantilla-pdf">
-                <div class="pdf-container" style="position: relative; background: #ffffff; color: #0f172a; width: 794px; height: 1115px; max-height: 1115px; overflow: hidden; padding: 10mm 13mm; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; justify-content: space-between;">
+            <div id="desktopPdfSizer">
+                <div id="plantilla-pdf">
+                    <div class="pdf-container" style="position: relative; background: #ffffff; color: #0f172a; width: 794px; height: 1115px; max-height: 1115px; overflow: hidden; padding: 10mm 13mm; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; justify-content: space-between;">
 
-                    <!-- SELLO DE AGUA PROTECTOR (SOLO VISTA PREVIA) -->
-                    <div id="marcaAguaPDF" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0.15; pointer-events: none; z-index: 10; width: 100%;">
-                        <img src="../img/negro1024.png" style="width: 60%; max-width: 400px;" alt="Logo Agua">
-                        <h1 style="font-size: 4.2rem; color: #000000; text-align: center; margin-top: 12px; font-weight: 900; font-family: 'Arial Black', sans-serif; line-height: 1.05; letter-spacing: 2px;">PLATAFORMA<br>VILLASER</h1>
-                    </div>
+                        <!-- SELLO DE AGUA PROTECTOR (SOLO VISTA PREVIA) -->
+                        <div id="marcaAguaPDF" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0.15; pointer-events: none; z-index: 10; width: 100%;">
+                            <img src="../img/negro1024.png" style="width: 60%; max-width: 400px;" alt="Logo Agua">
+                            <h1 style="font-size: 4.2rem; color: #000000; text-align: center; margin-top: 12px; font-weight: 900; font-family: 'Arial Black', sans-serif; line-height: 1.05; letter-spacing: 2px;">PLATAFORMA<br>VILLASER</h1>
+                        </div>
 
-                    <!-- BLOQUE SUPERIOR Y CENTRAL -->
-                    <div style="position: relative; z-index: 1;">
+                        <!-- BLOQUE SUPERIOR Y CENTRAL -->
+                        <div style="position: relative; z-index: 1;">
 
-                        <!-- ENCABEZADO CORPORATIVO -->
-                        <header class="pdf-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 10px;">
-                            <div class="pdf-info-box" style="text-align: left; flex: 1;">
-                                <div style="font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: 0.4px; text-transform: uppercase; margin: 0 0 2px 0;">
-                                    Esquema Topográfico de Tablero
+                            <!-- ENCABEZADO CORPORATIVO -->
+                            <header class="pdf-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 10px;">
+                                <div class="pdf-info-box" style="text-align: left; flex: 1;">
+                                    <div style="font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: 0.4px; text-transform: uppercase; margin: 0 0 2px 0;">
+                                        Esquema Topográfico de Tablero
+                                    </div>
+                                    <div style="font-size: 9.5px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 7px;">
+                                        Disposición Física en Riel DIN (Frente Muerto) • Reglamentación AEA 90364
+                                    </div>
+                                    <table style="border-collapse: collapse; font-size: 10.5px; color: #1e293b; width: 100%;">
+                                        <tr>
+                                            <td style="width: 72px; padding: 1.5px 0; color: #475569; font-weight: 700;">Fecha:</td>
+                                            <td style="padding: 1.5px 0;" id="pdf-fecha"></td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding: 1.5px 0; color: #475569; font-weight: 700;">Cliente:</td>
+                                            <td style="padding: 1.5px 0; font-weight: 600;" id="pdf-cliente"></td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding: 1.5px 0; color: #475569; font-weight: 700;">Dirección:</td>
+                                            <td style="padding: 1.5px 0;" id="pdf-dir"></td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding: 1.5px 0; color: #475569; font-weight: 700;">Proyecto:</td>
+                                            <td style="padding: 1.5px 0;" id="pdf-proyecto"></td>
+                                        </tr>
+                                    </table>
                                 </div>
-                                <div style="font-size: 9.5px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 7px;">
-                                    Disposición Física en Riel DIN (Frente Muerto) • Reglamentación AEA 90364
+
+                                <div class="pdf-logo-box" style="display: flex; flex-direction: column; align-items: flex-end; text-align: right; max-width: 250px;">
+                                    <img id="pdf-img-logo" alt="Logo Profesional" style="max-width: 185px; max-height: 60px; object-fit: contain; display: none; margin-bottom: 4px;">
+                                    <div id="pdf-text-logo" style="color: #0f172a; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px;"></div>
+                                    <div id="pdf-header-contacto" style="font-size: 9px; color: #475569; line-height: 1.4;"></div>
                                 </div>
-                                <table style="border-collapse: collapse; font-size: 10.5px; color: #1e293b; width: 100%;">
-                                    <tr>
-                                        <td style="width: 72px; padding: 1.5px 0; color: #475569; font-weight: 700;">Fecha:</td>
-                                        <td style="padding: 1.5px 0;" id="pdf-fecha"></td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 1.5px 0; color: #475569; font-weight: 700;">Cliente:</td>
-                                        <td style="padding: 1.5px 0; font-weight: 600;" id="pdf-cliente"></td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 1.5px 0; color: #475569; font-weight: 700;">Dirección:</td>
-                                        <td style="padding: 1.5px 0;" id="pdf-dir"></td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 1.5px 0; color: #475569; font-weight: 700;">Proyecto:</td>
-                                        <td style="padding: 1.5px 0;" id="pdf-proyecto"></td>
-                                    </tr>
-                                </table>
-                            </div>
+                            </header>
 
-                            <div class="pdf-logo-box" style="display: flex; flex-direction: column; align-items: flex-end; text-align: right; max-width: 250px;">
-                                <img id="pdf-img-logo" alt="Logo Profesional" style="max-width: 185px; max-height: 60px; object-fit: contain; display: none; margin-bottom: 4px;">
-                                <div id="pdf-text-logo" style="color: #0f172a; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px;"></div>
-                                <div id="pdf-header-contacto" style="font-size: 9px; color: #475569; line-height: 1.4;"></div>
-                            </div>
-                        </header>
+                            <!-- CONTENEDOR DEL DIAGRAMA TOPOGRÁFICO SVG -->
+                            <div id="pdf-svg-container" style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #ffffff; text-align: center; margin-bottom: 8px;"></div>
 
-                        <!-- CONTENEDOR DEL DIAGRAMA TOPOGRÁFICO SVG -->
-                        <div id="pdf-svg-container" style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #ffffff; text-align: center; margin-bottom: 8px;"></div>
-
-                        <!-- BARRA DE CÓDIGO DE COLORES IRAM Y EQUILIBRIO DE FASES -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 5px; padding: 4px 8px; margin-bottom: 8px; font-size: 8.2px; color: #334155;">
-                            <div>
-                                <strong>Colores IRAM 2183:</strong>
-                                <span style="color:#92400e; font-weight:700;">■ L1 (Marrón)</span> •
-                                <span style="color:#0f172a; font-weight:700;">■ L2 (Negro)</span> •
-                                <span style="color:#dc2626; font-weight:700;">■ L3 (Rojo)</span> •
-                                <span style="color:#0284c7; font-weight:700;">■ N (Celeste)</span> •
-                                <span style="color:#15803d; font-weight:700;">■ PE (Verde/Am.)</span>
-                            </div>
-                            <div id="pdf-balance-fases" style="font-weight: 700; color: #0f172a;"></div>
-                        </div>
-
-                        <!-- PLANILLA DE POSICIONES, POLARIDAD Y APARAMENTA -->
-                        <div style="font-size: 9.5px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
-                            Planilla de Disposición Física, Polos y Conexionado (<span id="pdf-sub-gabinete"></span>)
-                        </div>
-                        <table style="width: 100%; border-collapse: collapse; font-size: 8.5px; text-align: left;">
-                            <thead>
-                                <tr style="background: #0f172a; color: #ffffff;">
-                                    <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 10%;">Posición</th>
-                                    <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 11%; text-align: center;">Polos/Fase</th>
-                                    <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 8%;">Tag</th>
-                                    <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 25%;">Dispositivo / Calibre</th>
-                                    <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 21%;">Circuito / Destino</th>
-                                    <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 25%;">Conductor / Bornera</th>
-                                </tr>
-                            </thead>
-                            <tbody id="pdf-tbody-dispositivos"></tbody>
-                        </table>
-
-                        <!-- NOTAS TÉCNICAS Y CONEXIONADO -->
-                        <div id="pdf-notas-wrapper" style="margin-top: 8px; background: #f8fafc; border-left: 3px solid #334155; padding: 6px 10px; font-size: 8.6px; color: #334155; line-height: 1.4;">
-                            <strong style="color: #0f172a;">Especificaciones de Montaje:</strong> <span id="pdf-notas-texto">Paso modular DIN estándar 18 mm. Distribución interna conforme a AEA 90364-7-770 con reserva térmica verificada.</span>
-                        </div>
-                    </div>
-
-                    <!-- BLOQUE INFERIOR: FIRMA Y PIE DE PÁGINA -->
-                    <div style="position: relative; z-index: 1; margin-top: 8px;">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 8px;">
-                            <div style="font-size: 8px; color: #64748b; max-width: 420px; line-height: 1.35;">
-                                <strong>Referencias:</strong> IG = Interruptor General • ID = Interruptor Diferencial • PIA = Termomagnética • DPS = Descargador Sobretensiones • PT = Protector de Tensión • PE = Barra Puesta a Tierra.
-                            </div>
-                            <div style="width: 210px; text-align: center; padding-top: 16px;">
-                                <div style="border-top: 1px solid #64748b; padding-top: 4px; font-size: 9px; font-weight: 700; color: #1e293b;">
-                                    Firma y Sello del Profesional
+                            <!-- BARRA DE CÓDIGO DE COLORES IRAM Y EQUILIBRIO DE FASES -->
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 5px; padding: 4px 8px; margin-bottom: 8px; font-size: 8.2px; color: #334155;">
+                                <div>
+                                    <strong>Colores IRAM 2183:</strong>
+                                    <span style="color:#92400e; font-weight:700;">■ L1 (Marrón)</span> •
+                                    <span style="color:#0f172a; font-weight:700;">■ L2 (Negro)</span> •
+                                    <span style="color:#dc2626; font-weight:700;">■ L3 (Rojo)</span> •
+                                    <span style="color:#0284c7; font-weight:700;">■ N (Celeste)</span> •
+                                    <span style="color:#15803d; font-weight:700;">■ PE (Verde/Am.)</span>
                                 </div>
-                                <div id="pdf-firma-sub" style="font-size: 8px; color: #64748b; margin-top: 1px;"></div>
+                                <div id="pdf-balance-fases" style="font-weight: 700; color: #0f172a;"></div>
+                            </div>
+
+                            <!-- PLANILLA DE POSICIONES, POLARIDAD Y APARAMENTA -->
+                            <div style="font-size: 9.5px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                                Planilla de Disposición Física, Polos y Conexionado (<span id="pdf-sub-gabinete"></span>)
+                            </div>
+                            <table style="width: 100%; border-collapse: collapse; font-size: 8.5px; text-align: left;">
+                                <thead>
+                                    <tr style="background: #0f172a; color: #ffffff;">
+                                        <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 10%;">Posición</th>
+                                        <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 11%; text-align: center;">Polos/Fase</th>
+                                        <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 8%;">Tag</th>
+                                        <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 25%;">Dispositivo / Calibre</th>
+                                        <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 21%;">Circuito / Destino</th>
+                                        <th style="padding: 5px 5px; border: 1px solid #0f172a; width: 25%;">Conductor / Bornera</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pdf-tbody-dispositivos"></tbody>
+                            </table>
+
+                            <!-- NOTAS TÉCNICAS Y CONEXIONADO -->
+                            <div id="pdf-notas-wrapper" style="margin-top: 8px; background: #f8fafc; border-left: 3px solid #334155; padding: 6px 10px; font-size: 8.6px; color: #334155; line-height: 1.4;">
+                                <strong style="color: #0f172a;">Especificaciones de Montaje:</strong> <span id="pdf-notas-texto">Paso modular DIN estándar 18 mm. Distribución interna conforme a AEA 90364-7-770 con reserva térmica verificada.</span>
                             </div>
                         </div>
 
-                        <footer class="pdf-footer" style="border-top: 1.5px solid #cbd5e1; padding-top: 7px; display: flex; justify-content: space-between; align-items: flex-end; gap: 15px;">
-                            <div style="font-size: 8px; color: #64748b;">
-                                Documento técnico generado con <strong style="color: #334155;">Plataforma Villaser</strong> • villaser.com.ar
+                        <!-- BLOQUE INFERIOR: FIRMA Y PIE DE PÁGINA -->
+                        <div style="position: relative; z-index: 1; margin-top: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 8px;">
+                                <div style="font-size: 8px; color: #64748b; max-width: 420px; line-height: 1.35;">
+                                    <strong>Referencias:</strong> IG = Interruptor General • ID = Interruptor Diferencial • PIA = Termomagnética • DPS = Descargador Sobretensiones • PT = Protector de Tensión • PE = Barra Puesta a Tierra.
+                                </div>
+                                <div style="width: 210px; text-align: center; padding-top: 16px;">
+                                    <div style="border-top: 1px solid #64748b; padding-top: 4px; font-size: 9px; font-weight: 700; color: #1e293b;">
+                                        Firma y Sello del Profesional
+                                    </div>
+                                    <div id="pdf-firma-sub" style="font-size: 8px; color: #64748b; margin-top: 1px;"></div>
+                                </div>
                             </div>
-                            <div class="pdf-right-footer" style="text-align: right;">
-                                <div id="pdf-slogan" style="font-size: 10px; font-weight: 700; color: #0f172a; font-style: italic; margin-bottom: 1px;"></div>
-                                <div id="pdf-tel-footer" style="font-size: 8.5px; color: #475569;"></div>
-                            </div>
-                        </footer>
-                    </div>
 
+                            <footer class="pdf-footer" style="border-top: 1.5px solid #cbd5e1; padding-top: 7px; display: flex; justify-content: space-between; align-items: flex-end; gap: 15px;">
+                                <div style="font-size: 8px; color: #64748b;">
+                                    Documento técnico generado con <strong style="color: #334155;">Plataforma Villaser</strong> • villaser.com.ar
+                                </div>
+                                <div class="pdf-right-footer" style="text-align: right;">
+                                    <div id="pdf-slogan" style="font-size: 10px; font-weight: 700; color: #0f172a; font-style: italic; margin-bottom: 1px;"></div>
+                                    <div id="pdf-tel-footer" style="font-size: 8.5px; color: #475569;"></div>
+                                </div>
+                            </footer>
+                        </div>
+
+                    </div>
                 </div>
             </div>
         </aside>
@@ -796,9 +845,9 @@
         </div>
     </div>
 
-    <!-- MODAL: VISTA PREVIA A4 FULLSCREEN CON ZOOM -->
-    <div id="modalVistaPrevia" class="modal-overlay oculto gpu-accel" style="padding: 0; flex-direction: column; justify-content: flex-start; background: #111315;">
-        <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #18191A; border-bottom: 1px solid #333; z-index: 20;">
+        <!-- MODAL: VISTA PREVIA A4 FULLSCREEN CON ZOOM -->
+    <div id="modalVistaPrevia" class="modal-overlay oculto" style="padding: 0; flex-direction: column; justify-content: flex-start; background: #111315;">
+        <div style="width: 100%; flex-shrink: 0; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #18191A; border-bottom: 1px solid #333; z-index: 20;">
             <span style="color: #fff; font-weight: 700; font-size: 0.9rem;"><i class="fa-solid fa-file-lines" style="color: var(--ngc-neon);"></i> Lámina A4</span>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <button type="button" class="corp-btn-small" onclick="cambiarZoomPreview(-0.15)"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
@@ -808,10 +857,11 @@
                 <button type="button" class="corp-btn-icon" style="width: 34px; height: 34px;" onclick="cerrarVistaPrevia()"><i class="fa-solid fa-xmark"></i></button>
             </div>
         </div>
-        <div id="areaScrollVistaPrevia" style="flex: 1; width: 100%; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 16px; touch-action: pan-x pan-y;">
-            <div id="contenedorVistaPreviaMobile" style="transform-origin: top center;"></div>
+        <div id="areaScrollVistaPrevia" style="flex: 1; min-height: 0; width: 100%; overflow: auto; display: block; padding: 12px 10px 28px 10px; box-sizing: border-box; touch-action: pan-x pan-y;">
+            <div id="contenedorVistaPreviaMobile" style="position: relative; margin: 0 auto; overflow: visible;"></div>
         </div>
     </div>
+
 
     <!-- MENÚ INFERIOR ESTANDARIZADO -->
     <nav class="corp-bottom-nav">
@@ -819,6 +869,8 @@
     </nav>
 
     <script src="../global.js"></script>
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
+    <script src="topografico-pdf.js?v=1"></script>
+    
 </body>
             </html>
