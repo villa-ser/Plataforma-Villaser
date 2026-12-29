@@ -1090,14 +1090,22 @@ function calcularDatosEtiquetaElem(el) {
 function actualizarSelectCircuitosUI() {
     const sel = document.getElementById('selCircuitoElectricoActivo');
     if (!sel) return;
+    const circuitos = (typeof estadoPlano !== 'undefined' && Array.isArray(estadoPlano.circuitos))
+        ? estadoPlano.circuitos
+        : [];
     const prev = elecUI.circuitoActivo;
-    sel.innerHTML = (estadoPlano.circuitos || []).map(c =>
+    sel.innerHTML = circuitos.map(c =>
         `<option value="${escapeXmlPlano(c.id)}" ${c.id === prev ? 'selected' : ''}>${escapeXmlPlano(c.nombre)}</option>`
     ).join('');
-    if (!estadoPlano.circuitos.some(c => c.id === prev) && estadoPlano.circuitos.length > 0) {
-        elecUI.circuitoActivo = estadoPlano.circuitos[0].id;
+    if (!circuitos.some(c => c.id === prev) && circuitos.length > 0) {
+        elecUI.circuitoActivo = circuitos[0].id;
     }
-    requestAnimationFrame(actualizarFlechasCintaElectrica);
+    if (circuitos.length > 0) {
+        sel.value = elecUI.circuitoActivo;
+    }
+    if (typeof actualizarFlechasRibbonElectrica === 'function') {
+        requestAnimationFrame(actualizarFlechasRibbonElectrica);
+    }
 }
 
 // ==========================================================================
