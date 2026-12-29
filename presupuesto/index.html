@@ -3,15 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#18191A">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#18191A" id="themeColorMeta">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" type="image/png" href="../img/icono192.png">
+    <link rel="apple-touch-icon" href="../img/icono192.png">
     <title>Presupuesto Corporativo | Villaser</title>
     
-    <!-- Firebase -->
+    <!-- Firebase (Compat 9.22.1 - mantener alineado en todos los módulos) -->
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
     
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- html2pdf.bundle ya incluye html2canvas internamente -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -23,9 +28,19 @@
             const prefiereClaro = window.matchMedia('(prefers-color-scheme: light)').matches;
             if (temaGuardado === 'light' || (temaGuardado === 'system' && prefiereClaro)) {
                 document.documentElement.setAttribute('data-theme', 'light');
+                const metaTheme = document.getElementById('themeColorMeta');
+                if (metaTheme) metaTheme.setAttribute('content', '#F0F2F5');
             }
         })();
+
+        // Garantiza el registro del Service Worker incluso entrando directo por URL a /presupuesto/
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('../sw.js').catch(() => {});
+            });
+        }
     </script>
+
 
     <style>
         /* ============================================================== */
@@ -115,19 +130,37 @@
             }
         }
 
-        /* Garantiza que todos los modales secundarios floten encima del cajón fullscreen */
+                /* Garantiza que todos los modales secundarios, alertas y toasts floten encima del cajón fullscreen */
+        #modalEditarItem,
+        #modalItemManual,
         #modalEditarClientePaso2,
         #modalFormaPago,
         #modalGuardarBorrador,
         #modalConfirmarEliminar,
         #modalConfirmarSinAgenda,
         #modalAgendarCliente,
-        #modalEdicionPersonalizada {
+        #modalEdicionPersonalizada,
+        #modalBorradores,
+        #modalWhatsApp,
+        #modalDescargarPDF,
+        #modalConfirmarNuevo {
             z-index: 10010 !important;
         }
 
-                #modalVistaPrevia {
+        #modalVistaPrevia {
             z-index: 10020 !important;
+        }
+
+        #modalAgenda {
+            z-index: 10025 !important;
+        }
+
+        #modalAlertaCorp {
+            z-index: 10030 !important;
+        }
+
+        #toastCliente {
+            z-index: 10040 !important;
         }
 
         /* Evita que global.css recorte ítems (02, 03...) o el TOTAL dentro del cajón */
@@ -877,20 +910,21 @@
     <!-- VISTA PDF A4 -->
     <aside class="preview-panel">
         <div id="plantilla-pdf">
-            <div class="pdf-container" style="position: relative;">
+            <div class="pdf-container" style="position: relative; isolation: isolate; z-index: 0;">
                 
                 <!-- SELLO DE AGUA PROTECCIÓN (SE OCULTA AUTOMÁTICAMENTE AL DESCARGAR) -->
-                <div id="selloAguaPDF" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.25; z-index: 9999; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;">
+                <div id="selloAguaPDF" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.25; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;">
                     <img src="../img/negro1024.png" alt="Sello Villaser" style="max-width: 500px; width: 70%; margin-bottom: 20px;">
                     <h1 style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 5rem; color: #000; margin: 0; font-weight: 900; letter-spacing: 4px; text-align: center; line-height: 1.1;">PLATAFORMA<br>VILLASER</h1>
                 </div>
+
 
                 <!-- BLOQUE SUPERIOR -->
                 <div class="pdf-top-section" style="position: relative; z-index: 1;">
                     
                     <header class="pdf-header">
                         <div class="pdf-brand-col">
-                            <img id="pdf-img-logo" src="" alt="Logo" class="pdf-logo-img" style="display:none;">
+                            <img id="pdf-img-logo" alt="Logo" class="pdf-logo-img" style="display:none;">
                             <h1 id="pdf-text-logo" class="pdf-logo-text" style="display:none;"></h1>
                             <div id="headerMembrete" class="pdf-prof-name"></div>
                             <div id="pdf-slogan" class="pdf-slogan"></div>
