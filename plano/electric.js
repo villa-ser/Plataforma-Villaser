@@ -377,7 +377,321 @@ function _construirHtmlBotonesRibbonElectrica() {
     }).join('');
 }
 
-         const meta = obtenerMetaElemPlano(tool.replace('ELEC_', ''));
+function inyectarEstilosRibbonElectrica() {
+    if (document.getElementById('estilosRibbonElecDinamico')) return;
+    const style = document.createElement('style');
+    style.id = 'estilosRibbonElecDinamico';
+    style.textContent = `
+        #ribbonArquitectura.oculto,
+        #ribbonElectricidad.oculto {
+            display: none !important;
+        }
+        .elec-stage-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px;
+            border-radius: 7px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            flex-shrink: 0;
+            margin-right: 4px;
+        }
+        .elec-stage-btn {
+            border: none;
+            background: transparent;
+            color: #cbd5e1;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .elec-stage-btn.active {
+            background: #2563eb;
+            color: #ffffff;
+        }
+        #ribbonElectricidad {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex: 1;
+            min-width: 0;
+        }
+        .elec-ribbon-track {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex: 1;
+            min-width: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+        }
+        .elec-ribbon-track::-webkit-scrollbar {
+            display: none;
+        }
+        .elec-ribbon-arrow {
+            width: 24px;
+            height: 34px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.30);
+            background: rgba(15, 23, 42, 0.88);
+            color: #e2e8f0;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .elec-ribbon-arrow.oculta {
+            display: none;
+        }
+        .elec-ribbon-arrow:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+        .elec-group-sep {
+            width: 1px;
+            height: 26px;
+            background: rgba(148, 163, 184, 0.35);
+            margin: 0 3px;
+            flex-shrink: 0;
+        }
+        .elec-sym-btn {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .elec-sym-badge {
+            width: 26px;
+            height: 26px;
+            background: #ffffff;
+            border-radius: 5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            border: 1px solid rgba(15, 23, 42, 0.14);
+        }
+        .elec-sym-badge svg {
+            width: 24px;
+            height: 24px;
+            display: block;
+        }
+        .elec-ribbon-select {
+            height: 30px;
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 6px;
+            padding: 0 6px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function actualizarFlechasRibbonElectrica() {
+    const track = document.getElementById('ribbonElecScrollTrack');
+    const btnPrev = document.getElementById('btnRibbonElecPrev');
+    const btnNext = document.getElementById('btnRibbonElecNext');
+    if (!track || !btnPrev || !btnNext) return;
+
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    const hayOverflow = maxScroll > 2;
+    btnPrev.classList.toggle('oculta', !hayOverflow);
+    btnNext.classList.toggle('oculta', !hayOverflow);
+
+    if (hayOverflow) {
+        btnPrev.disabled = track.scrollLeft <= 2;
+        btnNext.disabled = track.scrollLeft >= maxScroll - 2;
+    }
+}
+
+function desplazarRibbonElectrica(direccion) {
+    const track = document.getElementById('ribbonElecScrollTrack');
+    if (!track) return;
+    const paso = Math.max(180, Math.round(track.clientWidth * 0.65));
+    track.scrollBy({ left: direccion * paso, behavior: 'smooth' });
+}
+
+function inyectarInterfazElectrica() {
+    inyectarEstilosRibbonElectrica();
+
+    let ribArq = document.getElementById('ribbonArquitectura');
+    if (!ribArq) {
+        const refBtn = document.getElementById('tool-SELECCIONAR') || document.querySelector('.cad-tool-btn');
+        ribArq = refBtn ? refBtn.parentElement : null;
+        if (ribArq && !ribArq.id) ribArq.id = 'ribbonArquitectura';
+    }
+    if (!ribArq || !ribArq.parentElement) {
+        console.warn('[electric.js] No se encontró #ribbonArquitectura para inyectar la barra eléctrica.');
+        return;
+    }
+
+    if (!document.getElementById('btnEtapaArq') && !document.getElementById('btnEtapaElec')) {
+        const switchWrap = document.createElement('div');
+        switchWrap.id = 'selectorEtapaPlano';
+        switchWrap.className = 'elec-stage-switch';
+        switchWrap.innerHTML = `
+            <button type="button" id="btnEtapaArq" class="elec-stage-btn active"
+                    onclick="cambiarEtapaPlano('ARQ')" title="Etapa Arquitectura">
+                <i class="fa-solid fa-drafting-compass"></i> Arq
+            </button>
+            <button type="button" id="btnEtapaElec" class="elec-stage-btn"
+                    onclick="cambiarEtapaPlano('ELEC')" title="Etapa Eléctrica (AEA)">
+                <i class="fa-solid fa-bolt"></i> Eléc
+            </button>
+        `;
+        ribArq.insertAdjacentElement('beforebegin', switchWrap);
+    }
+
+    let ribElec = document.getElementById('ribbonElectricidad');
+    if (!ribElec) {
+        ribElec = document.createElement('div');
+        ribElec.id = 'ribbonElectricidad';
+        ribElec.className = 'oculto';
+        ribElec.innerHTML = `
+            <button type="button" id="btnRibbonElecPrev" class="elec-ribbon-arrow oculta"
+                    onclick="desplazarRibbonElectrica(-1)" title="Desplazar izquierda">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div id="ribbonElecScrollTrack" class="elec-ribbon-track">
+                <button type="button" id="tool-ELEC-SELECT" class="cad-tool-btn elec-tool-btn active"
+                        onclick="seleccionarHerramientaElectrica('SELECCIONAR')"
+                        title="Seleccionar / mover elementos o etiquetas">
+                    <i class="fa-solid fa-arrow-pointer"></i>
+                    <span>Seleccionar</span>
+                </button>
+                <div class="elec-group-sep"></div>
+                ${_construirHtmlBotonesRibbonElectrica()}
+                <div class="elec-group-sep"></div>
+                <button type="button" id="tool-ELEC_TRAMO" class="cad-tool-btn elec-tool-btn"
+                        onclick="seleccionarHerramientaElectrica('ELEC_TRAMO')"
+                        title="Trazar cañería entre bocas / cajas">
+                    <i class="fa-solid fa-route"></i>
+                    <span>Cañería</span>
+                </button>
+                <div class="elec-group-sep"></div>
+                <select id="selCircuitoElectricoActivo" class="elec-ribbon-select"
+                        onchange="cambiarCircuitoActivo(this.value)" title="Circuito activo"></select>
+                <button type="button" class="cad-tool-btn elec-tool-btn"
+                        onclick="abrirModalCircuitosPlano()" title="Gestionar circuitos del plano">
+                    <i class="fa-solid fa-diagram-project"></i>
+                    <span>Circ.</span>
+                </button>
+                <select id="selRecorridoElectricoActivo" class="elec-ribbon-select"
+                        onchange="cambiarRecorridoActivo(this.value)" title="Vía de canalización">
+                    <option value="TECHO">Techo</option>
+                    <option value="PARED">Pared</option>
+                    <option value="CONTRAPISO">Piso</option>
+                </select>
+                <button type="button" id="btnAbrirComputoPlano" class="cad-tool-btn elec-tool-btn"
+                        onclick="abrirModalComputoElectrico()" title="Cómputo de materiales 2.5D">
+                    <i class="fa-solid fa-calculator"></i> Cómputo 2.5D (0)
+                </button>
+            </div>
+            <button type="button" id="btnRibbonElecNext" class="elec-ribbon-arrow oculta"
+                    onclick="desplazarRibbonElectrica(1)" title="Desplazar derecha">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        `;
+        ribArq.insertAdjacentElement('afterend', ribElec);
+    }
+
+    const selRec = document.getElementById('selRecorridoElectricoActivo');
+    if (selRec) selRec.value = elecUI.recorridoActivo || 'TECHO';
+
+    const track = document.getElementById('ribbonElecScrollTrack');
+    if (track && track.dataset.elecEventsBound !== '1') {
+        track.dataset.elecEventsBound = '1';
+        track.addEventListener('scroll', actualizarFlechasRibbonElectrica, { passive: true });
+        track.addEventListener('wheel', (e) => {
+            if (track.scrollWidth <= track.clientWidth + 1) return;
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                track.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+        window.addEventListener('resize', actualizarFlechasRibbonElectrica);
+        if (typeof ResizeObserver === 'function') {
+            if (elecUI._ribbonRO) elecUI._ribbonRO.disconnect();
+            elecUI._ribbonRO = new ResizeObserver(() => {
+                requestAnimationFrame(actualizarFlechasRibbonElectrica);
+            });
+            elecUI._ribbonRO.observe(track);
+        }
+    }
+
+    actualizarFlechasRibbonElectrica();
+}
+
+function cambiarEtapaPlano(etapa) {
+    elecUI.etapaActiva = etapa;
+    elecUI.herramienta = null;
+    elecUI.origenTramoId = null;
+    elecUI.snapMuroActual = null;
+
+    const btnArq = document.getElementById('btnEtapaArq');
+    const btnElec = document.getElementById('btnEtapaElec');
+    const ribArq = document.getElementById('ribbonArquitectura');
+    const ribElec = document.getElementById('ribbonElectricidad');
+
+    if (btnArq) btnArq.classList.toggle('active', etapa === 'ARQ');
+    if (btnElec) btnElec.classList.toggle('active', etapa === 'ELEC');
+    if (ribArq) ribArq.classList.toggle('oculto', etapa !== 'ARQ');
+    if (ribElec) ribElec.classList.toggle('oculto', etapa !== 'ELEC');
+
+    if (etapa === 'ELEC') {
+        if (typeof cadUI !== 'undefined') cadUI.herramienta = 'SELECCIONAR';
+        document.querySelectorAll('.cad-tool-btn, .elec-tool-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tool-ELEC-SELECT')?.classList.add('active');
+        if (typeof actualizarSelectCircuitosUI === 'function') actualizarSelectCircuitosUI();
+        if (typeof actualizarBadgeBotonComputo === 'function') actualizarBadgeBotonComputo();
+        const hud = document.getElementById('hudAyudaHerramienta');
+        if (hud) {
+            hud.innerHTML = `<i class="fa-solid fa-bolt"></i> Etapa Eléctrica: elegí un símbolo AEA (se acopla a la cara del muro) o trazá cañerías por circuito.`;
+        }
+        requestAnimationFrame(actualizarFlechasRibbonElectrica);
+    } else if (typeof seleccionarHerramienta === 'function') {
+        seleccionarHerramienta('SELECCIONAR');
+    }
+
+    if (typeof renderizarTodoPlano === 'function') renderizarTodoPlano();
+}
+
+function seleccionarHerramientaElectrica(tool) {
+    elecUI.etapaActiva = 'ELEC';
+    elecUI.herramienta = tool;
+    elecUI.origenTramoId = null;
+    elecUI.snapMuroActual = null;
+
+    if (tool === 'SELECCIONAR') {
+        if (typeof cadUI !== 'undefined') cadUI.herramienta = 'SELECCIONAR';
+        elecUI.herramienta = null;
+    } else if (typeof cadUI !== 'undefined') {
+        cadUI.herramienta = tool;
+    }
+
+    document.querySelectorAll('.cad-tool-btn, .elec-tool-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById(`tool-${tool}`) || document.getElementById('tool-ELEC-SELECT');
+    if (btn) btn.classList.add('active');
+
+    let mensajeHud = '';
+    if (tool === 'SELECCIONAR') {
+        mensajeHud = 'Clic para seleccionar • Arrastrá símbolos, arcos o etiquetas libremente • Supr para borrar';
+    } else if (tool === 'ELEC_TRAMO') {
+        mensajeHud = 'Paso 1: hacé clic sobre la caja o boca de ORIGEN de la cañería';
+    } else {
+        const meta = obtenerMetaElemPlano(tool.replace('ELEC_', ''));
         if (meta) {
             if (meta.enPared) {
                 mensajeHud = `${meta.nombre}: acercate a la cara del muro y hacé clic (Z=${meta.zDefault.toFixed(2)} m)`;
