@@ -1,4 +1,4 @@
-const CACHE_NAME = 'villaser-cache-v67';
+const CACHE_NAME = 'villaser-cache-v68';
 
 const urlsToCache = [
     './',
@@ -32,6 +32,7 @@ const urlsToCache = [
     './unifilar/script.js',
     './topografico/index.html',
     './topografico/script.js',
+    './topografico/topografico-pdf.js'
     './plano/index.html',
     './plani/script.js',
     './plano/electric.js',
