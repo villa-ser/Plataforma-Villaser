@@ -1,10 +1,11 @@
-const CACHE_NAME = 'villaser-cache-v69';
+const CACHE_NAME = 'villaser-cache-v70';
 
 const urlsToCache = [
     './',
     './index.html',
     './script.js',
     './style.css',
+    './firebase-config.js',
     './croquis/index.html',
     './croquis/croquis-ambiente.js',
     './croquis/croquis-firebase-sync.js',
@@ -65,15 +66,22 @@ const urlsToCache = [
 ];
 
 self.addEventListener('install', event => {
-    self.skipWaiting(); 
-    
+    self.skipWaiting();
+
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => {
             return Promise.allSettled(
-                urlsToCache.map(url => {
-                    return cache.add(url).catch(error => {
-                        console.log('Recurso omitido o no encontrado para caché:', url);
-                    });
+                urlsToCache.map(async url => {
+                    try {
+                        const cacheKey = new URL(url, self.location.href).href;
+                        const respuesta = await fetch(new Request(cacheKey, { cache: 'reload' }));
+                        if (!respuesta.ok) {
+                            throw new Error(`HTTP ${respuesta.status}`);
+                        }
+                        await cache.put(cacheKey, respuesta);
+                    } catch (error) {
+                        console.warn('[SW] Recurso omitido o no encontrado para caché:', url, error);
+                    }
                 })
             );
         })
@@ -82,32 +90,96 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
     event.waitUntil(
-        caches.keys().then(cacheNames => {
-            return Promise.all(
+        caches.keys()
+            .then(cacheNames => Promise.all(
                 cacheNames.map(cacheName => {
                     if (cacheName !== CACHE_NAME) {
                         return caches.delete(cacheName);
                     }
                 })
-            );
-        })
+            ))
+            .then(() => self.clients.claim())
     );
-    return self.clients.claim(); 
 });
 
 self.addEventListener('fetch', event => {
-    // REGLA DE ORO: Ignorar las conexiones a Firebase y peticiones que no sean GET
-    if (event.request.url.includes('firestore.googleapis.com') || 
-        event.request.url.includes('firebase') || 
-        event.request.method !== 'GET') {
-        return; // Deja que el navegador hable con la nube libremente sin interceptarlo
+    if (event.request.method !== 'GET') return;
+
+    const url = new URL(event.request.url);
+    if (!url.protocol.startsWith('http')) return;
+
+    // Excluir solo APIs dinámicas por hostname (sin usar includes('firebase'))
+    const esHostApiExcluido =
+        url.hostname === 'firestore.googleapis.com' ||
+        url.hostname === 'firebase.googleapis.com' ||
+        url.hostname === 'firebaseinstallations.googleapis.com' ||
+        url.hostname === 'firebasestorage.googleapis.com' ||
+        url.hostname === 'identitytoolkit.googleapis.com' ||
+        url.hostname === 'securetoken.googleapis.com' ||
+        url.hostname.endsWith('.firebaseio.com') ||
+        url.hostname.endsWith('.cloudfunctions.net') ||
+        url.hostname === 'docs.google.com' ||
+        url.hostname === 'script.google.com' ||
+        url.hostname === 'drive.google.com' ||
+        url.hostname.endsWith('.googleusercontent.com') ||
+        url.hostname.endsWith('google-analytics.com') ||
+        url.hostname.endsWith('googletagmanager.com') ||
+        url.pathname.startsWith('/__/');
+
+    if (esHostApiExcluido) return;
+
+    // 1. Archivos propios (HTML, CSS, JS, imágenes): Cache First ignorando ?v= y ?nombre=
+    if (url.origin === self.location.origin) {
+        const cleanKey = url.origin + url.pathname;
+        event.respondWith(
+            caches.match(event.request, { ignoreSearch: true }).then(cached => {
+                if (cached) return cached;
+
+                return fetch(event.request)
+                    .then(networkRes => {
+                        if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
+                            const copia = networkRes.clone();
+                            caches.open(CACHE_NAME).then(cache => cache.put(cleanKey, copia));
+                        }
+                        return networkRes;
+                    })
+                    .catch(() => {
+                        if (event.request.mode === 'navigate') {
+                            return new Response(
+                                '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Sin conexión</title></head><body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#18191a;color:#f1f5f9;"><h2>Módulo no descargado offline</h2><p>Abrí esta sección al menos una vez con conexión a internet para guardarla en el dispositivo.</p><button onclick="location.reload()" style="padding:10px 18px;border-radius:8px;border:none;background:#2374e1;color:#fff;font-weight:700;">Reintentar</button></body></html>',
+                                { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+                            );
+                        }
+                        return Response.error();
+                    });
+            })
+        );
+        return;
     }
 
-    // Para todo lo demás (Tus archivos HTML, CSS, JS e imágenes), usar caché local
-    event.respondWith(
-        caches.match(event.request)
-            .then(response => {
-                return response || fetch(event.request);
+    // 2. CDNs estáticos (SDKs de Firebase, Font Awesome, html2pdf, Google Fonts): Runtime Cache First
+    const esCdnEstatico =
+        (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) ||
+        url.hostname === 'cdnjs.cloudflare.com' ||
+        url.hostname === 'cdn.jsdelivr.net' ||
+        url.hostname === 'fonts.googleapis.com' ||
+        url.hostname === 'fonts.gstatic.com';
+
+    if (esCdnEstatico) {
+        event.respondWith(
+            caches.match(event.request).then(cached => {
+                if (cached) return cached;
+
+                return fetch(event.request)
+                    .then(networkRes => {
+                        if (networkRes && (networkRes.status === 200 || networkRes.type === 'opaque')) {
+                            const copia = networkRes.clone();
+                            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copia));
+                        }
+                        return networkRes;
+                    })
+                    .catch(() => Response.error());
             })
-    );
+        );
+    }
 });
