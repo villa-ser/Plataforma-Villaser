@@ -843,99 +843,164 @@ function ejecutarGuardarBorrador() {
 
 function ejecutarGuardarNube(nombreFinal, mostrarAlerta) {
     const uid = obtenerUid();
-    if (!uid || !db) return;
+    if (!uid || !db) {
+        if (mostrarAlerta) mostrarAlertaCorp("Sin conexión a cuenta", "No se detectó sesión activa de Firebase. Los cambios siguen guardados en este dispositivo.");
+        actualizarIndicadorEstadoNube('Solo local', false);
+        return;
+    }
 
-    actualizarIndicadorEstadoNube(null, true);
-    const estado = { 
-        cliNombre: inputCliNombre.value, 
-        cliDireccion: document.getElementById('cliDireccion').value, 
-        cliProyecto: document.getElementById('cliProyecto').value, 
-        obsGenerales: document.getElementById('obsGenerales').value, 
+    const estaOnline = navigator.onLine;
+    actualizarIndicadorEstadoNube(estaOnline ? null : 'Cola offline', estaOnline);
+
+    const estado = {
+        cliNombre: inputCliNombre.value,
+        cliDireccion: document.getElementById('cliDireccion').value,
+        cliProyecto: document.getElementById('cliProyecto').value,
+        obsGenerales: document.getElementById('obsGenerales').value,
         diasValidez: document.getElementById('diasValidez').value,
         formaPago: formaPago,
-        items: listaItems, 
-        nro: nroPresupuestoGlobal, 
-        totalMonto: totalMontoActual, 
-        fechaGuardado: Date.now(), 
+        items: listaItems,
+        nro: nroPresupuestoGlobal,
+        totalMonto: totalMontoActual,
+        fechaGuardado: Date.now(),
         nombreBorrador: nombreFinal,
-        telefonoClienteActual: telefonoClienteActual 
+        telefonoClienteActual: telefonoClienteActual
     };
-    
-    let docId = nombreFinal.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+
+    const docId = nombreFinal.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+    let resuelto = false;
+    let uiTimer = null;
+
+    if (estaOnline) {
+        uiTimer = setTimeout(() => {
+            if (!resuelto) {
+                cambiosSinSubirNube = true;
+                guardarEstadoLocal(false);
+                actualizarIndicadorEstadoNube('Pendiente subir', false);
+            }
+        }, 8000);
+    }
 
     db.collection("perfiles").doc(uid).collection("presupuestos").doc(docId).set(estado)
-      .then(() => { 
-          guardarEstadoLocal(false);
-          actualizarIndicadorEstadoNube('Nube OK', false);
-          if (mostrarAlerta) mostrarToast("Borrador Guardado", "Sincronizado con tu cuenta."); 
-      })
-      .catch((e) => {
-          console.error("Error guardando en la nube: ", e);
-          actualizarIndicadorEstadoNube('Error nube', false);
-      });
+        .then(() => {
+            resuelto = true;
+            if (uiTimer) clearTimeout(uiTimer);
+            cambiosSinSubirNube = false;
+            guardarEstadoLocal(false);
+            actualizarIndicadorEstadoNube('Nube OK', false);
+            if (mostrarAlerta) mostrarToast("Borrador Guardado", "Sincronizado con tu cuenta.");
+        })
+        .catch((e) => {
+            resuelto = true;
+            if (uiTimer) clearTimeout(uiTimer);
+            console.error("Error guardando en la nube: ", e);
+            cambiosSinSubirNube = true;
+            guardarEstadoLocal(false);
+            actualizarIndicadorEstadoNube('Error nube', false);
+            if (mostrarAlerta) mostrarAlertaCorp("Error de Nube", "No se pudo subir el borrador ahora. Quedó guardado localmente en este dispositivo.");
+        });
+
+    if (!estaOnline) {
+        cambiosSinSubirNube = true;
+        guardarEstadoLocal(false);
+        actualizarIndicadorEstadoNube('Cola offline', false);
+        if (mostrarAlerta) mostrarToast("Guardado en cola offline", "Se subirá automáticamente cuando vuelva la conexión.");
+    }
 }
 
 function abrirModalBorradores() {
     const uid = obtenerUid();
-    if (!uid || !db) return;
+    if (!uid || !db) {
+        mostrarAlertaCorp("Sin Sesión", "No se detectó sesión activa de Firebase.");
+        return;
+    }
     const nombre = inputCliNombre.value.trim();
-    if (!nombre) { 
-        mostrarAlertaCorp("Falta Cliente", "Ingresá el Nombre del Cliente primero para buscar sus borradores."); 
-        return; 
+    if (!nombre) {
+        mostrarAlertaCorp("Falta Cliente", "Ingresá el Nombre del Cliente primero para buscar sus borradores.");
+        return;
     }
 
     document.getElementById('modalBorradores').classList.remove('oculto');
-    const cont = document.getElementById('listaBorradores'); 
-    cont.innerHTML = `<div style="text-align:center; padding: 15px;"><i class="fa-solid fa-circle-notch fa-spin"></i> Buscando...</div>`;
-    
-    db.collection("perfiles").doc(uid).collection("presupuestos").where("cliNombre", "==", nombre).get().then((snapshot) => {
-          cont.innerHTML = '';
-          if (snapshot.empty) { cont.innerHTML = `<p style="text-align:center; color: var(--ngc-text-faded);">No hay borradores en nube para este cliente.</p>`; return; }
-          let borradores = []; snapshot.forEach((doc) => borradores.push({ id: doc.id, data: doc.data() }));
-          borradores.sort((a, b) => (b.data.fechaGuardado || 0) - (a.data.fechaGuardado || 0));
-          
-          borradores.forEach((b) => {
-              const f = b.data.fechaGuardado ? new Date(b.data.fechaGuardado).toLocaleDateString('es-AR') : '';
-              const nombreBor = escaparHTML(b.data.nombreBorrador || b.data.cliNombre);
-              const div = document.createElement('div'); 
-              div.className = "modal-list-item"; 
-              div.style.borderLeft = "3px solid var(--ngc-neon)";
-              
-              div.innerHTML = `
-                  <div style="flex: 1; min-width: 0; padding-right: 10px;">
-                      <h4 style="word-break: break-word; line-height: 1.2; margin-bottom: 5px;">${nombreBor}</h4>
-                      <small style="color: var(--ngc-text-faded);">$${(b.data.totalMonto || 0).toLocaleString('es-AR')} | ${f}</small>
-                  </div>
-                  <div style="display:flex; gap:5px; flex-shrink: 0;">
-                      <button class="corp-btn-small" onclick="cargarBorradorNube('${escapaAtributoJS(b.id)}')">Abrir</button>
-                      <button class="corp-btn-small danger" onclick="eliminarBorradorNube('${escapaAtributoJS(b.id)}', this)"><i class="fa-solid fa-trash"></i></button>
-                  </div>`;
-              cont.appendChild(div);
-          });
-      });
+    const cont = document.getElementById('listaBorradores');
+    cont.innerHTML = `<div style="text-align:center; padding: 15px;"><i class="fa-solid fa-circle-notch fa-spin"></i> Buscando${navigator.onLine ? '' : ' en caché offline'}...</div>`;
+
+    const consulta = db.collection("perfiles").doc(uid).collection("presupuestos").where("cliNombre", "==", nombre);
+    const promesa = navigator.onLine ? consulta.get() : consulta.get({ source: 'cache' });
+
+    promesa
+        .then((snapshot) => {
+            cont.innerHTML = '';
+            if (snapshot.empty) {
+                cont.innerHTML = `<p style="text-align:center; color: var(--ngc-text-faded);">${navigator.onLine ? 'No hay borradores en nube para este cliente.' : 'Sin conexión: no hay borradores de este cliente guardados en caché offline.'}</p>`;
+                return;
+            }
+            let borradores = [];
+            snapshot.forEach((doc) => borradores.push({ id: doc.id, data: doc.data() }));
+            borradores.sort((a, b) => (b.data.fechaGuardado || 0) - (a.data.fechaGuardado || 0));
+
+            borradores.forEach((b) => {
+                const f = b.data.fechaGuardado ? new Date(b.data.fechaGuardado).toLocaleDateString('es-AR') : '';
+                const nombreBor = escaparHTML(b.data.nombreBorrador || b.data.cliNombre);
+                const div = document.createElement('div');
+                div.className = "modal-list-item";
+                div.style.borderLeft = "3px solid var(--ngc-neon)";
+
+                div.innerHTML = `
+                    <div style="flex: 1; min-width: 0; padding-right: 10px;">
+                        <h4 style="word-break: break-word; line-height: 1.2; margin-bottom: 5px;">${nombreBor}</h4>
+                        <small style="color: var(--ngc-text-faded);">$${(b.data.totalMonto || 0).toLocaleString('es-AR')} | ${f}</small>
+                    </div>
+                    <div style="display:flex; gap:5px; flex-shrink: 0;">
+                        <button class="corp-btn-small" onclick="cargarBorradorNube('${escapaAtributoJS(b.id)}')">Abrir</button>
+                        <button class="corp-btn-small danger" onclick="eliminarBorradorNube('${escapaAtributoJS(b.id)}', this)"><i class="fa-solid fa-trash"></i></button>
+                    </div>`;
+                cont.appendChild(div);
+            });
+        })
+        .catch((err) => {
+            console.warn('[Presupuestos] Error consultando borradores:', err);
+            cont.innerHTML = `<p style="text-align:center; color: var(--ngc-text-faded);">${navigator.onLine ? 'Error al consultar los borradores en la nube.' : 'Sin conexión y sin borradores en caché offline para este cliente.'}</p>`;
+        });
 }
 
 function cargarBorradorNube(docId) {
-    const uid = obtenerUid(); if (!uid || !db) return;
-    db.collection("perfiles").doc(uid).collection("presupuestos").doc(docId).get().then((doc) => {
-        if (doc.exists) {
-            const data = doc.data(); 
-            data.clienteDesdeAgenda = true; 
+    const uid = obtenerUid();
+    if (!uid || !db) return;
+
+    const docRef = db.collection("perfiles").doc(uid).collection("presupuestos").doc(docId);
+    const promesa = navigator.onLine ? docRef.get() : docRef.get({ source: 'cache' });
+
+    promesa
+        .then((doc) => {
+            if (!doc.exists) {
+                mostrarAlertaCorp("No disponible", navigator.onLine ? "El borrador no existe." : "Sin conexión: este borrador no está guardado en caché offline.");
+                return;
+            }
+            const data = doc.data();
+            data.clienteDesdeAgenda = true;
             data.permiteGuardarNube = true;
-            nombreBorradorActual = data.nombreBorrador || docId; 
-            
+            data.cambiosSinSubirNube = false;
+            nombreBorradorActual = data.nombreBorrador || docId;
+            cambiosSinSubirNube = false;
+
             if (data.telefonoClienteActual !== undefined) {
                 telefonoClienteActual = data.telefonoClienteActual;
             }
-            
-            localStorage.setItem('presupuesto_estado_actual', JSON.stringify(data));
-            cargarEstadoGuardado(); 
-            guardarClienteGlobal(); 
-            avanzarPasoTrabajo(); 
+
+            const res = guardarStorageSeguro('presupuesto_estado_actual', data);
+            if (!res.ok && res.esCuota) {
+                mostrarToast("Memoria local llena", "Se abrió el borrador, pero no pudo guardarse en caché local.");
+            }
+            cargarEstadoGuardado();
+            guardarClienteGlobal(false);
+            avanzarPasoTrabajo();
             cerrarModalBorradoresGlobal();
-            mostrarToast("Borrador Cargado", "Presupuesto restaurado desde la nube.");
-        }
-    });
+            mostrarToast("Borrador Cargado", navigator.onLine ? "Presupuesto restaurado desde la nube." : "Presupuesto restaurado desde caché offline.");
+        })
+        .catch((err) => {
+            console.warn('[Presupuestos] Error cargando borrador:', err);
+            mostrarAlertaCorp("Error al abrir", navigator.onLine ? "No se pudo descargar el borrador." : "Sin conexión: este borrador no está disponible offline.");
+        });
 }
 
 let idBorradorAEliminar = null;
@@ -980,14 +1045,17 @@ function ejecutarEliminarBorrador() {
 
 function inicializarClienteMemoria() { cargarEstadoGuardado(); }
 
-function guardarClienteGlobal() {
-    const obj = { 
-        nombre: inputCliNombre.value.trim(), 
-        direccion: document.getElementById('cliDireccion').value.trim(), 
-        proyecto: document.getElementById('cliProyecto').value.trim() 
+function guardarClienteGlobal(dispararSyncNube = true) {
+    const obj = {
+        nombre: inputCliNombre ? inputCliNombre.value.trim() : '',
+        direccion: document.getElementById('cliDireccion')?.value.trim() || '',
+        proyecto: document.getElementById('cliProyecto')?.value.trim() || ''
     };
-    localStorage.setItem('villaser_cliente_global', JSON.stringify(obj)); 
-    guardarEstadoLocal(); 
+    const res = guardarStorageSeguro('villaser_cliente_global', obj);
+    if (!res.ok && res.esCuota) {
+        console.warn('[Presupuestos] Cuota llena al guardar cliente global.');
+    }
+    guardarEstadoLocal(dispararSyncNube);
 }
 
 function ejecutarNuevoPresupuesto() {
@@ -1196,10 +1264,13 @@ function renderOpcionesSelector(lista) {
 }
 
 function setupEventListeners() {
+    if (listenersPresupuestoConfigurados) return;
+    listenersPresupuestoConfigurados = true;
+
     if (inputCliNombre) {
         inputCliNombre.addEventListener('input', () => {
-            clienteDesdeAgenda = false; 
-            permiteGuardarNube = false; 
+            clienteDesdeAgenda = false;
+            permiteGuardarNube = false;
         });
     }
 
@@ -1208,12 +1279,23 @@ function setupEventListeners() {
     }
 }
 
-function poblarTemas() {
-    selTema.value = '';
-    sumTema.innerText = '-- SELECCIONE RUBRO --';
+function poblarTemas(preservarSeleccion = false) {
     const temasUnicos = [...new Set(dbPrecios.map(i => i.tema))].sort();
+    const valorActual = selTema ? selTema.value : '';
+
+    if (preservarSeleccion && valorActual && temasUnicos.includes(valorActual)) {
+        if (btnSelectTema) btnSelectTema.disabled = false;
+        if (btnSelectConcepto) btnSelectConcepto.disabled = false;
+        return;
+    }
+
+    if (selTema) selTema.value = '';
+    if (sumTema) sumTema.innerText = temasUnicos.length > 0 ? '-- SELECCIONE RUBRO --' : 'SIN LISTA OFFLINE (USÁ ÍTEM MANUAL)';
     if (btnSelectTema) {
         btnSelectTema.disabled = temasUnicos.length === 0;
+    }
+    if (btnSelectConcepto && temasUnicos.length === 0) {
+        btnSelectConcepto.disabled = true;
     }
 }
 
