@@ -566,6 +566,31 @@ function sincronizarPanelesFijados() {
     requestAnimationFrame(_actualizarAlturasFocusCroquis);
 }
 
+function toggleMenuAccionesCroquis(evt) {
+    if (evt && typeof evt.stopPropagation === 'function') {
+        evt.stopPropagation();
+    }
+    const menu = document.getElementById('croqTopMenuDropdown');
+    const btn = document.getElementById('btnCroqTopMenu');
+    if (!menu || !btn) return;
+
+    const abrir = menu.classList.contains('oculto');
+    if (abrir) {
+        cerrarAcordeonRibbon();
+        menu.classList.remove('oculto');
+        btn.setAttribute('aria-expanded', 'true');
+    } else {
+        cerrarMenuAccionesCroquis();
+    }
+}
+
+function cerrarMenuAccionesCroquis() {
+    const menu = document.getElementById('croqTopMenuDropdown');
+    const btn = document.getElementById('btnCroqTopMenu');
+    if (menu) menu.classList.add('oculto');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
 function inicializarRibbonCroquis() {
     try {
         const raw = localStorage.getItem(CLAVE_STORAGE_PINNED_PANELS);
