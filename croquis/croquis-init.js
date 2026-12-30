@@ -438,6 +438,8 @@ function toggleAcordeonRibbon(tab) {
     const drawer = document.getElementById('croqRibbonDrawer');
     if (!cfg || !drawer) return;
 
+    cerrarMenuAccionesCroquis();
+
     const activa = (typeof ribbonTabActiva !== 'undefined') ? ribbonTabActiva : null;
     if (activa === tab && !drawer.classList.contains('oculto')) {
         cerrarAcordeonRibbon();
