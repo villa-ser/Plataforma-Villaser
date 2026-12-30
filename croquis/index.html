@@ -394,6 +394,226 @@
     color: #475569;
 }
 
+            /* ==================== PUNTO 2: GRILLA CSS DE FONDO + ADAPTACIÓN SVG UI ==================== */
+#croquis-canvas-wrap {
+    background-color: var(--croq-canvas-bg, #151921);
+    background-image:
+        linear-gradient(to right, var(--croq-grid-major, rgba(255, 255, 255, 0.095)) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--croq-grid-major, rgba(255, 255, 255, 0.095)) 1px, transparent 1px),
+        linear-gradient(to right, var(--croq-grid-minor, rgba(255, 255, 255, 0.045)) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--croq-grid-minor, rgba(255, 255, 255, 0.045)) 1px, transparent 1px);
+    background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+    background-position: -1px -1px;
+}
+
+#ui-svg-croquis,
+#ui-svg-croquis svg {
+    background: transparent !important;
+}
+
+/* Cotas y leyenda exteriores adaptables al tema (solo canvas interactivo, nunca PDF) */
+#ui-svg-croquis .croq-ext-line {
+    stroke: #94a3b8;
+}
+#ui-svg-croquis .croq-ext-mask {
+    fill: var(--croq-canvas-bg, #151921);
+}
+#ui-svg-croquis .croq-ext-text {
+    fill: #e2e8f0;
+}
+#ui-svg-croquis .croq-ext-subtext {
+    fill: #94a3b8;
+}
+
+[data-theme="light"] #ui-svg-croquis .croq-ext-line {
+    stroke: #475569;
+}
+[data-theme="light"] #ui-svg-croquis .croq-ext-mask {
+    fill: var(--croq-canvas-bg, #F8FAFC);
+}
+[data-theme="light"] #ui-svg-croquis .croq-ext-text {
+    fill: #0f172a;
+}
+[data-theme="light"] #ui-svg-croquis .croq-ext-subtext {
+    fill: #64748b;
+}
+
+/* ==================== PUNTO 1: PANEL INFERIOR (BOTTOM SHEET) MÓVIL ==================== */
+body.croq-sheet-open {
+    overflow: hidden;
+}
+
+#croqRibbonSheetHost {
+    position: fixed;
+    inset: 0;
+    z-index: 10004;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: none;
+}
+
+#croqRibbonSheetHost.oculto {
+    display: none !important;
+}
+
+.croq-ribbon-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: rgba(0, 0, 0, 0.48);
+    pointer-events: auto;
+}
+
+@keyframes croqSheetSlideUp {
+    from { transform: translateY(100%); opacity: 0.92; }
+    to   { transform: translateY(0); opacity: 1; }
+}
+
+#croqRibbonSheetHost #croqRibbonDrawer.is-bottom-sheet {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    max-height: min(68dvh, 520px);
+    margin: 0 auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    pointer-events: auto;
+    animation: croqSheetSlideUp 0.18s ease-out;
+}
+
+[data-theme="light"] #croqRibbonSheetHost #croqRibbonDrawer.is-bottom-sheet {
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.croq-sheet-mobile-chrome {
+    display: none;
+}
+
+#croqRibbonSheetHost .croq-sheet-mobile-chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px 10px 12px;
+    background: var(--ngc-bg-input);
+    border-bottom: 1px solid var(--ngc-privacy-border);
+    flex-shrink: 0;
+}
+
+.croq-sheet-grab {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--ngc-privacy-border);
+    margin: 0 auto;
+}
+
+.croq-sheet-top-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.croq-sheet-tabs {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.croq-sheet-tab-btn {
+    height: 36px;
+    min-width: 0;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-glass);
+    color: var(--ngc-text-faded);
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.croq-sheet-tab-btn.active {
+    background: var(--ngc-neon);
+    border-color: var(--ngc-neon);
+    color: #ffffff;
+}
+
+.croq-sheet-close-btn {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid var(--ngc-privacy-border);
+    background: var(--ngc-glass);
+    color: var(--ngc-text-main);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.croq-ribbon-drawer-body {
+    display: block;
+    padding: 0;
+    overflow: visible;
+}
+
+#croqRibbonSheetHost .croq-ribbon-drawer-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom)) 12px;
+}
+
+#croqRibbonSheetHost #ribbonPanelPuntos .croq-ribbon-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#croqRibbonSheetHost #ribbonPanelPuntos .croq-ribbon-item {
+    min-height: 64px;
+    padding: 8px 6px;
+    font-size: 0.71rem;
+    line-height: 1.15;
+    text-align: center;
+}
+
+@media (min-width: 992px) {
+    #croqRibbonSheetHost {
+        display: none !important;
+    }
+    .croq-sheet-mobile-chrome {
+        display: none !important;
+    }
+    .croq-ribbon-drawer-body {
+        display: block;
+        padding: 0;
+        overflow: visible;
+    }
+}
+
         </style>
 </head>
 <body>
@@ -502,234 +722,255 @@
                     </button>
                 </div>
 
-                <!-- DESPLEGABLE ACORDEÓN -->
+                <!-- DESPLEGABLE ACORDEÓN (PC) / BOTTOM SHEET (MÓVIL) -->
                 <div id="croqRibbonDrawer" class="croq-ribbon-drawer oculto">
-
-                    <!-- ACORDEÓN 1: CLIENTE -->
-                    <div id="ribbonPanelCliente" class="oculto">
-                        <div class="croq-ribbon-panel-head">
-                            <div style="min-width: 0; flex: 1;">
-                                <div id="ui-proyecto-cliente" style="font-size: 0.9rem; font-weight: 800; color: var(--ngc-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Cliente</div>
-                                <div id="ui-proyecto-detalle" style="font-size: 0.74rem; color: var(--ngc-text-faded); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ambiente • Medidas</div>
+                    <!-- Cabecera exclusiva del panel inferior móvil -->
+                    <div class="croq-sheet-mobile-chrome">
+                        <div class="croq-sheet-grab" aria-hidden="true"></div>
+                        <div class="croq-sheet-top-row">
+                            <div class="croq-sheet-tabs" role="tablist" aria-label="Panel rápido">
+                                <button type="button" class="croq-sheet-tab-btn" role="tab" aria-selected="false" data-sheet-tab="cliente" onclick="toggleAcordeonRibbon('cliente', true)">
+                                    <i class="fa-solid fa-user-tag"></i><span>Cliente</span>
+                                </button>
+                                <button type="button" class="croq-sheet-tab-btn" role="tab" aria-selected="false" data-sheet-tab="ambiente" onclick="toggleAcordeonRibbon('ambiente', true)">
+                                    <i class="fa-solid fa-ruler-combined"></i><span>Ambiente</span>
+                                </button>
+                                <button type="button" class="croq-sheet-tab-btn" role="tab" aria-selected="false" data-sheet-tab="puntos" onclick="toggleAcordeonRibbon('puntos', true)">
+                                    <i class="fa-solid fa-plug-circle-plus"></i><span>Puntos</span>
+                                </button>
                             </div>
-                            <span id="ui-cloud-badge" class="pres-cloud-pill ready">
-                                <i class="fa-solid fa-cloud"></i> Nube Lista
-                            </span>
-                        </div>
-                        <div class="croq-ribbon-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => volverAEditarCliente())">
-                                <i class="fa-solid fa-pen" style="color: var(--ngc-neon);"></i>
-                                <span>Editar Datos</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => guardarBorradorFirebase(true))">
-                                <i class="fa-solid fa-cloud-arrow-up" style="color: var(--ngc-warning);"></i>
-                                <span>Guardar Nube</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalBorradores())">
-                                <i class="fa-solid fa-cloud-arrow-down" style="color: var(--ngc-neon);"></i>
-                                <span>Abrir Nube</span>
+                            <button type="button" class="croq-sheet-close-btn" onclick="cerrarAcordeonRibbon()" title="Cerrar panel" aria-label="Cerrar panel">
+                                <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
                     </div>
 
-                    <!-- ACORDEÓN 2: AMBIENTE -->
-                    <div id="ribbonPanelAmbiente" class="oculto">
-                        <div class="croq-ribbon-panel-head">
-                            <div onclick="accionDesdeRibbon(() => abrirModalEditarNombreAmbiente())" title="Tocar para renombrar ambiente" style="min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                                <span id="ui-amb-resumen" style="font-size: 0.82rem; font-weight: 700; color: var(--ngc-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                    Dormitorio • 3,50 × 3,20 m (H: 2,60 m)
+                    <div id="croqRibbonDrawerBody" class="croq-ribbon-drawer-body">
+                        <!-- ACORDEÓN 1: CLIENTE -->
+                        <div id="ribbonPanelCliente" class="oculto">
+                            <div class="croq-ribbon-panel-head">
+                                <div style="min-width: 0; flex: 1;">
+                                    <div id="ui-proyecto-cliente" style="font-size: 0.9rem; font-weight: 800; color: var(--ngc-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Cliente</div>
+                                    <div id="ui-proyecto-detalle" style="font-size: 0.74rem; color: var(--ngc-text-faded); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ambiente • Medidas</div>
+                                </div>
+                                <span id="ui-cloud-badge" class="pres-cloud-pill ready">
+                                    <i class="fa-solid fa-cloud"></i> Nube Lista
                                 </span>
-                                <i class="fa-solid fa-pen" style="font-size: 0.7rem; color: var(--ngc-neon); flex-shrink: 0;"></i>
                             </div>
-                            <button type="button" id="btnFijarAmbiente" class="croq-pin-btn" onclick="fijarPanelLateral('ambiente')" title="Fijar opciones de Ambiente a la izquierda del lienzo">
-                                <i class="fa-solid fa-thumbtack"></i> Fijar
-                            </button>
+                            <div class="croq-ribbon-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => volverAEditarCliente())">
+                                    <i class="fa-solid fa-pen" style="color: var(--ngc-neon);"></i>
+                                    <span>Editar Datos</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => guardarBorradorFirebase(true))">
+                                    <i class="fa-solid fa-cloud-arrow-up" style="color: var(--ngc-warning);"></i>
+                                    <span>Guardar Nube</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalBorradores())">
+                                    <i class="fa-solid fa-cloud-arrow-down" style="color: var(--ngc-neon);"></i>
+                                    <span>Abrir Nube</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <div class="croq-ribbon-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px;">
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalAmbiente())">
-                                <i class="fa-solid fa-ruler-combined" style="color: var(--ngc-neon);"></i>
-                                <span>Medidas</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalAbertura())">
-                                <i class="fa-solid fa-door-open" style="color: var(--ngc-text-main);"></i>
-                                <span>Aberturas</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalImportarPotencia())">
-                                <i class="fa-solid fa-bolt" style="color: var(--ngc-warning);"></i>
-                                <span>Potencia</span>
-                            </button>
+                        <!-- ACORDEÓN 2: AMBIENTE -->
+                        <div id="ribbonPanelAmbiente" class="oculto">
+                            <div class="croq-ribbon-panel-head">
+                                <div onclick="accionDesdeRibbon(() => abrirModalEditarNombreAmbiente())" title="Tocar para renombrar ambiente" style="min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                    <span id="ui-amb-resumen" style="font-size: 0.82rem; font-weight: 700; color: var(--ngc-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        Dormitorio • 3,50 × 3,20 m (H: 2,60 m)
+                                    </span>
+                                    <i class="fa-solid fa-pen" style="font-size: 0.7rem; color: var(--ngc-neon); flex-shrink: 0;"></i>
+                                </div>
+                                <button type="button" id="btnFijarAmbiente" class="croq-pin-btn" onclick="fijarPanelLateral('ambiente')" title="Fijar opciones de Ambiente a la izquierda del lienzo">
+                                    <i class="fa-solid fa-thumbtack"></i> Fijar
+                                </button>
+                            </div>
+
+                            <div class="croq-ribbon-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px;">
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalAmbiente())">
+                                    <i class="fa-solid fa-ruler-combined" style="color: var(--ngc-neon);"></i>
+                                    <span>Medidas</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalAbertura())">
+                                    <i class="fa-solid fa-door-open" style="color: var(--ngc-text-main);"></i>
+                                    <span>Aberturas</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => abrirModalImportarPotencia())">
+                                    <i class="fa-solid fa-bolt" style="color: var(--ngc-warning);"></i>
+                                    <span>Potencia</span>
+                                </button>
+                            </div>
+
+                            <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ngc-text-faded); margin-bottom: 6px;">
+                                Plantillas Rápidas
+                            </div>
+                            <div class="croq-ribbon-grid">
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('dormitorio'))">
+                                    <i class="fa-solid fa-bed" style="color: var(--ngc-neon);"></i>
+                                    <span>Dormitorio</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('cocina'))">
+                                    <i class="fa-solid fa-kitchen-set" style="color: var(--ngc-warning);"></i>
+                                    <span>Cocina</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('bano'))">
+                                    <i class="fa-solid fa-bath" style="color: var(--success-green);"></i>
+                                    <span>Baño</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('vacio'))">
+                                    <i class="fa-regular fa-square"></i>
+                                    <span>Vacío</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ngc-text-faded); margin-bottom: 6px;">
-                            Plantillas Rápidas
-                        </div>
-                        <div class="croq-ribbon-grid">
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('dormitorio'))">
-                                <i class="fa-solid fa-bed" style="color: var(--ngc-neon);"></i>
-                                <span>Dormitorio</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('cocina'))">
-                                <i class="fa-solid fa-kitchen-set" style="color: var(--ngc-warning);"></i>
-                                <span>Cocina</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('bano'))">
-                                <i class="fa-solid fa-bath" style="color: var(--success-green);"></i>
-                                <span>Baño</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => aplicarPlantillaCroquis('vacio'))">
-                                <i class="fa-regular fa-square"></i>
-                                <span>Vacío</span>
-                            </button>
+                        <!-- ACORDEÓN 3: PUNTOS AL PLANO -->
+                        <div id="ribbonPanelPuntos" class="oculto">
+                            <div class="croq-ribbon-panel-head">
+                                <span style="font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
+                                    <i class="fa-solid fa-plug-circle-plus corp-accent-color"></i> Agregar Puntos al Plano
+                                </span>
+                                <button type="button" id="btnFijarPuntos" class="croq-pin-btn" onclick="fijarPanelLateral('puntos')" title="Fijar paleta de Puntos a la izquierda del lienzo">
+                                    <i class="fa-solid fa-thumbtack"></i> Fijar
+                                </button>
+                            </div>
+                            <div class="croq-ribbon-grid">
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="BOCA_TECHO" onclick="accionDesdeRibbon(() => agregarElementoRapido('BOCA_TECHO'))">
+                                    <svg class="croq-sym-icon" viewBox="-14 -12 28 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--ngc-warning);" aria-hidden="true">
+                                        <circle cx="0" cy="0" r="8.5"/>
+                                        <line x1="-6" y1="-6" x2="6" y2="6" stroke-width="1.5"/>
+                                        <line x1="6" y1="-6" x2="-6" y2="6" stroke-width="1.5"/>
+                                    </svg>
+                                    <span>Boca Techo</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="APLIQUE" onclick="accionDesdeRibbon(() => agregarElementoRapido('APLIQUE'))">
+                                    <svg class="croq-sym-icon" viewBox="-13 -2 26 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-warning);" aria-hidden="true">
+                                        <line x1="-11" y1="0" x2="11" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="8.5"/>
+                                        <circle cx="0" cy="14" r="5.5"/>
+                                        <line x1="-3.9" y1="10.1" x2="3.9" y2="17.9" stroke-width="1.3"/>
+                                        <line x1="3.9" y1="10.1" x2="-3.9" y2="17.9" stroke-width="1.3"/>
+                                    </svg>
+                                    <span>Aplique</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="LLAVE_1P" onclick="accionDesdeRibbon(() => agregarElementoRapido('LLAVE_1P'))">
+                                    <svg class="croq-sym-icon" viewBox="-13 -2 29 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--ngc-neon);" aria-hidden="true">
+                                        <line x1="-11" y1="0" x2="11" y2="0" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="butt"/>
+                                        <line x1="0" y1="0" x2="0" y2="4.8"/>
+                                        <circle cx="0" cy="9" r="4.2"/>
+                                        <line x1="3.0" y1="12.0" x2="9.8" y2="18.8"/>
+                                        <line x1="9.8" y1="18.8" x2="12.8" y2="15.8"/>
+                                    </svg>
+                                    <span>Llave 1P</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="LLAVE_2P" onclick="accionDesdeRibbon(() => agregarElementoRapido('LLAVE_2P'))">
+                                    <svg class="croq-sym-icon" viewBox="-15 -2 30 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--ngc-neon);" aria-hidden="true">
+                                        <line x1="-12" y1="0" x2="12" y2="0" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="butt"/>
+                                        <line x1="0" y1="0" x2="0" y2="4.8"/>
+                                        <circle cx="0" cy="9" r="4.2"/>
+                                        <line x1="-3.0" y1="12.0" x2="-9.5" y2="18.5"/>
+                                        <line x1="-9.5" y1="18.5" x2="-12.5" y2="15.5"/>
+                                        <line x1="3.0" y1="12.0" x2="9.5" y2="18.5"/>
+                                        <line x1="9.5" y1="18.5" x2="12.5" y2="15.5"/>
+                                    </svg>
+                                    <span>Llave 2P</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="LLAVE_COMB" onclick="accionDesdeRibbon(() => agregarElementoRapido('LLAVE_COMB'))">
+                                    <svg class="croq-sym-icon" viewBox="-13 -2 26 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--ngc-neon);" aria-hidden="true">
+                                        <line x1="-11" y1="0" x2="11" y2="0" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="butt"/>
+                                        <line x1="0" y1="0" x2="0" y2="6.5"/>
+                                        <circle cx="0" cy="10.5" r="4.0"/>
+                                        <line x1="-3.6" y1="8.8" x2="-8.6" y2="6.5"/>
+                                        <line x1="-8.6" y1="6.5" x2="-10.0" y2="9.5"/>
+                                        <line x1="3.6" y1="12.2" x2="8.6" y2="14.5"/>
+                                        <line x1="8.6" y1="14.5" x2="10.0" y2="11.5"/>
+                                    </svg>
+                                    <span>Combinación</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_10A" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_10A'))">
+                                    <svg class="croq-sym-icon" viewBox="-12 -2 24 20" fill="none" stroke="currentColor" stroke-width="1.7" style="color: var(--success-green);" aria-hidden="true">
+                                        <line x1="-10" y1="0" x2="10" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="9.0"/>
+                                        <line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke-width="1.6" stroke-linecap="square"/>
+                                        <path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" stroke-linecap="square"/>
+                                    </svg>
+                                    <span>Toma 10A</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_DOBLE" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_DOBLE'))">
+                                    <svg class="croq-sym-icon" viewBox="-11 -2 31 20" fill="none" stroke="currentColor" stroke-width="1.7" style="color: var(--success-green);" aria-hidden="true">
+                                        <line x1="-10" y1="0" x2="10" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="9.0"/>
+                                        <line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke-width="1.6" stroke-linecap="square"/>
+                                        <path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" stroke-linecap="square"/>
+                                        <text x="14.2" y="14.8" fill="currentColor" stroke="none" font-size="7.8" font-weight="800" text-anchor="middle">×2</text>
+                                    </svg>
+                                    <span>Toma ×2</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_20A" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_20A'))">
+                                    <svg class="croq-sym-icon" viewBox="-10 -2 35 20" fill="none" stroke="currentColor" stroke-width="1.7" style="color: var(--error-red);" aria-hidden="true">
+                                        <line x1="-9" y1="0" x2="9" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="9.0"/>
+                                        <line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke-width="1.6" stroke-linecap="square"/>
+                                        <path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" stroke-linecap="square"/>
+                                        <text x="16.5" y="14.8" fill="currentColor" stroke="none" font-size="7.5" font-weight="800" text-anchor="middle">20A</text>
+                                    </svg>
+                                    <span>Toma 20A</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="TABLERO" onclick="accionDesdeRibbon(() => agregarElementoRapido('TABLERO'))">
+                                    <svg class="croq-sym-icon" viewBox="-15 -2 30 18" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-text-main);" aria-hidden="true">
+                                        <line x1="-14" y1="0" x2="14" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="2.8"/>
+                                        <rect x="-12" y="2.8" width="24" height="11"/>
+                                        <polygon points="-12,2.8 12,2.8 -12,13.8" fill="currentColor" stroke="none"/>
+                                    </svg>
+                                    <span>Tablero</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="CAJA_PASO" onclick="accionDesdeRibbon(() => agregarElementoRapido('CAJA_PASO'))">
+                                    <svg class="croq-sym-icon" viewBox="-11 -2 22 20" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-text-main);" aria-hidden="true">
+                                        <line x1="-10" y1="0" x2="10" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="2.8"/>
+                                        <rect x="-6" y="2.8" width="12" height="12"/>
+                                        <line x1="-6" y1="2.8" x2="6" y2="14.8" stroke-width="1.3"/>
+                                        <line x1="6" y1="2.8" x2="-6" y2="14.8" stroke-width="1.3"/>
+                                    </svg>
+                                    <span>Caja Paso</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="ALIM_AMBIENTE" onclick="accionDesdeRibbon(() => agregarElementoRapido('ALIM_AMBIENTE'))">
+                                    <svg class="croq-sym-icon" viewBox="-7 -9 14 20" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--error-red);" aria-hidden="true">
+                                        <circle cx="0" cy="-4.5" r="2.6" fill="currentColor" stroke="none"/>
+                                        <line x1="0" y1="-4.5" x2="0" y2="6"/>
+                                        <polygon points="-3.6,3 3.6,3 0,9.5" fill="currentColor" stroke="none"/>
+                                    </svg>
+                                    <span>Alim. Amb.</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_LLAVE_BANO" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_LLAVE_BANO'))">
+                                    <svg class="croq-sym-icon" viewBox="-15 -2 35 22" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-neon);" aria-hidden="true">
+                                        <line x1="-13" y1="0" x2="13" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
+                                        <line x1="0" y1="0" x2="0" y2="3.6"/>
+                                        <line x1="-8" y1="3.6" x2="8" y2="3.6"/>
+                                        <line x1="-8" y1="3.6" x2="-8" y2="10.2"/>
+                                        <line x1="-12.2" y1="7.0" x2="-3.8" y2="7.0"/>
+                                        <path d="M -12.6 14.8 A 4.6 4.6 0 0 1 -3.4 14.8"/>
+                                        <line x1="8" y1="3.6" x2="8" y2="6.8"/>
+                                        <circle cx="8" cy="10.4" r="3.6"/>
+                                        <line x1="10.5" y1="12.9" x2="15.2" y2="17.6" stroke-linecap="round"/>
+                                        <line x1="15.2" y1="17.6" x2="17.6" y2="15.2" stroke-linecap="round"/>
+                                    </svg>
+                                    <span>Toma+Llave Baño</span>
+                                </button>
+                                <button type="button" class="croq-ribbon-item" data-tipo-punto="CODO_CANERIA" onclick="accionDesdeRibbon(() => agregarElementoRapido('CODO_CANERIA'))">
+                                    <svg class="croq-sym-icon" viewBox="-8 -8 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--ngc-warning);" aria-hidden="true">
+                                        <rect x="-5.5" y="-5.5" width="11" height="11" rx="2"/>
+                                        <circle cx="0" cy="0" r="1.9" fill="currentColor" stroke="none"/>
+                                    </svg>
+                                    <span>Codo / Curva</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
-
-                    <!-- ACORDEÓN 3: PUNTOS AL PLANO -->
-                    <div id="ribbonPanelPuntos" class="oculto">
-                        <div class="croq-ribbon-panel-head">
-                            <span style="font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
-                                <i class="fa-solid fa-plug-circle-plus corp-accent-color"></i> Agregar Puntos al Plano
-                            </span>
-                            <button type="button" id="btnFijarPuntos" class="croq-pin-btn" onclick="fijarPanelLateral('puntos')" title="Fijar paleta de Puntos a la izquierda del lienzo">
-                                <i class="fa-solid fa-thumbtack"></i> Fijar
-                            </button>
-                        </div>
-                        <div class="croq-ribbon-grid">
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="BOCA_TECHO" onclick="accionDesdeRibbon(() => agregarElementoRapido('BOCA_TECHO'))">
-                                <svg class="croq-sym-icon" viewBox="-14 -12 28 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--ngc-warning);" aria-hidden="true">
-                                    <circle cx="0" cy="0" r="8.5"/>
-                                    <line x1="-6" y1="-6" x2="6" y2="6" stroke-width="1.5"/>
-                                    <line x1="6" y1="-6" x2="-6" y2="6" stroke-width="1.5"/>
-                                </svg>
-                                <span>Boca Techo</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="APLIQUE" onclick="accionDesdeRibbon(() => agregarElementoRapido('APLIQUE'))">
-                                <svg class="croq-sym-icon" viewBox="-13 -2 26 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-warning);" aria-hidden="true">
-                                    <line x1="-11" y1="0" x2="11" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="8.5"/>
-                                    <circle cx="0" cy="14" r="5.5"/>
-                                    <line x1="-3.9" y1="10.1" x2="3.9" y2="17.9" stroke-width="1.3"/>
-                                    <line x1="3.9" y1="10.1" x2="-3.9" y2="17.9" stroke-width="1.3"/>
-                                </svg>
-                                <span>Aplique</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="LLAVE_1P" onclick="accionDesdeRibbon(() => agregarElementoRapido('LLAVE_1P'))">
-                                <svg class="croq-sym-icon" viewBox="-13 -2 29 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--ngc-neon);" aria-hidden="true">
-                                    <line x1="-11" y1="0" x2="11" y2="0" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="butt"/>
-                                    <line x1="0" y1="0" x2="0" y2="4.8"/>
-                                    <circle cx="0" cy="9" r="4.2"/>
-                                    <line x1="3.0" y1="12.0" x2="9.8" y2="18.8"/>
-                                    <line x1="9.8" y1="18.8" x2="12.8" y2="15.8"/>
-                                </svg>
-                                <span>Llave 1P</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="LLAVE_2P" onclick="accionDesdeRibbon(() => agregarElementoRapido('LLAVE_2P'))">
-                                <svg class="croq-sym-icon" viewBox="-15 -2 30 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--ngc-neon);" aria-hidden="true">
-                                    <line x1="-12" y1="0" x2="12" y2="0" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="butt"/>
-                                    <line x1="0" y1="0" x2="0" y2="4.8"/>
-                                    <circle cx="0" cy="9" r="4.2"/>
-                                    <line x1="-3.0" y1="12.0" x2="-9.5" y2="18.5"/>
-                                    <line x1="-9.5" y1="18.5" x2="-12.5" y2="15.5"/>
-                                    <line x1="3.0" y1="12.0" x2="9.5" y2="18.5"/>
-                                    <line x1="9.5" y1="18.5" x2="12.5" y2="15.5"/>
-                                </svg>
-                                <span>Llave 2P</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="LLAVE_COMB" onclick="accionDesdeRibbon(() => agregarElementoRapido('LLAVE_COMB'))">
-                                <svg class="croq-sym-icon" viewBox="-13 -2 26 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--ngc-neon);" aria-hidden="true">
-                                    <line x1="-11" y1="0" x2="11" y2="0" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="butt"/>
-                                    <line x1="0" y1="0" x2="0" y2="6.5"/>
-                                    <circle cx="0" cy="10.5" r="4.0"/>
-                                    <line x1="-3.6" y1="8.8" x2="-8.6" y2="6.5"/>
-                                    <line x1="-8.6" y1="6.5" x2="-10.0" y2="9.5"/>
-                                    <line x1="3.6" y1="12.2" x2="8.6" y2="14.5"/>
-                                    <line x1="8.6" y1="14.5" x2="10.0" y2="11.5"/>
-                                </svg>
-                                <span>Combinación</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_10A" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_10A'))">
-                                <svg class="croq-sym-icon" viewBox="-12 -2 24 20" fill="none" stroke="currentColor" stroke-width="1.7" style="color: var(--success-green);" aria-hidden="true">
-                                    <line x1="-10" y1="0" x2="10" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="9.0"/>
-                                    <line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke-width="1.6" stroke-linecap="square"/>
-                                    <path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" stroke-linecap="square"/>
-                                </svg>
-                                <span>Toma 10A</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_DOBLE" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_DOBLE'))">
-                                <svg class="croq-sym-icon" viewBox="-11 -2 31 20" fill="none" stroke="currentColor" stroke-width="1.7" style="color: var(--success-green);" aria-hidden="true">
-                                    <line x1="-10" y1="0" x2="10" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="9.0"/>
-                                    <line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke-width="1.6" stroke-linecap="square"/>
-                                    <path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" stroke-linecap="square"/>
-                                    <text x="14.2" y="14.8" fill="currentColor" stroke="none" font-size="7.8" font-weight="800" text-anchor="middle">×2</text>
-                                </svg>
-                                <span>Toma ×2</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_20A" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_20A'))">
-                                <svg class="croq-sym-icon" viewBox="-10 -2 35 20" fill="none" stroke="currentColor" stroke-width="1.7" style="color: var(--error-red);" aria-hidden="true">
-                                    <line x1="-9" y1="0" x2="9" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="9.0"/>
-                                    <line x1="-5.8" y1="6.0" x2="5.8" y2="6.0" stroke-width="1.6" stroke-linecap="square"/>
-                                    <path d="M -6.5 15.5 A 6.5 6.5 0 0 1 6.5 15.5" stroke-linecap="square"/>
-                                    <text x="16.5" y="14.8" fill="currentColor" stroke="none" font-size="7.5" font-weight="800" text-anchor="middle">20A</text>
-                                </svg>
-                                <span>Toma 20A</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TABLERO" onclick="accionDesdeRibbon(() => agregarElementoRapido('TABLERO'))">
-                                <svg class="croq-sym-icon" viewBox="-15 -2 30 18" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-text-main);" aria-hidden="true">
-                                    <line x1="-14" y1="0" x2="14" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="2.8"/>
-                                    <rect x="-12" y="2.8" width="24" height="11"/>
-                                    <polygon points="-12,2.8 12,2.8 -12,13.8" fill="currentColor" stroke="none"/>
-                                </svg>
-                                <span>Tablero</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="CAJA_PASO" onclick="accionDesdeRibbon(() => agregarElementoRapido('CAJA_PASO'))">
-                                <svg class="croq-sym-icon" viewBox="-11 -2 22 20" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-text-main);" aria-hidden="true">
-                                    <line x1="-10" y1="0" x2="10" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="2.8"/>
-                                    <rect x="-6" y="2.8" width="12" height="12"/>
-                                    <line x1="-6" y1="2.8" x2="6" y2="14.8" stroke-width="1.3"/>
-                                    <line x1="6" y1="2.8" x2="-6" y2="14.8" stroke-width="1.3"/>
-                                </svg>
-                                <span>Caja Paso</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="ALIM_AMBIENTE" onclick="accionDesdeRibbon(() => agregarElementoRapido('ALIM_AMBIENTE'))">
-                                <svg class="croq-sym-icon" viewBox="-7 -9 14 20" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--error-red);" aria-hidden="true">
-                                    <circle cx="0" cy="-4.5" r="2.6" fill="currentColor" stroke="none"/>
-                                    <line x1="0" y1="-4.5" x2="0" y2="6"/>
-                                    <polygon points="-3.6,3 3.6,3 0,9.5" fill="currentColor" stroke="none"/>
-                                </svg>
-                                <span>Alim. Amb.</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="TOMA_LLAVE_BANO" onclick="accionDesdeRibbon(() => agregarElementoRapido('TOMA_LLAVE_BANO'))">
-                                <svg class="croq-sym-icon" viewBox="-15 -2 35 22" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--ngc-neon);" aria-hidden="true">
-                                    <line x1="-13" y1="0" x2="13" y2="0" stroke-opacity="0.45" stroke-width="2.5"/>
-                                    <line x1="0" y1="0" x2="0" y2="3.6"/>
-                                    <line x1="-8" y1="3.6" x2="8" y2="3.6"/>
-                                    <line x1="-8" y1="3.6" x2="-8" y2="10.2"/>
-                                    <line x1="-12.2" y1="7.0" x2="-3.8" y2="7.0"/>
-                                    <path d="M -12.6 14.8 A 4.6 4.6 0 0 1 -3.4 14.8"/>
-                                    <line x1="8" y1="3.6" x2="8" y2="6.8"/>
-                                    <circle cx="8" cy="10.4" r="3.6"/>
-                                    <line x1="10.5" y1="12.9" x2="15.2" y2="17.6" stroke-linecap="round"/>
-                                    <line x1="15.2" y1="17.6" x2="17.6" y2="15.2" stroke-linecap="round"/>
-                                </svg>
-                                <span>Toma+Llave Baño</span>
-                            </button>
-                            <button type="button" class="croq-ribbon-item" data-tipo-punto="CODO_CANERIA" onclick="accionDesdeRibbon(() => agregarElementoRapido('CODO_CANERIA'))">
-                                <svg class="croq-sym-icon" viewBox="-8 -8 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--ngc-warning);" aria-hidden="true">
-                                    <rect x="-5.5" y="-5.5" width="11" height="11" rx="2"/>
-                                    <circle cx="0" cy="0" r="1.9" fill="currentColor" stroke="none"/>
-                                </svg>
-                                <span>Codo / Curva</span>
-                            </button>
-                        </div>
-                    </div>
-
-
                 </div>
+                                            
             </div>
 
             <!-- ESCENARIO PRINCIPAL: COLUMNAS FIJADAS + LIENZO + INSPECTOR PC -->
@@ -2522,6 +2763,11 @@
     <div id="corpFooterMenu" class="corp-scroll-container"></div>
 </nav>
 
+<!-- PORTAL INFERIOR (BOTTOM SHEET) DEL RIBBON EN MÓVIL (< 992px) -->
+<div id="croqRibbonSheetHost" class="oculto">
+    <div id="croqRibbonBackdrop" class="croq-ribbon-backdrop" onclick="cerrarAcordeonRibbon()" aria-hidden="true"></div>
+</div>
+                
 <script src="../global.js"></script>
     <script src="../shared/simbolos-aea.js"></script>
 
