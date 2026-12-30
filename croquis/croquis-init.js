@@ -613,9 +613,23 @@ function inicializarRibbonCroquis() {
     document.addEventListener('click', evt => {
         const bar = document.getElementById('croqRibbonBar');
         const drawer = document.getElementById('croqRibbonDrawer');
-        if (!bar || !drawer || drawer.classList.contains('oculto')) return;
-        if (!bar.contains(evt.target)) {
+        if (bar && drawer && !drawer.classList.contains('oculto') && !bar.contains(evt.target)) {
             cerrarAcordeonRibbon();
+        }
+
+        const menuWrap = document.getElementById('croqTopMenuWrap');
+        const menuDrop = document.getElementById('croqTopMenuDropdown');
+        if (menuWrap && menuDrop && !menuDrop.classList.contains('oculto') && !menuWrap.contains(evt.target)) {
+            cerrarMenuAccionesCroquis();
+        }
+    });
+
+    document.addEventListener('keydown', evt => {
+        if (evt.key !== 'Escape') return;
+        const menuDrop = document.getElementById('croqTopMenuDropdown');
+        if (menuDrop && !menuDrop.classList.contains('oculto')) {
+            cerrarMenuAccionesCroquis();
+            document.getElementById('btnCroqTopMenu')?.focus();
         }
     });
 
@@ -631,6 +645,7 @@ function toggleModoFocoCroquis() {
 
     const activo = _setModoFocoInit(!_getModoFocoInit());
     if (activo) {
+        cerrarMenuAccionesCroquis();
         cerrarAcordeonRibbon();
         cerrarCajonCroquis();
     }
