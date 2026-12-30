@@ -21,6 +21,11 @@
     --success-green: #31A24C;
     --ngc-warning: #F5C33B;
     --error-red: #E41E3F;
+
+    /* Lienzo Croquis (Modo Noche: tablero CAD sin reglas métricas) */
+    --croq-canvas-bg: #151921;
+    --croq-grid-minor: rgba(255, 255, 255, 0.045);
+    --croq-grid-major: rgba(255, 255, 255, 0.095);
 }
 
 [data-theme="light"] {
@@ -37,6 +42,11 @@
     --card-shadow: rgba(0, 0, 0, 0.05); 
     --ngc-bg-input: #F0F2F5;
     --ngc-neon: #1877F2; 
+
+    /* Lienzo Croquis (Modo Día: papel técnico sin reglas métricas) */
+    --croq-canvas-bg: #F8FAFC;
+    --croq-grid-minor: rgba(15, 23, 42, 0.055);
+    --croq-grid-major: rgba(15, 23, 42, 0.12);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -4279,6 +4289,14 @@ html.modo-modal-embebido main.container {
     -webkit-user-select: none;
     overscroll-behavior: contain;
     cursor: grab;
+    background-color: var(--croq-canvas-bg);
+    background-image:
+        linear-gradient(to right, var(--croq-grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--croq-grid-major) 1px, transparent 1px),
+        linear-gradient(to right, var(--croq-grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--croq-grid-minor) 1px, transparent 1px);
+    background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+    background-position: -1px -1px;
 }
 
 #croquis-canvas-wrap.is-panning {
@@ -4314,15 +4332,110 @@ html.modo-modal-embebido main.container {
     color: var(--ngc-neon);
 }
 
-/* Etiquetas de botones del lienzo: solo icono en móvil, icono + nombre en PC */
+/* Etiquetas de botones del lienzo: ocultar solo por debajo de 768px */
 .croq-tool-label {
     display: none;
 }
 
-@media (min-width: 992px) {
+@media (min-width: 768px) {
     .croq-tool-label {
         display: inline;
+        margin-left: 4px;
     }
+
+    /* flex-wrap: nowrap !important pisa el inline style="flex-wrap: wrap;" actual */
+    .croq-canvas-toolbar {
+        flex-wrap: nowrap !important;
+        align-items: center;
+    }
+
+    .croq-canvas-tools-left {
+        display: flex;
+        flex-wrap: nowrap !important;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .croq-canvas-tools-left .corp-btn-small {
+        padding: 6px 7px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .croq-canvas-zoom-right {
+        flex-shrink: 0;
+        gap: 3px;
+    }
+
+    .croq-canvas-zoom-right .corp-btn-small {
+        padding: 6px 7px;
+        font-size: 0.74rem;
+    }
+}
+
+/* MENÚ DE ACCIONES (TRES PUNTITOS) EN BARRA SUPERIOR DE CROQUIS */
+.croq-more-menu-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    z-index: 95;
+}
+
+.croq-top-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 190px;
+    background: var(--ngc-glass);
+    border: 1px solid var(--ngc-privacy-border);
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 100;
+}
+
+[data-theme="light"] .croq-top-dropdown {
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.croq-top-dropdown-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--ngc-text-main);
+    font-size: 0.84rem;
+    font-weight: 600;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.croq-top-dropdown-item:hover,
+.croq-top-dropdown-item:active {
+    background: var(--ngc-bg-input);
+}
+
+.croq-top-dropdown-item.danger {
+    color: var(--error-red);
+}
+
+.croq-top-dropdown-item.danger:hover,
+.croq-top-dropdown-item.danger:active {
+    background: rgba(228, 30, 63, 0.12);
 }
 
 /* Barra contextual debajo del lienzo sin desplazar el dibujo */
