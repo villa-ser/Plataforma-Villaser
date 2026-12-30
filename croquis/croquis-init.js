@@ -439,7 +439,46 @@ const _MAPA_RIBBON_TABS = {
     puntos:   { btn: 'btnRibbonPuntos',   panel: 'ribbonPanelPuntos' }
 };
 
-function toggleAcordeonRibbon(tab) {
+
+function _sincronizarHeaderSheetRibbon(tabActiva) {
+    document.querySelectorAll('#croqRibbonDrawer [data-sheet-tab]').forEach(btn => {
+        const esEsta = btn.getAttribute('data-sheet-tab') === tabActiva;
+        btn.classList.toggle('active', esEsta);
+        btn.setAttribute('aria-selected', esEsta ? 'true' : 'false');
+    });
+}
+
+function _ubicarRibbonDrawerSegunDispositivo() {
+    const drawer = document.getElementById('croqRibbonDrawer');
+    const bar = document.getElementById('croqRibbonBar');
+    const host = document.getElementById('croqRibbonSheetHost');
+    if (!drawer || !bar || !host) return;
+
+    const esDesk = _esDesktopCroquis();
+    const abierto = !drawer.classList.contains('oculto');
+
+    if (esDesk) {
+        if (drawer.parentElement !== bar) {
+            bar.appendChild(drawer);
+        }
+        drawer.classList.remove('is-bottom-sheet');
+        drawer.removeAttribute('aria-modal');
+        drawer.setAttribute('role', 'region');
+        host.classList.add('oculto');
+        document.body.classList.remove('croq-sheet-open');
+    } else {
+        if (drawer.parentElement !== host) {
+            host.appendChild(drawer);
+        }
+        drawer.classList.add('is-bottom-sheet');
+        drawer.setAttribute('role', 'dialog');
+        drawer.setAttribute('aria-modal', 'true');
+        host.classList.toggle('oculto', !abierto);
+        document.body.classList.toggle('croq-sheet-open', abierto);
+    }
+}
+
+function toggleAcordeonRibbon(tab, soloCambiar = false) {
     const cfg = _MAPA_RIBBON_TABS[tab];
     const drawer = document.getElementById('croqRibbonDrawer');
     if (!cfg || !drawer) return;
@@ -448,7 +487,7 @@ function toggleAcordeonRibbon(tab) {
 
     const activa = (typeof ribbonTabActiva !== 'undefined') ? ribbonTabActiva : null;
     if (activa === tab && !drawer.classList.contains('oculto')) {
-        cerrarAcordeonRibbon();
+        if (!soloCambiar) cerrarAcordeonRibbon();
         return;
     }
 
@@ -463,7 +502,13 @@ function toggleAcordeonRibbon(tab) {
         if (p) p.classList.toggle('oculto', !esEsta);
     });
 
+    _sincronizarHeaderSheetRibbon(tab);
     drawer.classList.remove('oculto');
+    _ubicarRibbonDrawerSegunDispositivo();
+
+    const body = document.getElementById('croqRibbonDrawerBody');
+    if (body) body.scrollTop = 0;
+
     try {
         if (typeof ribbonTabActiva !== 'undefined') ribbonTabActiva = tab;
     } catch (_) {}
@@ -487,6 +532,9 @@ function cerrarAcordeonRibbon() {
         }
         if (p) p.classList.add('oculto');
     });
+
+    _sincronizarHeaderSheetRibbon(null);
+    _ubicarRibbonDrawerSegunDispositivo();
 
     try {
         if (typeof ribbonTabActiva !== 'undefined') ribbonTabActiva = null;
@@ -609,6 +657,7 @@ function inicializarRibbonCroquis() {
     } catch (_) {}
 
     _instalarObserverFocusCroquis();
+    _ubicarRibbonDrawerSegunDispositivo();
 
     if (_initRibbonListo) {
         sincronizarPanelesFijados();
@@ -619,7 +668,9 @@ function inicializarRibbonCroquis() {
     document.addEventListener('click', evt => {
         const bar = document.getElementById('croqRibbonBar');
         const drawer = document.getElementById('croqRibbonDrawer');
-        if (bar && drawer && !drawer.classList.contains('oculto') && !bar.contains(evt.target)) {
+        const clickDentroBar = Boolean(bar && bar.contains(evt.target));
+        const clickDentroDrawer = Boolean(drawer && drawer.contains(evt.target));
+        if (drawer && !drawer.classList.contains('oculto') && !clickDentroBar && !clickDentroDrawer) {
             cerrarAcordeonRibbon();
         }
 
@@ -730,10 +781,12 @@ function sincronizarLayoutDispositivo() {
         }
     }
 
+    _ubicarRibbonDrawerSegunDispositivo();
     actualizarControlesPanelesResponsive();
 }
 
 function abrirCajonCroquis(irAExportar = false) {
+    cerrarAcordeonRibbon();
     sincronizarLayoutDispositivo();
     renderizarListaTramos();
     renderizarListaComputo();
