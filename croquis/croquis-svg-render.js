@@ -78,16 +78,26 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     const clipPlantaId = `clipPlanta2DCroquis-${sufijoIds}`;
     const idCapaEtiquetas = mostrarSeleccion ? 'capa-etiquetas-croquis' : 'capa-etiquetas-croquis-exp';
 
+    // Clases solo en canvas interactivo para adaptar cotas exteriores al modo oscuro sin afectar PDF
+    const clsCotaLinea = mostrarSeleccion ? ' class="croq-ext-line"' : '';
+    const clsCotaMask = mostrarSeleccion ? ' class="croq-ext-mask"' : '';
+    const clsCotaTexto = mostrarSeleccion ? ' class="croq-ext-text"' : '';
+    const clsLegendSub = mostrarSeleccion ? ' class="croq-ext-subtext"' : '';
+
     const ptsTecho = pol.vertices.map(v => `${(ox + v.x * scale).toFixed(1)},${(oy + v.y * scale).toFixed(1)}`).join(' ');
     const attrClickSvg = mostrarSeleccion ? ' onclick="alHacerClickLienzo(event)"' : '';
 
     let s = `<svg viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif"${attrClickSvg}>`;
-    s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
 
-    // Fondo exterior (plano de techo en 3D o planta general en 2D)
+    // En pantalla se deja transparente para que se vea la grilla CSS de #croquis-canvas-wrap; en PDF se mantiene blanco
+    if (!mostrarSeleccion) {
+        s += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="#ffffff"/>`;
+    }
+
+    // Fondo del ambiente (plano de techo en 3D o planta general en 2D)
     s += `<polygon points="${ptsTecho}" fill="${modoVista3D ? '#f8fafc' : '#fafafa'}" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>`;
 
-    // Estructura de profundidad en perspectiva cenital (Cubo / Prisma 3D) o grilla 2D
+    // Estructura de profundidad en perspectiva cenital (Cubo / Prisma 3D) o grilla interna 0,50 m en 2D
     if (modoVista3D) {
         const verticesPiso = pol.vertices.map(v => proyectarPunto3D(v.x, v.y, 0, geom));
         const ptsPiso = verticesPiso.map(p => `${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(' ');
@@ -99,12 +109,12 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const g1 = proyectarPunto3D(gx, 0, 0, geom);
             const g2 = proyectarPunto3D(gx, L, 0, geom);
-            s += `<line x1="${g1.px.toFixed(1)}" y1="${g1.py.toFixed(1)}" x2="${g2.px.toFixed(1)}" y2="${g2.py.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;
+            s += `<line x1="${g1.px.toFixed(1)}" y1="${g1.py.toFixed(1)}" x2="${g2.px.toFixed(1)}" y2="${g2.py.toFixed(1)}" stroke="#cbd5e1" stroke-opacity="0.65" stroke-width="1"/>`;
         }
         for (let gy = 0.5; gy < L; gy += 0.5) {
             const g1 = proyectarPunto3D(0, gy, 0, geom);
             const g2 = proyectarPunto3D(W, gy, 0, geom);
-            s += `<line x1="${g1.px.toFixed(1)}" y1="${g1.py.toFixed(1)}" x2="${g2.px.toFixed(1)}" y2="${g2.py.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;
+            s += `<line x1="${g1.px.toFixed(1)}" y1="${g1.py.toFixed(1)}" x2="${g2.px.toFixed(1)}" y2="${g2.py.toFixed(1)}" stroke="#cbd5e1" stroke-opacity="0.65" stroke-width="1"/>`;
         }
         s += `</g>`;
 
@@ -121,11 +131,11 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         s += `<g clip-path="url(#${clipPlantaId})">`;
         for (let gx = 0.5; gx < W; gx += 0.5) {
             const px = ox + gx * scale;
-            s += `<line x1="${px.toFixed(1)}" y1="${oy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${(oy + roomH).toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>`;
+            s += `<line x1="${px.toFixed(1)}" y1="${oy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${(oy + roomH).toFixed(1)}" stroke="#cbd5e1" stroke-opacity="0.6" stroke-width="1"/>`;
         }
         for (let gy = 0.5; gy < L; gy += 0.5) {
             const py = oy + gy * scale;
-            s += `<line x1="${ox.toFixed(1)}" y1="${py.toFixed(1)}" x2="${(ox + roomW).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>`;
+            s += `<line x1="${ox.toFixed(1)}" y1="${py.toFixed(1)}" x2="${(ox + roomW).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#cbd5e1" stroke-opacity="0.6" stroke-width="1"/>`;
         }
         s += `</g>`;
     }
@@ -138,16 +148,16 @@ function generarSVGCroquis(mostrarSeleccion = true) {
     const lineasCota = [];
 
     if (!esL) {
-        s += `<line x1="${ox}" y1="${oy - 22}" x2="${ox + roomW}" y2="${oy - 22}" stroke="#475569" stroke-width="1"/>`;
-        s += `<line x1="${ox}" y1="${oy - 27}" x2="${ox}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<line x1="${ox + roomW}" y1="${oy - 27}" x2="${ox + roomW}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<rect x="${ox + roomW / 2 - 28}" y="${oy - 30}" width="56" height="15" fill="#ffffff"/>`;
-        s += `<text x="${ox + roomW / 2}" y="${oy - 19}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle">${W.toFixed(2)} m</text>`;
+        s += `<line${clsCotaLinea} x1="${ox}" y1="${oy - 22}" x2="${ox + roomW}" y2="${oy - 22}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line${clsCotaLinea} x1="${ox}" y1="${oy - 27}" x2="${ox}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line${clsCotaLinea} x1="${ox + roomW}" y1="${oy - 27}" x2="${ox + roomW}" y2="${oy - 17}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<rect${clsCotaMask} x="${ox + roomW / 2 - 28}" y="${oy - 30}" width="56" height="15" fill="#ffffff"/>`;
+        s += `<text${clsCotaTexto} x="${ox + roomW / 2}" y="${oy - 19}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle">${W.toFixed(2)} m</text>`;
 
-        s += `<line x1="${ox - 22}" y1="${oy}" x2="${ox - 22}" y2="${oy + roomH}" stroke="#475569" stroke-width="1"/>`;
-        s += `<line x1="${ox - 27}" y1="${oy}" x2="${ox - 17}" y2="${oy}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<line x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<text x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
+        s += `<line${clsCotaLinea} x1="${ox - 22}" y1="${oy}" x2="${ox - 22}" y2="${oy + roomH}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line${clsCotaLinea} x1="${ox - 27}" y1="${oy}" x2="${ox - 17}" y2="${oy}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line${clsCotaLinea} x1="${ox - 27}" y1="${oy + roomH}" x2="${ox - 17}" y2="${oy + roomH}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text${clsCotaTexto} x="${ox - 28}" y="${oy + roomH / 2}" fill="#0f172a" font-size="10.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 28} ${oy + roomH / 2})">${L.toFixed(2)} m</text>`;
 
         lineasCota.push({ x1: ox, y1: oy - 22, x2: ox + roomW, y2: oy - 22 });
         lineasCota.push({ x1: ox - 22, y1: oy, x2: ox - 22, y2: oy + roomH });
@@ -172,27 +182,27 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         const rightY2 = invX ? oy + roomH : (invY ? oy + l2 * scale : oy + roomH);
         const rightVal = invX ? L : l2;
 
-        s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 20}" x2="${topX2.toFixed(1)}" y2="${oy - 20}" stroke="#475569" stroke-width="1"/>`;
-        s += `<line x1="${topX1.toFixed(1)}" y1="${oy - 25}" x2="${topX1.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<line x1="${topX2.toFixed(1)}" y1="${oy - 25}" x2="${topX2.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<text x="${((topX1 + topX2) / 2).toFixed(1)}" y="${oy - 24}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${topVal.toFixed(2)} m</text>`;
+        s += `<line${clsCotaLinea} x1="${topX1.toFixed(1)}" y1="${oy - 20}" x2="${topX2.toFixed(1)}" y2="${oy - 20}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line${clsCotaLinea} x1="${topX1.toFixed(1)}" y1="${oy - 25}" x2="${topX1.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line${clsCotaLinea} x1="${topX2.toFixed(1)}" y1="${oy - 25}" x2="${topX2.toFixed(1)}" y2="${oy - 15}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text${clsCotaTexto} x="${((topX1 + topX2) / 2).toFixed(1)}" y="${oy - 24}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${topVal.toFixed(2)} m</text>`;
 
         const yCotaBot = oy + roomH + 14;
-        s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot}" x2="${botX2.toFixed(1)}" y2="${yCotaBot}" stroke="#475569" stroke-width="1"/>`;
-        s += `<line x1="${botX1.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX1.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<line x1="${botX2.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX2.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<text x="${((botX1 + botX2) / 2).toFixed(1)}" y="${yCotaBot + 11}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${botVal.toFixed(2)} m</text>`;
+        s += `<line${clsCotaLinea} x1="${botX1.toFixed(1)}" y1="${yCotaBot}" x2="${botX2.toFixed(1)}" y2="${yCotaBot}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line${clsCotaLinea} x1="${botX1.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX1.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line${clsCotaLinea} x1="${botX2.toFixed(1)}" y1="${yCotaBot - 4}" x2="${botX2.toFixed(1)}" y2="${yCotaBot + 4}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text${clsCotaTexto} x="${((botX1 + botX2) / 2).toFixed(1)}" y="${yCotaBot + 11}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">${botVal.toFixed(2)} m</text>`;
 
-        s += `<line x1="${ox - 20}" y1="${leftY1.toFixed(1)}" x2="${ox - 20}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
-        s += `<line x1="${ox - 25}" y1="${leftY1.toFixed(1)}" x2="${ox - 15}" y2="${leftY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<line x1="${ox - 25}" y1="${leftY2.toFixed(1)}" x2="${ox - 15}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<text x="${ox - 26}" y="${((leftY1 + leftY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 26} ${((leftY1 + leftY2) / 2).toFixed(1)})">${leftVal.toFixed(2)} m</text>`;
+        s += `<line${clsCotaLinea} x1="${ox - 20}" y1="${leftY1.toFixed(1)}" x2="${ox - 20}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line${clsCotaLinea} x1="${ox - 25}" y1="${leftY1.toFixed(1)}" x2="${ox - 15}" y2="${leftY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line${clsCotaLinea} x1="${ox - 25}" y1="${leftY2.toFixed(1)}" x2="${ox - 15}" y2="${leftY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text${clsCotaTexto} x="${ox - 26}" y="${((leftY1 + leftY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${ox - 26} ${((leftY1 + leftY2) / 2).toFixed(1)})">${leftVal.toFixed(2)} m</text>`;
 
         const xCotaDer = ox + roomW + 20;
-        s += `<line x1="${xCotaDer}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
-        s += `<line x1="${xCotaDer - 5}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<line x1="${xCotaDer - 5}" y1="${rightY2.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
-        s += `<text x="${xCotaDer + 11}" y="${((rightY1 + rightY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(90 ${xCotaDer + 11} ${((rightY1 + rightY2) / 2).toFixed(1)})">${rightVal.toFixed(2)} m</text>`;
+        s += `<line${clsCotaLinea} x1="${xCotaDer}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1"/>`;
+        s += `<line${clsCotaLinea} x1="${xCotaDer - 5}" y1="${rightY1.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY1.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<line${clsCotaLinea} x1="${xCotaDer - 5}" y1="${rightY2.toFixed(1)}" x2="${xCotaDer + 5}" y2="${rightY2.toFixed(1)}" stroke="#475569" stroke-width="1.2"/>`;
+        s += `<text${clsCotaTexto} x="${xCotaDer + 11}" y="${((rightY1 + rightY2) / 2).toFixed(1)}" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle" transform="rotate(90 ${xCotaDer + 11} ${((rightY1 + rightY2) / 2).toFixed(1)})">${rightVal.toFixed(2)} m</text>`;
 
         lineasCota.push({ x1: topX1, y1: oy - 20, x2: topX2, y2: oy - 20 });
         lineasCota.push({ x1: botX1, y1: yCotaBot, x2: botX2, y2: yCotaBot });
@@ -553,13 +563,13 @@ function generarSVGCroquis(mostrarSeleccion = true) {
         interactivo: mostrarSeleccion
     });
 
-    s += `<text x="${centroPlanoX.toFixed(1)}" y="${yLinea1.toFixed(1)}" fill="#0f172a" font-size="9.6" font-weight="bold" text-anchor="middle">${tituloPlano}</text>`;
-    s += `<text x="${centroPlanoX.toFixed(1)}" y="${yLinea2.toFixed(1)}" fill="#64748b" font-size="8.6" font-weight="bold" text-anchor="middle">Altura: ${H.toFixed(2)} m • Desperdicio: +${desperdicioPct}% • ${modoTexto} • AEA 90364</text>`;
+    s += `<text${clsCotaTexto} x="${centroPlanoX.toFixed(1)}" y="${yLinea1.toFixed(1)}" fill="#0f172a" font-size="9.6" font-weight="bold" text-anchor="middle">${tituloPlano}</text>`;
+    s += `<text${clsLegendSub} x="${centroPlanoX.toFixed(1)}" y="${yLinea2.toFixed(1)}" fill="#64748b" font-size="8.6" font-weight="bold" text-anchor="middle">Altura: ${H.toFixed(2)} m • Desperdicio: +${desperdicioPct}% • ${modoTexto} • AEA 90364</text>`;
 
     s += `</svg>`;
     return s;
 }
-           
+
 function distanciaPuntoASegmento(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
