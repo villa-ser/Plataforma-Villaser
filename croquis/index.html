@@ -416,10 +416,32 @@
             <div class="corp-nav-title">
                 <i class="fa-solid fa-compass-drafting corp-accent-color"></i> CROQUIS 3D / 2.5D
             </div>
-            <button type="button" class="corp-btn-icon danger" onclick="abrirModalConfirmarNuevoGlobal()" title="Nuevo Croquis">
-                <i class="fa-solid fa-rotate-right"></i>
-            </button>
+            <div id="croqTopMenuWrap" class="croq-more-menu-wrap">
+                <button
+                    type="button"
+                    id="btnCroqTopMenu"
+                    class="corp-btn-icon"
+                    onclick="toggleMenuAccionesCroquis(event)"
+                    title="Más opciones"
+                    aria-label="Más opciones"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="croqTopMenuDropdown">
+                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                </button>
+                <div id="croqTopMenuDropdown" class="croq-top-dropdown oculto" role="menu" aria-labelledby="btnCroqTopMenu">
+                    <button
+                        type="button"
+                        class="croq-top-dropdown-item danger"
+                        role="menuitem"
+                        onclick="cerrarMenuAccionesCroquis(); abrirModalConfirmarNuevoGlobal();">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>Nuevo Croquis</span>
+                    </button>
+                </div>
+            </div>
         </nav>
+
 
 
         <!-- PASO 1: DATOS DEL PROYECTO -->
@@ -939,9 +961,10 @@
                     
 
                     <!-- Contenedor SVG Interactivo (fijo arriba, sin saltos) -->
-                    <div id="croquis-canvas-wrap" style="width: 100%; background: #ffffff; border: 1px solid var(--ngc-privacy-border); border-radius: 10px; overflow: hidden; position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
+                    <div id="croquis-canvas-wrap" style="width: 100%; border: 1px solid var(--ngc-privacy-border); border-radius: 10px; overflow: hidden; position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
                         <div id="ui-svg-croquis" style="width: 100%; display: flex; justify-content: center; align-items: center; touch-action: none;"></div>
                     </div>
+
                     
 
                     <!-- Barra contextual de caja seleccionada (DEBAJO del dibujo) -->
