@@ -98,13 +98,22 @@ function _iniciarPinchZoom() {
     const pts = Array.from(_punterosLienzo.values());
     if (pts.length < 2) return;
 
-    // Si había un arrastre activo, se interrumpe sin commitear cambios parciales
-    if (arrastrandoId || arrastrandoCurvaTramoId || arrastrandoAberturaIndex !== null) {
+    // Si había un arrastre con movimiento, se consolida con su snapshot Undo antes del pinch
+    const huboArrastre = Boolean(arrastrandoId || arrastrandoCurvaTramoId || arrastrandoAberturaIndex !== null);
+    const movio = arrastreMovio;
+    const snap = arrastreSnapshotPendiente;
+
+    if (huboArrastre) {
         arrastrandoId = null;
         arrastrandoCurvaTramoId = null;
         arrastrandoAberturaIndex = null;
         arrastreSnapshotPendiente = null;
         arrastreMovio = false;
+        if (movio) {
+            if (snap) registrarHistorialCroquis(snap);
+            guardarEstadoLocal(true);
+            renderizarTodoCroquis();
+        }
     }
     paneandoLienzo = false;
     document.getElementById('croquis-canvas-wrap')?.classList.remove('is-panning');
@@ -320,8 +329,12 @@ function inicializarZoomTactilPlano() {
             const py = ptSvg.y;
 
             const geom = calcularGeometriaPlano(SVG_VIEWBOX_W, SVG_VIEWBOX_H);
+            const zAbParsed = parseFloat(ab.z);
+            const zBaseAb = Number.isFinite(zAbParsed)
+                ? zAbParsed
+                : (String(ab.tipo || '') === 'VENTANUCO' ? 1.80 : 1.00);
             const zRef = String(ab.tipo || '').startsWith('VENTAN')
-                ? (parseFloat(ab.z) || 1.0) + (parseFloat(ab.alto) || 1.1) / 2
+                ? zBaseAb + (parseFloat(ab.alto) || 1.1) / 2
                 : 0;
             const fDrag = modoVista3D ? factorEscalaPerspectiva3D(zRef, estadoCroquis.alto || 2.60) : 1;
             const cx = geom.ox + geom.pxW / 2;
@@ -473,6 +486,7 @@ function alTocarElementoSVG(evt, id) {
 
     renderizarSVGPlano();
     sincronizarBarrasContextualesCroquis();
+    if (typeof actualizarDockCroquis === 'function') actualizarDockCroquis();
 }
 
 function alTocarTramoSVG(evt, id) {
@@ -500,7 +514,13 @@ function alTocarTramoSVG(evt, id) {
     const a = trTocado ? estadoCroquis.elementos.find(e => e.id === trTocado.desde) : null;
     const b = trTocado ? estadoCroquis.elementos.find(e => e.id === trTocado.hasta) : null;
     const via = trTocado ? (trTocado.via || inferirViaTramo(a, b)) : 'TECHO';
-    const esRecto = a?.tipo === 'CODO_CANERIA' || b?.tipo === 'CODO_CANERIA';
+    const tipoA = (typeof normalizarTipoSimboloCroquis === 'function')
+        ? normalizarTipoSimboloCroquis(a?.tipo)
+        : String(a?.tipo || '').toUpperCase();
+    const tipoB = (typeof normalizarTipoSimboloCroquis === 'function')
+        ? normalizarTipoSimboloCroquis(b?.tipo)
+        : String(b?.tipo || '').toUpperCase();
+    const esRecto = via === 'CABLE_CANAL' || tipoA === 'CODO_CANERIA' || tipoB === 'CODO_CANERIA';
 
     if (trTocado && via === 'TECHO' && !esRecto && !trTocado.fijado && modo === 'mover') {
         arrastrandoCurvaTramoId = id;
@@ -512,6 +532,7 @@ function alTocarTramoSVG(evt, id) {
 
     renderizarSVGPlano();
     sincronizarBarrasContextualesCroquis();
+    if (typeof actualizarDockCroquis === 'function') actualizarDockCroquis();
 }
 
 function alTocarAberturaSVG(evt, idx) {
@@ -548,6 +569,7 @@ function alTocarAberturaSVG(evt, idx) {
 
     renderizarSVGPlano();
     sincronizarBarrasContextualesCroquis();
+    if (typeof actualizarDockCroquis === 'function') actualizarDockCroquis();
 }
 
 function alHacerClickLienzo(evt) {
@@ -782,7 +804,7 @@ function sincronizarBarrasContextualesCroquis() {
 
     const btnAccion2 = document.getElementById('btnDockAccion2');
     if (btnAccion2) {
-        btnAccion2.classList.toggle('oculto', !(elSel || trSel || abSel));
+        btnAccion2.classList.toggle('oculto', !(elSel || trSel));
     }
 
     if (elSel) {
@@ -827,7 +849,13 @@ function sincronizarBarrasContextualesCroquis() {
         const a = estadoCroquis.elementos.find(e => e.id === trSel.desde);
         const b = estadoCroquis.elementos.find(e => e.id === trSel.hasta);
         const viaTr = trSel.via || (typeof inferirViaTramo === 'function' ? inferirViaTramo(a, b) : 'TECHO');
-        const esRecto = a?.tipo === 'CODO_CANERIA' || b?.tipo === 'CODO_CANERIA';
+        const tipoA = (typeof normalizarTipoSimboloCroquis === 'function')
+            ? normalizarTipoSimboloCroquis(a?.tipo)
+            : String(a?.tipo || '').toUpperCase();
+        const tipoB = (typeof normalizarTipoSimboloCroquis === 'function')
+            ? normalizarTipoSimboloCroquis(b?.tipo)
+            : String(b?.tipo || '').toUpperCase();
+        const esRecto = viaTr === 'CABLE_CANAL' || tipoA === 'CODO_CANERIA' || tipoB === 'CODO_CANERIA';
         const len = calcularLongitudTramo25D(trSel);
 
         const tituloTr = document.getElementById('ui-tramo-titulo');
