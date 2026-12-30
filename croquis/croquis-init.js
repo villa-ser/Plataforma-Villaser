@@ -344,18 +344,24 @@ function _obtenerComputoNormalizado() {
         return { original: it, rubro, descripcion: desc, cantidad, unidad, nota };
     });
 
+    const leerNumValido = val => {
+        if (val === null || val === undefined || String(val).trim() === '') return null;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : null;
+    };
+
+    const totalExplicit = (!Array.isArray(raw) && raw)
+        ? (leerNumValido(raw.canoTotal) ?? leerNumValido(raw.totalCanoConDesp) ?? leerNumValido(raw.totalCano))
+        : null;
+
     let totalCano = 0;
-    if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.canoTotal))) {
-        totalCano = Number(raw.canoTotal);
-    } else if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.totalCanoConDesp))) {
-        totalCano = Number(raw.totalCanoConDesp);
-    } else if (raw && !Array.isArray(raw) && Number.isFinite(Number(raw.totalCano))) {
-        totalCano = Number(raw.totalCano);
+    if (totalExplicit !== null) {
+        totalCano = totalExplicit;
     } else {
         items.forEach(it => {
             const esCano = (typeof esItemCanalizacion === 'function' && esItemCanalizacion(it.original))
                 || /ca[ñn](er[ií]a|o|os)|canalizaci[oó]n|cable\s*canal/i.test(`${it.rubro} ${it.descripcion}`);
-            if (esCano && /^m(ts|etros)?\.?$/i.test(it.unidad.trim())) {
+            if (esCano && /^m(ts|etros|l)?\.?$/i.test(it.unidad.trim())) {
                 totalCano += it.cantidad;
             }
         });
@@ -628,8 +634,18 @@ function inicializarRibbonCroquis() {
         if (evt.key !== 'Escape') return;
         const menuDrop = document.getElementById('croqTopMenuDropdown');
         if (menuDrop && !menuDrop.classList.contains('oculto')) {
+            evt.preventDefault();
+            evt.stopImmediatePropagation();
             cerrarMenuAccionesCroquis();
             document.getElementById('btnCroqTopMenu')?.focus();
+            return;
+        }
+
+        const drawer = document.getElementById('croqRibbonDrawer');
+        if (drawer && !drawer.classList.contains('oculto')) {
+            evt.preventDefault();
+            evt.stopImmediatePropagation();
+            cerrarAcordeonRibbon();
         }
     });
 
@@ -662,6 +678,9 @@ function toggleModoFocoCroquis() {
 function actualizarControlesPanelesResponsive() {
     const esDesk = _esDesktopCroquis();
     const enTrabajo = _estaEnTrabajoDOM();
+    if (!enTrabajo && _getModoFocoInit()) {
+        _setModoFocoInit(false);
+    }
     const focoActivo = Boolean(_getModoFocoInit() && enTrabajo);
 
     document.body.classList.toggle('croq-desktop-workstation', esDesk && enTrabajo);
@@ -1147,7 +1166,8 @@ async function importarAmbientePotencia(docId, ambIndex) {
         const elementos = [];
         const tramos = [];
 
-        const cantIUG = Math.min(4, Math.max(1, parseInt(amb.bIUG, 10) || 1));
+        const rawIUG = parseInt(amb.bIUG, 10);
+        const cantIUG = Math.min(4, Math.max(1, Number.isFinite(rawIUG) && rawIUG > 0 ? rawIUG : 1));
         for (let i = 0; i < cantIUG; i++) {
             const fracX = (i + 1) / (cantIUG + 1);
             elementos.push({
@@ -1158,21 +1178,41 @@ async function importarAmbientePotencia(docId, ambIndex) {
                 y: _redondear05Init(largo / 2),
                 z: alto,
                 muro: 'TECHO',
+                rot: 0,
                 circ: amb.circIUG || 'C1',
                 nota: '',
                 fijado: false
             });
+            if (i > 0) {
+                tramos.push({
+                    id: `tr_b${i}_${i + 1}`,
+                    desde: `el_b${i}`,
+                    hasta: `el_b${i + 1}`,
+                    via: 'TECHO',
+                    tipoCano: 'CORRUGADO',
+                    canoExistente: false,
+                    cablesExistentes: false,
+                    rol: 'DERIV_LUM_1R',
+                    circuito: amb.circIUG || 'C1',
+                    seccion: '1.5',
+                    curva: 0.12,
+                    fijado: false,
+                    nota: ''
+                });
+            }
         }
 
+        const llX = _redondear05Init(Math.min(ancho - 0.25, 1.15));
         const llTipo = cantIUG > 1 ? 'LLAVE_2P' : 'LLAVE_1P';
         elementos.push({
             id: 'el_ll1',
             tag: 'LL1',
             tipo: llTipo,
-            x: _redondear05Init(Math.min(ancho - 0.25, 1.15)),
+            x: llX,
             y: largo,
             z: 1.10,
             muro: 'SUR',
+            rot: 180,
             circ: amb.circIUG || 'C1',
             nota: '',
             fijado: false
@@ -1194,24 +1234,37 @@ async function importarAmbientePotencia(docId, ambIndex) {
             nota: ''
         });
 
-        const cantTUG = Math.min(6, Math.max(0, parseInt(amb.bTUG, 10) || 2));
+        const rawTUG = parseInt(amb.bTUG, 10);
+        const cantTUG = Math.min(6, Math.max(0, Number.isFinite(rawTUG) ? rawTUG : 2));
+        const t4X = _redondear05Init(ancho * 0.75);
         const murosCiclo = [
-            { muro: 'OESTE', x: 0,            y: largo * 0.5 },
-            { muro: 'NORTE', x: ancho * 0.5,  y: 0 },
-            { muro: 'ESTE',  x: ancho,        y: largo * 0.5 },
-            { muro: 'SUR',   x: ancho * 0.75, y: largo }
+            { muro: 'OESTE', x: 0,           y: largo * 0.50, rot: 270 },
+            { muro: 'NORTE', x: ancho * 0.5, y: 0,            rot: 0   },
+            { muro: 'ESTE',  x: ancho,       y: largo * 0.50, rot: 90  },
+            Math.abs(t4X - llX) >= 0.25
+                ? { muro: 'SUR',   x: t4X, y: largo,        rot: 180 }
+                : { muro: 'OESTE', x: 0,   y: largo * 0.25, rot: 270 }
         ];
         for (let t = 0; t < cantTUG; t++) {
             const m = murosCiclo[t % murosCiclo.length];
+            const vuelta = Math.floor(t / murosCiclo.length);
+            const despl = vuelta * 0.35;
+            const pxRaw = (m.muro === 'NORTE' || m.muro === 'SUR')
+                ? Math.max(0.25, Math.min(ancho - 0.25, m.x + despl))
+                : m.x;
+            const pyRaw = (m.muro === 'OESTE' || m.muro === 'ESTE')
+                ? Math.max(0.25, Math.min(largo - 0.25, m.y + despl))
+                : m.y;
             const idT = `el_t${t + 1}`;
             elementos.push({
                 id: idT,
                 tag: `T${t + 1}`,
                 tipo: 'TOMA_10A',
-                x: _redondear05Init(m.x),
-                y: _redondear05Init(m.y),
+                x: _redondear05Init(pxRaw),
+                y: _redondear05Init(pyRaw),
                 z: 0.30,
                 muro: m.muro,
+                rot: m.rot,
                 circ: amb.circTUG || 'C2',
                 nota: '',
                 fijado: false
@@ -1366,8 +1419,13 @@ function _migrarEstadoLocalLegacySiAplica() {
         setVal('cliProyecto', data.cliProyecto || '');
         setVal('obsGenerales', data.obsGenerales || '');
 
+        const desdeAgenda = Boolean(data.clienteDesdeAgenda);
+        try {
+            if (typeof clienteDesdeAgenda !== 'undefined') clienteDesdeAgenda = desdeAgenda;
+        } catch (_) {}
+
         _setTelClienteInit(data.telefonoClienteActual || '');
-        _setPermiteNubeInit(Boolean(data.permiteGuardarNube !== false && data.clienteDesdeAgenda));
+        _setPermiteNubeInit(Boolean(data.permiteGuardarNube !== false && desdeAgenda));
         _aplicarNuevoEstadoEnMemoria(data.estadoCroquis);
 
         if (typeof guardarEstadoLocal === 'function') guardarEstadoLocal(false);
