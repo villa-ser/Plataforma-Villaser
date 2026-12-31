@@ -4390,7 +4390,7 @@ html.modo-modal-embebido main.container {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    min-width: 190px;
+    min-width: 210px;
     background: var(--ngc-glass);
     border: 1px solid var(--ngc-privacy-border);
     border-radius: 10px;
@@ -4398,7 +4398,7 @@ html.modo-modal-embebido main.container {
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     z-index: 100;
 }
 
@@ -4408,6 +4408,7 @@ html.modo-modal-embebido main.container {
 
 .croq-top-dropdown-item {
     width: 100%;
+    min-height: 42px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -4416,13 +4417,20 @@ html.modo-modal-embebido main.container {
     border: none;
     background: transparent;
     color: var(--ngc-text-main);
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     font-weight: 600;
     font-family: inherit;
     text-align: left;
     cursor: pointer;
     white-space: nowrap;
     transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.croq-top-dropdown-item i {
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+    color: var(--ngc-neon);
 }
 
 .croq-top-dropdown-item:hover,
@@ -4434,9 +4442,19 @@ html.modo-modal-embebido main.container {
     color: var(--error-red);
 }
 
+.croq-top-dropdown-item.danger i {
+    color: var(--error-red);
+}
+
 .croq-top-dropdown-item.danger:hover,
 .croq-top-dropdown-item.danger:active {
     background: rgba(228, 30, 63, 0.12);
+}
+
+.croq-top-dropdown-sep {
+    height: 1px;
+    background: var(--ngc-privacy-border);
+    margin: 4px 6px;
 }
 
 /* Barra contextual debajo del lienzo sin desplazar el dibujo */
@@ -4445,56 +4463,13 @@ html.modo-modal-embebido main.container {
     margin-bottom: 0;
 }
 
-/* BARRA SUPERIOR ESTILO WINDOWS RIBBON (3 BOTONES + ACORDEÓN) */
+/* PANEL CLIENTE / AMBIENTE / PUNTOS (FLOTANTE EN PC, OCULTO CUANDO ESTÁ CERRADO) */
 .croq-ribbon-wrapper {
+    display: none;
     position: relative;
-    z-index: 40;
-    display: flex;
+    z-index: 90;
     flex-direction: column;
     gap: 6px;
-}
-
-.croq-ribbon-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    background: var(--ngc-glass);
-    border: var(--ngc-border-glass);
-    border-radius: 10px;
-    padding: 5px;
-    box-shadow: 0 1px 3px var(--card-shadow);
-}
-
-.croq-ribbon-tab {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 9px 8px;
-    border-radius: 7px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--ngc-text-main);
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.croq-ribbon-tab.active {
-    background: var(--ngc-neon);
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(35, 116, 225, 0.35);
-}
-
-.croq-ribbon-tab .croq-tab-chevron {
-    font-size: 0.68rem;
-    opacity: 0.8;
-    transition: transform 0.2s ease;
-}
-
-.croq-ribbon-tab.active .croq-tab-chevron {
-    transform: rotate(180deg);
 }
 
 .croq-ribbon-drawer {
@@ -4502,7 +4477,11 @@ html.modo-modal-embebido main.container {
     border: 1px solid var(--ngc-neon);
     border-radius: 10px;
     padding: 10px 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+
+[data-theme="light"] .croq-ribbon-drawer {
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.16);
 }
 
 .croq-ribbon-panel-head {
@@ -4513,6 +4492,17 @@ html.modo-modal-embebido main.container {
     padding-bottom: 8px;
     margin-bottom: 8px;
     border-bottom: 1px solid var(--ngc-privacy-border);
+}
+
+.croq-ribbon-panel-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.croq-panel-close-btn {
+    display: none;
 }
 
 .croq-pin-btn {
@@ -4961,12 +4951,43 @@ body.croq-desktop-workstation.croq-focus-mode .croq-canvas-zoom-right {
         padding: 24px;
     }
 
-    .croq-layout #step-trabajo:not(.oculto) {
+        .croq-layout #step-trabajo:not(.oculto) {
+        position: relative;
         display: flex !important;
         flex-direction: column !important;
         gap: 10px;
         height: calc(100dvh - 148px);
         padding-bottom: 0 !important;
+    }
+
+    #croqRibbonBar.is-open {
+        display: flex;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 90;
+    }
+
+    .croq-panel-close-btn {
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0;
+        border-radius: 7px;
+        border: 1px solid var(--ngc-privacy-border);
+        background: var(--ngc-bg-input);
+        color: var(--ngc-text-main);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .croq-panel-close-btn:hover {
+        border-color: var(--ngc-neon);
+        color: var(--ngc-neon);
     }
 
     .croq-workspace-stage {
