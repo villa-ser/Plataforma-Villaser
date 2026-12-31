@@ -431,6 +431,40 @@
                 <div id="croqTopMenuDropdown" class="croq-top-dropdown oculto" role="menu" aria-labelledby="btnCroqTopMenu">
                     <button
                         type="button"
+                        id="btnRibbonCliente"
+                        class="croq-top-dropdown-item croq-menu-trabajo-only"
+                        role="menuitem"
+                        aria-expanded="false"
+                        aria-controls="croqRibbonDrawer"
+                        onclick="toggleAcordeonRibbon('cliente', false, event)">
+                        <i class="fa-solid fa-user-tag"></i>
+                        <span>Cliente</span>
+                    </button>
+                    <button
+                        type="button"
+                        id="btnRibbonAmbiente"
+                        class="croq-top-dropdown-item croq-menu-trabajo-only"
+                        role="menuitem"
+                        aria-expanded="false"
+                        aria-controls="croqRibbonDrawer"
+                        onclick="toggleAcordeonRibbon('ambiente', false, event)">
+                        <i class="fa-solid fa-ruler-combined"></i>
+                        <span>Ambiente</span>
+                    </button>
+                    <button
+                        type="button"
+                        id="btnRibbonPuntos"
+                        class="croq-top-dropdown-item croq-menu-trabajo-only"
+                        role="menuitem"
+                        aria-expanded="false"
+                        aria-controls="croqRibbonDrawer"
+                        onclick="toggleAcordeonRibbon('puntos', false, event)">
+                        <i class="fa-solid fa-plug-circle-plus"></i>
+                        <span>Puntos</span>
+                    </button>
+                    <div class="croq-top-dropdown-sep croq-menu-trabajo-only" role="separator"></div>
+                    <button
+                        type="button"
                         class="croq-top-dropdown-item danger"
                         role="menuitem"
                         onclick="cerrarMenuAccionesCroquis(); abrirModalConfirmarNuevoGlobal();">
@@ -440,8 +474,6 @@
                 </div>
             </div>
         </nav>
-
-
 
         <!-- PASO 1: DATOS DEL PROYECTO -->
         <section id="step-cliente" class="corp-card gpu-accel">
@@ -481,27 +513,9 @@
         <!-- PASO 2: MESA DE REPLANTEO INTERACTIVA -->
         <section id="step-trabajo" class="oculto flex-column gap-15 has-floating-dock">
 
-            <!-- BARRA SUPERIOR ESTILO WINDOWS RIBBON: CLIENTE / AMBIENTE / PUNTOS -->
+                        <!-- CONTENEDOR DEL PANEL CLIENTE / AMBIENTE / PUNTOS (ABIERTO DESDE ⋮) -->
             <div id="croqRibbonBar" class="croq-ribbon-wrapper">
-                <div class="croq-ribbon-tabs">
-                    <button type="button" id="btnRibbonCliente" class="croq-ribbon-tab" onclick="toggleAcordeonRibbon('cliente')">
-                        <i class="fa-solid fa-user-tag"></i>
-                        <span>Cliente</span>
-                        <i class="fa-solid fa-chevron-down croq-tab-chevron"></i>
-                    </button>
-                    <button type="button" id="btnRibbonAmbiente" class="croq-ribbon-tab" onclick="toggleAcordeonRibbon('ambiente')">
-                        <i class="fa-solid fa-ruler-combined"></i>
-                        <span>Ambiente</span>
-                        <i class="fa-solid fa-chevron-down croq-tab-chevron"></i>
-                    </button>
-                    <button type="button" id="btnRibbonPuntos" class="croq-ribbon-tab" onclick="toggleAcordeonRibbon('puntos')">
-                        <i class="fa-solid fa-plug-circle-plus"></i>
-                        <span>Puntos</span>
-                        <i class="fa-solid fa-chevron-down croq-tab-chevron"></i>
-                    </button>
-                </div>
-
-                <!-- DESPLEGABLE ACORDEÓN (PC) / BOTTOM SHEET (MÓVIL) -->
+                <!-- DESPLEGABLE FLOTANTE (PC / TABLET >= 992px) / BOTTOM SHEET (MÓVIL < 992px) -->
                 <div id="croqRibbonDrawer" class="croq-ribbon-drawer oculto">
                     <!-- Cabecera exclusiva del panel inferior móvil -->
                     <div class="croq-sheet-mobile-chrome">
@@ -525,16 +539,21 @@
                     </div>
 
                     <div id="croqRibbonDrawerBody" class="croq-ribbon-drawer-body">
-                        <!-- ACORDEÓN 1: CLIENTE -->
+                        <!-- PANEL 1: CLIENTE -->
                         <div id="ribbonPanelCliente" class="oculto">
                             <div class="croq-ribbon-panel-head">
                                 <div style="min-width: 0; flex: 1;">
                                     <div id="ui-proyecto-cliente" style="font-size: 0.9rem; font-weight: 800; color: var(--ngc-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Cliente</div>
                                     <div id="ui-proyecto-detalle" style="font-size: 0.74rem; color: var(--ngc-text-faded); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ambiente • Medidas</div>
                                 </div>
-                                <span id="ui-cloud-badge" class="pres-cloud-pill ready">
-                                    <i class="fa-solid fa-cloud"></i> Nube Lista
-                                </span>
+                                <div class="croq-ribbon-panel-actions">
+                                    <span id="ui-cloud-badge" class="pres-cloud-pill ready">
+                                        <i class="fa-solid fa-cloud"></i> Nube Lista
+                                    </span>
+                                    <button type="button" class="croq-panel-close-btn" onclick="cerrarAcordeonRibbon()" title="Cerrar panel" aria-label="Cerrar panel">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div class="croq-ribbon-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
                                 <button type="button" class="croq-ribbon-item" onclick="accionDesdeRibbon(() => volverAEditarCliente())">
@@ -552,7 +571,7 @@
                             </div>
                         </div>
 
-                        <!-- ACORDEÓN 2: AMBIENTE -->
+                        <!-- PANEL 2: AMBIENTE -->
                         <div id="ribbonPanelAmbiente" class="oculto">
                             <div class="croq-ribbon-panel-head">
                                 <div onclick="accionDesdeRibbon(() => abrirModalEditarNombreAmbiente())" title="Tocar para renombrar ambiente" style="min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer;">
@@ -561,9 +580,14 @@
                                     </span>
                                     <i class="fa-solid fa-pen" style="font-size: 0.7rem; color: var(--ngc-neon); flex-shrink: 0;"></i>
                                 </div>
-                                <button type="button" id="btnFijarAmbiente" class="croq-pin-btn" onclick="fijarPanelLateral('ambiente')" title="Fijar opciones de Ambiente a la izquierda del lienzo">
-                                    <i class="fa-solid fa-thumbtack"></i> Fijar
-                                </button>
+                                <div class="croq-ribbon-panel-actions">
+                                    <button type="button" id="btnFijarAmbiente" class="croq-pin-btn" onclick="fijarPanelLateral('ambiente')" title="Fijar opciones de Ambiente a la izquierda del lienzo">
+                                        <i class="fa-solid fa-thumbtack"></i> Fijar
+                                    </button>
+                                    <button type="button" class="croq-panel-close-btn" onclick="cerrarAcordeonRibbon()" title="Cerrar panel" aria-label="Cerrar panel">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="croq-ribbon-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px;">
@@ -604,15 +628,20 @@
                             </div>
                         </div>
 
-                        <!-- ACORDEÓN 3: PUNTOS AL PLANO -->
+                        <!-- PANEL 3: PUNTOS AL PLANO -->
                         <div id="ribbonPanelPuntos" class="oculto">
                             <div class="croq-ribbon-panel-head">
                                 <span style="font-size: 0.78rem; font-weight: 700; color: var(--ngc-text-main);">
                                     <i class="fa-solid fa-plug-circle-plus corp-accent-color"></i> Agregar Puntos al Plano
                                 </span>
-                                <button type="button" id="btnFijarPuntos" class="croq-pin-btn" onclick="fijarPanelLateral('puntos')" title="Fijar paleta de Puntos a la izquierda del lienzo">
-                                    <i class="fa-solid fa-thumbtack"></i> Fijar
-                                </button>
+                                <div class="croq-ribbon-panel-actions">
+                                    <button type="button" id="btnFijarPuntos" class="croq-pin-btn" onclick="fijarPanelLateral('puntos')" title="Fijar paleta de Puntos a la izquierda del lienzo">
+                                        <i class="fa-solid fa-thumbtack"></i> Fijar
+                                    </button>
+                                    <button type="button" class="croq-panel-close-btn" onclick="cerrarAcordeonRibbon()" title="Cerrar panel" aria-label="Cerrar panel">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div class="croq-ribbon-grid">
                                 <button type="button" class="croq-ribbon-item" data-tipo-punto="BOCA_TECHO" onclick="accionDesdeRibbon(() => agregarElementoRapido('BOCA_TECHO'))">
@@ -749,7 +778,6 @@
                         </div>
                     </div>
                 </div>
-                                            
             </div>
 
             <!-- ESCENARIO PRINCIPAL: COLUMNAS FIJADAS + LIENZO + INSPECTOR PC -->
