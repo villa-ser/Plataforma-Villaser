@@ -464,6 +464,7 @@ function _ubicarRibbonDrawerSegunDispositivo() {
         drawer.classList.remove('is-bottom-sheet');
         drawer.removeAttribute('aria-modal');
         drawer.setAttribute('role', 'region');
+        bar.classList.toggle('is-open', abierto);
         host.classList.add('oculto');
         document.body.classList.remove('croq-sheet-open');
     } else {
@@ -473,17 +474,27 @@ function _ubicarRibbonDrawerSegunDispositivo() {
         drawer.classList.add('is-bottom-sheet');
         drawer.setAttribute('role', 'dialog');
         drawer.setAttribute('aria-modal', 'true');
+        bar.classList.remove('is-open');
         host.classList.toggle('oculto', !abierto);
         document.body.classList.toggle('croq-sheet-open', abierto);
     }
 }
 
-function toggleAcordeonRibbon(tab, soloCambiar = false) {
+function toggleAcordeonRibbon(tab, soloCambiar = false, evt = null) {
+    if (evt && typeof evt.stopPropagation === 'function') {
+        evt.stopPropagation();
+    }
+
     const cfg = _MAPA_RIBBON_TABS[tab];
     const drawer = document.getElementById('croqRibbonDrawer');
     if (!cfg || !drawer) return;
 
     cerrarMenuAccionesCroquis();
+
+    if (!_estaEnTrabajoDOM()) {
+        cerrarAcordeonRibbon();
+        return;
+    }
 
     const activa = (typeof ribbonTabActiva !== 'undefined') ? ribbonTabActiva : null;
     if (activa === tab && !drawer.classList.contains('oculto')) {
@@ -633,6 +644,10 @@ function toggleMenuAccionesCroquis(evt) {
     const abrir = menu.classList.contains('oculto');
     if (abrir) {
         cerrarAcordeonRibbon();
+        const enTrabajo = _estaEnTrabajoDOM();
+        menu.querySelectorAll('.croq-menu-trabajo-only').forEach(el => {
+            el.classList.toggle('oculto', !enTrabajo);
+        });
         menu.classList.remove('oculto');
         btn.setAttribute('aria-expanded', 'true');
     } else {
@@ -666,17 +681,19 @@ function inicializarRibbonCroquis() {
     _initRibbonListo = true;
 
     document.addEventListener('click', evt => {
+        const menuWrap = document.getElementById('croqTopMenuWrap');
+        const menuDrop = document.getElementById('croqTopMenuDropdown');
+        const clickDentroMenu = Boolean(menuWrap && menuWrap.contains(evt.target));
+
         const bar = document.getElementById('croqRibbonBar');
         const drawer = document.getElementById('croqRibbonDrawer');
         const clickDentroBar = Boolean(bar && bar.contains(evt.target));
         const clickDentroDrawer = Boolean(drawer && drawer.contains(evt.target));
-        if (drawer && !drawer.classList.contains('oculto') && !clickDentroBar && !clickDentroDrawer) {
+        if (drawer && !drawer.classList.contains('oculto') && !clickDentroBar && !clickDentroDrawer && !clickDentroMenu) {
             cerrarAcordeonRibbon();
         }
 
-        const menuWrap = document.getElementById('croqTopMenuWrap');
-        const menuDrop = document.getElementById('croqTopMenuDropdown');
-        if (menuWrap && menuDrop && !menuDrop.classList.contains('oculto') && !menuWrap.contains(evt.target)) {
+        if (menuWrap && menuDrop && !menuDrop.classList.contains('oculto') && !clickDentroMenu) {
             cerrarMenuAccionesCroquis();
         }
     });
